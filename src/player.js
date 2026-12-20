@@ -54,6 +54,7 @@ G.player = (function () {
   }
 
   function update(dt, inp) {
+    if (S.inj >= 99.5 && G.combat) G.combat.knockedOut();
     const st = stats(), city = G.city;
     // healing: 8 points per game hour
     S.inj = Math.max(0, S.inj - dt * G.TIME_SCALE / 3600 * 8);
@@ -125,30 +126,34 @@ G.player = (function () {
     return finish();
   }
   function finish() { S.shake = Math.max(0, S.shake - .03); }
-  /* on foot: GAS walks then jogs, BRAKE backs up, the stick turns you */
+  /* on foot: the stick walks you where you push it (relative to the camera), RUN sprints */
   function walk(dt, inp) {
     S.shake = Math.max(0, S.shake - .03);
+    S.inj = Math.max(0, S.inj - dt * G.TIME_SCALE / 3600 * 8);
     if (S.fall > 0) { S.fall -= dt; return; }
-    const injK = 1 - S.inj / 300, thr = G.clamp(inp.gas, 0, 1), brk = G.clamp(inp.brake, 0, 1);
-    const want = thr > 0 ? (S.v > 1.8 ? 4.6 : 2.0) * injK * thr : brk > 0 ? -1.2 : 0;
-    S.v += G.clamp(want - S.v, -9 * dt, 3.2 * dt);
-    S.steer = G.clamp(inp.steer, -1, 1);
-    S.h -= S.steer * (2.6 - Math.min(Math.abs(S.v), 4) * .25) * dt;
-    S.x += Math.sin(S.h) * S.v * dt; S.z += Math.cos(S.h) * S.v * dt;
+    const injK = 1 - S.inj / 300, mx = inp.mx || 0, my = inp.my || 0, m = Math.min(1, Math.hypot(mx, my)), yaw = G.camYaw != null ? G.camYaw : S.h;
+    let dx = 0, dz = 0;
+    if (m > .12) { dx = Math.sin(yaw) * my - Math.cos(yaw) * mx; dz = Math.cos(yaw) * my + Math.sin(yaw) * mx; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
+    const run = !!inp.run && m > .12;
+    const want = m > .12 ? (run ? 5.6 : 1.1 + 1.0 * m) * injK : 0;
+    S.v += G.clamp(want - S.v, -14 * dt, (run ? 7 : 5) * dt);
+    if (S.aiming) S.h += G.angDiff(S.h, S.aimH) * Math.min(1, dt * 18);
+    else if (m > .12) S.h += G.angDiff(S.h, Math.atan2(dx, dz)) * Math.min(1, dt * 11);
+    if (m > .12) { S.mvx = dx; S.mvz = dz; }
+    const mvx = S.mvx != null ? S.mvx : Math.sin(S.h), mvz = S.mvz != null ? S.mvz : Math.cos(S.h);
+    S.x += mvx * S.v * dt; S.z += mvz * S.v * dt;
     S.phase += Math.abs(S.v) * dt * 3.2;
     S.surf = G.city.surface(S.x, S.z);
     S.y += (G.city.heightOf(S.surf) - S.y) * Math.min(1, dt * 12);
-    // bump into things, no crashes on foot
     const r = .3;
     for (const b of G.city.query(S.x, S.z, 1.5)) {
       if (b.h < .45) continue;
-      const nx = G.clamp(S.x, b.x0, b.x1), nz = G.clamp(S.z, b.z0, b.z1), dx = S.x - nx, dz = S.z - nz, d = Math.hypot(dx, dz);
-      if (d < r) { if (d < 1e-4) { S.x += r; continue; } S.x += dx / d * (r - d); S.z += dz / d * (r - d); }
+      const nx = G.clamp(S.x, b.x0, b.x1), nz = G.clamp(S.z, b.z0, b.z1), ddx = S.x - nx, ddz = S.z - nz, d = Math.hypot(ddx, ddz);
+      if (d < r) { if (d < 1e-4) { S.x += r; continue; } S.x += ddx / d * (r - d); S.z += ddz / d * (r - d); }
     }
-    for (const b of G.extraSolids()) { const nx = G.clamp(S.x, b.x0, b.x1), nz = G.clamp(S.z, b.z0, b.z1), dx = S.x - nx, dz = S.z - nz, d = Math.hypot(dx, dz); if (d < r && d > 1e-4) { S.x += dx / d * (r - d); S.z += dz / d * (r - d); } }
+    for (const b of G.extraSolids()) { const nx = G.clamp(S.x, b.x0, b.x1), nz = G.clamp(S.z, b.z0, b.z1), ddx = S.x - nx, ddz = S.z - nz, d = Math.hypot(ddx, ddz); if (d < r && d > 1e-4) { S.x += ddx / d * (r - d); S.z += ddz / d * (r - d); } }
     S.odo += Math.abs(S.v) * dt;
   }
-
   /* circle vs boxes and parked or driveway cars */
   function collide(falling) {
     const r = .42, boxes = G.city.query(S.x, S.z, 2);
@@ -187,8 +192,9 @@ G.player = (function () {
     if (!riding()) {
       drawParked(out, shadow);
       const n0 = out.length, sw = Math.sin(S.phase) * Math.min(Math.abs(S.v) / 3, 1) * .7, run = Math.abs(S.v) > 2.5;
-      const pose = S.fall > 0 ? { down: G.clamp((2 - S.fall) * 3, 0, 1), armL: -2.6, armR: -.5 }
+      let pose = S.fall > 0 ? { down: G.clamp((2 - S.fall) * 3, 0, 1), armL: -2.6, armR: -.5 }
         : { legL: sw, legR: -sw, armL: -sw * (run ? 1.1 : .7) - (run ? .3 : 0), armR: sw * (run ? 1.1 : .7) - (run ? .3 : 0), lean: run ? .12 : 0 };
+      if (S.fall <= 0 && G.combat) Object.assign(pose, G.combat.playerPose(run));
       G.models.drawPerson(out, S.x, S.y + (run ? Math.abs(Math.cos(S.phase)) * .05 : 0), S.z, S.h, look, pose);
       for (let i = n0; i < out.length; i++) shadow.push({ mesh: out[i].mesh, m: out[i].m });
       return;

@@ -1,7 +1,7 @@
 """Joins src/ into one page, index.html, that runs on a phone with no install.
 usage: python3 build.py [outfile]"""
 import sys, os
-ORDER = ['core', 'gl', 'city', 'models', 'player', 'traffic', 'peds', 'runnr', 'audio', 'hud', 'main']
+ORDER = ['core', 'gl', 'city', 'models', 'player', 'traffic', 'peds', 'combat', 'runnr', 'audio', 'hud', 'main']
 here = os.path.dirname(os.path.abspath(__file__))
 src = lambda n: open(os.path.join(here, 'src', n), encoding='utf-8').read()
 page = src('page.html')

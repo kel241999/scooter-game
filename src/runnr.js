@@ -8,7 +8,7 @@ G.runnr = (function () {
     t: 8.5 * 3600, cash: 23, online: false, offer: null, offerT: 0, nextOffer: 4, order: null, hold: 0,
     ratings: [5, 5, 4, 5, 5, 5, 4, 5, 5, 5, 5, 5, 4, 5, 5, 5, 5, 5, 4, 5], done: 0, earned: 0, notes: {}, log: [],
     bills: [{ name: 'Phone', amt: 55, due: 3 * 86400 - 60, every: 30 * 86400, late: 0 }, { name: 'Room rent', amt: 175, due: 7 * 86400 - 60, every: 7 * 86400, late: 0 }],
-    lastDay: 0, strikes: 0, chargeCost: 0
+    lastDay: 0, strikes: 0, chargeCost: 0, deactivated: 0
   };
   const rating = () => st.ratings.reduce((a, b) => a + b, 0) / st.ratings.length;
   const hour = () => (st.t / 3600) % 24;
@@ -51,6 +51,8 @@ G.runnr = (function () {
     }
     // food money each day at midnight
     if (day() > st.lastDay) { st.lastDay = day(); st.cash -= 9; st.log.unshift([clock(), 'Food', -9]); }
+    if (st.deactivated && st.t >= st.deactivated) { st.deactivated = 0; st.ratings = st.ratings.map(() => 4.4); G.hud.toast('Runnr approved your appeal. You can go online again.', 'good'); }
+    if (st.deactivated) { st.online = false; st.order = null; }
     if (!st.online) { st.offer = null; return; }
     if (!st.order) {
       if (st.offer) { st.offer.ttl -= dt; if (st.offer.ttl <= 0) { st.offer = null; st.nextOffer = 8 + R() * 10; } }
@@ -74,7 +76,10 @@ G.runnr = (function () {
     if (o.temp < 35) k *= .5; if (o.spill) k *= o.spill > 1 ? .1 : .5;
     const tip = Math.round(o.tip * k * 4) / 4, pay = o.base + tip;
     let stars = 5; if (late > 600) stars--; if (late > 1500) stars--; if (o.temp < 35) stars--; if (o.spill) stars -= o.spill > 1 ? 3 : 1;
-    if (stars === 5 && R() < .08) stars = 4; stars = G.clamp(stars, 1, 5);
+    if (stars === 5 && R() < .08) stars = 4;
+    const recognized = G.combat && G.combat.st.heat > 40 && R() < .6;
+    if (recognized) stars--;
+    stars = G.clamp(stars, 1, 5);
     st.ratings.push(stars); if (st.ratings.length > 40) st.ratings.shift();
     st.cash += pay; st.done++; st.earned += pay; st.log.unshift([clock(), 'Delivery ' + o.house.addr, pay]);
     const note = scout(o.house);
@@ -82,7 +87,9 @@ G.runnr = (function () {
     G.audio && G.audio.cash();
     G.hud.toast(`Delivered! ${money(pay)} (tip ${money(tip)}) · ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}`, 'good');
     setTimeout(() => G.hud.toast('Noticed: ' + note, 'scout'), 1400);
-    if (rating() < 4.2) G.hud.toast('Runnr: your rating is low. Below 4.0 you can be deactivated.', 'bad');
+    if (recognized) setTimeout(() => G.hud.toast('The customer recognized you from the news.', 'bad'), 2800);
+    if (rating() < 4.0) { st.deactivated = st.t + 3 * 86400; st.online = false; G.hud.toast('Runnr deactivated your account. Your appeal takes 3 days.', 'bad'); }
+    else if (rating() < 4.2) G.hud.toast('Runnr: your rating is low. Below 4.0 you get deactivated.', 'bad');
     G.save();
   }
   /* every drop is a look at the house: camera, dog, the car, who is home */
@@ -112,7 +119,8 @@ G.save = function () {
   try {
     const P = G.player.S, s = G.runnr.st;
     localStorage.setItem('scoot.save1', JSON.stringify({ v: 1, t: s.t, cash: s.cash, ratings: s.ratings, done: s.done, earned: s.earned, notes: s.notes, log: s.log.slice(0, 40), bills: s.bills, lastDay: s.lastDay, strikes: s.strikes,
-      p: { x: P.x, z: P.z, h: P.h, batt: P.batt, inj: P.inj, up: P.up, odo: P.odo } }));
+      deactivated: s.deactivated, combat: G.combat ? G.combat.save() : null,
+      p: { x: P.x, z: P.z, h: P.h, batt: P.batt, inj: P.inj, up: P.up, odo: P.odo, mode: P.mode, sc: G.player.SC } }));
   } catch (e) { }
 };
 G.load = function () {
@@ -120,7 +128,12 @@ G.load = function () {
     const d = JSON.parse(localStorage.getItem('scoot.save1') || 'null'); if (!d || d.v !== 1) return false;
     const s = G.runnr.st, P = G.player.S;
     Object.assign(s, { t: d.t, cash: d.cash, ratings: d.ratings, done: d.done, earned: d.earned, notes: d.notes || {}, log: d.log || [], bills: d.bills, lastDay: d.lastDay, strikes: d.strikes || 0 });
-    Object.assign(P, { x: d.p.x, z: d.p.z, h: d.p.h, batt: d.p.batt, inj: d.p.inj, up: d.p.up, odo: d.p.odo || 0 });
+    Object.assign(P, { x: d.p.x, z: d.p.z, h: d.p.h, batt: d.p.batt, inj: Math.min(d.p.inj, 90), up: d.p.up, odo: d.p.odo || 0 });
+    if (d.p.mode === 'walk' && d.p.sc) { P.mode = 'walk'; Object.assign(G.player.SC, d.p.sc); }
+    s.deactivated = d.deactivated || 0;
+    if (G.combat) G.combat.load(d.combat);
+    // a save from the old, smaller map: start at home
+    if (d.v === 1 && !d.combat) { const H = G.city.home; Object.assign(P, { x: H.x + 3.2, z: H.z + 1.2, h: 0, mode: 'ride' }); }
     return true;
   } catch (e) { return false; }
 };

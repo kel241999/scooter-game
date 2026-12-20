@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b0d12">
 <title>Scooter Game</title>
-<meta name="claude:search" content="A 3D open-world scooter game played in the browser. You ride an electric scooter through a small neighborhood, take food delivery orders, watch your battery, dodge potholes and traffic, and pay rent on a clock. Day and night cycle, traffic and walkers with simple AI, touch controls for phones. Like a small GTA-style delivery game.">
+<meta name="claude:search" content="A 3D open-world scooter game played in the browser. You ride an electric scooter or walk through a neighborhood, take food delivery orders, watch your battery, dodge potholes and traffic, and pay rent on a clock. Guns, police chases with a heat meter, neighborhood crews, a hospital and a police station. Day and night cycle with bloom lighting. Like a small GTA-style game for phones.">
 <style>
 /*CSS*/
 </style>
@@ -14,18 +14,24 @@
 <body>
 <canvas id="cv"></canvas>
 <div id="hud" class="hide">
+  <div id="look"></div>
   <div id="tl">
     <div id="clock">Mon 8:30 AM</div>
     <div id="cash">$23.00</div>
     <div id="rate">★ 4.80</div>
+    <div id="hp"><i></i></div>
+    <div id="heat" class="hide"><span>HEAT</span><b><i></i></b></div>
   </div>
   <div id="task" class="hide"><div id="arrow">▲</div><div><div id="tlabel"></div><div id="tinfo"></div><div id="temp"><i></i></div></div></div>
   <div id="tr"><canvas id="map" width="300" height="300"></canvas><button id="phoneBtn" aria-label="Phone">📱</button></div>
   <div id="stick"><div id="knob"></div></div>
   <div id="speedo"><div id="mph">0</div><div class="unit">MPH</div>
     <div id="batt"><i></i><span>100%</span></div><div id="inj" class="hide">Hurt</div></div>
+  <div id="ret" class="hide"></div>
   <button id="act" class="hide">CHARGE</button>
   <button id="mount" class="hide">HOP OFF</button>
+  <button id="wpn"><b id="wpnIcon">✊</b><span id="wpnName">Fists</span><small id="wpnAmmo"></small></button>
+  <button id="fire" class="hide">PUNCH</button>
   <button id="brake">BRAKE</button>
   <button id="gas">GAS</button>
   <div id="toasts"></div>
@@ -38,14 +44,16 @@
   <div class="tabs"><button data-t="runnr" class="on">Runnr</button><button data-t="notes">Notes</button><button data-t="bank">Bank</button><button data-t="settings">⚙︎</button></div>
   <div id="phBody"></div>
 </div>
+<div id="shop" class="hide"><div class="shop-box"><div class="ph-head"><span>The Plug</span><button id="shopClose">✕</button></div><div id="shopBody"></div></div></div>
+<div id="outcome" class="hide"><div class="oc-box"><h1 id="ocTitle"></h1><div id="ocLines"></div><button id="ocBtn">OK</button></div></div>
 <div id="title">
   <div class="tbox">
     <div class="logo">SCOOTER<span>GAME</span></div>
-    <div class="sub">working title · slice 1: the ride</div>
-    <p>Broke, one scooter, rent due Sunday. Run Runnr orders by day. Watch your battery. Watch the potholes.</p>
+    <div class="sub">working title · slice 2: the block</div>
+    <p>Broke, one scooter, rent due Sunday. Run Runnr orders by day. Watch your battery, the potholes, the block, and the police.</p>
     <button id="play">RIDE</button>
     <button id="fresh" class="ghost hide">New game</button>
-    <div class="keys">Phone: left thumb steers, right thumb GAS and BRAKE. Keyboard: W/S or arrows, A/D steer, F hop off/on, E action, P phone.</div>
+    <div class="keys">Phone: left thumb moves and steers, right thumb GAS/BRAKE (riding) or RUN/FIRE (on foot), drag the screen to look around. Keyboard: WASD or arrows, Shift run, F hop off/on, J or click fire, Q switch weapon, R reload, E action, P phone.</div>
   </div>
 </div>
 <div id="turn"><b>📱</b>Turn your phone sideways to ride.</div>

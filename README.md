@@ -5,8 +5,8 @@ Markel's game, built by Claude. The full design is in [DESIGN.md](DESIGN.md).
 
 ## Play
 Open `index.html` in a browser. Phone (sideways) or computer. No install, no server.
-- Phone: left thumb steers, right thumb GAS and BRAKE, 📱 opens the phone.
-- Keyboard: W/S or arrows, A/D steer, F hop off/on, E action (charge, sleep), P phone, Enter accepts an order.
+- Phone (sideways): left thumb steers when riding and walks you when on foot. Right thumb: GAS and BRAKE on the scooter, RUN and FIRE on foot. Drag anywhere else to look around. The weapon button switches weapons. 📱 opens the phone.
+- Keyboard: WASD or arrows, Shift run, F hop off/on, J fire, Q switch weapon, R reload, E action (charge, sleep, talk), P phone, Enter accepts an order.
 
 ## What's in slice 1: The Ride (2026-12-20)
 - 3D neighborhood, 6 x 6 blocks: houses with alleys and back fences, strip malls with 24 restaurants, your apartment, a gas station with EV chargers, two parks, empty lots, potholes, street lamps, a skyline.
@@ -29,10 +29,19 @@ Open `index.html` in a browser. Phone (sideways) or computer. No install, no ser
 - Faster scooter: about 24 mph stock (was 19), quicker off the line. Potholes still throw you above about 16 mph.
 - More traffic: 42 cars that stay around you, cars parked along the curbs, 80 walkers.
 
+## Update 2026-12-20 (night): slice 2, the block
+- **On foot:** the stick walks you where you push it, relative to the camera. RUN sprints. Drag the screen to look around.
+- **Graphics:** HDR lighting with bloom (lamps, signs, headlights and police lights glow), filmic color, vignette, clouds that drift, surface bump detail (brick, siding, shingles, asphalt, bark, metal), 16 colored lights at once (street lamps, headlights, red and blue police lights, muzzle flashes), power lines with sagging wires, traffic lights. Repeated things (trees, windows, poles, lamps) are drawn as instances, so the bigger map is lighter than the old one.
+- **Bigger map:** 8 x 7 blocks of mixed sizes, two 4-lane boulevards (Kingsway Blvd and Harbor Blvd) with medians and traffic lights. New places: police station, hospital, the projects, a motel, a church, two gas stations, a burger spot with a drive-thru, corner stores with walk-up apartments, warehouses with shipping containers, an auto shop and junkyard.
+- **Weapons:** knife, pistol, mini AR (full auto) and shotgun, with auto-aim, tracers, muzzle flash, magazines and reloads. Carry limit: one long gun at a time. Buy from the plug (the empty lot on 9th Ave by the hospital: walk up and tap TALK), or pick weapons up from people who go down. Settings has a **Test mode** that gives you everything.
+- **Crews:** Northside (green) and Southside (purple) hang out at the projects, corner stores, parks, lots and the motel. Some carry pistols, knives or a shotgun. They talk to you, warn you, and fight back if you shoot near them, hit one, or point a gun at one too long.
+- **Heat and police:** crimes only count if someone sees them (people, crews, police, doorbell cameras). Witnesses call 911. Police cars run lights and sirens, take the streets toward you without stopping, then officers get out and chase on foot. With high heat, or with your gun out, they shoot. Lose them and the heat cools off. Escaping through alleys and parks on the scooter works.
+- **Consequences:** arrested = fine, guns taken, 12 hours lost. A murder charge ends the save unless you have $100,000 for a lawyer (in Test mode the save is kept). Going down = hospital, $250 bill, 8 hours lost. High heat makes customers recognize you (lost stars). Rating under 4.0 = Runnr deactivates you (3-day appeal).
+
 ## How it's built
-- `src/*.js` are the modules (core, gl, city, models, player, traffic, peds, runnr, audio, hud, main), `src/page.html` and `src/style.css` the page.
+- `src/*.js` are the modules (core, gl, city, models, player, traffic, peds, combat, runnr, audio, hud, main), `src/page.html` and `src/style.css` the page.
 - `python3 build.py` joins them into `index.html`.
-- `test/shots.py` (Python Playwright) loads the game on a phone-size screen, rides, runs a delivery, crashes in a pothole, and saves screenshots. `test/walk.py` checks hopping off, walking and hopping back on.
+- `test/shots.py` (Python Playwright) loads the game on a phone-size screen, rides, walks, fires every weapon, starts a fight with a crew, gets chased, arrested and hospitalized, buys from the plug, runs a delivery, and saves screenshots.
 
 ## Next (see DESIGN.md milestones)
-The Scout, The Lick, Heat, The Life (shop, upgrades, locks), Story, Combat.
+The Lick (casing houses from your notes, entry, quiet vs loud, the fence, a lookout), The Life (scooter shop, upgrades, locks and theft, clothes), Story (the debt, the job, Rios, the gang, RICO).

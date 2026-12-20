@@ -45,11 +45,11 @@
 ---
 
 ## Build milestones
-1. **The Ride** (built first): 3D neighborhood, scooter handling, battery and charging, potholes, falls and injuries, traffic and pedestrian AI, phone controls, day/night.
-2. **The Grind**: DoorDash runs with timers, food temperature, tips, ratings; rent/food/phone bills on a clock. (A first version ships with milestone 1.)
-3. **The Scout**: deliveries log houses, cameras, dogs, schedules and driveways into a notebook.
+1. **The Ride** (built, slice 1): 3D neighborhood, scooter handling, battery and charging, potholes, falls and injuries, traffic and pedestrian AI, phone controls, day/night.
+2. **The Grind** (built, slice 1): delivery runs with timers, food temperature, tips, ratings; rent/food/phone bills on a clock. (A first version ships with milestone 1.)
+3. **The Scout** (started: drop-offs log cameras, dogs, cars and who is home): deliveries log houses, cameras, dogs, schedules and driveways into a notebook.
 4. **The Lick**: casing, entry choice, quiet vs loud, escape route, fence, lookout.
-5. **Heat**: cops, witnesses, doorbell cams; heat feeds back into ratings and deactivation.
+5. **Heat** (built, slice 2): cops, witnesses, doorbell cams; heat feeds back into ratings and deactivation.
 6. **The Life**: shop (scooters, upgrades, clothes, jewelry, tech), backpack limits, locks and theft.
 7. **Story**: debt or own-place goal, the job, Rios, the gang, RICO and murder charges, the three endings.
-8. **Combat**: shooting and fights, kept secondary.
+8. **Combat** (built, slice 2): knife, pistol, mini AR, shotgun; armed crews; police on foot.

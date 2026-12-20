@@ -72,13 +72,52 @@ const M4 = G.M4 = {
 /* Mesh builder. Vertex: position 3, normal 3, color 3, emissive 1, material 1.
    Emissive 0..1 glows in its own color; 1..2 is a window: glass by day, warm light at night.
    Material picks a surface pattern in the shader (see G.MAT). xform() nests transforms. */
-G.MAT = { plain: 0, asphalt: 1, grass: 2, concrete: 3, siding: 4, brick: 5, shingle: 6, wood: 7, dirt: 8, paint: 9, glass: 10, chrome: 11, cloth: 12, skin: 13, leaf: 14, bark: 15 };
+G.MAT = { plain: 0, asphalt: 1, grass: 2, concrete: 3, siding: 4, brick: 5, shingle: 6, wood: 7, dirt: 8, paint: 9, glass: 10, chrome: 11, cloth: 12, skin: 13, leaf: 14, bark: 15, metal: 16 };
 G.MB = class {
-  constructor() { this.a = []; this.mat = 0; this.M = null; }
+  constructor() { this.f = new Float32Array(11 * 4096); this.n = 0; this.mat = 0; this.M = null; }
   v(p, n, c, e) {
     if (this.M) { const m = this.M; p = [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]];
       n = [m[0] * n[0] + m[4] * n[1] + m[8] * n[2], m[1] * n[0] + m[5] * n[1] + m[9] * n[2], m[2] * n[0] + m[6] * n[1] + m[10] * n[2]]; const l = Math.hypot(...n) || 1; n = [n[0] / l, n[1] / l, n[2] / l]; }
-    this.a.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], e, this.mat);
+    if (this.n + 11 > this.f.length) { const g = new Float32Array(this.f.length * 2); g.set(this.f); this.f = g; }
+    const f = this.f, k = this.n;
+    f[k] = p[0]; f[k + 1] = p[1]; f[k + 2] = p[2]; f[k + 3] = n[0]; f[k + 4] = n[1]; f[k + 5] = n[2];
+    f[k + 6] = c[0]; f[k + 7] = c[1]; f[k + 8] = c[2]; f[k + 9] = e; f[k + 10] = this.mat; this.n += 11;
+  }
+  get count() { return this.n / 11; }
+  /* shared vertices are merged and drawn with an index list, which cuts memory several times over */
+  data() {
+    const nv = this.n / 11, src = this.f, bits = new Uint32Array(src.buffer, 0, this.n);
+    let size = 1; while (size < nv * 2) size <<= 1;
+    const table = new Int32Array(size).fill(-1), out = new Float32Array(this.n), idx = new Uint32Array(nv);
+    let m = 0;
+    for (let i = 0; i < nv; i++) {
+      const o = i * 11; let h = 2166136261;
+      for (let k = 0; k < 11; k++) { h ^= bits[o + k]; h = Math.imul(h, 16777619); }
+      let s = (h >>> 0) & (size - 1);
+      for (;;) {
+        const t = table[s];
+        if (t < 0) { table[s] = m; for (let k = 0; k < 11; k++) out[m * 11 + k] = src[o + k]; idx[i] = m++; break; }
+        const q = t * 11; let same = true;
+        for (let k = 0; k < 11; k++) if (out[q + k] !== src[o + k]) { same = false; break; }
+        if (same) { idx[i] = t; break; }
+        s = (s + 1) & (size - 1);
+      }
+    }
+    return { v: out.slice(0, m * 11), i: idx };
+  }
+  /* a straight bar from a to b with a w x h cross-section (wires, gun barrels, rails) */
+  bar(a, b, w, h, c, e = 0) {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d); if (L < 1e-6) return;
+    const z = d.map(v => v / L), up = Math.abs(z[1]) > .9 ? [1, 0, 0] : [0, 1, 0];
+    let x = [up[1] * z[2] - up[2] * z[1], up[2] * z[0] - up[0] * z[2], up[0] * z[1] - up[1] * z[0]]; const lx = Math.hypot(...x); x = x.map(v => v / lx);
+    const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+    const m = new Float32Array([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, a[0], a[1], a[2], 1]);
+    this.xform(m, () => this.box(0, -h / 2, L / 2, w, h, L, c, e, 0, true));
+  }
+  /* sagging wire between two points */
+  wire(a, b, sag, c, t = .03) {
+    const n = 6; let p0 = a;
+    for (let k = 1; k <= n; k++) { const u = k / n, p1 = [G.lerp(a[0], b[0], u), G.lerp(a[1], b[1], u) - sag * 4 * u * (1 - u), G.lerp(a[2], b[2], u)]; this.bar(p0, p1, t, t, c); p0 = p1; }
   }
   xform(m, fn) { const o = this.M; this.M = o ? G.M4.mul(o, m) : m; fn(); this.M = o; return this; }
   m(mat, fn) { const o = this.mat; this.mat = mat; fn(); this.mat = o; return this; }
@@ -204,5 +243,4 @@ G.MB = class {
     }
   }
   flat(x0, z0, x1, z1, y, c, e = 0) { this.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, 1, 0], c, e); }
-  data() { return new Float32Array(this.a); }
 };

@@ -13,7 +13,9 @@ G.models = (function () {
     suv: { L: 4.85, body: [[-2.42, .86, .55, 1.0, 5], [-2.36, .95, .51, 1.12, 6], [-1.6, .97, .5, 1.15, 6], [1.2, .97, .5, 1.12, 6], [1.95, .95, .51, 1.05, 6], [2.35, .9, .53, .95, 5], [2.43, .8, .56, .86, 4]],
       cab: [[-2.3, .86, 1.08, 1.14], [-2.2, .85, 1.08, 1.78], [.5, .85, 1.08, 1.82], [1.2, .84, 1.08, 1.16], [1.3, .85, 1.08, 1.12]], wheelZ: 1.5, wr: .38 },
     pickup: { L: 5.35, body: [[-2.67, .9, .56, .98, 7], [-2.62, .98, .53, 1.08, 7], [-1.0, .99, .52, 1.1, 7], [1.5, .99, .52, 1.12, 6], [2.25, .97, .53, 1.05, 6], [2.6, .92, .55, .95, 5], [2.68, .82, .58, .86, 4]],
-      cab: [[-.55, .87, 1.06, 1.12], [-.45, .86, 1.06, 1.8], [.55, .86, 1.06, 1.84], [1.25, .85, 1.06, 1.15], [1.35, .86, 1.06, 1.1]], wheelZ: 1.7, wr: .39, bed: true }
+      cab: [[-.55, .87, 1.06, 1.12], [-.45, .86, 1.06, 1.8], [.55, .86, 1.06, 1.84], [1.25, .85, 1.06, 1.15], [1.35, .86, 1.06, 1.1]], wheelZ: 1.7, wr: .39, bed: true },
+    van: { L: 5.6, body: [[-2.8, .95, .52, 2.3, 9], [-2.75, 1.02, .5, 2.42, 10], [1.2, 1.02, .5, 2.45, 10], [1.75, 1.0, .5, 2.0, 8], [2.35, .98, .52, 1.35, 6], [2.75, .92, .55, 1.15, 5], [2.82, .82, .6, 1.0, 4]],
+      cab: [[1.3, 1.035, 1.4, 1.45], [1.4, 1.035, 1.4, 2.2], [1.85, 1.02, 1.4, 2.05], [2.3, 1.0, 1.4, 1.5], [2.4, .99, 1.4, 1.42]], wheelZ: 1.85, wr: .4 }
   };
   function wheel(mb, x, y, z, r, w) {
     const tire = C('#141416'), rim = C('#5e6268');
@@ -23,11 +25,12 @@ G.models = (function () {
       mb.m(MT.chrome, () => mb.lathe([[0, -s * (w / 2 + .012)], [r * .5, -s * (w / 2 + .01)], [r * .54, -s * (w / 2 - .01)]], rim, 12));
     });
   }
-  function carMeshes(type) {
+  function carMeshes(type, opt = {}) {
     const sh = SHAPES[type], paint = new MB(), trim = new MB(), brake = new MB(), n = 18;
     const glass = C('#151c24'), dark = C('#16171a');
-    // body
-    paint.m(MT.paint, () => paint.loft(sh.body.map(([z, hw, b, t, p]) => MB.ring('xy', 0, (b + t) / 2, z, hw, (t - b) / 2, n, p)), WHITE));
+    // body; police cars are black and white, the ambulance white
+    const bodyCol = opt.police ? (i => Math.abs(sh.body[i][0]) < 1.15 ? WHITE : C('#0e0f12')) : () => WHITE;
+    paint.m(MT.paint, () => paint.loft(sh.body.map(([z, hw, b, t, p]) => MB.ring('xy', 0, (b + t) / 2, z, hw, (t - b) / 2, n, p)), i => bodyCol(i)));
     // glass house and roof
     trim.m(MT.glass, () => trim.loft(sh.cab.map(([z, hw, b, t]) => MB.ring('xy', 0, (b + t) / 2, z, hw, (t - b) / 2, n, 4)), glass));
     const roof = sh.cab.slice(1, 4), rt = Math.max(...roof.map(r => r[3]));
@@ -57,7 +60,21 @@ G.models = (function () {
     trim.rbox(0, sh.body[0][2] - .02, sh.body[sh.body.length - 1][0] - .08, front[1] * 1.9, .2, .16, dark, .4);
     trim.rbox(0, sh.body[0][2] - .02, sh.body[0][0] + .08, back[1] * 1.9, .2, .16, dark, .4);
     trim.box(.0, .02, 0, sh.body[3][1] * 1.6, .005, sh.L - .6, C('#000000'));
-    return { paint: G.R.mesh(paint), trim: G.R.mesh(trim), brake: G.R.mesh(brake), L: sh.L, W: sh.body[3][1] * 2 };
+    const out = { L: sh.L, W: sh.body[3][1] * 2 };
+    if (opt.police || opt.amb) {
+      // light bar on the roof, push bar on police cars, red stripe on the ambulance
+      const top = opt.amb ? sh.body[2][3] + .03 : rt + .05, lz = opt.amb ? .9 : (roof[0][0] + roof[2][0]) / 2;
+      trim.rbox(0, top - .02, lz, 1.25, .08, .3, dark, .4);
+      const lr = new MB(), lb = new MB();
+      trim.box(-.31, top + .05, lz, .55, .09, .24, C('#7a0c0c'), .2); trim.box(.31, top + .05, lz, .55, .09, .24, opt.amb ? C('#7a0c0c') : C('#0c1a7a'), .2);
+      lr.box(-.31, top + .05, lz, .57, .1, .26, C('#ff2a1a'), 1); lb.box(.31, top + .05, lz, .57, .1, .26, opt.amb ? C('#ff2a1a') : C('#2a5aff'), 1);
+      out.lbR = G.R.mesh(lr); out.lbB = G.R.mesh(lb); out.lightY = top + .1; out.lightZ = lz;
+      if (opt.police) { const fz = sh.body[sh.body.length - 1][0]; trim.bar([-.55, .45, fz + .12], [-.55, .95, fz + .12], .06, .06, dark); trim.bar([.55, .45, fz + .12], [.55, .95, fz + .12], .06, .06, dark); trim.bar([-.6, .9, fz + .12], [.6, .9, fz + .12], .06, .06, dark); trim.bar([-.6, .55, fz + .12], [.6, .55, fz + .12], .06, .06, dark); }
+      if (opt.amb) for (const sx of [-1, 1]) { trim.box(sx * (sh.body[2][1] + .012), 1.05, -.3, .02, .22, 4.4, C('#c81a12')); trim.box(sx * (sh.body[2][1] + .012), 1.65, -.9, .02, .5, .5, C('#c81a12')); }
+      out.fixed = true;
+    }
+    out.paint = G.R.mesh(paint); out.trim = G.R.mesh(trim); out.brake = G.R.mesh(brake);
+    return out;
   }
   function person() {
     const legs = new MB(), torso = new MB(), arm = new MB(), head = new MB(), hair = new MB(), shoe = new MB();
@@ -131,9 +148,104 @@ G.models = (function () {
     }
     return G.R.mesh(b);
   }
+  /* weapons are built around the grip, pointing down +z, top toward +y */
+  function weapons() {
+    const dark = C('#17181b'), steel = C('#9a9ea4'), wood = C('#6e4426'), poly = C('#26272a'), W = {};
+    const k = new MB();
+    k.m(MT.cloth, () => k.rbox(0, -.016, -.05, .028, .032, .12, dark, .5));
+    k.box(0, -.022, .02, .05, .044, .012, steel);
+    k.m(MT.chrome, () => k.loft([[.025, .017], [.08, .018], [.16, .013], [.22, .002]].map(([z, hb]) => MB.ring('xy', 0, -.002, z, .0035, hb, 8, 2)), steel));
+    W.knife = G.R.mesh(k);
+    const p = new MB();
+    p.m(MT.paint, () => p.rbox(0, .02, .03, .03, .038, .2, dark, .25));
+    p.xform(G.M4.mul(G.M4.T(0, .03, -.035), G.M4.Rx(.28)), () => p.m(MT.cloth, () => p.rbox(0, -.12, 0, .028, .12, .045, poly, .35)));
+    p.bar([0, .0, .03], [0, -.03, .06], .01, .01, dark); p.bar([0, -.03, .06], [0, -.015, .1], .01, .01, dark);
+    p.m(MT.chrome, () => p.bar([0, .04, .13], [0, .04, .145], .012, .012, steel));
+    p.box(0, .058, .11, .006, .008, .01, dark);
+    W.pistol = G.R.mesh(p);
+    const a = new MB();
+    a.m(MT.paint, () => { a.rbox(0, .02, .0, .05, .07, .26, dark, .2); a.rbox(0, .03, .24, .055, .06, .22, poly, .3); });
+    a.m(MT.chrome, () => { a.bar([0, .06, .35], [0, .06, .47], .016, .016, dark); a.bar([0, .06, .47], [0, .06, .51], .026, .026, dark); });
+    a.box(0, .09, .02, .025, .02, .2, dark); a.box(0, .11, -.06, .03, .035, .035, dark); a.box(0, .1, .32, .012, .04, .012, dark);
+    a.xform(G.M4.mul(G.M4.T(0, .02, .07), G.M4.Rx(-.15)), () => a.rbox(0, -.16, 0, .035, .16, .07, poly, .2));
+    a.xform(G.M4.mul(G.M4.T(0, .02, -.06), G.M4.Rx(.28)), () => a.rbox(0, -.11, 0, .03, .11, .045, poly, .35));
+    a.bar([0, .06, -.13], [0, .05, -.32], .03, .05, poly);
+    W.ar = G.R.mesh(a);
+    const s = new MB();
+    s.m(MT.paint, () => s.rbox(0, .02, .02, .05, .075, .22, dark, .25));
+    s.m(MT.chrome, () => { s.bar([0, .075, .13], [0, .075, .68], .024, .024, dark); s.bar([0, .04, .13], [0, .04, .6], .026, .026, dark); });
+    s.m(MT.wood, () => { s.rbox(0, .015, .38, .055, .055, .2, wood, .4); s.bar([0, .06, -.08], [0, .0, -.46], .045, .11, wood); });
+    s.xform(G.M4.mul(G.M4.T(0, .02, -.06), G.M4.Rx(.3)), () => s.m(MT.wood, () => s.rbox(0, -.1, 0, .032, .1, .05, wood, .35)));
+    s.box(0, .095, .64, .008, .012, .008, steel);
+    W.shotgun = G.R.mesh(s);
+    return W;
+  }
+  /* repeated props, drawn instanced: origin at the base, facing +z */
+  function props() {
+    const P = {}, R = G.rng(55);
+    const leaf = C('#2f5a22'), leaf2 = C('#3d6b28'), pineC = C('#22401a'), bark = C('#4a3424');
+    const tree = (h, w, lc, n) => { const b = new MB();
+      b.m(MT.bark, () => b.lathe([[.24, 0], [.17, .4], [.14, h * .55], [.08, h * .8]], bark, 8));
+      b.m(MT.leaf, () => { b.ico(0, h * .78, 0, w, lc, R, 1.05); for (let k = 0; k < n; k++) { const a = k / n * 6.283 + R(); b.ico(Math.cos(a) * w * .55, h * (.62 + R() * .25), Math.sin(a) * w * .55, w * (.55 + R() * .2), G.jit(R, lc, .3), R, .9); } });
+      return G.R.mesh(b); };
+    P.oak = tree(4.2, 1.7, leaf, 4); P.maple = tree(5.4, 1.4, leaf2, 3);
+    const pn = new MB();
+    pn.m(MT.bark, () => pn.lathe([[.22, 0], [.16, 1], [.1, 8.5], [.05, 10]], C('#5a3e2a'), 8));
+    pn.m(MT.leaf, () => { for (let k = 0; k < 5; k++) { const a = k * 1.3; pn.ico(Math.cos(a) * .7, 7.6 + k * .45, Math.sin(a) * .7, 1.1 + R() * .3, G.jit(R, pineC, .25), R, .55); } });
+    P.pine = G.R.mesh(pn);
+    const bu = new MB(); bu.m(MT.leaf, () => { bu.ico(0, .45, 0, .6, leaf, R, .75); bu.ico(.35, .4, .1, .45, leaf2, R, .8); }); P.bush = G.R.mesh(bu);
+    const lampMesh = dbl => { const b = new MB(), pole = C('#3a3d42');
+      b.m(MT.chrome, () => { b.cyl(0, 0, 0, .1, 6.3, 10, pole); b.cyl(0, 0, 0, .17, .5, 10, pole); });
+      for (const sg of dbl ? [1, -1] : [1]) { b.m(MT.chrome, () => { b.bar([0, 6.0, 0], [0, 6.25, sg * .7], .07, .07, pole); b.bar([0, 6.25, sg * .7], [0, 6.2, sg * 1.6], .07, .07, pole); });
+        b.sphere(0, 6.15, sg * 1.75, .22, .09, .38, pole, 12, 6); b.sphere(0, 6.07, sg * 1.75, .16, .03, .3, C('#ffd9a0'), 10, 4, 1); }
+      return G.R.mesh(b); };
+    P.lamp = lampMesh(false); P.lamp2 = lampMesh(true);
+    const tp = tr => { const b = new MB(), wd = C('#5a4632');
+      b.m(MT.bark, () => b.lathe([[.15, 0], [.13, 9.4]], wd, 8));
+      b.m(MT.wood, () => b.box(0, 8.3, 0, 2.3, .12, .12, wd));
+      for (const x of [-1, 0, 1]) b.cyl(x * 1.0, 8.42, 0, .04, .12, 6, C('#7a8a7a'));
+      if (tr) b.m(MT.metal, () => b.cyl(0, 6.9, .32, .24, .8, 10, C('#7a7e84')));
+      return G.R.mesh(b); };
+    P.tpole = tp(false); P.tpoleT = tp(true);
+    const hy = new MB(); hy.m(MT.paint, () => { hy.lathe([[.16, 0], [.13, .06], [.12, .5], [.14, .52], [.1, .62], [.02, .68]], C('#b0302a'), 10); hy.cyl(0, .38, 0, .04, .34, 6, C('#b0302a'), 'x'); }); P.hydrant = G.R.mesh(hy);
+    const bin = new MB(); bin.m(MT.paint, () => { bin.rbox(0, 0, 0, .66, 1.0, .7, WHITE, .15); bin.rbox(0, .98, 0, .72, .07, .76, C('#202224'), .3); }); P.bin = G.R.mesh(bin);
+    const win = lit => { const b = new MB(), tr = C('#ecebe4'), sh = C('#2a3030');
+      b.m(MT.glass, () => b.box(0, 0, .02, 1.4, 1.2, .06, C('#24303a'), lit ? 2 : 0));
+      b.box(0, -.08, .03, 1.6, .08, .16, tr); b.box(0, 1.2, .03, 1.6, .08, .12, tr);
+      b.box(0, 0, .03, .05, 1.2, .1, tr); b.box(0, .58, .03, 1.4, .05, .1, tr);
+      for (const k of [-1, 1]) { b.box(k * .74, 0, .03, .07, 1.24, .12, tr); b.m(MT.wood, () => b.box(k * 1.04, -.05, .03, .44, 1.3, .06, sh)); }
+      return G.R.mesh(b); };
+    P.win = win(false); P.winL = win(true);
+    const aw = lit => { const b = new MB(); b.m(MT.glass, () => b.box(0, 0, .02, 1.3, 1.35, .06, C('#202a33'), lit ? 2 : 0)); b.m(MT.concrete, () => { b.box(0, -.12, .05, 1.5, .1, .16, C('#9a958c')); b.box(0, 1.37, .04, 1.5, .12, .1, C('#9a958c')); }); return G.R.mesh(b); };
+    P.awin = aw(false); P.awinL = aw(true);
+    return P;
+  }
+  /* traffic signal head, lenses facing +z; lit bulbs are drawn on top */
+  function signal() {
+    const b = new MB(), body = C('#1a1b1d');
+    b.m(MT.paint, () => b.rbox(0, 0, 0, .34, 1.0, .26, body, .2));
+    b.box(0, -.03, -.14, .46, 1.06, .02, C('#c8a020'));
+    for (let k = 0; k < 3; k++) { const y = .82 - k * .32; b.sphere(0, y, .13, .11, .11, .02, C('#141414'), 10, 5); b.box(0, y + .12, .2, .26, .02, .14, body); }
+    const bulb = col => { const m = new MB(); m.sphere(0, 0, 0, .11, .11, .03, C(col), 10, 5, 1); return G.R.mesh(m); };
+    return { head: G.R.mesh(b), red: bulb('#ff2a1a'), yellow: bulb('#ffb31a'), green: bulb('#2aff7a') };
+  }
+  function fxMeshes() {
+    const F = {}, t = new MB(); t.box(0, -.012, .5, .025, .025, 1, WHITE, 0, 0, true); F.tracer = G.R.mesh(t);
+    const fl = new MB();
+    for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3, cx = Math.cos(a), sy = Math.sin(a);
+      fl.quad([-cx * .1, -sy * .1, 0], [cx * .1, sy * .1, 0], [cx * .025, sy * .025, .38], [-cx * .025, -sy * .025, .38], [0, 0, 1], C('#ffcf7a')); }
+    F.flash = G.R.mesh(fl);
+    const g = new MB();
+    for (let i = 0; i < 16; i++) { const a0 = i / 16 * 6.2832, a1 = (i + 1) / 16 * 6.2832; g.v([0, 0, 0], [0, 0, 1], [1, 1, 1], 0); g.v([Math.cos(a0), Math.sin(a0), 0], [0, 0, 1], [0, 0, 0], 0); g.v([Math.cos(a1), Math.sin(a1), 0], [0, 0, 1], [0, 0, 0], 0); }
+    F.glow = G.R.mesh(g);
+    const sp = new MB(); sp.box(0, -.02, 0, .04, .04, .04, WHITE, 0, 0, true); F.spark = G.R.mesh(sp);
+    return F;
+  }
   M.init = function () {
-    M.cars = {}; for (const t of ['sedan', 'suv', 'pickup', 'hatch']) M.cars[t] = carMeshes(t);
+    M.cars = {}; for (const t of ['sedan', 'suv', 'pickup', 'hatch', 'van']) M.cars[t] = carMeshes(t);
+    M.cars.police = carMeshes('sedan', { police: true }); M.cars.amb = carMeshes('van', { amb: true });
     M.person = person(); M.scooter = scooter(); M.dog = dog(); M.beam = beam(); M.ring = ring();
+    M.weapons = weapons(); M.props = props(); M.signal = signal(); M.fx = fxMeshes();
   };
   /* push one person into the draw list. pose: {legL, legR, armL, armR, lean, roll, down} */
   M.drawPerson = function (out, x, y, z, h, look, pose) {
@@ -147,18 +259,21 @@ G.models = (function () {
       out.push({ mesh: p.legs, m, mul: look.pants }, { mesh: p.shoe, m, mul: look.shoes });
     }
     out.push({ mesh: p.torso, m: base, mul: look.shirt });
-    for (const [sx, a, r] of [[-.215, pose.armL || 0, -.1], [.215, pose.armR || 0, .1]]) {
+    let armR = null;
+    for (const [sx, a, r] of [[-.215, pose.armL || 0, pose.armLz != null ? pose.armLz : -.1], [.215, pose.armR || 0, pose.armRz != null ? pose.armRz : .1]]) {
       const m = T.mul(base, T.mul(T.T(sx, 1.38, 0), T.mul(T.Rx(a), T.Rz(r))));
-      out.push({ mesh: p.arm, m, mul: look.shirt }, { mesh: p.hand, m, mul: look.skin });
+      out.push({ mesh: p.arm, m, mul: look.shirt }, { mesh: p.hand, m, mul: look.skin }); armR = m;
     }
+    if (pose.weapon && M.weapons[pose.weapon]) out.push({ mesh: M.weapons[pose.weapon], m: T.mul(armR, T.mul(T.T(0, -.67, .01), T.Rx(Math.PI / 2))) });
     out.push({ mesh: p.head, m: base, mul: look.skin });
     if (look.cap) out.push({ mesh: p.cap, m: base, mul: look.cap }); else out.push({ mesh: p.hair, m: base, mul: look.hair });
     if (look.bag) out.push({ mesh: p.bag, m: base });
   };
   M.drawCar = function (out, shadow, c, braking) {
     const m = G.M4.trs(c.x, c.y || 0, c.z, c.ry != null ? c.ry : c.h), k = M.cars[c.type];
-    out.push({ mesh: k.paint, m, mul: c.mul }, { mesh: k.trim, m });
+    out.push({ mesh: k.paint, m, mul: k.fixed ? WHITE : c.mul }, { mesh: k.trim, m });
     if (braking) out.push({ mesh: k.brake, m });
+    if (k.lbR && c.lights) { const ph = (G.clockMs / 110 | 0) % 3, f = G.flashK || 1; out.push({ mesh: k.lbR, m, emi: (ph === 0 ? 3 : .15) * f }, { mesh: k.lbB, m, emi: (ph === 1 ? 3 : .15) * f }); }
     if (shadow) shadow.push({ mesh: k.paint, m });
   };
   const SKIN = ['#3b2219', '#5a3a28', '#7a4e34', '#a06a48', '#c8946a', '#e0b896', '#f0d0b0'];

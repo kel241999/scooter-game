@@ -1,6 +1,6 @@
 /* audio: everything is synthesised, no sound files. Motor whine, tyre hiss, bumps, horns, barks, app chimes. */
 G.audio = (function () {
-  let ac = null, master, motor, motorG, hissG, vol = .7;
+  let ac = null, master, motor, motorG, hissG, sirenO, sirenG, vol = .7;
   function start() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
@@ -13,6 +13,9 @@ G.audio = (function () {
     const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = .6;
     hissG = ac.createGain(); hissG.gain.value = 0; n.connect(bp); bp.connect(hissG); hissG.connect(master); n.start();
     G.audio.noise = buf;
+    sirenO = ac.createOscillator(); sirenO.type = 'sawtooth';
+    const slp = ac.createBiquadFilter(); slp.type = 'lowpass'; slp.frequency.value = 1800;
+    sirenG = ac.createGain(); sirenG.gain.value = 0; sirenO.connect(slp); slp.connect(sirenG); sirenG.connect(master); sirenO.start();
   }
   function ride(v, thr, surf) {
     if (!ac) return;
@@ -26,10 +29,10 @@ G.audio = (function () {
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
     gg.gain.setValueAtTime(g, t); gg.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(gg); gg.connect(master); o.start(t); o.stop(t + dur + .02);
   }
-  function burst(dur, f, g) {
+  function burst(dur, f, g, type = 'lowpass') {
     if (!ac) return; const t = ac.currentTime, s = ac.createBufferSource(), bp = ac.createBiquadFilter(), gg = ac.createGain();
-    s.buffer = G.audio.noise; bp.type = 'lowpass'; bp.frequency.value = f; gg.gain.setValueAtTime(g, t); gg.gain.exponentialRampToValueAtTime(.001, t + dur);
-    s.connect(bp); bp.connect(gg); gg.connect(master); s.start(t); s.stop(t + dur);
+    s.buffer = G.audio.noise; s.loopStart = Math.random(); bp.type = type; bp.frequency.value = f; gg.gain.setValueAtTime(g, t); gg.gain.exponentialRampToValueAtTime(.001, t + dur);
+    s.connect(bp); bp.connect(gg); gg.connect(master); s.start(t, Math.random() * 1.5); s.stop(t + dur);
   }
   return {
     start, ride,
@@ -38,6 +41,21 @@ G.audio = (function () {
     bark(d, s) { const g = .25 / (1 + d / 6), f = s < .6 ? 900 : 380; tone(f, f * .6, .12, 'sawtooth', g); tone(f, f * .55, .14, 'sawtooth', g, .2); },
     chime(k) { tone(k ? 880 : 660, k ? 880 : 660, .12, 'sine', .15); tone(k ? 1320 : 990, k ? 1320 : 990, .2, 'sine', .12, .12); },
     cash() { tone(1200, 1200, .08, 'square', .06); tone(1600, 1600, .15, 'square', .06, .08); },
-    setVol(v) { vol = v; if (master) master.gain.value = v; }
+    setVol(v) { vol = v; if (master) master.gain.value = v; },
+    gun(type, d) {
+      const g = 1 / (1 + d / 14);
+      if (type === 'shotgun') { burst(.32, 1300, .7 * g); tone(95, 32, .3, 'sine', .6 * g); }
+      else if (type === 'ar') { burst(.08, 3200, .45 * g); tone(140, 60, .07, 'sine', .4 * g); }
+      else { burst(.13, 2600, .55 * g); tone(160, 50, .1, 'sine', .45 * g); }
+    },
+    click() { tone(2200, 1800, .03, 'square', .05); tone(1500, 1200, .04, 'square', .05, .08); },
+    swing() { burst(.16, 900, .12, 'bandpass'); },
+    radio() { burst(.25, 2400, .06, 'bandpass'); tone(1000, 1000, .06, 'square', .03, .3); },
+    siren(d) {
+      if (!ac) return; const t = ac.currentTime;
+      if (d === Infinity) { sirenG.gain.setTargetAtTime(0, t, .2); return; }
+      sirenO.frequency.setTargetAtTime(950 + 380 * Math.sin(t * Math.PI * .9), t, .03);
+      sirenG.gain.setTargetAtTime(.07 / (1 + d / 35), t, .1);
+    }
   };
 })();

@@ -17,7 +17,7 @@ G.peds = (function () {
     const loops = G.city.loops;
     for (let i = 0; i < n; i++) {
       const li = Math.floor(R() * loops.length), L = loops[li], u = R() * perim(L), [x, z] = at(L, u);
-      list.push({ li, u, x, z, h: 0, dir: R() < .5 ? 1 : -1, spd: 1.05 + R() * .55, state: 'walk', t: 0, phase: R() * 6, look: G.models.randomLook(R), active: true, say: 0, cross: null, down: 0, night: R() < .45 });
+      list.push({ li, u, x, z, h: 0, dir: R() < .5 ? 1 : -1, spd: 1.05 + R() * .55, state: 'walk', t: 0, phase: R() * 6, look: G.models.randomLook(R), active: true, say: 0, cross: null, down: 0, night: R() < .45, hp: 60 });
     }
   }
   function carNear(x, z, r) { for (const c of G.traffic.cars) if (Math.abs(c.x - x) < r && Math.abs(c.z - z) < r) return true; return false; }
@@ -25,7 +25,8 @@ G.peds = (function () {
   function update(dt, hour) {
     const P = G.player.S, loops = G.city.loops;
     // walkers that wander far off come back around the corner near you
-    if ((recycleT -= dt) <= 0) { recycleT = .3; const p = list.find(q => q.state === 'walk' && Math.hypot(q.x - P.x, q.z - P.z) > 170);
+    if ((recycleT -= dt) <= 0) { recycleT = .3; const p = list.find(q => (q.state === 'walk' || q.state === 'out') && Math.hypot(q.x - P.x, q.z - P.z) > 170);
+      if (p && p.state === 'out') { p.state = 'walk'; p.hp = 60; p.down = 0; }
       if (p) for (let t = 0; t < 20; t++) { const li = Math.floor(R() * loops.length), L = loops[li], u = R() * perim(L), [x, z] = at(L, u), d = Math.hypot(x - P.x, z - P.z);
         if (d > 45 && d < 140) { Object.assign(p, { li, u, x, z, cross: null }); break; } } }
     const late = hour < 5.5 || hour > 22.5;
@@ -34,7 +35,17 @@ G.peds = (function () {
       if (!p.active) continue;
       p.say -= dt;
       const ox = p.x, oz = p.z;
+      if (p.state === 'out') { p.down = Math.min(1, p.down + dt * 4); continue; }
       if (p.state === 'down') { p.down = Math.min(1, p.down + dt * 4); p.t -= dt; if (p.t <= 0) { p.state = 'walk'; p.down = 0; G.hud.bubble([p.x, 2, p.z], G.pick(R, HIT), 2); } continue; }
+      if (p.state === 'flee') {
+        p.t -= dt; const fx = p.x - p.fx, fz = p.z - p.fz, fd = Math.hypot(fx, fz) || 1;
+        let nx = p.x + fx / fd * 4.6 * dt, nz = p.z + fz / fd * 4.6 * dt;
+        for (const b of G.city.query(nx, nz, 1)) if (b.h > .5 && nx > b.x0 - .3 && nx < b.x1 + .3 && nz > b.z0 - .3 && nz < b.z1 + .3) { nx = p.x + fz / fd * 4.6 * dt * p.side; nz = p.z - fx / fd * 4.6 * dt * p.side; break; }
+        p.x = nx; p.z = nz;
+        if (p.t <= 0) { p.state = 'return'; }
+        const mx = p.x - ox, mz = p.z - oz, mv = Math.hypot(mx, mz); if (mv > .001) { p.h = Math.atan2(mx, mz); p.phase += mv * 3; } p.moving = true;
+        continue;
+      }
       // dodge a scooter headed our way
       const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz);
       if (P.fall <= 0 && P.mode === 'ride' && Math.abs(P.v) > 3 && d < 6.5 && p.state !== 'dodge') {
@@ -89,7 +100,7 @@ G.peds = (function () {
       if (i === li) return;
       for (const [cu, x, z] of corners(L)) {
         const dx = Math.abs(x - cx), dz = Math.abs(z - cz);
-        if ((dx < .5 && dz > 10 && dz < 18) || (dz < .5 && dx > 10 && dx < 18)) opts.push({ li: i, u: cu, x, z });
+        if ((dx < .5 && dz > 10 && dz < 30) || (dz < .5 && dx > 10 && dx < 30)) opts.push({ li: i, u: cu, x, z });
       }
     });
     return opts.length ? G.pick(R, opts) : null;
@@ -115,7 +126,8 @@ G.peds = (function () {
       if (!p.active) continue;
       const dx = p.x - f[0], dz = p.z - f[2]; if (dx * dx + dz * dz > 95 * 95) continue;
       const sw = p.moving ? Math.sin(p.phase) * .55 : 0;
-      const pose = p.state === 'down' ? { down: p.down, armL: -2.8, armR: -.3 }
+      const pose = p.state === 'down' || p.state === 'out' ? { down: p.down, armL: -2.8, armR: -.3 }
+        : p.state === 'flee' ? { legL: sw * 1.4, legR: -sw * 1.4, armL: -1.2 - sw, armR: -1.2 + sw, lean: .25 }
         : p.state === 'dodge' ? { armL: -2.4, armR: -2.4, legL: .5, legR: -.5, lean: -.25 }
         : p.state === 'idle' && p.phone ? { armR: -1.6, armL: 0, legL: 0, legR: 0, lean: .08 }
         : { legL: sw, legR: -sw, armL: -sw * .8, armR: sw * .8 };
@@ -130,5 +142,23 @@ G.peds = (function () {
       out.push({ mesh: G.models.dog, m, mul: d.mul }); shadow.push({ mesh: G.models.dog, m });
     }
   }
-  return { list, spawn, update, draw };
+  /* gunfire and fights: people nearby run away from the spot, some yell */
+  const SCREAM = ['AAAH!', 'They shooting!', 'RUN!', 'Oh my God!', 'Get down!', 'Call 911!'];
+  function panic(x, z, r) {
+    for (const p of list) {
+      if (!p.active || p.state === 'down' || p.state === 'out') continue;
+      if (Math.hypot(p.x - x, p.z - z) > r) continue;
+      p.state = 'flee'; p.t = 6 + R() * 5; p.fx = x; p.fz = z; p.side = R() < .5 ? 1 : -1; p.cross = null;
+      if (p.say <= 0 && R() < .35) { G.hud.bubble([p.x, 2, p.z], G.pick(R, SCREAM), 1.4); p.say = 4; }
+    }
+  }
+  function hurt(p, dmg, fx, fz) {
+    if (p.state === 'out') return false;
+    p.hp -= dmg;
+    if (p.hp <= 0) { p.state = 'out'; p.down = 0; return true; }
+    p.state = 'flee'; p.t = 8; p.fx = fx; p.fz = fz; p.side = 1; return false;
+  }
+  /* how many people could see something happen here */
+  function witnesses(x, z, r) { let n = 0; for (const p of list) if (p.active && p.state !== 'out' && p.state !== 'down' && Math.hypot(p.x - x, p.z - z) < r) n++; return n; }
+  return { list, spawn, update, draw, panic, hurt, witnesses };
 })();
