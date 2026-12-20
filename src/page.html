@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0d12">
+<title>Scooter Game</title>
+<meta name="claude:search" content="A 3D open-world scooter game played in the browser. You ride an electric scooter through a small neighborhood, take food delivery orders, watch your battery, dodge potholes and traffic, and pay rent on a clock. Day and night cycle, traffic and walkers with simple AI, touch controls for phones. Like a small GTA-style delivery game.">
+<style>
+/*CSS*/
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud" class="hide">
+  <div id="tl">
+    <div id="clock">Mon 8:30 AM</div>
+    <div id="cash">$23.00</div>
+    <div id="rate">★ 4.80</div>
+  </div>
+  <div id="task" class="hide"><div id="arrow">▲</div><div><div id="tlabel"></div><div id="tinfo"></div><div id="temp"><i></i></div></div></div>
+  <div id="tr"><canvas id="map" width="300" height="300"></canvas><button id="phoneBtn" aria-label="Phone">📱</button></div>
+  <div id="stick"><div id="knob"></div></div>
+  <div id="speedo"><div id="mph">0</div><div class="unit">MPH</div>
+    <div id="batt"><i></i><span>100%</span></div><div id="inj" class="hide">Hurt</div></div>
+  <button id="act" class="hide">CHARGE</button>
+  <button id="brake">BRAKE</button>
+  <button id="gas">GAS</button>
+  <div id="toasts"></div>
+  <div id="bubbles"></div>
+  <div id="offer" class="hide"></div>
+  <div id="hurtfx"></div>
+</div>
+<div id="phone" class="hide">
+  <div class="ph-head"><span id="phTime"></span><button id="phClose">✕</button></div>
+  <div class="tabs"><button data-t="runnr" class="on">Runnr</button><button data-t="notes">Notes</button><button data-t="bank">Bank</button><button data-t="settings">⚙︎</button></div>
+  <div id="phBody"></div>
+</div>
+<div id="title">
+  <div class="tbox">
+    <div class="logo">SCOOTER<span>GAME</span></div>
+    <div class="sub">working title · slice 1: the ride</div>
+    <p>Broke, one scooter, rent due Sunday. Run Runnr orders by day. Watch your battery. Watch the potholes.</p>
+    <button id="play">RIDE</button>
+    <button id="fresh" class="ghost hide">New game</button>
+    <div class="keys">Phone: left thumb steers, right thumb GAS and BRAKE. Keyboard: W/S or arrows, A/D steer, E action, P phone.</div>
+  </div>
+</div>
+<div id="turn"><b>📱</b>Turn your phone sideways to ride.</div>
+<div id="nogl" class="hide">This game needs WebGL2. Try Safari 15+, Chrome or Firefox.</div>
+<script>
+/*JS*/
+</script>
+</body>
+</html>

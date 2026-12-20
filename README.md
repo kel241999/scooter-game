@@ -1,21 +1,32 @@
 # Scooter Game (working title)
 
-An electric-scooter, GTA-style hood game: run DoorDash deliveries and hit licks to survive.
-Markel's game, built by Claude. Design comes from Markel's own ideas.
+An electric-scooter, GTA-style hood game: run deliveries by day, hit licks by night, survive.
+Markel's game, built by Claude. The full design is in [DESIGN.md](DESIGN.md).
 
-## Status
-Repo set up on 2026-12-20. Waiting on Markel's instructions before any code is written.
+## Play
+Open `index.html` in a browser. Phone (sideways) or computer. No install, no server.
+- Phone: left thumb steers, right thumb GAS and BRAKE, 📱 opens the phone.
+- Keyboard: W/S or arrows, A/D steer, E action (charge, sleep), P phone, Enter accepts an order.
 
-## Plan for the build (same setup as DOMINION)
-- Runs in one HTML page on a phone, no install.
-- Game code split into modules in `src/`, joined into `index.html` by `python3 build.py`.
-- Headless checks in `test/`.
+## What's in slice 1: The Ride (2026-12-20)
+- 3D neighborhood, 6 x 6 blocks: houses with alleys and back fences, strip malls with 24 restaurants, your apartment, a gas station with EV chargers, two parks, empty lots, potholes, street lamps, a skyline.
+- Own WebGL2 renderer: sun shadows, sky with sun, moon and stars, day/night cycle, street lamps and a scooter headlight at night, fog, lit windows.
+- Scooter handling: acceleration, top speed (~19 mph stock), lean, tight low-speed turns, curbs, grass slows you down, walking it backwards.
+- Battery: about 11 minutes of full throttle; limp mode under 12%; dead battery means kicking it. Charge free at home or pay per % at QuikCharge.
+- Potholes and collisions throw you off. Injuries slow you down and heal over game time.
+- Traffic AI: cars keep right, stop at every 4-way stop, take turns, keep distance, brake for walkers and you, honk when you block them, stop after hitting you.
+- Walker AI: sidewalk loops, phone breaks, cross at corners when clear, dodge you, get knocked down and talk about it.
+- Dogs guard back yards and bark at you through the fence.
+- Runnr (made-up delivery app): offers with pay and tip, pickup, drop-off timer, food cooling, spilled bags from crashes, tips and star ratings.
+- Every drop is scouting: doorbell camera, dog, the car in the driveway, who is home. Saved in the phone's Notes.
+- Bills on a clock: phone ($55) on day 3, room rent ($175) weekly, $9 food every night, late fees.
+- Sleep at home after 6 PM. Autosaves in the browser.
+- Settings: graphics Low/Medium/High, sound.
 
-## Code we can reuse from DOMINION (kel241999/Dominion, branch dev/modern-immersion)
-- `build.py`: the module-joining build step.
-- `camera.js`, `landscape.js`, `forces3d.js`: the in-house 3D mesh/camera code (no outside engine).
-- `combatfx.js`, `audio.js`: effects and sound.
-- `blender/`: the Blender-to-game model kit pipeline.
+## How it's built
+- `src/*.js` are the modules (core, gl, city, models, player, traffic, peds, runnr, audio, hud, main), `src/page.html` and `src/style.css` the page.
+- `python3 build.py` joins them into `index.html`.
+- `test/shots.py` (Python Playwright) loads the game on a phone-size screen, rides, runs a delivery, crashes in a pothole, and saves screenshots.
 
-## Free asset sources (check each license before adding files here)
-Kenney (game models, sprites, UI), Poly Haven, ambientCG, Freesound, Google Fonts.
+## Next (see DESIGN.md milestones)
+The Scout, The Lick, Heat, The Life (shop, upgrades, locks), Story, Combat.
