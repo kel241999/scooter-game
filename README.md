@@ -6,7 +6,7 @@ Markel's game, built by Claude. The full design is in [DESIGN.md](DESIGN.md).
 ## Play
 Open `index.html` in a browser. Phone (sideways) or computer. No install, no server.
 - Phone: left thumb steers, right thumb GAS and BRAKE, 📱 opens the phone.
-- Keyboard: W/S or arrows, A/D steer, E action (charge, sleep), P phone, Enter accepts an order.
+- Keyboard: W/S or arrows, A/D steer, F hop off/on, E action (charge, sleep), P phone, Enter accepts an order.
 
 ## What's in slice 1: The Ride (2026-12-20)
 - 3D neighborhood, 6 x 6 blocks: houses with alleys and back fences, strip malls with 24 restaurants, your apartment, a gas station with EV chargers, two parks, empty lots, potholes, street lamps, a skyline.
@@ -23,10 +23,16 @@ Open `index.html` in a browser. Phone (sideways) or computer. No install, no ser
 - Sleep at home after 6 PM. Autosaves in the browser.
 - Settings: graphics Low/Medium/High, sound.
 
+## Update 2026-12-20 (evening)
+- Get off the scooter: HOP OFF / HOP ON button (F on keyboard). On foot you walk, then jog. The scooter stays where you left it (yellow dot on the map) and keeps charging if you park it at a charger.
+- Rounder graphics: smooth people, cars with curved bodies, real tires, shiny paint and glass, rounded trees and bushes, round lamp posts and hydrants. Surface detail in the shader: asphalt grain, grass, siding, brick, shingles, wood fences, dirt. Houses got window frames, shutters, porches with posts, chimneys, trim. Contact shading at the base of walls.
+- Faster scooter: about 24 mph stock (was 19), quicker off the line. Potholes still throw you above about 16 mph.
+- More traffic: 42 cars that stay around you, cars parked along the curbs, 80 walkers.
+
 ## How it's built
 - `src/*.js` are the modules (core, gl, city, models, player, traffic, peds, runnr, audio, hud, main), `src/page.html` and `src/style.css` the page.
 - `python3 build.py` joins them into `index.html`.
-- `test/shots.py` (Python Playwright) loads the game on a phone-size screen, rides, runs a delivery, crashes in a pothole, and saves screenshots.
+- `test/shots.py` (Python Playwright) loads the game on a phone-size screen, rides, runs a delivery, crashes in a pothole, and saves screenshots. `test/walk.py` checks hopping off, walking and hopping back on.
 
 ## Next (see DESIGN.md milestones)
 The Scout, The Lick, Heat, The Life (shop, upgrades, locks), Story, Combat.

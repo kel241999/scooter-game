@@ -38,6 +38,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #gas{right:calc(16px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));width:96px;height:96px;background:#2ecc71cc;font-size:16px}
 #brake{right:calc(122px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:72px;height:72px;background:#e74c3ccc;font-size:12px}
 #act{right:calc(40px + env(safe-area-inset-right));bottom:calc(134px + env(safe-area-inset-bottom));width:66px;height:66px;background:#3498dbdd;font-size:11px}
+#mount{position:absolute;right:calc(128px + env(safe-area-inset-right));bottom:calc(100px + env(safe-area-inset-bottom));padding:10px 14px;border-radius:22px;background:#f1c40fdd;color:#111;font-weight:900;font-size:12px;letter-spacing:1px;box-shadow:0 3px 12px #0009}
 #gas.on{background:#2ecc71;transform:scale(.95)}#brake.on{background:#e74c3c;transform:scale(.95)}
 #toasts{position:absolute;left:50%;top:30%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;width:80vw}
 .toast{background:#0b0e14e6;border-radius:12px;padding:8px 14px;font-size:14px;font-weight:700;text-align:center;animation:tin .25s ease-out;border-left:4px solid #6ab0ff;max-width:100%}

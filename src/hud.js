@@ -1,5 +1,5 @@
 /* hud: controls (touch and keyboard), on-screen readouts, minimap, the phone, toasts and speech bubbles. */
-G.input = { gas: 0, brake: 0, steer: 0, act: false };
+G.input = { gas: 0, brake: 0, steer: 0, act: false, mount: false };
 G.hud = (function () {
   const $ = id => document.getElementById(id);
   const inp = G.input, keys = {};
@@ -20,11 +20,13 @@ G.hud = (function () {
     hold('gas', 'gas'); hold('brake', 'brake');
     $('act').addEventListener('pointerdown', e => { inp.act = true; e.preventDefault(); });
     $('act').addEventListener('pointerup', () => { inp.act = false; });
+    $('mount').addEventListener('pointerdown', e => { inp.mount = true; e.preventDefault(); });
+    $('mount').addEventListener('pointerup', () => { inp.mount = false; }); $('mount').addEventListener('pointercancel', () => { inp.mount = false; });
     $('phoneBtn').addEventListener('click', () => togglePhone());
     $('phClose').addEventListener('click', () => togglePhone(false));
     document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); renderPhone(); }));
-    addEventListener('keydown', e => { keys[e.code] = true; G.audio.start(); if (e.code === 'KeyP') togglePhone(); if (e.code === 'KeyE') inp.act = true; if (e.code === 'Enter' && G.runnr.st.offer) G.runnr.accept(); });
-    addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyE') inp.act = false; });
+    addEventListener('keydown', e => { keys[e.code] = true; G.audio.start(); if (e.code === 'KeyP') togglePhone(); if (e.code === 'KeyE') inp.act = true; if (e.code === 'KeyF') inp.mount = true; if (e.code === 'Enter' && G.runnr.st.offer) G.runnr.accept(); });
+    addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyE') inp.act = false; if (e.code === 'KeyF') inp.mount = false; });
     document.addEventListener('gesturestart', e => e.preventDefault());
     addEventListener('contextmenu', e => e.preventDefault());
   }
@@ -97,6 +99,7 @@ G.hud = (function () {
     const dot = (x, z, c, r, edge) => { let [mx, my] = toMap(x, z); const dx = mx - W / 2, dy = my - W / 2, d = Math.hypot(dx, dy), lim = W / 2 - r - 3; if (d > lim) { if (!edge) return; mx = W / 2 + dx / d * lim; my = W / 2 + dy / d * lim; } g.fillStyle = c; g.beginPath(); g.arc(mx, my, r, 0, 7); g.fill(); };
     for (const c of G.city.chargers) dot(c.x, c.z, '#3ab4ff', 6, false);
     const H = G.city.home; if (H) dot(H.x, H.z, '#3aff8a', 8, true);
+    if (P.mode === 'walk') dot(G.player.SC.x, G.player.SC.z, '#f1c40f', 8, true);
     for (const c of G.traffic.cars) dot(c.x, c.z, '#ffffff88', 4, false);
     const tg = G.runnr.target(); if (tg) dot(tg.x, tg.z, tg.col[1] > .9 ? '#3aff8a' : '#ff9d2e', 10, true);
     g.save(); g.translate(W / 2, W / 2); g.rotate(heading - P.h + Math.PI); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -16); g.lineTo(11, 12); g.lineTo(0, 6); g.lineTo(-11, 12); g.closePath(); g.fill(); g.restore();
@@ -138,6 +141,9 @@ G.hud = (function () {
       $('obar').style.width = (of.ttl / 18 * 100) + '%';
     } else if (offerKey) { offerKey = null; $('offer').classList.add('hide'); }
     // action button: charge or sleep
+    const ride = P.mode === 'ride', mo = (ride && Math.abs(P.v) < 1.6 && P.fall <= 0) || G.player.nearScooter();
+    $('mount').classList.toggle('hide', !mo); if (mo) $('mount').textContent = ride ? 'HOP OFF' : 'HOP ON';
+    $('gas').textContent = ride ? 'GAS' : 'WALK';
     const a = G.actionHere();
     $('act').classList.toggle('hide', !a); if (a) $('act').textContent = a.label;
     // speech bubbles follow the world

@@ -42,8 +42,8 @@ function updateCamera(dt) {
   const P = G.player.S;
   const target = P.v < -.2 ? cam.yaw : P.h;
   cam.yaw += G.angDiff(cam.yaw, target) * Math.min(1, dt * (P.fall > 0 ? 1 : 4.5));
-  const sp = Math.max(0, P.v);
-  let dist = 5.0 + sp * .16, hgt = 2.35 + sp * .05;
+  const sp = Math.max(0, P.v), walk = P.mode === 'walk';
+  let dist = walk ? 3.6 : 5.0 + sp * .16, hgt = walk ? 1.95 : 2.35 + sp * .05;
   const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw);
   // pull in if a wall is behind us
   for (let k = .3; k <= 1.001; k += .1) {
@@ -62,17 +62,19 @@ function updateCamera(dt) {
 
 /* ---------- things in the world you can do ---------- */
 G.actionHere = function () {
-  const P = G.player.S, r = G.runnr;
+  const P = G.player.S, r = G.runnr, sc = G.player.scooterPos();
   if (P.fall > 0) return null;
-  for (const c of G.city.chargers) if (Math.hypot(P.x - c.x, P.z - c.z) < 2.8 && Math.abs(P.v) < .6)
+  for (const c of G.city.chargers) if (Math.hypot(sc.x - c.x, sc.z - c.z) < 2.8 && Math.hypot(P.x - c.x, P.z - c.z) < 4 && Math.abs(P.v) < .6 && (P.mode === 'walk' || true))
     return { label: P.charging ? 'STOP' : c.price ? 'CHARGE $' + (c.price * 100 / 100).toFixed(2) + '/%' : 'CHARGE', charger: c };
   const H = G.city.home;
   if (H && Math.hypot(P.x - H.x, P.z - H.z) < 3 && Math.abs(P.v) < .6) { const h = r.hour(); if (h >= 18 || h < 5) return { label: 'SLEEP', sleep: true }; }
   return null;
 };
-let actLatch = false, chargeAcc = 0;
+let actLatch = false, chargeAcc = 0, mountLatch = false;
 function actions(dt) {
-  const P = G.player.S, a = G.actionHere(), inp = G.input;
+  const P = G.player.S, inp = G.input; let a = G.actionHere();
+  if (inp.mount && !mountLatch) { mountLatch = true; if (P.mode === 'ride') G.player.hopOff(); else G.player.hopOn(); }
+  if (!inp.mount) mountLatch = false;
   if (inp.act && !actLatch) {
     actLatch = true;
     if (a && a.sleep) G.runnr.sleep();
@@ -80,7 +82,9 @@ function actions(dt) {
   }
   if (!inp.act) actLatch = false;
   if (P.charging) {
-    if (!a || !a.charger || P.batt >= 1) { if (P.batt >= 1) G.hud.toast('Battery full.', 'good'); P.charging = false; return; }
+    const sc = G.player.scooterPos(), ch = G.city.chargers.find(c => Math.hypot(sc.x - c.x, sc.z - c.z) < 2.8);
+    if (ch && (!a || !a.charger)) a = { charger: ch };
+    if (!ch || (P.mode === 'ride' && Math.abs(P.v) > .6) || P.batt >= 1) { if (P.batt >= 1) G.hud.toast('Battery full.', 'good'); P.charging = false; return; }
     const rate = .0065;  // about 2.5 real minutes from empty
     const before = P.batt; G.player.charge(dt, rate);
     if (a.charger.price) {
@@ -178,8 +182,8 @@ function boot() {
   worldMeshes = G.city.chunks().map(c => ({ mesh: G.R.mesh(c.mb), cx: c.cx, cz: c.cz }));
   groundMesh = G.R.mesh(G.city.ground());
   G.models.init();
-  G.traffic.spawn(16);
-  G.peds.spawn(56);
+  G.traffic.spawn(42);
+  G.peds.spawn(80);
   const H = G.city.home;
   G.player.place(H.x + 3.2, H.z + 1.2, 0);
   const had = G.load();

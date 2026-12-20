@@ -38,6 +38,21 @@ G.traffic = (function () {
     }
     for (const c of cars) { const k = G.models.cars[c.type]; c.L = k.L; c.W = k.W; }
   }
+  /* keep traffic around the player: cars that drift far away come back on a street nearby */
+  function respawn(c) {
+    const P = G.player.S, NB = G.city.NB, P0 = G.city.P;
+    for (let tries = 0; tries < 30; tries++) {
+      const a = [G.clamp(Math.round(P.x / P0) + Math.floor(R() * 7) - 3, 0, NB), G.clamp(Math.round(P.z / P0) + Math.floor(R() * 7) - 3, 0, NB)];
+      const b = G.pick(R, G.city.neighbors(a[0], a[1])), { A, d, r } = dirRight(a, b), t = OUT + 4 + R() * 30;
+      const x = A[0] + d[0] * t + r[0] * LANE, z = A[1] + d[1] * t + r[1] * LANE, pd = Math.hypot(x - P.x, z - P.z);
+      if (pd < 55 || pd > 190) continue;
+      if (cars.some(o => o !== c && Math.hypot(o.x - x, o.z - z) < 14)) continue;
+      Object.assign(c, { x, z, h: Math.atan2(d[0], d[1]), v: 6, a, b, pts: [{ x, z }], k: 0, s: 0, wait: 0, passed: new Set(), stuck: 0, ghost: 0, hold: 0 });
+      extend(c); extend(c); return true;
+    }
+    return false;
+  }
+  let recycleT = 0;
   function local(c, x, z) { const dx = x - c.x, dz = z - c.z, s = Math.sin(c.h), co = Math.cos(c.h); return [dx * s + dz * co, -(dx * co - dz * s)]; }
   function occupied(nodeKey, self) {
     const i = Math.floor(nodeKey / 100), j = nodeKey % 100, [nx, nz] = G.city.node(i, j);
@@ -46,6 +61,7 @@ G.traffic = (function () {
   }
   function update(dt) {
     const P = G.player.S;
+    if ((recycleT -= dt) <= 0) { recycleT = .5; for (const c of cars) if (Math.hypot(c.x - P.x, c.z - P.z) > 215) { respawn(c); break; } }
     for (const c of cars) {
       if (c.pts.length - c.k < 12) extend(c);
       // distance to the next stop point

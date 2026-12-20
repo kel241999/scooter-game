@@ -69,11 +69,20 @@ const M4 = G.M4 = {
     return [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w, (m[2] * x + m[6] * y + m[10] * z + m[14]) / w, w]; }
 };
 
-/* Mesh builder. Vertex: position 3, normal 3, color 3, emissive 1.
-   Emissive 0..1 glows in its own color; 1..2 is a window: glass by day, warm light at night. */
+/* Mesh builder. Vertex: position 3, normal 3, color 3, emissive 1, material 1.
+   Emissive 0..1 glows in its own color; 1..2 is a window: glass by day, warm light at night.
+   Material picks a surface pattern in the shader (see G.MAT). xform() nests transforms. */
+G.MAT = { plain: 0, asphalt: 1, grass: 2, concrete: 3, siding: 4, brick: 5, shingle: 6, wood: 7, dirt: 8, paint: 9, glass: 10, chrome: 11, cloth: 12, skin: 13, leaf: 14, bark: 15 };
 G.MB = class {
-  constructor() { this.a = []; }
-  tri(p0, p1, p2, n, c, e = 0) { for (const p of [p0, p1, p2]) this.a.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], e); }
+  constructor() { this.a = []; this.mat = 0; this.M = null; }
+  v(p, n, c, e) {
+    if (this.M) { const m = this.M; p = [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]];
+      n = [m[0] * n[0] + m[4] * n[1] + m[8] * n[2], m[1] * n[0] + m[5] * n[1] + m[9] * n[2], m[2] * n[0] + m[6] * n[1] + m[10] * n[2]]; const l = Math.hypot(...n) || 1; n = [n[0] / l, n[1] / l, n[2] / l]; }
+    this.a.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], e, this.mat);
+  }
+  xform(m, fn) { const o = this.M; this.M = o ? G.M4.mul(o, m) : m; fn(); this.M = o; return this; }
+  m(mat, fn) { const o = this.mat; this.mat = mat; fn(); this.mat = o; return this; }
+  tri(p0, p1, p2, n, c, e = 0) { this.v(p0, n, c, e); this.v(p1, n, c, e); this.v(p2, n, c, e); }
   quad(p0, p1, p2, p3, n, c, e) { this.tri(p0, p1, p2, n, c, e); this.tri(p0, p2, p3, n, c, e); }
   /* box: (x, z) centre, y bottom, w along local x, d along local z, turned by ry */
   box(x, y, z, w, h, d, c, e = 0, ry = 0, bot = false) {
@@ -94,51 +103,104 @@ G.MB = class {
     const N = (nx, ny, nz) => { const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; return [nx * cs + nz * sn, ny, -nx * sn + nz * cs]; };
     this.quad(P(-W, 0, D), P(W, 0, D), P(W, h, 0), P(-W, h, 0), N(0, D, h), c);
     this.quad(P(W, 0, -D), P(-W, 0, -D), P(-W, h, 0), P(W, h, 0), N(0, D, -h), c);
-    const c2 = c.map(v => v * .85);
+    const c2 = c.map(v => v * .85), om = this.mat; if (om === G.MAT.shingle) this.mat = G.MAT.siding;
     this.tri(P(W, 0, D), P(W, 0, -D), P(W, h, 0), N(1, 0, 0), c2);
     this.tri(P(-W, 0, -D), P(-W, 0, D), P(-W, h, 0), N(-1, 0, 0), c2);
+    this.mat = om;
   }
-  /* cylinder: axis 'y' rises from y; axis 'x' is centred on (x, y, z) along local x */
+  /* cylinder: axis 'y' rises from y; axis 'x' is centred on (x, y, z) along local x. Smooth sides. */
   cyl(x, y, z, r, len, seg, c, axis = 'y', e = 0, ry = 0) {
     const cs = Math.cos(ry), sn = Math.sin(ry);
     const R = (lx, ly, lz) => [x + lx * cs + lz * sn, y + ly, z - lx * sn + lz * cs];
     const RN = (nx, ny, nz) => [nx * cs + nz * sn, ny, -nx * sn + nz * cs];
     for (let i = 0; i < seg; i++) {
-      const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2, am = (a0 + a1) / 2;
+      const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
       if (axis === 'y') {
-        const p = (a, h) => R(Math.cos(a) * r, h, Math.sin(a) * r);
-        this.quad(p(a0, 0), p(a1, 0), p(a1, len), p(a0, len), RN(Math.cos(am), 0, Math.sin(am)), c, e);
+        const p = (a, h) => R(Math.cos(a) * r, h, Math.sin(a) * r), n = a => RN(Math.cos(a), 0, Math.sin(a));
+        this.v(p(a0, 0), n(a0), c, e); this.v(p(a1, 0), n(a1), c, e); this.v(p(a1, len), n(a1), c, e);
+        this.v(p(a0, 0), n(a0), c, e); this.v(p(a1, len), n(a1), c, e); this.v(p(a0, len), n(a0), c, e);
         this.tri(R(0, len, 0), p(a0, len), p(a1, len), [0, 1, 0], c, e);
       } else {
-        const L = len / 2, p = (a, s) => R(s, Math.cos(a) * r, Math.sin(a) * r);
-        this.quad(p(a0, -L), p(a1, -L), p(a1, L), p(a0, L), RN(0, Math.cos(am), Math.sin(am)), c, e);
+        const L = len / 2, p = (a, s) => R(s, Math.cos(a) * r, Math.sin(a) * r), n = a => RN(0, Math.cos(a), Math.sin(a));
+        this.v(p(a0, -L), n(a0), c, e); this.v(p(a1, -L), n(a1), c, e); this.v(p(a1, L), n(a1), c, e);
+        this.v(p(a0, -L), n(a0), c, e); this.v(p(a1, L), n(a1), c, e); this.v(p(a0, L), n(a0), c, e);
         this.tri(R(L, 0, 0), p(a0, L), p(a1, L), RN(1, 0, 0), c, e);
         this.tri(R(-L, 0, 0), p(a1, -L), p(a0, -L), RN(-1, 0, 0), c, e);
       }
     }
   }
-  /* low-poly blob (icosahedron) for trees and bushes */
-  ico(x, y, z, r, c, rnd, sy = 1) {
-    const t = (1 + Math.sqrt(5)) / 2;
-    const v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]]
-      .map(p => { const l = Math.hypot(...p), k = r * (0.85 + rnd() * 0.3) / l; return [x + p[0] * k, y + p[1] * k * sy, z + p[2] * k]; });
-    const f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
-      [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
-    for (const [a, b, d] of f) {
-      const A = v[a], B = v[b], D = v[d];
-      const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], wx = D[0] - A[0], wy = D[1] - A[1], wz = D[2] - A[2];
-      let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz);
-      // point normals outward
-      const cx = (A[0] + B[0] + D[0]) / 3 - x, cy = (A[1] + B[1] + D[1]) / 3 - y, cz = (A[2] + B[2] + D[2]) / 3 - z;
-      const sg = (nx * cx + ny * cy + nz * cz) < 0 ? -1 : 1;
-      this.tri(A, B, D, [nx / l * sg, ny / l * sg, nz / l * sg], G.jit(rnd, c, .25));
+  /* smooth surface through rings of points (each ring a closed loop, all the same length) */
+  loft(rings, c, e = 0, caps = true) {
+    const nr = rings.length, nv = rings[0].length;
+    const cen = rings.map(r => { let x = 0, y = 0, z = 0; for (const p of r) { x += p[0]; y += p[1]; z += p[2]; } return [x / nv, y / nv, z / nv]; });
+    const N = [];
+    for (let i = 0; i < nr; i++) { N.push([]); for (let j = 0; j < nv; j++) {
+      const a = rings[i][(j + 1) % nv], b = rings[i][(j - 1 + nv) % nv], u = rings[Math.min(i + 1, nr - 1)][j], d = rings[Math.max(i - 1, 0)][j];
+      const t1 = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], t2 = [u[0] - d[0], u[1] - d[1], u[2] - d[2]];
+      let n = [t1[1] * t2[2] - t1[2] * t2[1], t1[2] * t2[0] - t1[0] * t2[2], t1[0] * t2[1] - t1[1] * t2[0]];
+      const p = rings[i][j], o = [p[0] - cen[i][0], p[1] - cen[i][1], p[2] - cen[i][2]];
+      if (n[0] * o[0] + n[1] * o[1] + n[2] * o[2] < 0) n = n.map(v => -v);
+      let l = Math.hypot(...n); if (l < 1e-9) { n = o; l = Math.hypot(...n) || 1; }
+      N[i].push(n.map(v => v / l));
+    } }
+    const col = (i, j) => typeof c === 'function' ? c(i, j) : c;
+    for (let i = 0; i < nr - 1; i++) for (let j = 0; j < nv; j++) {
+      const j2 = (j + 1) % nv;
+      this.v(rings[i][j], N[i][j], col(i, j), e); this.v(rings[i + 1][j], N[i + 1][j], col(i + 1, j), e); this.v(rings[i + 1][j2], N[i + 1][j2], col(i + 1, j2), e);
+      this.v(rings[i][j], N[i][j], col(i, j), e); this.v(rings[i + 1][j2], N[i + 1][j2], col(i + 1, j2), e); this.v(rings[i][j2], N[i][j2], col(i, j2), e);
+    }
+    if (caps) for (const [i, k] of [[0, 1], [nr - 1, nr - 2]]) {
+      const ax = [cen[i][0] - cen[k][0], cen[i][1] - cen[k][1], cen[i][2] - cen[k][2]], l = Math.hypot(...ax);
+      if (l < 1e-6) continue; const n = ax.map(v => v / l);
+      for (let j = 0; j < nv; j++) this.tri(cen[i], rings[i][j], rings[i][(j + 1) % nv], n, col(i, j), e);
     }
   }
+  /* superellipse ring in a plane. plane 'xy' at z=o, 'xz' at y=o, 'zy' at x=o */
+  static ring(plane, cx, cy, o, ha, hb, n = 16, pw = 2.6) {
+    const out = [];
+    for (let k = 0; k < n; k++) {
+      const t = k / n * Math.PI * 2, ct = Math.cos(t), st = Math.sin(t);
+      const a = cx + ha * Math.sign(ct) * Math.pow(Math.abs(ct), 2 / pw), b = cy + hb * Math.sign(st) * Math.pow(Math.abs(st), 2 / pw);
+      out.push(plane === 'xy' ? [a, b, o] : plane === 'xz' ? [a, o, b] : [o, b, a]);
+    }
+    return out;
+  }
+  /* smooth ellipsoid */
+  sphere(x, y, z, rx, ry, rz, c, seg = 12, rings = 8, e = 0, jit = null) {
+    const P = (i, j) => { const th = i / rings * Math.PI, ph = j / seg * Math.PI * 2, k = jit ? 1 + (jit(i * 31 + j * 7) - .5) * .25 : 1;
+      return [Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph), k]; };
+    const pts = []; for (let i = 0; i <= rings; i++) { pts.push([]); for (let j = 0; j <= seg; j++) { const q = P(i, j % seg); if (i === 0 || i === rings) q[3] = 1; pts[i].push(q); } }
+    const V = q => [x + q[0] * rx * q[3], y + q[1] * ry * q[3], z + q[2] * rz * q[3]], Nn = q => { const n = [q[0] / rx, q[1] / ry, q[2] / rz], l = Math.hypot(...n); return n.map(v => v / l); };
+    for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) {
+      const a = pts[i][j], b = pts[i + 1][j], cc = pts[i + 1][j + 1], d = pts[i][j + 1];
+      this.v(V(a), Nn(a), c, e); this.v(V(b), Nn(b), c, e); this.v(V(cc), Nn(cc), c, e);
+      this.v(V(a), Nn(a), c, e); this.v(V(cc), Nn(cc), c, e); this.v(V(d), Nn(d), c, e);
+    }
+  }
+  /* rounded block: a loft of superellipse sections along z, ends tucked in */
+  rbox(x, y, z, w, h, d, c, r = .3, e = 0, ry = 0) {
+    const n = 14, rings = [], k = Math.min(r, .45) * Math.min(w, h, d);
+    for (const [zz, s] of [[-d / 2, 1 - k / Math.min(w, h)], [-d / 2 + k * .3, 1 - k * .3 / Math.min(w, h)], [-d / 2 + k, 1], [d / 2 - k, 1], [d / 2 - k * .3, 1 - k * .3 / Math.min(w, h)], [d / 2, 1 - k / Math.min(w, h)]])
+      rings.push(G.MB.ring('xy', 0, h / 2, zz, w / 2 * s, h / 2 * s, n, 6));
+    this.xform(G.M4.trs(x, y, z, ry), () => this.loft(rings, c, e));
+  }
+  /* tapered limb hanging down from the pivot at (0,0,0) */
+  limb(len, r0, r1, c, n = 10) {
+    const rings = [];
+    for (const [t, k] of [[-.02, .45], [0, .85], [.06, 1], [.5, 1], [.94, 1], [1, .85], [1.02, .4]]) { const r = G.lerp(r0, r1, G.clamp(t, 0, 1)) * k; rings.push(G.MB.ring('xz', 0, 0, -t * len, r, r * .92, n, 2)); }
+    this.loft(rings, c);
+  }
+  /* solid of revolution around y: profile [[radius, y], ...] */
+  lathe(profile, c, n = 14, e = 0) { this.loft(profile.map(([r, y]) => G.MB.ring('xz', 0, 0, y, Math.max(r, .0001), Math.max(r, .0001), n, 2)), c, e); }
+  ico(x, y, z, r, c, rnd, sy = 1) {
+    // smooth, lumpy ball for leaves and bushes
+    const seed = rnd(); this.sphere(x, y, z, r, r * sy, r, G.jit(rnd, c, .2), 9, 6, 0, k => G.rng(Math.floor(seed * 1e6) + k)());
+  }
   disc(x, y, z, r, seg, c, e = 0, rnd = null) {
+    const rr = []; for (let i = 0; i < seg; i++) rr.push(rnd ? r * (0.75 + rnd() * 0.5) : r);
     for (let i = 0; i < seg; i++) {
-      const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
-      const r0 = rnd ? r * (0.75 + rnd() * 0.5) : r;
-      this.tri([x, y, z], [x + Math.cos(a1) * r0, y, z + Math.sin(a1) * r0], [x + Math.cos(a0) * r, y, z + Math.sin(a0) * r], [0, 1, 0], c, e);
+      const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2, r0 = rr[i], r1 = rr[(i + 1) % seg];
+      this.tri([x, y, z], [x + Math.cos(a1) * r1, y, z + Math.sin(a1) * r1], [x + Math.cos(a0) * r0, y, z + Math.sin(a0) * r0], [0, 1, 0], c, e);
     }
   }
   flat(x0, z0, x1, z1, y, c, e = 0) { this.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, 1, 0], c, e); }

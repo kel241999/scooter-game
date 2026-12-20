@@ -2,35 +2,64 @@
 G.R = (function () {
   let gl, cv, prog, sprog, skyProg, beamProg, U = {}, SU = {}, KU = {}, BU = {}, smTex, smFB, SM = 2048, skyVao, ok = false;
   const VS = `#version 300 es
-layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in vec3 aC;layout(location=3)in float aE;
+layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in vec3 aC;layout(location=3)in float aE;layout(location=4)in float aM;
 uniform mat4 uVP,uM,uL;uniform vec3 uMul;
-out vec3 vW,vN,vC;out float vE;out vec4 vL;
-void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=mat3(uM)*aN;vC=aC*uMul;vE=aE;vL=uL*w;gl_Position=uVP*w;}`;
+out vec3 vW,vN,vC;out float vE,vM;out vec4 vL;
+void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=mat3(uM)*aN;vC=aC*uMul;vE=aE;vM=aM;vL=uL*w;gl_Position=uVP*w;}`;
   const FS = `#version 300 es
 precision highp float;precision highp sampler2DShadow;
-in vec3 vW,vN,vC;in float vE;in vec4 vL;
-uniform vec3 uSun,uSunC,uSky,uGnd,uFog,uCam,uHP,uHD;uniform float uFogD,uNight,uSh,uHL,uEmi,uWet;
+in vec3 vW,vN,vC;in float vE,vM;in vec4 vL;
+uniform vec3 uSun,uSunC,uSky,uGnd,uFog,uCam,uHP,uHD,uHor;uniform float uFogD,uNight,uSh,uHL,uEmi,uWet;
 uniform vec4 uLamp[12];uniform sampler2DShadow uSM;
 out vec4 o;
+float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){return vn(p)*.5+vn(p*2.13)*.3+vn(p*4.41)*.2;}
+vec3 detail(vec3 c,float m,vec3 w,vec3 n){
+ float u=abs(n.x)>.5?w.z:w.x;
+ if(m<.5)return c;
+ if(m<1.5)return c*(.8+fbm(w.xz*.3)*.28+hs(floor(w.xz*30.))*.1);
+ if(m<2.5){float g=fbm(w.xz*.15);return mix(c*.78,c*vec3(1.3,1.18,.72),g)*(.88+hs(floor(w.xz*18.))*.22);}
+ if(m<3.5)return c*(.88+fbm(w.xz*1.2+w.y*2.)*.2);
+ if(m<4.5){float l=fract(w.y*4.3);return c*(.84+.16*smoothstep(0.,.18,l))*(.96+hs(vec2(floor(w.y*4.3),floor(u*.3)))*.06);}
+ if(m<5.5){float r=floor(w.y*7.5),b=fract(u*3.4+.5*mod(r,2.)),v=fract(w.y*7.5);float mo=step(.07,b)*step(.12,v);
+   vec3 bc=c*(.8+hs(vec2(floor(u*3.4+.5*mod(r,2.)),r))*.35);return mix(c*.55+.06,bc,mo);}
+ if(m<6.5){float r=floor(w.y*8.),t=fract(w.y*8.);float tl=hs(vec2(floor(u*3.+r*.5),r));return c*(.72+.36*tl)*(.78+.22*smoothstep(0.,.35,t));}
+ if(m<7.5){float pl=fract(u*5.5);return c*(.82+.25*hs(vec2(floor(u*5.5),0.)))*(.7+.3*smoothstep(0.,.07,pl))*(.88+fbm(vec2(u*3.,w.y*16.))*.2);}
+ if(m<8.5)return c*(.7+fbm(w.xz*.7)*.55);
+ if(m>11.5&&m<12.5)return c*(.9+vn(w.xy*40.+w.z*40.)*.15);
+ if(m>13.5&&m<14.5)return c*(.8+vn((w.xz+w.y)*3.)*.4);
+ if(m>14.5)return c*(.75+vn(vec2(u*20.,w.y*3.))*.4);
+ return c;}
 float shd(){if(uSh<.5)return 1.;vec3 p=vL.xyz/vL.w*.5+.5;
  if(p.x<0.||p.y<0.||p.x>1.||p.y>1.||p.z>1.)return 1.;
  vec2 t=1./vec2(textureSize(uSM,0));float s=0.;
  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=texture(uSM,vec3(p.xy+vec2(i,j)*t*1.3,p.z-.0009));
  float f=s/9.;vec2 e=abs(p.xy-.5)*2.;return mix(f,1.,smoothstep(.8,1.,max(e.x,e.y)));}
 void main(){vec3 n=normalize(vN);float sh=shd();
- vec3 l=mix(uGnd,uSky,n.y*.5+.5);
+ float dist=length(vW-uCam);vec3 V=(uCam-vW)/dist;
+ vec3 base=mix(detail(vC,vM,vW,n),vC,smoothstep(30.,80.,dist));
+ // contact darkening near the ground on upright surfaces
+ float ao=mix(1.,mix(.5,1.,smoothstep(.0,1.3,vW.y)),1.-abs(n.y));
+ vec3 l=mix(uGnd,uSky,n.y*.5+.5)*ao;
  float sd=dot(n,uSun);l+=uSunC*max(sd,0.)*sh;
  vec3 lamp=vec3(0.);
  for(int i=0;i<12;i++){vec3 L=uLamp[i].xyz-vW;float d2=dot(L,L);lamp+=uLamp[i].w*max(dot(n,L*inversesqrt(d2))*.75+.25,0.)*58./(d2+10.);}
  l+=vec3(1.,.66,.36)*lamp;
  vec3 H=vW-uHP;float hd=length(H)+.001;vec3 hn=H/hd;
  l+=vec3(1.,.95,.84)*uHL*smoothstep(.84,.97,dot(hn,uHD))*max(-dot(n,hn)*.8+.2,0.)*70./(hd*hd+3.);
- vec3 c=vC*l;
+ vec3 c=base*l;
+ // shiny things: car paint, glass, chrome
+ if(vM>8.5&&vM<11.5){float k=vM<9.5?.35:vM<10.5?.9:.7,pw=vM<9.5?60.:vM<10.5?120.:30.;
+  vec3 r=reflect(-uSun,n);float sp=pow(max(dot(r,V),0.),pw)*sh;
+  float fr=pow(1.-max(dot(n,V),0.),3.)*k;vec3 env=mix(uHor,uSky*1.4,clamp(reflect(-V,n).y,0.,1.));
+  c=mix(c,env,fr*(1.-uNight*.6))+uSunC*sp*k*1.6+lamp*.15*k;}
  if(vE>1.)c+=vec3(1.,.72,.38)*(vE-1.)*uNight*1.7;
  else c+=vC*vE*mix(.12,2.4,uNight)*uEmi;
- float dist=length(vW-uCam);float f=1.-exp(-dist*dist*uFogD*uFogD);
+ float f=1.-exp(-dist*dist*uFogD*uFogD);
  c=mix(c,uFog,clamp(f,0.,1.));
  c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);
+ c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,1.12);
  o=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);}`;
   const SVS = `#version 300 es
 layout(location=0)in vec3 aP;uniform mat4 uL,uM;void main(){gl_Position=uL*uM*vec4(aP,1.);}`;
@@ -66,7 +95,7 @@ void main(){float f=pow(max(1.-vY/30.,0.),1.6)*(.65+.35*sin(uT*5.-vY*.5));o=vec4
     cv = canvas;
     gl = cv.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
     if (!gl) return false;
-    prog = program(VS, FS, ['uVP', 'uM', 'uL', 'uMul', 'uSun', 'uSunC', 'uSky', 'uGnd', 'uFog', 'uCam', 'uHP', 'uHD', 'uFogD', 'uNight', 'uSh', 'uHL', 'uEmi', 'uWet', 'uLamp', 'uSM'], U);
+    prog = program(VS, FS, ['uVP', 'uM', 'uL', 'uMul', 'uSun', 'uSunC', 'uSky', 'uGnd', 'uFog', 'uCam', 'uHP', 'uHD', 'uFogD', 'uNight', 'uSh', 'uHL', 'uEmi', 'uWet', 'uLamp', 'uSM', 'uHor'], U);
     sprog = program(SVS, SFS, ['uL', 'uM'], SU);
     skyProg = program(KVS, KFS, ['uInv', 'uCam', 'uSun', 'uSunC', 'uHor', 'uZen', 'uFog', 'uNight'], KU);
     beamProg = program(BVS, BFS, ['uVP', 'uM', 'uCol', 'uT'], BU);
@@ -85,13 +114,14 @@ void main(){float f=pow(max(1.-vY/30.,0.),1.6)*(.65+.35*sin(uT*5.-vY*.5));o=vec4
     const data = arr instanceof Float32Array ? arr : arr.data();
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-    const S = 40;
+    const S = 44;
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, S, 0);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, S, 12);
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, S, 24);
     gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, S, 36);
+    gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 1, gl.FLOAT, false, S, 40);
     gl.bindVertexArray(null);
-    return { vao, n: data.length / 10 };
+    return { vao, n: data.length / 11 };
   }
   const ID = G.M4.I(), ONE = [1, 1, 1];
   let quality = 2; // 0 low, 1 medium, 2 high
@@ -152,7 +182,7 @@ void main(){float f=pow(max(1.-vY/30.,0.),1.6)*(.65+.35*sin(uT*5.-vY*.5));o=vec4
     gl.uniform3fv(U.uSun, env.sun); gl.uniform3fv(U.uSunC, env.sunC); gl.uniform3fv(U.uSky, env.sky); gl.uniform3fv(U.uGnd, env.gnd);
     gl.uniform3fv(U.uFog, env.fog); gl.uniform3fv(U.uCam, cam.eye); gl.uniform1f(U.uFogD, env.fogD); gl.uniform1f(U.uNight, env.night);
     gl.uniform1f(U.uSh, shadowsOn ? 1 : 0); gl.uniform3fv(U.uHP, env.hp); gl.uniform3fv(U.uHD, env.hd); gl.uniform1f(U.uHL, env.hl);
-    gl.uniform4fv(U.uLamp, env.lamps); gl.uniform1f(U.uWet, 0);
+    gl.uniform4fv(U.uLamp, env.lamps); gl.uniform1f(U.uWet, 0); gl.uniform3fv(U.uHor, env.hor);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(U.uSM, 0);
     draw(items, false);
     // light beams over targets

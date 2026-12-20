@@ -21,8 +21,13 @@ G.peds = (function () {
     }
   }
   function carNear(x, z, r) { for (const c of G.traffic.cars) if (Math.abs(c.x - x) < r && Math.abs(c.z - z) < r) return true; return false; }
+  let recycleT = 0;
   function update(dt, hour) {
     const P = G.player.S, loops = G.city.loops;
+    // walkers that wander far off come back around the corner near you
+    if ((recycleT -= dt) <= 0) { recycleT = .3; const p = list.find(q => q.state === 'walk' && Math.hypot(q.x - P.x, q.z - P.z) > 170);
+      if (p) for (let t = 0; t < 20; t++) { const li = Math.floor(R() * loops.length), L = loops[li], u = R() * perim(L), [x, z] = at(L, u), d = Math.hypot(x - P.x, z - P.z);
+        if (d > 45 && d < 140) { Object.assign(p, { li, u, x, z, cross: null }); break; } } }
     const late = hour < 5.5 || hour > 22.5;
     for (const p of list) {
       p.active = !(late && !p.night);
@@ -32,7 +37,7 @@ G.peds = (function () {
       if (p.state === 'down') { p.down = Math.min(1, p.down + dt * 4); p.t -= dt; if (p.t <= 0) { p.state = 'walk'; p.down = 0; G.hud.bubble([p.x, 2, p.z], G.pick(R, HIT), 2); } continue; }
       // dodge a scooter headed our way
       const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz);
-      if (P.fall <= 0 && Math.abs(P.v) > 3 && d < 6.5 && p.state !== 'dodge') {
+      if (P.fall <= 0 && P.mode === 'ride' && Math.abs(P.v) > 3 && d < 6.5 && p.state !== 'dodge') {
         const f = dx * Math.sin(P.h) + dz * Math.cos(P.h), l = dx * Math.cos(P.h) - dz * Math.sin(P.h);
         if (f > 0 && Math.abs(l) < 1.4 && R() < dt * 6) {
           p.state = 'dodge'; p.t = .55; const side = l >= 0 ? 1 : -1;
@@ -42,7 +47,7 @@ G.peds = (function () {
       }
       // collision with the scooter
       if (d < .72 && P.fall <= 0) {
-        if (Math.abs(P.v) > 2.2) { G.player.crash(Math.abs(P.v) * .7, 'ped'); p.state = 'down'; p.t = 3.2; p.down = 0; G.emit && G.emit('pedhit', p); continue; }
+        if (Math.abs(P.v) > 2.2 && P.mode === 'ride') { G.player.crash(Math.abs(P.v) * .7, 'ped'); p.state = 'down'; p.t = 3.2; p.down = 0; G.emit && G.emit('pedhit', p); continue; }
         const k = (.72 - d) / (d || 1); p.x += dx * k; p.z += dz * k;
       }
       if (p.state === 'dodge') {
