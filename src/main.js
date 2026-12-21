@@ -67,7 +67,7 @@ const cam = { eye: [0, 3, -5], at: [0, 1, 0], fov: 1.0, yaw: 0, pitch: 0, focus:
 function updateCamera(dt) {
   const P = G.player.S, walk = P.mode === 'walk', tall = innerHeight > innerWidth;
   if (G.look.dx || G.look.dy) { cam.yaw -= G.look.dx * .0065; cam.pitch = G.clamp(cam.pitch + G.look.dy * .004, -.34, .62); G.look.dx = G.look.dy = 0; cam.lookT = 0; }
-  cam.lookT += dt; const air = !walk && P.flight && P.flight.ride, fell = P.fall > 0 && P.rag;
+  cam.lookT += dt; if (G.photo) cam.lookT = 0; const air = !walk && P.flight && P.flight.ride, fell = P.fall > 0 && P.rag;
   if (!G.look.active && cam.lookT > (walk ? 1.0 : .5)) {
     let target = null;
     if (walk) { if (P.aiming) target = P.aimH; else if (Math.abs(P.v) > .6) target = P.h; }
@@ -204,6 +204,7 @@ function step() {
   if(G.lick && G.lick.active){G.lick.step(DT);G.simT+=DT;return;}
   if(G.places.room){G.places.step(DT);return;}
   if(G.hud.phoneOpen){G.input.jump=G.input.tapFire=false;return;}
+  if(G.photo){cam.lookT=0;updateCamera(DT);return;}
   const hour = G.runnr.hour();
   if (!G.combat.st.outcome) {
     G.player.update(DT, G.input);
@@ -228,7 +229,7 @@ function render(dt, view) {
   env.hd = (() => { const v = [Math.sin(P.h - (P.steer || 0) * .25), -.17, Math.cos(P.h - (P.steer || 0) * .25)], l = Math.hypot(...v); return v.map(x => x / l); })();
   env.hl = P.fall > 0 || P.mode === 'walk' ? 0 : G.smooth(.15, .6, env.night) * .95;
   const { items, shadow, fx, more } = gather(G.simT, env), slowmo = G.slow < .9;
-  more.blur = P.fall > 0 ? -.8 : slowmo ? -.45 : P.mode === 'ride' ? G.clamp((P.v - 8.5) / 9, 0, 1) * .55 + (P.boosting ? .55 : 0) : 0; if (view) more.blur = 0; if (G.fade != null) more.fade = G.fade;
+  more.blur = P.fall > 0 ? -.8 : slowmo ? -.45 : P.mode === 'ride' ? G.clamp((P.v - 8.5) / 9, 0, 1) * .55 + (P.boosting ? .55 : 0) : 0; if (view) more.blur = 0; if (G.fade != null) more.fade = G.fade; if (G.combat.st.outcome) more.gray = .85;
   G.R.frame(env, C, items, shadow, fx, G.simT, more); if (view) return;
   G.hud.update(dt, cam);
   G.audio.ride(P.mode === 'ride' ? P.v : 0, P.mode === 'ride' ? Math.max(G.input.gas, P.boosting ? 1.4 : 0) : 0, P.surf); if (G.audio.world) G.audio.world(env, P);
@@ -237,7 +238,7 @@ function render(dt, view) {
 function loop(now) {
   if (!running) return;
   const dt = Math.min(.1, (now - last) / 1000 || DT); last = now;
-  G.R.adjust(dt); G.slow += (G.slowT - G.slow) * Math.min(1, dt * 7);
+  G.R.adjust(dt); G.slowT = G.combat.st.outcome ? .22 : G.lick && G.lick.active ? 1 : G.slowWant || 1; G.slow += (G.slowT - G.slow) * Math.min(1, dt * 7);
   acc += dt * G.slow; let n = 0;
   while (acc >= DT && n < 6) { step(); acc -= DT; n++; }
   if (n === 6) acc = 0;
@@ -282,7 +283,7 @@ async function boot() {
   refreshDriveways(); cam.yaw = G.player.S.h; for (let i = 0; i < 40; i++) updateCamera(.05);
   G.hud.buildMap(); G.hud.initControls(); if (G.life) G.life.init(); if (G.race) G.race.init();
   title = { t: 0, x: G.city.xs[4] + 8.6, z: G.city.zs[3] + 2.4, h: -1.18, cam: { eye: [0, 1, 0], at: [0, 0, 0], fov: .8, yaw: 0, focus: [0, 0, 0] } };
-  drawTitle(DT); await at(1, 'Ready'); document.getElementById('loading').classList.add('hide'); last = performance.now(); requestAnimationFrame(titleLoop);
+  drawTitle(DT); await at(1, 'Ready'); document.getElementById('loading').classList.add('out'); setTimeout(() => document.getElementById('loading').remove(), 800); last = performance.now(); requestAnimationFrame(titleLoop);
   document.getElementById('guide').onclick = () => document.getElementById('how').showModal();
   const go = () => {
     if (running) return;
@@ -294,7 +295,7 @@ async function boot() {
   const slots=document.getElementById('slots');
   function launch(n,fresh){
     G.slot=n;
-    if(n && !fresh && !G.load()){G.slot=0;alert('Could not load this save. It has been left untouched.');location.reload();return;}
+    if(n && !fresh && !G.load()){G.slot=0;slots.innerHTML='<h2>That save did not load</h2><p>It has been left untouched. Try another slot.</p><button id="back">Back</button>';slots.querySelector('#back').onclick=menu;return;}
     if(slots.open)slots.close();
     if(!n) G.combat.setTest(true);
     if(fresh) G.runnr.firstDrop(); else if(n && !G.runnr.st.story && !G.runnr.st.done && !G.runnr.st.order) G.hud.toast('First shift · Open Runnr and tap Go Online to start delivering.', 'info');

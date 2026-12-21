@@ -233,7 +233,7 @@ G.traffic = (function () {
   function lights(list, night) {
     for (const c of cars) {
       if (night > .05) list.push([c.x + Math.sin(c.h) * 5.5, .9, c.z + Math.cos(c.h) * 5.5, .30 * night, 1, .95, .85]);
-      if (c.lights) { const ph = (G.clockMs / 130 | 0) % 4, y = 2.0; if (ph === 0) list.push([c.x, y, c.z, 2.6, 1, .08, .04]); else if (ph === 2) list.push([c.x, y, c.z, 2.8, .08, .22, 1]); }
+      if (c.lights) { const ph = (G.clockMs / 130 | 0) % 4, y = 2.0; const k = .22 + .78 * night; if (ph === 0) list.push([c.x, y, c.z, 2.6 * k, 1, .08, .04]); else if (ph === 2) list.push([c.x, y, c.z, 2.8 * k, .08, .22, 1]); }
     }
   }
   return { cars, spawn, update, draw, lights, local, chase, park, release, respawn };

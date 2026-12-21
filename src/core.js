@@ -238,7 +238,8 @@ G.MB = class {
     }
     if (caps) for (const [i, k] of [[0, 1], [nr - 1, nr - 2]]) {
       const ax = [cen[i][0] - cen[k][0], cen[i][1] - cen[k][1], cen[i][2] - cen[k][2]], l = Math.hypot(...ax);
-      if (l < 1e-6) continue; const n = ax.map(v => v / l);
+      if (l < 1e-6) continue; let n = [0, 0, 0]; for (let j = 0; j < nv; j++) { const p = rings[i][j], q = rings[i][(j + 1) % nv]; n[0] += (p[1] - q[1]) * (p[2] + q[2]); n[1] += (p[2] - q[2]) * (p[0] + q[0]); n[2] += (p[0] - q[0]) * (p[1] + q[1]); }
+      const nl = Math.hypot(...n), sg = n[0] * ax[0] + n[1] * ax[1] + n[2] * ax[2] < 0 ? -1 : 1; n = nl < 1e-9 ? ax.map(v => v / l) : n.map(v => v / nl * sg);
       for (let j = 0; j < nv; j++) this.tri(cen[i], rings[i][j], rings[i][(j + 1) % nv], n, col(i, j), e);
     }
   }

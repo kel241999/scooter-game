@@ -5,61 +5,97 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b0d12">
-<title>Scooter Game V3.2 • Night Shift</title>
-<meta name="claude:search" content="A 3D open-world scooter game played in the browser. You ride an electric scooter or walk through a neighborhood, take food delivery orders, watch your battery, dodge potholes and traffic, and pay rent on a clock. Guns, police chases with a heat meter, neighborhood crews, a hospital and a police station. Day and night cycle with bloom lighting. Like a small GTA-style game for phones.">
+<title>Scooter Game V4 • Night Shift</title>
+<meta name="claude:search" content="A 3D open-world scooter game played in the browser, like a small GTA-style game for phones. Ride an electric scooter through a palm-lined city with day, sunset, night and rain. Deliver food, drift, boost, jump ramps and chain tricks, buy new scooters and clothes, race rivals, case houses for a stealth break-in, dodge the police and pay rent on a clock.">
+<style>/*ART*/</style>
 <style>
 /*CSS*/
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-gas" viewBox="0 0 24 24"><path d="M5 13l7-7 7 7M5 19l7-7 7 7"/></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><path d="M14.5 4.6a1.7 1.7 0 1 0 .01 0M6 11l4-3 4 2 1 4 3 1M10 8l-1 6 4 2 1 5M9 14l-2 3-4 .5"/></symbol>
+  <symbol id="i-brake" viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 .01 0M12 10v2.6M4.2 6.5a10 10 0 0 0 0 11M19.8 6.5a10 10 0 0 1 0 11"/></symbol>
+  <symbol id="i-jump" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M4 20c3-3.4 13-3.4 16 0"/></symbol>
+  <symbol id="i-whip" viewBox="0 0 24 24"><path d="M19 8a8 8 0 1 0 1 5M20 4v5h-5"/></symbol>
+  <symbol id="i-boost" viewBox="0 0 24 24"><path class="f" d="M13.5 2L5 13.2h5.4L9 22l9-12.2h-5.6z"/></symbol>
+  <symbol id="i-guard" viewBox="0 0 24 24"><path d="M12 3l7.5 2.8v5.4c0 4.7-3.2 8-7.5 9.8-4.3-1.8-7.5-5.1-7.5-9.8V5.8z"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 12V6.2a1.5 1.5 0 0 1 3 0V11V4.6a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8.2c0 4-2.4 6.3-5.7 6.3-3 0-4.4-1.5-6.4-5l-1.3-2.4c-.6-1.4 1.4-2.3 2.3-1.1z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M8 3h8a1.6 1.6 0 0 1 1.6 1.6v14.8A1.6 1.6 0 0 1 16 21H8a1.6 1.6 0 0 1-1.6-1.6V4.6A1.6 1.6 0 0 1 8 3zM10.6 18h2.8"/></symbol>
+  <symbol id="i-fists" viewBox="0 0 24 24"><path class="f" d="M5 10.500c0-1.300 1-2 2-2 .3-1.300 1.400-1.900 2.600-1.600.5-1 1.800-1.400 2.900-.7.9-.8 2.400-.6 3 .6 1.600-.2 2.800.9 2.800 2.600v4c0 3.200-2 5.400-5 5.400h-3.400C6.800 18.800 5 16.700 5 14z"/></symbol>
+  <symbol id="i-knife" viewBox="0 0 24 24"><path class="f" d="M20 4c-5 .6-9.300 3.600-12.400 8l2.600 2.300C14.600 11.300 18.400 8.300 20 4zM7 13.200l1.900 1.700-4.200 4.900-1.700-1.600z"/></symbol>
+  <symbol id="i-pistol" viewBox="0 0 24 24"><path class="f" d="M3 7h17l1 1.200V11h-8.500l-.8 1.600H8.900L7.200 18H3.600l1.700-7H3z"/></symbol>
+  <symbol id="i-revolver" viewBox="0 0 24 24"><path class="f" d="M2.500 8.300L5 7h16v3h-7.200c0 1.600-1 2.600-2.600 2.600H9.500L7.800 18H4l2-6.200c-1.900-.3-3-1.400-3.500-3.500z"/></symbol>
+  <symbol id="i-smg" viewBox="0 0 24 24"><path class="f" d="M3 7h14v1.400h4v1.800h-4V12h-4.200l.8 7h-3l-1-7H8.200L7 16H4l1-4H3z"/></symbol>
+  <symbol id="i-ar" viewBox="0 0 24 24"><path class="f" d="M1.500 9h4L7 8h9v1.300h6.500v1.500H16V12h-3l1 5h-2.600l-1.300-5H8.600l-1.100 3H5l.6-3-4.100 1.600z"/></symbol>
+  <symbol id="i-shotgun" viewBox="0 0 24 24"><path class="f" d="M1.500 11.200L6 8.800h16.500v1.400h-7v1.600H8.200l-1 .5-5.700 3z"/></symbol>
+  <symbol id="i-scout" viewBox="0 0 24 24"><path class="f" d="M1.500 12L7 9.600h15.500v1.300H12.400v1.400H8.300l-6.800 3.200zM8 6.600h6v1.700H8z"/></symbol>
+</defs></svg>
 <div id="hud" class="hide">
-  <div id="gps" hidden></div><div id="venue"></div><button id="leave">EXIT</button><button id="service" hidden></button><div id="look"></div>
+  <div id="look"></div><div id="gps" hidden></div><div id="venue"></div><button id="leave">EXIT</button><button id="service" hidden></button>
   <div id="tl">
-    <div id="clock">Mon 8:30 AM</div>
-    <div id="cash">$23.00</div>
-    <div id="rate">★ 4.80</div>
-    <div id="hp"><i></i></div>
-    <div id="armor"></div><div id="heat" class="hide"><span>HEAT</span><b><i></i></b></div>
+    <div id="mapbox"><canvas id="map" width="396" height="288"></canvas><div id="vit"><span id="hp"><i></i></span><span id="armor"><i></i></span><span id="juice"><i></i></span></div></div>
+    <div id="street"></div>
   </div>
-  <div id="task" class="hide"><div id="arrow">▲</div><div><div id="tlabel"></div><div id="tinfo"></div><div id="temp"><i></i></div></div></div>
-  <div id="tr"><canvas id="map" width="300" height="300"></canvas><button id="phoneBtn" aria-label="Phone">📱</button></div>
-  <div id="stick"><div id="knob"></div></div>
-  <div id="speedo"><div id="mph">0</div><div class="unit">MPH</div>
-    <div id="batt"><i></i><span>100%</span></div><div id="inj" class="hide">Hurt</div></div>
+  <div id="task" class="hide"><div id="arrow"><svg viewBox="0 0 24 24"><path d="M12 2l8.500 19-8.500-4.600L3.500 21z"/></svg></div><div><div id="tlabel"></div><div id="tinfo"></div><div id="temp"><i></i></div></div></div>
+  <div id="tr">
+    <div id="cash">$23.00</div>
+    <div id="sub"><span id="rate">★ 4.80</span><span id="clock">Mon 8:30 AM</span></div>
+    <div id="heat" class="hide"><b></b><b></b><b></b><b></b><b></b></div>
+    <div id="trb"><button id="wpn"><svg id="wpnIcon"><use href="#i-fists"/></svg><small id="wpnAmmo"></small></button><button id="phoneBtn" aria-label="Phone"><svg><use href="#i-phone"/></svg></button></div>
+  </div>
+  <div id="feed"><div id="flist"></div><div id="fscore"></div></div>
+  <div id="stick"><div id="ring"></div><div id="knob"></div></div>
+  <div id="speedo"><div><span id="mph">0</span><span class="unit">MPH</span></div><div id="batt"><i></i><span>100%</span></div><div id="inj" class="hide">Hurt</div></div>
   <div id="ret" class="hide"></div>
-  <button id="act" class="hide">CHARGE</button>
-  <button id="mount" class="hide">HOP OFF</button>
-  <button id="wpn"><b id="wpnIcon">✊</b><span id="wpnName">Fists</span><small id="wpnAmmo"></small></button>
-  <button id="jump">JUMP</button>
-  <button id="guard" class="hide">GUARD</button>
-  <button id="fire" class="hide">PUNCH</button>
-  <button id="brake">BRAKE</button>
-  <button id="gas">GAS</button>
+  <button id="act" class="pill hide">CHARGE</button>
+  <button id="mount" class="pill hide">HOP OFF</button>
+  <button id="jump" class="pad"><svg><use href="#i-jump"/></svg><em>HOP</em></button>
+  <button id="boost" class="pad"><svg><use href="#i-boost"/></svg><em>BOOST</em></button>
+  <button id="guard" class="pad hide"><svg><use href="#i-guard"/></svg><em>GUARD</em></button>
+  <button id="fire" class="pad hide"><svg><use href="#i-fists"/></svg><em>PUNCH</em></button>
+  <button id="brake" class="pad"><svg><use href="#i-brake"/></svg><em>BRAKE</em></button>
+  <button id="gas" class="pad"><svg><use href="#i-gas"/></svg><em>GAS</em></button>
   <div id="toasts"></div>
   <div id="bubbles"></div>
   <div id="offer" class="hide"></div>
+  <div id="banner"></div>
+  <div id="tune"></div>
   <div id="hurtfx"></div>
 </div>
-<div id="phone" class="hide">
-  <div class="ph-head"><span id="phTime"></span><button id="phClose">✕</button></div>
-  <div class="tabs"><button data-t="runnr" class="on">Runnr</button><button data-t="maps">Map</button><button data-t="jobs">Jobs</button><button data-t="notes">Notes</button><button data-t="bank">Bank</button><button data-t="settings">⚙︎</button></div>
+<div id="phone" class="hide"><div id="phIn">
+  <div class="ph-head"><button id="phBack" aria-label="Back">‹</button><span id="phTime"></span><b id="phName"></b><button id="phClose" aria-label="Close phone">✕</button></div>
   <div id="phBody"></div>
-</div>
+</div></div>
 <div id="shop" class="hide"><div class="shop-box"><div class="ph-head"><span>The Plug</span><button id="shopClose">✕</button></div><div id="shopBody"></div></div></div>
+<div id="panel" class="hide"></div>
 <div id="outcome" class="hide"><div class="oc-box"><h1 id="ocTitle"></h1><div id="ocLines"></div><button id="ocBtn">OK</button></div></div>
 <dialog id="local"></dialog><div id="title">
   <div class="tbox">
-    <div class="series"><i></i> SCOOTER GAME <b>V3.2</b></div>
+    <div class="series"><i></i> SCOOTER GAME <b>V4</b></div>
     <h1>NIGHT<br><em>SHIFT</em></h1>
     <div class="launch"><button id="play">CAREER</button><button id="guide">Controls</button></div>
     <button id="practice" class="ghost">TEST MODE · No saves</button>
     <dialog id="slots"></dialog>
   </div>
-  <dialog id="how"><h2>Controls</h2><p>Steer with your left thumb. Hold GAS or BRAKE on the right. Drag the street to look around.</p><p>Stop and tap HOP OFF to walk. Tap JUMP on foot or while riding. Face a backyard fence on foot and jump to vault. Hold PUNCH for a three-hit combo or GUARD against melee. Tap your weapon to switch. Hold FIRE to aim and shoot. Empty magazines reload automatically.</p><p>Hop off to open Phone → Map. Tap a street or destination, then Start route. Follow the cyan line while riding. Walk up to residents unarmed and tap CHAT for errands. Walk to a main entrance and tap ENTER. Test Mode on the title screen unlocks every weapon. Use Phone → Settings to return to the title.</p><p>Keyboard · WASD move, Shift run, Space jump, K guard, F mount, J fire, Q switch, R reload, E interact, P phone.</p><button onclick="this.parentNode.close()">Back</button></dialog>
+  <dialog id="how"><h2>Controls</h2>
+    <h3>Riding</h3><p>Left thumb steers. Hold <b>GAS</b>, hold <b>BRAKE</b>. Drag anywhere else to look around.</p>
+    <p><b>Drift</b> · hold BRAKE while you steer hard at speed. Let go to shoot out of the slide.</p>
+    <p><b>Boost</b> · hold BOOST. It burns Juice, which you earn by landing tricks.</p>
+    <p><b>Hop</b> · tap JUMP. Ramps, curbs and speed throw you higher.</p>
+    <h3>In the air</h3><p>Left or right spins you. Up or down flips you. JUMP kicks the deck around. BRAKE spins the bars. Land straight or you eat it.</p>
+    <p><b>Manual</b> · pull the stick back while riding. <b>Grind</b> · land on a rail or ledge.</p>
+    <h3>On foot</h3><p>Stop and tap HOP OFF. Hold RUN to sprint. JUMP clears a backyard fence. Tap your weapon to switch it, hold FIRE to aim and shoot, GUARD blocks punches. Walk up to people, doors and scooters to use them.</p>
+    <p>Hop off to open the phone: jobs, map, notes on houses, music and settings.</p>
+    <p class="dim">Keyboard · WASD ride and walk, Space hop, Shift boost or run, C manual, X barspin, F hop on or off, E use, J fire, K guard, Q switch, R reload, P phone, N next song.</p><button onclick="this.parentNode.close()">Back</button></dialog>
 </div>
-<div id="loading"><div class="ld"><b>NIGHT <em>SHIFT</em></b><div id="loadtrack"><i id="loadbar"></i></div><span id="loadsay">Loading</span></div></div>
-<div id="turn"><b>📱</b>Turn your phone sideways to ride.</div>
+<div id="loading"><div id="ldart"></div><div class="ld"><b>NIGHT <em>SHIFT</em></b><p id="ldtip"></p><div id="loadtrack"><i id="loadbar"></i></div><span id="loadsay">Loading</span></div></div>
+<script>/* pick a drawn scene and a tip before the heavy work starts */
+(function(){var A=[[0,'51% 50%'],[1,'56% 50%'],[2,'17% 50%'],[3,'64% 50%']],T=['Brake into a fast corner to drift. Let go and you shoot out faster.','Tricks fill your Juice. Juice is what BOOST burns.','A clean landing banks the combo. A crash loses it.','Every drop tells you something about the house. Your phone keeps notes.','Hot food tips better. Cold food costs you stars.','Low battery? Look for the blue bolt on the map, or push.','Police lose you when they lose sight of you. Alleys help.','Rent is due Sunday. It does not care how your week went.'],k=0;
+try{k=(+localStorage.getItem('scoot.art')||0)%4;localStorage.setItem('scoot.art',k+1);}catch(e){k=Math.floor(Math.random()*4);}
+var d=document.getElementById('ldart');d.style.backgroundImage='var(--art'+A[k][0]+')';d.style.setProperty('--at',A[k][1]);document.getElementById('ldtip').textContent=T[Math.floor(Math.random()*T.length)];})();</script>
 <div id="nogl" class="hide">This game needs WebGL2. Try Safari 15+, Chrome or Firefox.</div>
 <script>
 /*JS*/

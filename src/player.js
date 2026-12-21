@@ -317,12 +317,12 @@ G.player = (function () {
   /* someone standing on a scooter, hands on the grips and feet on the deck. base is where the scooter is */
   function riderPose(base, parts, o = {}) {
     const M4 = G.M4, m = parts.m, d = m.deckY, zc = m.zc, c = o.crouch || 0, gx = m.grip[0], col = o.col || parts.col, root = M4.mul(base, M4.T((o.shift || 0), d, zc - .10 - c * .06)), p = { M: root, ik: {} };
-    p.ik.handL = at(col, gx, m.grip[1] + .035, m.grip[2] - .035); p.ik.handR = at(col, -gx, m.grip[1] + .035, m.grip[2] - .035); p.ik.up = dirOf(base, 0, 1, 0);
+    const ga = .42 - c * .25, da = dirOf(col, 0, -Math.sin(ga), Math.cos(ga)), di = dirOf(col, 0, -Math.cos(ga), -Math.sin(ga)); p.ik.gripL = { c: at(col, gx, m.grip[1], m.grip[2]), a: da, i: di }; p.ik.gripR = { c: at(col, -gx, m.grip[1], m.grip[2]), a: da, i: di }; p.ik.up = dirOf(base, 0, 1, 0);
     const down = o.foot || 0, fy = d + .086, sw = m.spec.deck[1] * .16;
     p.ik.footL = at(base, sw + down * .24, lerp(fy, .095 - (o.sink || 0), down), zc + .16 + down * .02); p.ik.footR = at(base, -sw, fy, zc - .17); p.ik.toeL = dirOf(base, .18 + down * .1, -.02, 1); p.ik.toeR = dirOf(base, -.72, 0, .72);
     if (o.tuck) { const k = o.tuck; p.ik.footL = at(base, .10, fy + .16 * k, zc + .13); p.ik.footR = at(base, -.10, fy + .13 * k, zc - .16); }
-    p.drop = -.055 - c * .26 - (o.fast || 0) * .06; p.hipYaw = -.42; p.twist = .42; p.lean = .10 + (o.fast || 0) * .20 + c * .42; p.bend = c * .12; p.swayX = -(o.lean || 0) * .10; p.side = -(o.lean || 0) * .22; p.headYaw = -(o.look || 0) * .5; p.headPitch = -.05 - (o.fast || 0) * .06; p.headRoll = (o.lean || 0) * .5; p.wristL = p.wristR = -.7;
-    if (o.free) { p.ik.handL = null; p.ik.handR = null; p.armL = -1.5; p.armR = -1.5; p.armLz = p.armRz = .55; p.elbowL = p.elbowR = -.5; }
+    p.drop = -.055 - c * .26 - (o.fast || 0) * .06; const slow = Math.max(0, 1 - (o.fast || 0) * 2); p.hipYaw = -.42; p.twist = .42 - .14 * slow + (o.steer || 0) * .8; p.lean = .10 + .06 * slow + (o.fast || 0) * .20 + c * .42; p.bend = c * .12; p.swayX = -(o.lean || 0) * .10; p.side = -(o.lean || 0) * .22; p.headYaw = -(o.look || 0) * .5; p.headPitch = -.05 - (o.fast || 0) * .06; p.headRoll = (o.lean || 0) * .5; p.wristL = p.wristR = -.7;
+    if (o.free) { p.ik.gripL = null; p.ik.gripR = null; p.armL = -1.5; p.armR = -1.5; p.armLz = p.armRz = .55; p.elbowL = p.elbowR = -.5; }
     return p;
   }
   function drawParked(out, shadow) {
@@ -357,9 +357,9 @@ G.player = (function () {
     const slope = air || S.grind ? clamp(-S.vy * .035, -.35, .35) : S.climb && S.v > .5 ? -Math.atan2(S.climb, Math.max(S.v, 1)) : 0; S.tilt = lerp(S.tilt || 0, slope, .25); base = M4.mul(base, M4.mul(M4.Rx(S.tilt - S.pitch), M4.Rz(S.lean + (S.grind ? 0 : 0))));
     S.foot += ((!air && !S.grind && S.v < .35 && S.v > -.2 && !S.boosting ? 1 : 0) - S.foot) * .16; const kick = S.batt <= 0 && S.v > .3 ? .5 + .5 * Math.sin(S.kick += .22) : 0; if (S.foot > .02) base = M4.mul(base, M4.Rz(-.09 * S.foot));
     const parts = M.drawScooter(out, shadow, r.kind, base, o), whip = S.whipV ? Math.sin(PI * clamp(1 - S.whipT / .42, 0, 1)) : 0, bars = S.barV ? 1 : 0, col0 = M4.mul(base, M4.mul(M4.T(...parts.m.axis), M4.mul(M4.Rx(parts.m.spec.rake), M4.Ry(o.steer))));
-    const p = riderPose(base, parts, { crouch: Math.max(S.crouch * .8, air ? .30 + .25 * Math.max(0, 1 - S.airT * 6) : 0, S.boosting ? .30 : 0, S.grind ? .45 : 0, S.drift ? .25 : 0, man * .3), fast, lean: S.lean, look: S.look, foot: Math.max(S.foot, kick), sink: 0, tuck: whip, free: bars, col: col0 });
+    const p = riderPose(base, parts, { steer: o.steer, crouch: Math.max(S.crouch * .8, air ? .30 + .25 * Math.max(0, 1 - S.airT * 6) : 0, S.boosting ? .30 : 0, S.grind ? .45 : 0, S.drift ? .25 : 0, man * .3), fast, lean: S.lean, look: S.look, foot: Math.max(S.foot, kick), sink: 0, tuck: whip, free: bars, col: col0 });
     if (kick) { p.ik.footL = at(base, .22, .10 + Math.max(0, Math.cos(S.kick)) * .10, parts.m.zc + .1 - Math.sin(S.kick) * .35); } if (man) { p.lean = -.05; p.swayZ = -.10 * man * 2.5; p.drop -= .06; }
-    if (S.emote && G.simT < S.emote) { p.ik.handL = null; p.armL = -2.7 + Math.sin(t * 8) * .3; p.elbowL = -.4; p.armLz = .3; }
+    if (S.emote && G.simT < S.emote) { p.ik.gripL = null; p.armL = -2.7 + Math.sin(t * 8) * .3; p.elbowL = -.4; p.armLz = .3; }
     M.drawPerson(out, S.x, y, S.z, S.h, look, p);
   }
   return { S, SC, ground, vaultPath, update, crash, charge, mph, draw, place, stats, look, hopOff, hopOn, nearScooter, scooterPos, riding, riderPose, spec, STOCK, GR };

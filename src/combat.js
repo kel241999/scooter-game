@@ -248,7 +248,7 @@ G.combat = (function () {
   function meleePose(k,n,t,guard=false){
     const thrust=G.smooth(.16,.46,t)*(1-G.smooth(.51,.94,t));
     const prep=Math.sin(Math.PI*G.clamp(t/.35,0,1));
-    const pose={armL:-.82,elbowL:-1.75,armLz:-.24,armR:-.76,elbowR:-1.80,armRz:-.24,lean:.07,headPitch:.05};
+    const pose={fists:true,armL:-.82,elbowL:-1.75,armLz:-.24,armR:-.76,elbowR:-1.80,armRz:-.24,lean:.07,headPitch:.05};
     if(guard) return {...pose,armL:-1.25,armR:-1.25,elbowL:-1.95,elbowR:-1.95,armLz:-.30,armRz:-.30,lean:.20,drop:-.05};
     if(k==='knife') return {...pose, weapon:k, lean:.04+.22*thrust,twist:-.22*prep+.42*thrust,
         armR:-.45+.36*prep-1.02*thrust,elbowR:-1.04+.93*thrust,armRz:n?.52*prep-.42*thrust:.13-.25*thrust};

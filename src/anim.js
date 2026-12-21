@@ -28,7 +28,7 @@ G.anim = (function () {
     phone: (t, p = {}) => { idle(t, 1, p); p.armR = -.62; p.elbowR = -1.75; p.armRz = -.18; p.headPitch = .42; p.headYaw = 0; p.phone = true; return p; },
     call: (t, p = {}) => { idle(t, 2, p); p.armR = -.75; p.elbowR = -2.35; p.armRz = .25; p.phone = true; return p; },
     talk: (t, s0, p = {}) => { idle(t, s0, p); const k = sin(t * 2.3 + s0) * .5 + .5, m = sin(t * 3.7 + s0 * 2); p.armR = -.35 - k * .45; p.elbowR = -1.15 - m * .3; p.armRz = .05 + m * .1; p.armL = -.15 - (1 - k) * .3; p.elbowL = -.9 + m * .2; p.headYaw = m * .1; p.headPitch = sin(t * 4 + s0) * .05; return p; },
-    crossed: (t, s0, p = {}) => { idle(t, s0, p); p.armL = -.62; p.elbowL = -1.85; p.armLz = -.42; p.armR = -.70; p.elbowR = -1.75; p.armRz = -.45; return p; },
+    crossed: (t, s0, p = {}) => { idle(t, s0, p); p.chL = [-.115, 1.215, .172]; p.chR = [.120, 1.175, .148]; p.elF = .25; p.wristL = -.15; p.wristR = .25; return p; },
     pockets: (t, s0, p = {}) => { idle(t, s0, p); p.armL = .10; p.elbowL = -.55; p.armLz = .10; p.armR = .10; p.elbowR = -.55; p.armRz = .10; return p; },
     sit: (t, s0, p = {}) => { const b = sin(t * 1.4 + s0); p.drop = -.42; p.legL = -1.45; p.legR = -1.42; p.kneeL = 1.42; p.kneeR = 1.45; p.hipL = .10; p.hipR = .12; p.lean = .10 + b * .01; p.armL = -.55; p.elbowL = -.75; p.armR = -.55; p.elbowR = -.75; p.headYaw = sin(t * .4 + s0) * .5; p.swayZ = -.04; return p; },
     cheer: (t, s0, p = {}) => { const j = Math.abs(sin(t * 6 + s0)); p.drop = -.06 + j * .05; p.kneeL = p.kneeR = .25 * (1 - j); p.legL = p.legR = -.12 * (1 - j); p.armL = -2.75 + sin(t * 9 + s0) * .25; p.armR = -2.75 - sin(t * 9 + s0) * .25; p.elbowL = p.elbowR = -.35; p.armLz = p.armRz = .30; p.headPitch = -.15; return p; },
@@ -43,8 +43,8 @@ G.anim = (function () {
   /* holding a weapon up: one or two hands, with kick from the last shot */
   function aim(x, y, z, h, long, kick, s = 1, p = {}) {
     const c = cos(h), q = sin(h), at = (lx, ly, lz) => [x + (c * lx + q * lz) * s, y + ly * s, z + (-q * lx + c * lz) * s], b = kick * .07; p.ik = p.ik || {};
-    if (long) { p.ik.handR = at(-.13, 1.30 + (p.drop || 0) + kick * .02, .26 - b); p.ik.handL = at(-.07, 1.34 + (p.drop || 0) + kick * .02, .52 - b); p.twist = -.30; p.headYaw = .22; p.headRoll = -.10; }
-    else { p.ik.handR = at(-.10, 1.43 + (p.drop || 0) + kick * .05, .53 - b); p.ik.handL = at(-.045, 1.39 + (p.drop || 0) + kick * .04, .47 - b); p.twist = -.08; }
+    if (long) { p.ik.handR = at(-.13, 1.30 + (p.drop || 0) + kick * .02, .26 - b); p.ik.handL = at(-.07, 1.34 + (p.drop || 0) + kick * .02, .52 - b); p.fistL = true; p.twist = -.30; p.headYaw = .22; p.headRoll = -.10; }
+    else { p.ik.handR = at(-.10, 1.43 + (p.drop || 0) + kick * .05, .53 - b); p.ik.handL = at(-.045, 1.39 + (p.drop || 0) + kick * .04, .47 - b); p.fistL = true; p.twist = -.08; }
     p.lean = (p.lean || 0) + .07 - kick * .06; return p;
   }
   /* feet apart, knees bent, ready to move. free = 'R' or 'L' leaves that leg to the pose (for kicks) */

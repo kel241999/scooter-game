@@ -207,23 +207,31 @@ G.body = (function () {
       const F = []; for (let k = 0; k < 4; k++) { const z = .027 - k * .0185, L = [.068, .076, .070, .055][k]; F.push(cap(at(.075, .004, z), at(.075 + L * .5, .012, z * .95), .0098, .0092), cap(at(.075 + L * .5, .012, z * .95), at(.075 + L * .85, .034, z * .9), .0092, .0078)); }
       out.push(group(RG.skin, .014, [cap(at(-.01, 0, 0), at(.02, 0, 0), .024, .024), { ...ellAt(at(.050, .002, 0), s) }, ...F, cap(at(.025, .008, .030), at(.062, .022, .050), .0125, .0112), cap(at(.062, .022, .050), at(.092, .030, .054), .0112, .0092)])); }
     return out; };
+  /* a closed hand, for handlebars, grips and punches. What it holds runs through (FA0, FI0) */
+  const FA0 = .086, FI0 = .030;
+  const FIST = s => { const w = REST[0].wrist, at = (a, in_, z) => [s * (w[0] + SA * a - CA * in_), w[1] - CA * a - SA * in_, w[2] + z], F = [];
+    for (let k = 0; k < 4; k++) { const z = .0285 - k * .0188, q = [.96, 1.04, 1, .88][k], a = .085 - Math.abs(k - 1.3) * .0022, p1 = [a + .027 * q, .033 * q], p2 = [p1[0] - .0205 * q, p1[1] + .0205], p3 = [p2[0] - .020 * q, p2[1] - .004]; F.push(cap(at(a - .012, -.002, z), at(p1[0], p1[1], z), .0106, .0102), cap(at(p1[0], p1[1], z), at(p2[0], p2[1], z), .0100, .0092), cap(at(p2[0], p2[1], z), at(p3[0], p3[1], z), .0092, .0082)); }
+    return [group(RG.skin, .007, [cap(at(-.01, 0, 0), at(.02, 0, 0), .024, .024), { ...ellAt(at(.050, .003, 0), s) }, ...F, cap(at(.020, .010, .028), at(.050, .036, .043), .0140, .0120), cap(at(.050, .036, .043), at(.078, .059, .036), .0118, .0096)])]; };
   /* palm: a flat oval lined up with the resting arm */
   function ellAt(c, s) { const e = ell(0, 0, 0, .017, .046, .040); return { f: (x, y, z) => { const dx = (x - c[0]) * s, dy = y - c[1]; return e.f(dx * CA + dy * SA, -(dx * SA - dy * CA), z - c[2]); }, box: [c[0] - .06, c[1] - .06, c[2] - .05, c[0] + .06, c[1] + .06, c[2] + .05] }; }
   const SHOES = () => [1, -1].flatMap(s => { const x = s * .104; return [
     group(RG.shoe, .03, [cut(ell(x, .052, .075, .047, .050, .112), [0, -1, 0], -.022), cut(ell(x, .066, -.030, .042, .058, .062), [0, -1, 0], -.022), cap([x, .10, -.022], [x, .072, .045], .040, .036)]),
     group(RG.sole, .016, [rbox(x, .017, .066, .047, .017, .095, .016), rbox(x, .019, -.045, .041, .019, .052, .016)])]; });
-  const HEAD = f => { const j = f ? .90 : 1; return [group(RG.skin, .026, [ell(0, 1.716, -.012, .0765, .091, .098), ell(0, 1.662, .016, .064, .088, .078), ell(0, 1.607, .028, .049 * j, .037, .052), ell(0, 1.586, .066, .019 * j, .015, .016), ell(.041, 1.657, .044, .026, .030, .027), ell(-.041, 1.657, .044, .026, .030, .027),
-    cap([-.034, 1.704, .078], [.034, 1.704, .078], .0125 * (f ? .8 : 1), .0125 * (f ? .8 : 1)), cap([0, 1.694, .088], [0, 1.660, .105], .0085, .0125 * j), ell(0, 1.655, .105, .0145 * j, .0125, .0135), ell(.0125, 1.651, .096, .0085, .0075, .010), ell(-.0125, 1.651, .096, .0085, .0075, .010),
+  const HEAD = f => { const j = f ? .90 : 1, m = f ? 1.08 : 1; return [group(RG.skin, .024, [ell(0, 1.716, -.012, .0765, .091, .098), ell(0, 1.662, .016, .064, .088, .078), ell(0, 1.607, .028, .049 * j, .037, .052), ell(0, 1.5885, .0720, .0205 * j, .0155, .0165), ell(.041, 1.657, .044, .026, .030, .027), ell(-.041, 1.657, .044, .026, .030, .027), ell(0, 1.622, .056, .031, .025, .031),
+    cap([-.034, 1.704, .078], [.034, 1.704, .078], .0125 * (f ? .8 : 1), .0125 * (f ? .8 : 1)),
     cap([0, 1.60, -.020], [0, 1.45, -.024], f ? .044 : .053, f ? .052 : .062)], [[ell(.031, 1.683, .104, .017, .012, .016), .016], [ell(-.031, 1.683, .104, .017, .012, .016), .016]]),
+    group(RG.skin, .013, [ell(0, 1.662, .016, .060, .080, .072), cap([0, 1.697, .0825], [0, 1.665, .0975], .0082, .0102 * j), ell(0, 1.6565, .0985, .0125 * j, .0108, .0118), ell(.0118, 1.6518, .0905, .0088, .0074, .0100), ell(-.0118, 1.6518, .0905, .0088, .0074, .0100), cap([0, 1.650, .088], [0, 1.632, .086], .0050, .0055)]),
     group(RG.skin, .004, [ell(.0785, 1.672, -.010, .0095, .029, .018), ell(-.0785, 1.672, -.010, .0095, .029, .018)]),
-    group(RG.skin, .007, [1, -1].flatMap(s => [ell(s * .0312, 1.6942, .0765, .0195, .0066, .0126), ell(s * .0312, 1.6732, .0760, .0185, .0058, .0118), ell(s * .0118, 1.6512, .0950, .0072, .0066, .0088)])),
-    group(RG.skin, .006, [cap([-.0165, 1.6262, .0770], [0, 1.6278, .0835], .0040, .0062), cap([.0165, 1.6262, .0770], [0, 1.6278, .0835], .0040, .0062), cap([-.0140, 1.6172, .0765], [.0140, 1.6172, .0765], .0060 * (f ? 1.08 : 1), .0060 * (f ? 1.08 : 1)), ell(0, 1.6168, .0795, .0125, .0066, .0082)])]; };
+    group(RG.skin, .007, [1, -1].flatMap(s => [ell(s * .0312, 1.6942, .0765, .0195, .0066, .0126), ell(s * .0312, 1.6732, .0760, .0185, .0058, .0118)])),
+    group(RG.skin, .006, [cap([-.0175, 1.6258, .0805], [0, 1.6276, .0888], .0040 * m, .0062 * m), cap([.0175, 1.6258, .0805], [0, 1.6276, .0888], .0040 * m, .0062 * m), cap([-.0140, 1.6166, .0815], [.0140, 1.6166, .0815], .0060 * m, .0060 * m), ell(0, 1.6162, .0850, .0128, .0068 * m, .0080)])]; };
   function face(S) { for (const s of [1, -1]) S.blob(s * .031, 1.6835, .0770, .0160, .0112, .0098, RG.white, B.head, 14, 10); }
   /* ---------- hair ---------- */
   const shell = (d, carveY, back = 1) => group(RG.hair, .02, [ell(0, 1.717, -.013, .0765 + d, .091 + d, .098 + d), ell(0, 1.67, -.035, .074 + d * .8, .075, .076 + d)], [[rbox(0, carveY, .115, .064, .092, .074, .03), .018], [rbox(0, 1.52, 0, .2, .095, .2, .01), .012]]);
+  /* cut low: thick on top, down to nothing at the sides, where the painted fade takes over */
+  const low = (y, dx, dz) => group(RG.hair, .02, [ell(0, y, -.0135, .0765 + dx, .0950, .098 + dz)], [[rbox(0, 1.666, .115, .064, .092, .074, .03), .018], [rbox(0, 1.575, 0, .2, .105, .2, .01), .010]]);
   const HAIR = {
-    fade: () => [shell(.0055, 1.665)],
-    waves: () => [{ ...shell(.009, 1.668), bump: (x, y, z) => .0028 * Math.sin(Math.hypot(x, z + .03) * 190) }],
+    fade: () => [low(1.7245, .0026, .0035)],
+    waves: () => [{ ...low(1.7260, .0044, .0052), bump: (x, y, z) => .0028 * Math.sin(Math.hypot(x, z + .03) * 190) }],
     curls: () => { const r = G.rng(3), s = []; for (let i = 0; i < 74; i++) { const a = i * 2.39996, t = i / 74, ph = Math.acos(1 - t * 1.18), q = [Math.sin(ph) * Math.cos(a), Math.cos(ph), Math.sin(ph) * Math.sin(a)]; if (q[2] > .55 && q[1] < .52) continue; s.push(ell(q[0] * .083, 1.722 + q[1] * .095, -.014 + q[2] * .104, .020 + r() * .005, .020, .020 + r() * .005)); } return [group(RG.hair, .008, [...s, ell(0, 1.722, -.014, .082, .094, .102)], [[rbox(0, 1.640, .115, .064, .066, .060, .03), .012]])]; },
     afro: () => [group(RG.hair, .02, [ell(0, 1.765, -.022, .150, .138, .150), ell(.085, 1.715, -.02, .075, .085, .085), ell(-.085, 1.715, -.02, .075, .085, .085)], [[rbox(0, 1.625, .115, .068, .094, .085, .035), .03]], (x, y, z) => .0055 * Math.sin(x * 120) * Math.sin(y * 117 + 1) * Math.sin(z * 123), .006)],
     hightop: () => [group(RG.hair, .016, [ell(0, 1.717, -.013, .081, .095, .102), rbox(0, 1.815, -.012, .073, .062, .086, .026)], [[rbox(0, 1.652, .115, .064, .080, .070, .03), .018], [rbox(0, 1.52, 0, .2, .105, .2, .01), .012]], (x, y, z) => .003 * Math.sin(x * 210) * Math.sin(y * 200) * Math.sin(z * 205), .004)],
@@ -235,7 +243,7 @@ G.body = (function () {
     puffs: () => [group(RG.hair, .010, [ell(0, 1.718, -.013, .080, .093, .101), ell(.088, 1.800, -.030, .058, .055, .056), ell(-.088, 1.800, -.030, .058, .055, .056)], [[rbox(0, 1.638, .115, .064, .082, .066, .03), .018], [rbox(0, 1.52, 0, .2, .105, .2, .01), .012]], (x, y, z) => Math.abs(x) > .05 && y > 1.76 ? .005 * Math.sin(x * 130) * Math.sin(y * 127) * Math.sin(z * 125) : 0, .005)],
     rows: () => [{ ...shell(.008, 1.668), bump: (x, y, z) => .0042 * Math.abs(Math.sin(x * 135)) - .003 }]
   };
-  const BEARDS = { full: () => [group(RG.hair, .02, [ell(0, 1.607, .028, .0545, .0425, .0585), ell(0, 1.585, .060, .028, .024, .028), ell(.050, 1.640, .012, .018, .042, .034), ell(-.050, 1.640, .012, .018, .042, .034)], [[ell(0, 1.625, .096, .026, .0135, .03), .008], [rbox(0, 1.71, .03, .1, .055, .12, .01), .01], [rbox(0, 1.6, -.075, .1, .09, .055, .01), .01]])],
+  const BEARDS = { full: () => [group(RG.hair, .02, [ell(0, 1.607, .030, .0545, .0425, .0600), ell(0, 1.585, .066, .028, .024, .028), ell(.050, 1.640, .012, .018, .042, .034), ell(-.050, 1.640, .012, .018, .042, .034)], [[ell(0, 1.625, .102, .026, .0135, .03), .008], [rbox(0, 1.71, .03, .1, .055, .12, .01), .01], [rbox(0, 1.6, -.075, .1, .09, .055, .01), .01]])],
     goatee: () => [group(RG.hair, .012, [ell(0, 1.588, .066, .023, .021, .020), cap([-.024, 1.636, .083], [.024, 1.636, .083], .0055, .0055), cap([.027, 1.634, .080], [.024, 1.600, .072], .0055, .007), cap([-.027, 1.634, .080], [-.024, 1.600, .072], .0055, .007)])] };
 
   /* ---------- hats and gear ---------- */
@@ -265,8 +273,8 @@ G.body = (function () {
   }
   /* put something built around a grip (pointing down +z, top +y) into the right hand */
   function holdable(mb) {
-    const J = REST[0], c = along(J, UA + FA + .078), S = new Skin(), m2 = new G.MB();
-    const M = G.M4.mul(G.M4.T(-c[0] + .020, c[1] - .012, c[2] + .004), G.M4.mul(G.M4.Rz(-ANG), G.M4.Rx(PI / 2)));
+    const J = REST[0], c = along(J, UA + FA + FA0), S = new Skin(), m2 = new G.MB();
+    const M = G.M4.mul(G.M4.T(-c[0] + .0237, c[1] - .0184, c[2] + .002), G.M4.mul(G.M4.Rz(-ANG), G.M4.Rx(PI / 2)));
     const f = mb.f; for (let k = 0; k < mb.n; k += 11) { m2.mat = f[k + 10]; const o = m2.M; m2.M = M; m2.v([f[k], f[k + 1], f[k + 2]], [f[k + 3], f[k + 4], f[k + 5]], [f[k + 6], f[k + 7], f[k + 8]], f[k + 9]); m2.M = o; }
     return S.rigid(m2, B.handR);
   }
@@ -300,6 +308,7 @@ G.body = (function () {
     for (const k in KINDS) { const o = KINDS[k], f = o.f ? 1 : 0; job(k, 1, () => { const b = new Skin(); for (const g of clothes(o)) b.add(sculpt([g], .036), (g.body ? wb : wf)[f]); b.add(hands(1), hand, null, f ? fem : null).add(shoes(1), foot).add(heads(f, 1), nk); for (const s of [1, -1]) b.blob(s * .031, 1.683, .082, .013, .0085, .008, RG.dark, B.head, 6, 4); return b; }); job(k, 0, () => { const b = new Skin(); for (const g of clothes(o)) b.add(sculpt([g], .0185), (g.body ? wb : wf)[f]); return b.add(hands(0), hand, null, f ? fem : null).add(shoes(0), foot); }); }
     for (const f of [0, 1]) { mesh['head' + f] = [null, null]; job('head' + f, 0, () => { const s = new Skin().add(heads(f, 0), nk); face(s, f); return s; }); }
     for (const k in HAIR) { const w = k === 'long' || k === 'braids' || k === 'pony' ? p => { const q = smooth(1.60, 1.42, p[1]) * .5; return [B.head, B.chest, 1 - q]; } : hdw; job('hair:' + k, 1, () => new Skin().add(sculpt(HAIR[k](), .024), w)); job('hair:' + k, 0, () => new Skin().add(sculpt(HAIR[k](), .0108), w)); }
+    for (const f of [0, 1]) for (const s of [1, -1]) for (const q of [1, 0]) job('fist' + (s > 0 ? 'L' : 'R') + f, q, () => { const o = s > 0 ? 0 : 3; return new Skin().add(once('fist' + s + q, () => sculpt(FIST(s), q ? .018 : .0082)), () => [B.handL + o, B.foreL + o, 1], null, f ? fem : null); });
     for (const k in BEARDS) job('beard:' + k, 0, () => new Skin().add(sculpt(BEARDS[k](), .0085), hdw));
     for (const [q, lod] of [[2.3, 1], [1, 0]]) { const g = gear(q); for (const k in g) { if (lod && ['shades', 'watch', 'buds', 'phone', 'chain'].includes(k)) { mesh[k] = mesh[k] || [null, null]; continue; } job(k, lod, g[k]); } }
     job('dog', 1, () => dogMesh(.034)); job('dog', 0, () => dogMesh(.0165));
@@ -345,7 +354,8 @@ G.body = (function () {
     o += b * 12; rows[o] = x0; rows[o + 1] = y0; rows[o + 2] = z0; rows[o + 3] = W[q + 9] - x0 * jx - y0 * jy - z0 * jz; rows[o + 4] = x1; rows[o + 5] = y1; rows[o + 6] = z1; rows[o + 7] = W[q + 10] - x1 * jx - y1 * jy - z1 * jz; rows[o + 8] = x2; rows[o + 9] = y2; rows[o + 10] = z2; rows[o + 11] = W[q + 11] - x2 * jx - y2 * jy - z2 * jz;
   }
   /* solve a pose into row r. Angles: arms and legs swing forward when negative, knees bend with +, elbows with -.
-     pose.ik = { handL, handR, footL, footR } are world points the limbs must reach. */
+     pose.ik = { handL, handR, footL, footR } are world points the limbs must reach; gripL, gripR = { c, a, i } close a
+     hand around a bar at c, fingers pointing along a and palm facing i. chL, chR are wrist points on the chest. */
   function solve(r, f, pose, x, y, z, h, scale, girth) {
     const J = REST[f], P = pose, s = scale;
     if (P.M) { const m = P.M; W[0] = m[0] * s; W[1] = m[1] * s; W[2] = m[2] * s; W[3] = m[4] * s; W[4] = m[5] * s; W[5] = m[6] * s; W[6] = m[8] * s; W[7] = m[9] * s; W[8] = m[10] * s; W[9] = m[12]; W[10] = m[13]; W[11] = m[14]; }
@@ -359,13 +369,16 @@ G.body = (function () {
     const hy = J.hy - .955, L = P.lean || 0, tw = P.twist || 0;
     yxz(tw * .4 - (P.hipYaw || 0) * .6, L * .25 + (P.bend || 0) * .5, (P.side || 0) * .5 - (P.hipRoll || 0) * .6); child(1, 0, 0, .085, 0);
     yxz(tw * .6, L * .30 + (P.bend || 0) * .5 + (P.breath || 0), (P.side || 0) * .5); child(2, 1, 0, .15, 0);
-    yxz((P.headYaw || 0) - tw * .55, (P.headPitch || 0) - L * .75 - (P.bend || 0) * .55, (P.headRoll || 0) - (P.side || 0) * .5); child(3, 2, 0, .32, -.018);
+    yxz((P.headYaw || 0) - tw * .55, (P.headPitch || 0) - L * .75 - (P.bend || 0) * .55, (P.headRoll || 0) - (P.side || 0) * .5); child(3, 2, 0, .303, -.014);
     const ik = P.ik, cy = J.sy - 1.19;
     for (const sd of [1, -1]) {
-      const lf = sd > 0, ua = lf ? 4 : 7, t = ik && (lf ? ik.handL : ik.handR);
-      if (t) { const e = lf ? ik.elbowL : ik.elbowR, c = W, hx = e ? e[0] : c[24] * sd * .55 - c[27] * .8 - c[30] * .35, hhy = e ? e[1] : c[25] * sd * .55 - c[28] * .8 - c[31] * .35, hz = e ? e[2] : c[26] * sd * .55 - c[29] * .8 - c[32] * .35; reach(ua, ua + 1, 2, sd * J.sx, cy, J.sz, t[0], t[1], t[2], UA, FA, hx, hhy, hz, -1, s); }
+      const lf = sd > 0, ua = lf ? 4 : 7, gr = ik && (lf ? ik.gripL : ik.gripR); let t = ik && (lf ? ik.handL : ik.handR);
+      const lc = lf ? P.chL : P.chR; if (lc) t = point(2, lc[0], lc[1] - 1.19, lc[2], [0, 0, 0]);
+      if (gr) { const c = gr.c, a = gr.a, i = gr.i, u = FA0 * s, v = FI0 * s; t = [c[0] - a[0] * u - i[0] * v, c[1] - a[1] * u - i[1] * v, c[2] - a[2] * u - i[2] * v]; }
+      if (t) { const e = ik && (lf ? ik.elbowL : ik.elbowR), c = W, ef = P.elF == null ? .35 : -P.elF, hx = e ? e[0] : c[24] * sd * .55 - c[27] * .8 - c[30] * ef, hhy = e ? e[1] : c[25] * sd * .55 - c[28] * .8 - c[31] * ef, hz = e ? e[2] : c[26] * sd * .55 - c[29] * .8 - c[32] * ef; reach(ua, ua + 1, 2, sd * J.sx, cy, J.sz, t[0], t[1], t[2], UA, FA, hx, hhy, hz, -1, s); }
       else { xzy((lf ? P.armL : P.armR) || 0, sd * .09 + ((lf ? P.armLz : -(P.armRz || 0)) || 0), (lf ? P.armLt : -(P.armRt || 0)) || 0); child(ua, 2, sd * J.sx, cy, J.sz); rx((lf ? P.elbowL : P.elbowR) || -.12); child(ua + 1, ua, 0, -UA, 0); }
-      const w = lf ? P.wristL : P.wristR; xzy((w || 0), 0, t ? (lf ? ik.twistL || 0 : ik.twistR || 0) : 0); child(ua + 2, ua + 1, 0, -FA, 0);
+      const w = lf ? P.wristL : P.wristR; xzy((w || 0), 0, t && ik ? (lf ? ik.twistL || 0 : ik.twistR || 0) : 0); child(ua + 2, ua + 1, 0, -FA, 0);
+      if (gr) { const o = (ua + 2) * 12, a = gr.a, i = gr.i, k = lf ? 1 : -1, zx = (i[1] * a[2] - i[2] * a[1]) * k, zy = (i[2] * a[0] - i[0] * a[2]) * k, zz = (i[0] * a[1] - i[1] * a[0]) * k; for (let q = 0; q < 3; q++) { W[o + q] = -i[q] * k * s; W[o + 3 + q] = -a[q] * s; } W[o + 6] = zx * s; W[o + 7] = zy * s; W[o + 8] = zz * s; }
       const th = lf ? 10 : 13, ft = ik && (lf ? ik.footL : ik.footR);
       if (ft) { const k = lf ? ik.kneeL : ik.kneeR, hx = k ? k[0] : W[6] + W[0] * sd * .12, hhy = k ? k[1] : W[7] + W[1] * sd * .12, hz = k ? k[2] : W[8] + W[2] * sd * .12; reach(th, th + 1, 0, sd * J.hx, hy, J.hz, ft[0], ft[1], ft[2], TH, SHN, hx, hhy, hz, 1, s); }
       else { xzy((lf ? P.legL : P.legR) || 0, sd * .012 + ((lf ? P.hipL : -(P.hipR || 0)) || 0), 0); child(th, 0, sd * J.hx, hy, J.hz); rx((lf ? P.kneeL : P.kneeR) || .04); child(th + 1, th, 0, -TH, 0); }
@@ -395,7 +408,7 @@ G.body = (function () {
     const r = n++, f = look.f ? 1 : 0, d = Math.hypot(x - eye[0], y - eye[1], z - eye[2]), lod = d < nearD || look.hi ? 0 : 1, o = r * ROW * 4;
     solve(r, f, pose, x, y, z, h, look.size || 1, look.girth || 1);
     color(o, 0, look.skin); color(o, 1, look.shirt); color(o, 2, look.pants); color(o, 3, look.shoes); color(o, 4, look.sole || WHITE); color(o, 5, look.hair); color(o, 6, look.cap || look.acc || GREY); color(o, 7, look.acc2 || GREY);
-    const hatOn = !!(look.hat || look.cap), bd = look.body || (f ? 'teeF' : 'teeM'), kd = KINDS[bd]; TX[0] = (look.face == null ? (f ? 4 : 0) : look.face) + (look.beard === 'full' ? 16 : look.beard ? 8 : 0) + (!hatOn && (look.style === 'fade' || look.style === 'waves' || look.style === 'hightop' || look.style === 'curls') || hatOn ? 32 : 0); TX[1] = look.print || 0; TX[2] = look.printB || 0; color(o, 8, TX, look.seed || 0); TX[0] = TOPC[kd.top]; TX[1] = LEGC[kd.legs] + (look.stripe ? 8 : 0); TX[2] = 0; color(o, 9, TX);
+    const hatOn = !!(look.hat || look.cap), bd = look.body || (f ? 'teeF' : 'teeM'), kd = KINDS[bd]; TX[0] = (look.face == null ? (f ? 4 : 0) : look.face) + (look.beard === 'full' ? 16 : look.beard ? 8 : 0) + (!hatOn && (look.style === 'fade' || look.style === 'waves' || look.style === 'hightop' || look.style === 'curls') || hatOn ? 32 : 0); TX[1] = look.print || 0; TX[2] = look.printB || 0; color(o, 8, TX, look.seed || 0); TX[0] = TOPC[kd.top]; TX[1] = LEGC[kd.legs] + (look.stripe ? 8 : 0); const ik = pose.ik, fl = (pose.fistL || pose.fists || (ik && ik.gripL)) && mesh['fistL' + f] && mesh['fistL' + f][1], fr = (pose.fistR || pose.fists || pose.weapon || (ik && ik.gripR)) && mesh['fistR' + f] && mesh['fistR' + f][1]; TX[2] = (fl ? 1 : 0) + (fr ? 2 : 0); color(o, 9, TX);
     const nearOk = lod === 0 && mesh[bd] && mesh[bd][0] && mesh['head' + f][0]; put(bd, nearOk ? 0 : 1, r, shadow); if (nearOk) put('head' + f, 0, r, false);
     const hat = look.hat || (look.cap ? 'cap' : null);
     if (hat) { put(hat, lod, r, shadow); if (look.style === 'locs' || look.style === 'braids' || look.style === 'long' || look.style === 'pony') put('hair:' + look.style, lod, r, false); else if (hat !== 'hood') put('hair:fade', lod, r, false); }
@@ -403,6 +416,7 @@ G.body = (function () {
     if (look.beard === 'full' && look.bushy) put('beard:full', lod, r, false);
     if (look.bag === true) put('bag', lod, r, shadow); else if (look.bag) put(look.bag, lod, r, shadow);
     if (look.gear) for (const k of look.gear) put(k, lod, r, false);
+    if (fl) put('fistL' + f, lod, r, false); if (fr) put('fistR' + f, lod, r, false);
     if (pose.weapon) put('hold:' + pose.weapon, lod, r, false);
     if (pose.phone) put('phone', lod, r, false);
     return r;

@@ -263,7 +263,7 @@ G.city = (function () {
     mb.mat = 0;
     for (const side of [-1, 1]) {
       const a = side > 0 ? len - 7 : 6, edge = side * (hw - .42); rect(a, a + 1.1, edge - .29, edge + .29, .027, C('#101318')); for (let j = 0; j < 8; j++) rect(a + .14 * j, a + .14 * j + .047, edge - .28, edge + .28, .029, C('#596063'));
-      for (let k = 0; k < 2; k++) if (R2() < .7) { const [ox, oz] = along(8 + R2() * (len - 16), side * (hw * .5 + (R2() - .5) * 1.2)); mb.floorPic(ox, .0265, oz, .7 + R2() * 1.2, .9 + R2() * 1.6, R2() * 6, U('oil')); }
+      for (let k = 0; k < 2; k++) if (R2() < .7) { const [ox, oz] = along(8 + R2() * (len - 16), side * (hw * .5 + (R2() - .5) * 1.2)); dec('oilspot', ox, oz, .8 + R2() * 1.2, 1 + R2() * 1.6, R2() * 6, .85, .7); }
       // the lane on this side travels toward +t when side matches the road's direction
       const dirT = (side > 0) === ns ? -1 : 1, ry = ns ? (dirT > 0 ? 0 : PI) : (dirT > 0 ? PI / 2 : -PI / 2), at = dirT > 0 ? len - 13 : 13;
       if (blvd) { for (const o of [2.5, 6.5]) { const [ax, az] = along(at, side * o); mb.floorPic(ax, .029, az, .95, 3.0, ry, U('arrow')); } }
@@ -422,10 +422,10 @@ G.city = (function () {
   /* ---------- storefront helper: lit sign, glass, door and awning on a wall facing +z (s=1) or -z (s=-1) ---------- */
   let seedN = 0;
   function storefront(mb, cx, fz, sw, s, name, hex, pickup = true) {
-    const c = C(hex), ry = s > 0 ? 0 : PI, w = [cx, fz, ry], frame = C('#1d1f23'), gw = sw - 3.6, sd = (seedN++ * .137) % 1, gu = -.55;
+    const c = C(hex), ry = s > 0 ? 0 : PI, w = [cx, fz, ry], frame = C('#1d1f23'), gw = sw - 3.6, sd = (seedN++ * .137) % 1, gu = -.55, rt = name === 'Volt Cycles' ? 4 : pickup ? 3 : 1;
     // big window with the shop inside it, and a glass door
-    { const [x, z] = on(cx, fz, ry, gu, .05); mb.pane(x, .55, z, gw, 2.2, ry, [0, .40, gw, 2.60], (pickup ? 3 : 1) + sd, 0, MT.room); }
-    { const [x, z] = on(cx, fz, ry, sw / 2 - 1.25, .05); mb.pane(x, .17, z, 1.02, 2.2, ry, [gw + .3, .05, gw + 1.32, 2.25], (pickup ? 3 : 1) + sd, 0, MT.room); }
+    { const [x, z] = on(cx, fz, ry, gu, .05); mb.pane(x, .55, z, gw, 2.2, ry, [0, .40, gw, 2.60], rt + sd, 0, MT.room); }
+    { const [x, z] = on(cx, fz, ry, sw / 2 - 1.25, .05); mb.pane(x, .17, z, 1.02, 2.2, ry, [gw + .3, .05, gw + 1.32, 2.25], rt + sd, 0, MT.room); }
     mat(mb, MT.tile, () => wbox(mb, w, gu, .15, gw + .2, .42, .14, C(G.pick(R2, ['#7a6a5a', '#5a6a72', '#8a5a48', '#4a4a50']))));
     mat(mb, MT.paint, () => { for (let u = 0; u <= Math.round(gw / 1.7); u++) wbox(mb, w, gu - gw / 2 + u * gw / Math.round(gw / 1.7), .55, .07, 2.22, .11, frame); wbox(mb, w, gu, 2.72, gw + .1, .09, .13, frame); wbox(mb, w, gu, .53, gw + .1, .07, .16, frame); const du = sw / 2 - 1.25; for (const k of [-.55, .55]) wbox(mb, w, du + k, .15, .09, 2.35, .13, frame); wbox(mb, w, du, 2.38, 1.2, .10, .13, frame); });
     mat(mb, MT.chrome, () => wbox(mb, w, sw / 2 - 1.62, .95, .035, .55, .15, C('#c8ccd0')));

@@ -36,7 +36,7 @@ G.places=(()=>{
     const q=pin||G.runnr.target(),key=q&&q.x+','+q.z;
     if(!force && key===lastTarget && G.simT-stamp<.45)return;
     stamp=G.simT;lastTarget=key;line=q?route(p,q):[];
-    const bar=el('gps');bar.hidden=!q||!!room;
+    const bar=el('gps');bar.hidden=!pin||!!room;
     if(q){
       const next=line.slice(1).find(r=>dist(r,p)>10)||q;
       const angle=G.angDiff(G.camYaw||0,Math.atan2(next.x-p.x,next.z-p.z));
@@ -47,7 +47,7 @@ G.places=(()=>{
     if(!line.length)return;
     g.save();g.lineJoin=g.lineCap='round';g.beginPath();
     line.forEach(p=>g.lineTo((p.x-x)*s,(p.z-z)*s));
-    for(const [color,width] of [['#09142b',w+3],['#55e5ff',w]]){g.strokeStyle=color;g.lineWidth=width;g.stroke();}
+    for(const [color,width] of [['#0b0e15',w+5],['#cbff52',w]]){g.strokeStyle=color;g.lineWidth=width;g.stroke();}
     g.restore();
   }
   function maps(b,mb){
