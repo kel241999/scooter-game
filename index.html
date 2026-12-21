@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b0d12">
-<title>Scooter Game V3.0 • Night Shift</title>
+<title>Scooter Game V3.1 • Night Shift</title>
 <meta name="claude:search" content="A 3D open-world scooter game played in the browser. You ride an electric scooter or walk through a neighborhood, take food delivery orders, watch your battery, dodge potholes and traffic, and pay rent on a clock. Guns, police chases with a heat meter, neighborhood crews, a hospital and a police station. Day and night cycle with bloom lighting. Like a small GTA-style game for phones.">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -170,13 +170,27 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #slots #begin,#slots button:hover{color:#121723;background:#cbff52}
 #slots #back{background:transparent;text-align:center;color:white;padding:6px}
 #practice{color:white;font-weight:bold}
+#gps,#venue{position:absolute;left:50%;transform:translateX(-50%);top:73px;padding:6px 13px;border-radius:12px;background:#07192cec;color:#83eaff;font-size:13px;font-weight:700;max-width:45vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#venue{top:12px;color:white}
+#phone.atlasOpen{width:min(720px,94vw);left:50%;transform:translate(-50%,-50%);height:95vh}
+.atlasOpen #phBody{display:flex;gap:15px;justify-content:center;min-height:0}
+#atlas{height:100%;width:auto;max-width:62%;align-self:center;cursor:crosshair;touch-action:none;border-radius:12px}
+#dest{width:36%;overflow:auto;touch-action:pan-y}
+#dest button,#leave,#service{background:#24344b;border-radius:10px;padding:11px;font-size:13px;font-weight:bold}
+#dest button{display:block;width:100%;text-align:left;margin:4px 0}
+#dest #drive,#service{background:#cbff52;color:#101522}
+#dest #drive:disabled{opacity:.4}
+#leave,#service{position:absolute;right:6vw;bottom:12vh}
+#service{bottom:30vh}
+body:not(.inside) #leave,body:not(.inside) #service,body:not(.inside) #venue,.inside #hud>:not(#venue,#leave,#service,#stick,#tl){display:none!important}
+#phone .tabs button{padding:7px 2px;font-size:11px}
 
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas><canvas id="rain" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
 <div id="hud" class="hide">
-  <div id="look"></div>
+  <div id="gps" hidden></div><div id="venue"></div><button id="leave">EXIT</button><button id="service" hidden></button><div id="look"></div>
   <div id="tl">
     <div id="clock">Mon 8:30 AM</div>
     <div id="cash">$23.00</div>
@@ -205,20 +219,20 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 </div>
 <div id="phone" class="hide">
   <div class="ph-head"><span id="phTime"></span><button id="phClose">✕</button></div>
-  <div class="tabs"><button data-t="runnr" class="on">Runnr</button><button data-t="jobs">Jobs</button><button data-t="notes">Notes</button><button data-t="bank">Bank</button><button data-t="settings">⚙︎</button></div>
+  <div class="tabs"><button data-t="runnr" class="on">Runnr</button><button data-t="maps">Map</button><button data-t="jobs">Jobs</button><button data-t="notes">Notes</button><button data-t="bank">Bank</button><button data-t="settings">⚙︎</button></div>
   <div id="phBody"></div>
 </div>
 <div id="shop" class="hide"><div class="shop-box"><div class="ph-head"><span>The Plug</span><button id="shopClose">✕</button></div><div id="shopBody"></div></div></div>
 <div id="outcome" class="hide"><div class="oc-box"><h1 id="ocTitle"></h1><div id="ocLines"></div><button id="ocBtn">OK</button></div></div>
 <div id="title">
   <div class="tbox">
-    <div class="series"><i></i> SCOOTER GAME <b>V3.0</b></div>
+    <div class="series"><i></i> SCOOTER GAME <b>V3.1</b></div>
     <h1>NIGHT<br><em>SHIFT</em></h1>
     <div class="launch"><button id="play">CAREER</button><button id="guide">Controls</button></div>
     <button id="practice" class="ghost">TEST MODE · No saves</button>
     <dialog id="slots"></dialog>
   </div>
-  <dialog id="how"><h2>Controls</h2><p>Steer with your left thumb. Hold GAS or BRAKE on the right. Drag the street to look around.</p><p>Stop and tap HOP OFF to walk. Tap JUMP on foot or while riding. Face a backyard fence on foot and jump to vault. Hold PUNCH for a three-hit combo or GUARD against melee. Tap your weapon to switch. Hold FIRE to aim and shoot. Empty magazines reload automatically.</p><p>Open the phone for Jobs, upgrades and deliveries. Test Mode on the title screen unlocks every weapon. Use Phone → Settings to return to the title.</p><p>Keyboard · WASD move, Shift run, Space jump, K guard, F mount, J fire, Q switch, R reload, E interact, P phone.</p><button onclick="this.parentNode.close()">Back</button></dialog>
+  <dialog id="how"><h2>Controls</h2><p>Steer with your left thumb. Hold GAS or BRAKE on the right. Drag the street to look around.</p><p>Stop and tap HOP OFF to walk. Tap JUMP on foot or while riding. Face a backyard fence on foot and jump to vault. Hold PUNCH for a three-hit combo or GUARD against melee. Tap your weapon to switch. Hold FIRE to aim and shoot. Empty magazines reload automatically.</p><p>Hop off to open Phone → Map. Tap a street or destination, then Start route. Follow the cyan line while riding. Walk to a main entrance and tap ENTER. Test Mode on the title screen unlocks every weapon. Use Phone → Settings to return to the title.</p><p>Keyboard · WASD move, Shift run, Space jump, K guard, F mount, J fire, Q switch, R reload, E interact, P phone.</p><button onclick="this.parentNode.close()">Back</button></dialog>
 </div>
 <div id="turn"><b>📱</b>Turn your phone sideways to ride.</div>
 <div id="nogl" class="hide">This game needs WebGL2. Try Safari 15+, Chrome or Firefox.</div>
@@ -3522,7 +3536,7 @@ G.hud = (function () {
     hold('guard',()=>{inp.guardTouch=true;},()=>{inp.guardTouch=false;});
     hold('fire', () => {fireHeld = true; inp.tapFire = true;}, () => fireHeld = false);
     $('wpn').addEventListener('click', () => G.combat.cycle());
-    $('act').addEventListener('pointerdown', e => { inp.act = true; e.preventDefault(); });
+    $('act').addEventListener('pointerdown', e => { inp.act = true; inp.enterTap=true; e.preventDefault(); });
     $('act').addEventListener('pointerup', () => { inp.act = false; });
     $('mount').addEventListener('pointerdown', e => { inp.mount = true; e.preventDefault(); });
     $('mount').addEventListener('pointerup', () => { inp.mount = false; }); $('mount').addEventListener('pointercancel', () => { inp.mount = false; });
@@ -3563,10 +3577,16 @@ G.hud = (function () {
     setTimeout(() => el.remove(), kind === 'scout' ? 5200 : 3200);
   }
   function bubble(pos, text, dur) { const el = document.createElement('div'); el.className = 'bub'; el.textContent = text; $('bubbles').appendChild(el); bubbles.push({ pos, el, t: dur }); }
-  function togglePhone(v) { phoneOpen = v == null ? !phoneOpen : v; $('phone').classList.toggle('hide', !phoneOpen); if (phoneOpen) renderPhone(); }
+  function togglePhone(v) {
+    if(v!==false && (G.player.S.mode==='ride'||G.places.room)){
+      toast(G.places.room?'Exit first.':'Hop off to open your phone.', 'info');return;
+    }
+    phoneOpen = v == null ? !phoneOpen : v; $('phone').classList.toggle('hide', !phoneOpen); if (phoneOpen) renderPhone(); }
   function renderPhone() {
     const s = G.runnr.st, r = G.runnr, P = G.player.S, b = $('phBody');
     b.onclick = null; $('phTime').textContent = r.clock();
+    $('phone').classList.toggle('atlasOpen',tab==='maps');
+    if(tab==='maps'){G.places.maps(b,mapBase);return;}
     if (tab === 'runnr') {
       let h = `<h3>Runnr <span class="dim">· courier</span></h3>`;
       if (s.deactivated > 0) h += `<div class="card"><b style="color:#ff7a6a">Account deactivated</b><div class="dim">Your rating fell below 4.0. Appeal decision in ${Math.max(1, Math.ceil((s.deactivated - s.t) / 86400))} day(s).</div></div>`;
@@ -3644,6 +3664,7 @@ G.hud = (function () {
     g.save(); g.clearRect(0, 0, W, W); g.beginPath(); g.arc(W / 2, W / 2, W / 2, 0, 7); g.clip();
     g.translate(W / 2, W / 2); g.rotate(heading); g.scale(k / mb.S, k / mb.S);
     g.drawImage(mb.cv, -(P.x + mb.o) * mb.S, -(P.z + mb.o) * mb.S);
+    G.places.trace(g,P.x,P.z,mb.S,6);
     g.restore();
     const toMap = (x, z) => { const dx = (x - P.x) * k, dz = (z - P.z) * k, c = Math.cos(heading), s = Math.sin(heading); return [W / 2 + dx * c - dz * s, W / 2 + dx * s + dz * c]; };
     const dot = (x, z, c, r, edge) => { let [mx, my] = toMap(x, z); const dx = mx - W / 2, dy = my - W / 2, d = Math.hypot(dx, dy), lim = W / 2 - r - 3; if (d > lim) { if (!edge) return; mx = W / 2 + dx / d * lim; my = W / 2 + dy / d * lim; } g.fillStyle = c; g.beginPath(); g.arc(mx, my, r, 0, 7); g.fill(); };
@@ -3659,6 +3680,9 @@ G.hud = (function () {
   let lastPhone = 0, offerKey = null;
   function update(dt, cam) {
     poll();
+    if(phoneOpen && (G.player.S.mode==='ride'||G.places.room))togglePhone(false);
+    $('phoneBtn').style.opacity=G.player.S.mode==='ride'?'.55':'1';
+    G.places.refresh();
     const s = G.runnr.st, r = G.runnr, P = G.player.S, CB = G.combat, walk = P.mode === 'walk';
     $('clock').textContent = (G.slot?'S'+G.slot+' · ':'TEST · ')+r.clock(); $('cash').textContent = r.money(s.cash); $('rate').textContent = '★ ' + r.rating().toFixed(2);
     $('mph').textContent = Math.round(G.player.mph());
@@ -3703,7 +3727,7 @@ G.hud = (function () {
       $('tlabel').textContent=s.cash>=175?'Rent covered · Keep $175':'Sunday rent · $'+Math.max(0,Math.ceil(175-s.cash))+' to go';
       $('tinfo').textContent='Phone → Runnr or Jobs'; $('temp').classList.add('hide');
     } else $('arrow').classList.remove('hide');
-    const of = s.offer;
+    const of = G.places.room ? null : s.offer;
     $('phoneBtn').classList.toggle('ping', !!of);
     if (of) {
       const k = of.rest.id + '-' + of.house.id;
@@ -3723,9 +3747,9 @@ G.hud = (function () {
       b.el.style.display = ''; b.el.style.left = p[0] + 'px'; b.el.style.top = p[1] + 'px';
     }
     drawMap(cam.yaw + Math.PI);
-    if (phoneOpen && (lastPhone += dt) > 1) { lastPhone = 0; if (tab !== 'settings' && tab !== 'jobs') renderPhone(); }
+    if (phoneOpen && (lastPhone += dt) > 1) { lastPhone = 0; if (tab !== 'settings' && tab !== 'jobs' && tab !== 'maps') renderPhone(); }
   }
-  return { initControls, toast, bubble, update, buildMap, togglePhone, renderPhone, openShop, outcome };
+  return { get phoneOpen(){return phoneOpen;},initControls, toast, bubble, update, buildMap, togglePhone, renderPhone, openShop, outcome };
 })();
 
 /* Street contracts use the same map, clock and cash ledger as Runnr.
@@ -3838,6 +3862,158 @@ G.shift = (() => {
   return { start, target, cancel, buy, status, step, phone, get rep(){return rep;}, set rep(n){rep=n;} };
 })();
 
+// Grid navigation. Attach both ends to the closest street and compare
+// the possible junction pairs on the connected rectangular street grid.
+G.places=(()=>{
+  const el=id=>document.getElementById(id), dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+  let pin=null,line=[],room=null,stamp=-1,lastTarget;
+  const rooms={};let entries;
+  function doors(){
+    const c=G.city;
+    return entries ||= [{...c.home,name:'Apartment',type:'home'},{...c.places.hospital,name:'Hospital',type:'clinic'},
+      {...c.places.police,name:'Police station',type:'desk'},...c.restaurants.map(r=>({...r,type:'cafe'}))];
+  }
+  function snap(p){
+    const {xs,zs}=G.city, near=(l,v)=>l.reduce((a,b)=>Math.abs(a-v)<Math.abs(b-v)?a:b);
+    const x=near(xs,p.x),z=near(zs,p.z);
+    return Math.abs(x-p.x)<Math.abs(z-p.z)?{x,z:p.z,vertical:true}:{x:p.x,z,vertical:false};
+  }
+  const length=l=>l.slice(1).reduce((s,p,i)=>s+dist(l[i],p),0);
+  function route(p,q){
+    const a=snap(p),b=snap(q),{xs,zs}=G.city;
+    const ends=r=>{
+      const list=r.vertical?zs:xs,v=r.vertical?r.z:r.x;
+      return [list.filter(n=>n<=v).pop()??list[0],list.find(n=>n>=v)??list.at(-1)]
+        .map(n=>r.vertical?{x:r.x,z:n}:{x:n,z:r.z});
+    };
+    let best=null;
+    if(a.vertical===b.vertical && (a.vertical?a.x===b.x:a.z===b.z))best=[a,b];
+    else for(const u of ends(a))for(const v of ends(b)){
+      const path=[a,u,{x:v.x,z:u.z},v,b];
+      if(!best || length(path)<length(best))best=path;
+    }
+    return [{x:p.x,z:p.z},...best,q].filter((r,i,l)=>!i||dist(r,l[i-1])>.01);
+  }
+  function refresh(force=false){
+    const p=G.player.S;
+    if(pin && dist(pin,p)<4){G.hud.toast('Arrived · '+pin.name,'good');pin=null;}
+    const q=pin||G.runnr.target(),key=q&&q.x+','+q.z;
+    if(!force && key===lastTarget && G.simT-stamp<.45)return;
+    stamp=G.simT;lastTarget=key;line=q?route(p,q):[];
+    const bar=el('gps');bar.hidden=!q||!!room;
+    if(q){
+      const next=line.slice(1).find(r=>dist(r,p)>10)||q;
+      const angle=G.angDiff(G.camYaw||0,Math.atan2(next.x-p.x,next.z-p.z));
+      bar.textContent=(Math.abs(angle)>2.45?'↶':angle>.6?'←':angle<-.6?'→':'↑')+' '+Math.ceil(length(line))+' m · '+(q.name||q.label);
+    }
+  }
+  function trace(g,x,z,s,w){
+    if(!line.length)return;
+    g.save();g.lineJoin=g.lineCap='round';g.beginPath();
+    line.forEach(p=>g.lineTo((p.x-x)*s,(p.z-z)*s));
+    for(const [color,width] of [['#09142b',w+3],['#55e5ff',w]]){g.strokeStyle=color;g.lineWidth=width;g.stroke();}
+    g.restore();
+  }
+  function maps(b,mb){
+    const c=G.city,p=G.player.S;
+    const list=[...doors(),{...G.player.SC,name:'Parked scooter'},{...c.places.plug,name:'The Plug'},...c.chargers.filter(r=>r.price)];
+    const target=G.runnr.target();
+    if(target)list.unshift({...target,name:target.label});
+    b.innerHTML='<canvas id="atlas"></canvas><div id="dest"><b id="trip"></b><p>Tap a street or choose a stop. Blue is you. Yellow is your scooter.</p><button id="drive">Start route</button><button id="clear">Clear pin</button></div>';
+    const cv=el('atlas'),g=cv.getContext('2d'),{S,o}=mb;
+    cv.width=mb.cv.width;cv.height=mb.cv.height;
+    function paint(){
+      refresh(true);g.drawImage(mb.cv,0,0);trace(g,-o,-o,S,10);
+      const dot=(a,color,r)=>{g.beginPath();g.arc((a.x+o)*S,(a.z+o)*S,r,0,7);g.fillStyle=color;g.fill();g.strokeStyle='white';g.lineWidth=3;g.stroke();};
+      list.forEach(a=>dot(a,a.type==='cafe'?'#ff9b5e':'#83db98',10));
+      dot(G.player.SC,'#ffc83e',18);dot(p,'#008aff',15);
+      const q=pin||target;if(q)dot(q,'#ff426b',19);
+      el('trip').textContent=q?(q.name||q.label)+' · '+Math.ceil(length(line))+' m':c.streetAt(p.x,p.z);
+      el('drive').disabled=!q;
+    }
+    cv.onclick=e=>{
+      const r=cv.getBoundingClientRect(),v={x:(e.clientX-r.left)/r.width*cv.width/S-o,z:(e.clientY-r.top)/r.height*cv.height/S-o};
+      const closest=list.reduce((a,b)=>dist(a,v)<dist(b,v)?a:b);
+      pin=dist(closest,v)<14?closest:{...snap(v),name:c.streetAt(v.x,v.z)};paint();
+    };
+    for(const a of list){
+      const btn=document.createElement('button');btn.textContent=a.name+' · '+Math.round(dist(p,a))+' m';
+      btn.onclick=()=>{pin=a;paint();el('dest').scrollTop=0;};el('dest').append(btn);
+    }
+    el('clear').onclick=()=>{pin=null;paint();};
+    el('drive').onclick=()=>G.hud.togglePhone(false);paint();
+  }
+  function near(){
+    const p=G.player.S;
+    if(p.mode!=='walk'||p.flight||p.fall>0)return null;
+    return doors().find(d=>dist(p,d)<3.5);
+  }
+  function build(type){
+    const m=new G.MB(),box=(x,y,z,w,h,d,color,e=0)=>m.box(x,y,z,w,h,d,G.col(color),e);
+    const accent={home:'#bd7042',clinic:'#198778',desk:'#325184',cafe:'#e05232'}[type];
+    box(0,-.15,0,10,.15,9,'#ae987d');
+    for(let i=-4;i<=4;i++)box(i,0,0,.012,.005,9,'#6f6257');
+    box(0,0,4.4,10,4,.2,'#ded7c9');box(0,1,4.25,10,.33,.1,accent);
+    for(const x of [-4.9,4.9])box(x,0,0,.2,4,9,'#998e80');
+    for(const x of [-3,3]){
+      box(x,1.55,4.21,2.6,1.9,.12,'#93cbee',.55);
+      box(x,1.55,4.1,.08,1.9,.12,'#353345');box(x,1.5,4.08,2.8,.09,.3,'#393e45');
+      box(x,0,-1,1,.62,3,accent);box(x,0,-1.1,1.05,.7,.06,'#282734');
+    }
+    box(0,0,1.95,4.7,1,.84,accent);box(0,1,1.95,4.95,.09,1,'#332f35');
+    if(type==='home'){
+      box(0,.55,1.43,4.6,.55,1.25,'#aa6041');box(0,1,2,4.6,.76,.35,'#84462d');
+      box(0,.01,-.75,3.6,.02,2.4,'#53556c');
+      box(0,1.65,4.13,2.6,1.65,.15,'#191e29');
+    }else{
+      box(1,1.1,1.84,.76,.5,.16,'#1c222c');
+      if(type==='clinic'){box(0,1.8,4.08,.4,1.5,.1,accent);box(0,2.35,4,1.5,.4,.1,accent);}
+      else for(let i=-1;i<=1;i++){box(i,2,4.1,.89,1.3,.12,'#253341');for(let j=0;j<5;j++)box(i,2.2+j*.2,4,.56,.04,.07,j? '#ece8db':accent);}
+    }
+    return G.R.mesh(m);
+  }
+  function enter(d){
+    if(G.combat.st.wanted||G.combat.st.heat>0)return G.hud.toast('Lose the heat first.','bad');
+    if(!near()||!d)return;
+    room={...d,x:0,z:-2,h:0,phase:0};G.player.S.v=0;
+    document.body.classList.add('inside');el('venue').textContent=d.name+' · Walk to the counter';
+    el('leave').onclick=()=>{room=null;document.body.classList.remove('inside');stamp=-1;G.input.jump=G.input.tapFire=false;G.look.dx=G.look.dy=0;};
+    el('service').onclick=()=>{
+      const s=G.runnr.st,t=room.type,p=G.player.S;
+      if(t==='home'){
+        if(G.runnr.hour()>=18||G.runnr.hour()<5)G.runnr.sleep();
+        else {G.save();el('venue').textContent='Home · Sleep after 6 PM';return;}
+      }else if(t==='desk'){el('venue').textContent='Records · '+G.combat.st.killed+' downed · '+s.strikes+' strikes';return;}
+      else{
+        const cost=t==='clinic'?35:6;
+        if(s.cash<cost||!p.inj){el('venue').textContent=!p.inj?'Already healthy':'Not enough cash';return;}
+        p.inj=Math.max(0,p.inj-(t==='clinic'?100:12));s.cash-=cost;s.log.unshift([G.runnr.clock(),room.name,-cost]);G.save();
+      }
+      el('venue').textContent=room.name+' · '+G.runnr.money(s.cash);
+    };
+  }
+  function step(dt){
+    const i=G.input,r=room,v=Math.hypot(i.mx,i.my);
+    if(v>.1){
+      const k=dt*3/Math.max(1,v);r.x=G.clamp(r.x-i.mx*k,-2.13,2.13);r.z=G.clamp(r.z+i.my*k,-3.1,r.type==='home'?.38:1.1);
+      r.h=Math.atan2(-i.mx,i.my);r.phase+=dt*9;
+    }
+    const b=el('service');b.hidden=r.z<0;
+    b.textContent={home:'Rest / save',desk:'Records',clinic:'Treatment $35',cafe:'Meal $6'}[r.type];
+  }
+  function draw(dt,env){
+    const r=room,items=[{mesh:rooms[r.type] ||= build(r.type)}],a=Math.sin(r.phase)*.45;
+    G.models.drawPerson(items,r.x,0,r.z,r.h,G.player.look,{legL:a,legR:-a,armL:-a,armR:a});
+    if(r.type!=='home')G.models.drawPerson(items,0,0,2.97,Math.PI,{...G.player.look,bag:false,shirt:G.col('#ede6d9')},{});
+    const view={eye:[0,4.7,-7.6],at:[0,1,0],focus:[0,0,0],yaw:0,fov:1.04};
+    env.lamps=new Float32Array(64);env.lampC=new Float32Array(48);env.lamps.set([0,3,0,.65]);env.lampC.set([1,.9,.75]);
+    env.hp=[0,0,0];env.hd=[0,0,1];env.hl=0;env.rain=0;
+    el('rain').hidden=true;G.R.frame(env,view,items,items,[],G.simT);G.hud.update(dt,view);
+    G.audio.ride(0,0,'walk');
+  }
+  return {route,refresh,trace,maps,near,enter,step,draw,get room(){return room;}};
+})();
+
 /* main: time of day lighting, the camera, actions (charge, sleep, talk), draw lists, the frame loop and start-up. */
 G.events = {};
 G.on = (e, f) => (G.events[e] = G.events[e] || []).push(f);
@@ -3946,7 +4122,9 @@ function updateCamera(dt) {
 /* ---------- things in the world you can do ---------- */
 G.actionHere = function () {
   const P = G.player.S, r = G.runnr, sc = G.player.scooterPos();
-  if (P.flight || P.fall > 0) return null;
+  if (P.flight || P.fall > 0 || G.places.room) return null;
+  const door=G.places.near();
+  if(door)return {label:'ENTER',door};
   if (G.combat.plugNear()) return { label: 'TALK', plug: true };
   for (const c of G.city.chargers) if (Math.hypot(sc.x - c.x, sc.z - c.z) < 2.8 && Math.hypot(P.x - c.x, P.z - c.z) < 4 && Math.abs(P.v) < .6)
     return { label: P.charging ? 'STOP' : c.price ? 'CHARGE $' + c.price.toFixed(2) + '/%' : 'CHARGE', charger: c };
@@ -3959,9 +4137,10 @@ function actions(dt) {
   const P = G.player.S, inp = G.input; let a = G.actionHere();
   if (inp.mount && !mountLatch) { mountLatch = true; if (P.mode === 'ride') G.player.hopOff(); else G.player.hopOn(); }
   if (!inp.mount) mountLatch = false;
-  if (inp.act && !actLatch) {
-    actLatch = true;
-    if (a && a.plug) G.hud.openShop();
+  if (inp.enterTap || (inp.act && !actLatch)) {
+    inp.enterTap=false; actLatch = true;
+    if(a && a.door) G.places.enter(a.door);
+    else if (a && a.plug) G.hud.openShop();
     else if (a && a.sleep) { if (G.combat.st.wanted) G.hud.toast('Not with the police looking for you.', 'bad'); else G.runnr.sleep(); }
     else if (a && a.charger) { P.charging = !P.charging; if (P.charging) G.hud.toast('Charging at ' + a.charger.name + (a.charger.price ? ' · $' + a.charger.price.toFixed(2) + ' per 1%' : ' · free'), 'info'); }
   }
@@ -4070,6 +4249,8 @@ function lights(env) {
 let last = 0, acc = 0, running = false, saveT = 0;
 const DT = 1 / 60;
 function step() {
+  if(G.places.room){G.places.step(DT);return;}
+  if(G.hud.phoneOpen){G.input.jump=G.input.tapFire=false;return;}
   const hour = G.runnr.hour();
   if (!G.combat.st.outcome) {
     G.player.update(DT, G.input);
@@ -4086,6 +4267,7 @@ function step() {
 function render(dt) {
   const P = G.player.S, env = environment(G.runnr.hour());
   G.clockMs += dt * 1000; G.flashK = 2.2 / G.lerp(.12, 2.4, env.night);
+  if(G.places.room)return G.places.draw(dt,environment(14));
   atmosphere(env,G.simT,cam);
   lights(env);
   env.hp = [P.x + Math.sin(P.h) * .7, P.y + P.air + 1.05, P.z + Math.cos(P.h) * .7];

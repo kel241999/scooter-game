@@ -106,7 +106,9 @@ function updateCamera(dt) {
 /* ---------- things in the world you can do ---------- */
 G.actionHere = function () {
   const P = G.player.S, r = G.runnr, sc = G.player.scooterPos();
-  if (P.flight || P.fall > 0) return null;
+  if (P.flight || P.fall > 0 || G.places.room) return null;
+  const door=G.places.near();
+  if(door)return {label:'ENTER',door};
   if (G.combat.plugNear()) return { label: 'TALK', plug: true };
   for (const c of G.city.chargers) if (Math.hypot(sc.x - c.x, sc.z - c.z) < 2.8 && Math.hypot(P.x - c.x, P.z - c.z) < 4 && Math.abs(P.v) < .6)
     return { label: P.charging ? 'STOP' : c.price ? 'CHARGE $' + c.price.toFixed(2) + '/%' : 'CHARGE', charger: c };
@@ -119,9 +121,10 @@ function actions(dt) {
   const P = G.player.S, inp = G.input; let a = G.actionHere();
   if (inp.mount && !mountLatch) { mountLatch = true; if (P.mode === 'ride') G.player.hopOff(); else G.player.hopOn(); }
   if (!inp.mount) mountLatch = false;
-  if (inp.act && !actLatch) {
-    actLatch = true;
-    if (a && a.plug) G.hud.openShop();
+  if (inp.enterTap || (inp.act && !actLatch)) {
+    inp.enterTap=false; actLatch = true;
+    if(a && a.door) G.places.enter(a.door);
+    else if (a && a.plug) G.hud.openShop();
     else if (a && a.sleep) { if (G.combat.st.wanted) G.hud.toast('Not with the police looking for you.', 'bad'); else G.runnr.sleep(); }
     else if (a && a.charger) { P.charging = !P.charging; if (P.charging) G.hud.toast('Charging at ' + a.charger.name + (a.charger.price ? ' · $' + a.charger.price.toFixed(2) + ' per 1%' : ' · free'), 'info'); }
   }
@@ -230,6 +233,8 @@ function lights(env) {
 let last = 0, acc = 0, running = false, saveT = 0;
 const DT = 1 / 60;
 function step() {
+  if(G.places.room){G.places.step(DT);return;}
+  if(G.hud.phoneOpen){G.input.jump=G.input.tapFire=false;return;}
   const hour = G.runnr.hour();
   if (!G.combat.st.outcome) {
     G.player.update(DT, G.input);
@@ -246,6 +251,7 @@ function step() {
 function render(dt) {
   const P = G.player.S, env = environment(G.runnr.hour());
   G.clockMs += dt * 1000; G.flashK = 2.2 / G.lerp(.12, 2.4, env.night);
+  if(G.places.room)return G.places.draw(dt,environment(14));
   atmosphere(env,G.simT,cam);
   lights(env);
   env.hp = [P.x + Math.sin(P.h) * .7, P.y + P.air + 1.05, P.z + Math.cos(P.h) * .7];

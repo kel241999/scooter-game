@@ -35,7 +35,7 @@ G.hud = (function () {
     hold('guard',()=>{inp.guardTouch=true;},()=>{inp.guardTouch=false;});
     hold('fire', () => {fireHeld = true; inp.tapFire = true;}, () => fireHeld = false);
     $('wpn').addEventListener('click', () => G.combat.cycle());
-    $('act').addEventListener('pointerdown', e => { inp.act = true; e.preventDefault(); });
+    $('act').addEventListener('pointerdown', e => { inp.act = true; inp.enterTap=true; e.preventDefault(); });
     $('act').addEventListener('pointerup', () => { inp.act = false; });
     $('mount').addEventListener('pointerdown', e => { inp.mount = true; e.preventDefault(); });
     $('mount').addEventListener('pointerup', () => { inp.mount = false; }); $('mount').addEventListener('pointercancel', () => { inp.mount = false; });
@@ -76,10 +76,16 @@ G.hud = (function () {
     setTimeout(() => el.remove(), kind === 'scout' ? 5200 : 3200);
   }
   function bubble(pos, text, dur) { const el = document.createElement('div'); el.className = 'bub'; el.textContent = text; $('bubbles').appendChild(el); bubbles.push({ pos, el, t: dur }); }
-  function togglePhone(v) { phoneOpen = v == null ? !phoneOpen : v; $('phone').classList.toggle('hide', !phoneOpen); if (phoneOpen) renderPhone(); }
+  function togglePhone(v) {
+    if(v!==false && (G.player.S.mode==='ride'||G.places.room)){
+      toast(G.places.room?'Exit first.':'Hop off to open your phone.', 'info');return;
+    }
+    phoneOpen = v == null ? !phoneOpen : v; $('phone').classList.toggle('hide', !phoneOpen); if (phoneOpen) renderPhone(); }
   function renderPhone() {
     const s = G.runnr.st, r = G.runnr, P = G.player.S, b = $('phBody');
     b.onclick = null; $('phTime').textContent = r.clock();
+    $('phone').classList.toggle('atlasOpen',tab==='maps');
+    if(tab==='maps'){G.places.maps(b,mapBase);return;}
     if (tab === 'runnr') {
       let h = `<h3>Runnr <span class="dim">· courier</span></h3>`;
       if (s.deactivated > 0) h += `<div class="card"><b style="color:#ff7a6a">Account deactivated</b><div class="dim">Your rating fell below 4.0. Appeal decision in ${Math.max(1, Math.ceil((s.deactivated - s.t) / 86400))} day(s).</div></div>`;
@@ -157,6 +163,7 @@ G.hud = (function () {
     g.save(); g.clearRect(0, 0, W, W); g.beginPath(); g.arc(W / 2, W / 2, W / 2, 0, 7); g.clip();
     g.translate(W / 2, W / 2); g.rotate(heading); g.scale(k / mb.S, k / mb.S);
     g.drawImage(mb.cv, -(P.x + mb.o) * mb.S, -(P.z + mb.o) * mb.S);
+    G.places.trace(g,P.x,P.z,mb.S,6);
     g.restore();
     const toMap = (x, z) => { const dx = (x - P.x) * k, dz = (z - P.z) * k, c = Math.cos(heading), s = Math.sin(heading); return [W / 2 + dx * c - dz * s, W / 2 + dx * s + dz * c]; };
     const dot = (x, z, c, r, edge) => { let [mx, my] = toMap(x, z); const dx = mx - W / 2, dy = my - W / 2, d = Math.hypot(dx, dy), lim = W / 2 - r - 3; if (d > lim) { if (!edge) return; mx = W / 2 + dx / d * lim; my = W / 2 + dy / d * lim; } g.fillStyle = c; g.beginPath(); g.arc(mx, my, r, 0, 7); g.fill(); };
@@ -172,6 +179,9 @@ G.hud = (function () {
   let lastPhone = 0, offerKey = null;
   function update(dt, cam) {
     poll();
+    if(phoneOpen && (G.player.S.mode==='ride'||G.places.room))togglePhone(false);
+    $('phoneBtn').style.opacity=G.player.S.mode==='ride'?'.55':'1';
+    G.places.refresh();
     const s = G.runnr.st, r = G.runnr, P = G.player.S, CB = G.combat, walk = P.mode === 'walk';
     $('clock').textContent = (G.slot?'S'+G.slot+' · ':'TEST · ')+r.clock(); $('cash').textContent = r.money(s.cash); $('rate').textContent = '★ ' + r.rating().toFixed(2);
     $('mph').textContent = Math.round(G.player.mph());
@@ -216,7 +226,7 @@ G.hud = (function () {
       $('tlabel').textContent=s.cash>=175?'Rent covered · Keep $175':'Sunday rent · $'+Math.max(0,Math.ceil(175-s.cash))+' to go';
       $('tinfo').textContent='Phone → Runnr or Jobs'; $('temp').classList.add('hide');
     } else $('arrow').classList.remove('hide');
-    const of = s.offer;
+    const of = G.places.room ? null : s.offer;
     $('phoneBtn').classList.toggle('ping', !!of);
     if (of) {
       const k = of.rest.id + '-' + of.house.id;
@@ -236,7 +246,7 @@ G.hud = (function () {
       b.el.style.display = ''; b.el.style.left = p[0] + 'px'; b.el.style.top = p[1] + 'px';
     }
     drawMap(cam.yaw + Math.PI);
-    if (phoneOpen && (lastPhone += dt) > 1) { lastPhone = 0; if (tab !== 'settings' && tab !== 'jobs') renderPhone(); }
+    if (phoneOpen && (lastPhone += dt) > 1) { lastPhone = 0; if (tab !== 'settings' && tab !== 'jobs' && tab !== 'maps') renderPhone(); }
   }
-  return { initControls, toast, bubble, update, buildMap, togglePhone, renderPhone, openShop, outcome };
+  return { get phoneOpen(){return phoneOpen;},initControls, toast, bubble, update, buildMap, togglePhone, renderPhone, openShop, outcome };
 })();
