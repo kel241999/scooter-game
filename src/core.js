@@ -86,7 +86,7 @@ const M4 = G.M4 = {
    Emissive 0..1 glows in its own color; 1..2 is a window: glass by day, warm light at night.
    Material picks a surface pattern in the shader (see G.MAT). xform() nests transforms. */
 G.MAT = { plain: 0, asphalt: 1, grass: 2, concrete: 3, siding: 4, brick: 5, shingle: 6, wood: 7, dirt: 8, paint: 9, glass: 10, chrome: 11, cloth: 12, skin: 13, leaf: 14, bark: 15, metal: 16, chain: 17,
-  roof: 18, stucco: 19, block: 20, tile: 21, floor: 22, carpet: 23, walk: 24, decal: 25, room: 26, neon: 27, card: 28, car: 29, wheel: 30 };
+  roof: 18, stucco: 19, block: 20, tile: 21, floor: 22, carpet: 23, walk: 24, decal: 25, room: 26, neon: 27, card: 28, car: 29, wheel: 30, soft: 34, line: 35 };
 G.MB = class {
   constructor() { this.f = new Float32Array(11 * 4096); this.n = 0; this.mat = 0; this.M = null; }
   v(p, n, c, e) {
@@ -141,8 +141,8 @@ G.MB = class {
     this.mat = om;
   }
   /* a picture lying on the ground, its top pointing along ry */
-  floorPic(x, y, z, w, l, ry, uv, b = 1, e = 0) {
-    const s = Math.sin(ry), c = Math.cos(ry), om = this.mat; this.mat = G.MAT.decal;
+  floorPic(x, y, z, w, l, ry, uv, b = 1, e = 0, mat = G.MAT.decal) {
+    const s = Math.sin(ry), c = Math.cos(ry), om = this.mat; this.mat = mat;
     const P = (u, v) => [x + -c * u * w / 2 + s * v * l / 2, y, z + s * u * w / 2 + c * v * l / 2], n = [0, 1, 0];
     const a = P(-1, -1), bb = P(1, -1), cc = P(1, 1), d = P(-1, 1), ca = [uv[0], uv[1], b], cb = [uv[2], uv[1], b], c2 = [uv[2], uv[3], b], cd = [uv[0], uv[3], b];
     this.v(a, n, ca, e); this.v(bb, n, cb, e); this.v(cc, n, c2, e); this.v(a, n, ca, e); this.v(cc, n, c2, e); this.v(d, n, cd, e);

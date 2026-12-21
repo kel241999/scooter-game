@@ -123,7 +123,7 @@ G.traffic = (function () {
   }
   function update(dt) {
     const P = G.player.S, T = G.simT || 0;
-    if ((recycleT -= dt) <= 0) { recycleT = .5; for (const c of cars) if (c.mode === 'patrol' && Math.hypot(c.x - P.x, c.z - P.z) > 230) { respawn(c); break; } }
+    if ((recycleT -= dt) <= 0) { recycleT = .5; for (const c of cars) if (c.mode === 'patrol' && Math.hypot(c.x - P.x, c.z - P.z) > 200) { respawn(c); break; } }
     for (const c of cars) {
       if(c.claim && c.k>=c.pts.indexOf(c.claim.path[6])) c.claim=null;
       if (c.pts.length - c.k < 12) extend(c);
@@ -220,7 +220,7 @@ G.traffic = (function () {
       const dx = c.x - cam.focus[0], dz = c.z - cam.focus[2], d2 = dx * dx + dz * dz; if (d2 > 190 * 190) continue; const d = Math.sqrt(d2);
       // the body leans back under power and dips under the brakes
       const acc = c.v - (c.v0 == null ? c.v : c.v0); c.v0 = c.v; c.pit = G.lerp(c.pit || 0, G.clamp(-acc * .10, -.022, .03), .12); const dh = G.angDiff(c.h0 == null ? c.h : c.h0, c.h); c.h0 = c.h; c.st = G.lerp(c.st || 0, G.clamp(dh * 22, -.55, .55), .18); c.rol = G.lerp(c.rol || 0, G.clamp(dh * c.v * .12, -.03, .03), .12);
-      const k = G.models.cars[c.type], flags = (c.braking ? 1 : 0) | (night > .22 ? 2 : 0) | (c.lights && ph === 0 ? 4 : 0) | (c.lights && ph === 2 ? 8 : 0); c.spin = ((c.spin || 0) + c.v / 60 / k.wr) % 6.28318;
+      const k = G.models.cars[c.type], flags = (c.braking ? 1 : 0) | (night > .22 ? 2 : 0) | (c.lights && ph === 0 ? 4 : 0) | (c.lights && ph === 2 ? 8 : 0) | 16; c.spin = ((c.spin || 0) + c.v / 60 / k.wr) % 6.28318;
       G.fleet.add(c.type, c.x, 0, c.z, c.h, c.mul, d, flags, c.pit, c.rol, c.spin, c.st);
       if (night > .15 && d < 170) { // glow at the lamps and a pool of light on the road
         const s = Math.sin(c.h), q = Math.cos(c.h), to = (cam.eye[0] - c.x) * s + (cam.eye[2] - c.z) * q, fz = k.zf - .02, bz = k.zk + .02; for (const sd of [-1, 1]) { const lx = q * k.lx * sd, lz = -s * k.lx * sd; if (to > 0) X.glow(c.x + s * fz + lx, k.hy, c.z + q * fz + lz, .42 + d * .006, [1.15, 1.05, .88], night * .9, X.ID.star); else X.glow(c.x + s * bz + lx, k.ty, c.z + q * bz + lz, .28 + d * .003, [1, .06, .03], night * (c.braking ? 1.3 : .5)); }

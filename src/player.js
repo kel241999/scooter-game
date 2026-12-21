@@ -12,7 +12,7 @@ G.player = (function () {
   };
   // where the scooter is while you are on foot
   const SC = { x: 0, z: 0, y: .16, h: 0 };
-  const look = { skin: G.col('#4a2c1e'), shirt: G.col('#26282c'), pants: G.col('#2a3550'), hair: G.col('#0c0a09'), shoes: G.col('#e8e8e8'), bag: true, body: 'hoodM', style: 'fade', hi: true, acc: G.col('#1a1b1f'), acc2: G.col('#1c1d21'), sole: [.8, .8, .78] };
+  const look = { skin: G.col('#4a2c1e'), shirt: G.col('#34373d'), pants: G.col('#2c374c'), hair: G.col('#0c0a09'), shoes: G.col('#e8e8e8'), bag: true, body: 'hoodM', style: 'fade', hi: true, acc: G.col('#1a1b1f'), acc2: G.col('#1c1d21'), sole: [.8, .8, .78] };
   /* the machine you ride: each scooter from the dealer changes these */
   const STOCK = { top: 10.6, accel: 4.4, brake: 6.0, grip: 1, cap: 1, rough: 0, pop: 1, big: 0 };
   const spec = () => (G.life && G.life.spec()) || STOCK;

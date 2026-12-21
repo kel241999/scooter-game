@@ -41,10 +41,10 @@ G.peds = (function () {
   function update(dt, hour) {
     const P = G.player.S, loops = G.city.loops;
     // walkers that wander far off come back around the corner near you
-    if ((recycleT -= dt) <= 0) { recycleT = .3; for (const q of list) if (q.spot && q.state === 'out' && Math.hypot(q.x - P.x, q.z - P.z) > 120) { q.state = 'act'; q.hp = 60; q.down = 0; Object.assign(q, { x: q.spot.x, z: q.spot.z, h: q.spot.h }); } const p = list.find(q => !q.spot && (q.state === 'walk' || q.state === 'out') && Math.hypot(q.x - P.x, q.z - P.z) > 170);
+    if ((recycleT -= dt) <= 0) { recycleT = .3; for (const q of list) if (q.spot && q.state === 'out' && Math.hypot(q.x - P.x, q.z - P.z) > 120) { q.state = 'act'; q.hp = 60; q.down = 0; Object.assign(q, { x: q.spot.x, z: q.spot.z, h: q.spot.h }); } const p = list.find(q => !q.spot && (q.state === 'walk' || q.state === 'out') && Math.hypot(q.x - P.x, q.z - P.z) > 135);
       if (p && p.state === 'out') { p.state = 'walk'; p.hp = 60; p.down = 0; }
       if (p) for (let t = 0; t < 20; t++) { const li = Math.floor(R() * loops.length), L = loops[li], u = R() * perim(L), [x, z] = at(L, u), d = Math.hypot(x - P.x, z - P.z);
-        if (d > 45 && d < 140) { Object.assign(p, { li, u, x, z, cross: null }); break; } } }
+        if (d > 40 && d < 115) { Object.assign(p, { li, u, x, z, cross: null }); break; } } }
     // Hurry during showers and rush hours, linger near stores at lunch.
     const wet=G.settings.weather==='rain'||(G.settings.weather!=='clear' && weather(hour,G.runnr.day(),'auto').rain>.4);
     const rush=(hour>=7&&hour<9)||(hour>=16&&hour<18);

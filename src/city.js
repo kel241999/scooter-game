@@ -24,7 +24,7 @@ G.city = (function () {
   const LAYOUT = ['HHCHHRHW', 'HShBGhHW', 'PHCASCHK', 'FGCXMTCL', 'HHhJJhHP', 'LHCHShHW', 'HHhHHCLW'];
   const pal = {
     asph: C('#4a4c51'), patch: C('#3a3c41'), line: C('#cfcabb'), yel: C('#c8961c'), walk: C('#a09c94'), curb: C('#b4b0a6'),
-    grass: C('#5c8040'), grass2: C('#628a42'), dirt: C('#7a6448'), conc: C('#a8a49a'), pave: C('#55575c'), alley: C('#5c5c5e'),
+    grass: C('#59683a'), grass2: C('#5d6c3c'), dirt: C('#7a6448'), conc: C('#a8a49a'), pave: C('#55575c'), alley: C('#5c5c5e'),
     pole: C('#3a3d42'), lamp: C('#ffd9a0'), wood: C('#6b4a30'), chain: C('#80868a'), glass: C('#24303a'), dark: C('#1c1d20'),
     white: C('#e8e6df'), red: C('#b0302a'), hoop: C('#d06a20')
   };
@@ -33,10 +33,16 @@ G.city = (function () {
   const chunks = [], chunkMap = {};
   function chunk(x, z) {
     const bi = blockIdx(xs, x), bj = blockIdx(zs, z), k = bi + ',' + bj;
-    if (!chunkMap[k]) { chunkMap[k] = { mb: new G.MB(), cx: (xs[bi] + xs[bi + 1]) / 2, cz: (zs[bj] + zs[bj + 1]) / 2, props: {} }; chunks.push(chunkMap[k]); }
+    if (!chunkMap[k]) { chunkMap[k] = { mb: new G.MB(), soft: new G.MB(), cx: (xs[bi] + xs[bi + 1]) / 2, cz: (zs[bj] + zs[bj + 1]) / 2, props: {} }; chunks.push(chunkMap[k]); }
     return chunkMap[k];
   }
   const ch = (x, z) => chunk(x, z).mb;
+  /* soft marks: on the ground (dec) or on a wall (wdec). a is how strong, gloss makes it shiny like tar or oil */
+  const DU = n => (G.detail && G.detail.UV[n]) || [0, 0, 1, 1], ONW = .034, ONL = .173;
+  const dec = (name, x, z, w, l, ry = 0, a = 1, gloss = 0, y = ONW) => chunk(x, z).soft.floorPic(x, y, z, w, l, ry, DU(name), a, gloss, MT.soft);
+  const wdec = (name, wl, u, y, w, h, a = 1, off = .012) => { const [x, z] = on(wl[0], wl[1], wl[2], u, off); chunk(x, z).soft.pane(x, y, z, w, h, wl[2], DU(name), a, 0, MT.soft); };
+  /* a dirty foot along a wall and shade on the ground in front of it */
+  const footing = (wl, len, y = .15, a = 1) => { const n = Math.max(1, Math.round(len / 2.8)), st = len / n; for (let k = 0; k < n; k++) { const u = -len / 2 + st * (k + .5); wdec('grime', wl, u, y, st + .01, .75 + R2() * .5, a * (.55 + R2() * .45), .022); const [x, z] = on(wl[0], wl[1], wl[2], u, .42); chunk(x, z).soft.floorPic(x, y + .023, z, st + .02, .84, wl[2] + PI, DU('edge'), a, 0, MT.soft); } };
   function prop(kind, x, y, z, ry = 0, s = 1, tint = null) {
     const c = chunk(x, z), a = c.props[kind] || (c.props[kind] = []), t = tint || [1, 1, 1];
     a.push(x, y, z, ry, t[0], t[1], t[2], s);
@@ -97,9 +103,9 @@ G.city = (function () {
 
   function tree(x, z, y = .15, s = 1, kind) {
     prop(kind || (R() < .5 ? 'oak' : 'maple'), x, y, z, R() * 6.28, s * (.85 + R() * .3), G.jit(R, [1, 1, 1], .25));
-    solidC(x, z, .5, .5, 4, 'tree');
+    solidC(x, z, .5, .5, 4, 'tree'); dec('shade', x, z, 1.5, 1.5, 0, .9, 0, y + .024); if (R2() < .75) dec('leaves', x + (R2() - .5), z + (R2() - .5), 3 + R2() * 1.6, 3 + R2() * 1.6, R2() * 6, .9, 0, y + .026);
   }
-  const bush = (x, z) => prop('bush', x, .15, z, R() * 6.28, .8 + R() * .5, G.jit(R, [1, 1, 1], .3));
+  const bush = (x, z) => { prop('bush', x, .15, z, R() * 6.28, .8 + R() * .5, G.jit(R, [1, 1, 1], .3)); dec('shade', x, z, 1.9, 1.7, 0, .8, 0, ONL); };
   /* ---------- wall helpers. ry is the way a wall faces; u runs left to right as you look at it ---------- */
   const on = (cx, cz, ry, u, out = 0) => [cx + Math.cos(ry) * u + Math.sin(ry) * out, cz - Math.sin(ry) * u + Math.cos(ry) * out];
   const wbox = (mb, w, u, y, bw, bh, bd, c, e = 0, out = 0) => { const [x, z] = on(w[0], w[1], w[2], u, bd / 2 + out); mb.box(x, y, z, bw, bh, bd, c, e, w[2], true); };
@@ -112,9 +118,13 @@ G.city = (function () {
       q([cx - W, cz + D], [cx + W, cz + D], [0, 0, -1]); q([cx - W, cz - D], [cx + W, cz - D], [0, 0, 1]); q([cx + W, cz - D], [cx + W, cz + D], [-1, 0, 0]); q([cx - W, cz - D], [cx - W, cz + D], [1, 0, 0]); });
     mat(mb, MT.roof, () => mb.flat(cx - w / 2 + .2, cz - d / 2 + .2, cx + w / 2 - .2, cz + d / 2 - .2, rf, C('#77746e')));
     mat(mb, MT.concrete, () => { for (const s of [-1, 1]) { mb.box(cx, top - .04, cz + s * (d / 2 - .13), w + .14, .14, .40, cap, 0, 0, true); mb.box(cx + s * (w / 2 - .13), top - .04, cz, .40, .14, d - .5, cap, 0, 0, true); } if (o.plinth !== false) mb.walls(cx, y, cz, w + .10, .55, d + .10, o.base || C('#77736a')); for (const by of o.bands || []) mb.box(cx, y + by, cz, w + .14, .20, d + .14, cap, 0, 0, true); });
+    if (o.dirty !== false) for (const [wl, len] of [[[cx, cz + d / 2, 0], w], [[cx, cz - d / 2, PI], w], [[cx + w / 2, cz, PI / 2], d], [[cx - w / 2, cz, -PI / 2], d]]) { footing([on(wl[0], wl[1], wl[2], 0, .05)[0], on(wl[0], wl[1], wl[2], 0, .05)[1], wl[2]], len, y); const n = Math.round(len / 4.5); for (let k = 0; k < n; k++) if (R2() < .62) wdec(R2() < .12 ? 'rust' : 'streak', wl, (R2() - .5) * (len - 2), top - .1 - (1.6 + R2() * 2.2), 1.1 + R2() * 1.6, 1.6 + R2() * 2.2, .5 + R2() * .4); }
     if (o.roof !== false) { const n = Math.max(1, Math.floor(w * d / 170)); for (let k = 0; k < n; k++) prop(R2() < .6 ? 'fan' : 'vent', cx + (R2() - .5) * (w - 5), rf, cz + (R2() - .5) * (d - 4), R2() < .5 ? 0 : PI / 2); if (o.tank) prop('tank', cx + (R2() - .5) * w * .5, rf, cz + (R2() - .5) * (d - 5), R2() * 6); }
     return rf;
   }
+  /* oil, cracks and dirt on a parking lot or yard; nothing is painted under buildings */
+  function lotWear(x0, z0, x1, z1, k = 1) { const n = Math.round((x1 - x0) * (z1 - z0) / 30 * k); for (let i = 0; i < n; i++) { const x = x0 + 1.5 + R2() * (x1 - x0 - 3), z = z0 + 1.5 + R2() * (z1 - z0 - 3), r = R2(), a = R2() * 6.28; let hit = false; for (const b of query(x, z, .5)) if (b.h > 2 && x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3) { hit = true; break; } if (hit) continue;
+    if (r < .26) dec('oilspot', x, z, .9 + R2() * 1.5, .9 + R2() * 1.7, a, .85, .75, ONL); else if (r < .46) dec('stain' + (R2() < .6 ? 0 : 1), x, z, 2 + R2() * 4, 2 + R2() * 4, a, .8, 0, ONL); else if (r < .64) dec('crack' + (R2() < .5 ? 0 : 1), x, z, 4 + R2() * 5, 1.4 + R2(), a, .9, 0, ONL); else if (r < .76) dec('tar' + (R2() < .5 ? 0 : 1), x, z, 4 + R2() * 5, 1 + R2() * .5, a, .9, .85, ONL); else if (r < .85) dec('gator', x, z, 2 + R2() * 2.4, 2 + R2() * 2.4, a, .85, 0, ONL); else if (r < .93) dec('dirt', x, z, 1.6 + R2() * 2.6, 1.4 + R2() * 2, a, .75, 0, ONL); else dec(R2() < .5 ? 'litter' : 'leaves', x, z, 1.2 + R2(), .9 + R2() * .8, a, .9, 0, ONL); } }
   const TAGS = ['g:harbor', 'g:kings', 'g:ride', 'g:nine', 'g:hustle'], POST = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
   let tagN = 0, postN = 0;
   /* the plain side of a building: service doors, pipes, meters, vents, paint and posters */
@@ -128,12 +138,13 @@ G.city = (function () {
       if (R2() < .5) wprop('power', w, u - st * .36, .15, .32);
       mat(mb, MT.paint, () => { const pu = u + st * .47; wbox(mb, w, pu, .3, .10, h - .8, .10, C('#6a6660')); if (R2() < .5) wbox(mb, w, pu - .25, .8, .05, h - 1.6, .05, C('#8a8a86')); });
       mat(mb, MT.metal, () => { if (R2() < .5) { const vu = u - st * .15; wbox(mb, w, vu, 3.0, .8, .55, .08, grey); for (let i = 0; i < 4; i++) wbox(mb, w, vu, 3.05 + i * .13, .7, .05, .12, dk); } });
+      if (R2() < .5) wdec('tag' + Math.floor(R2() * 5), w, u + (R2() - .5) * 4, .6 + R2() * 1.3, 1.1 + R2() * .9, .5 + R2() * .4, .9);
       if (o.tags !== false && R2() < (o.tagP || .42)) wpic(mb, TAGS[tagN++ % TAGS.length], w, u + (R2() - .5) * 2, .75 + R2() * .5, 2.6 + R2() * 1.3);
       else if (R2() < .3) { const q = 1 + Math.floor(R2() * 3); for (let i = 0; i < q; i++) wpic(mb, POST[postN++ % POST.length], w, u - .6 + i * .66, 1.15 + R2() * .15, .58); }
     }
   }
   /* rows of windows on a wall */
-  function windows(w, len, y0, floors, gap, kind = 'awin', skip = null) { const n = Math.max(1, Math.floor((len - 1.6) / gap)), st = (len - 1.2) / n; for (let f = 0; f < floors; f++) for (let k = 0; k < n; k++) { const u = -len / 2 + .6 + st * (k + .5); if (skip && skip(u, f)) continue; wprop(kind, w, u, y0 + f * 3.1, 0); if (kind === 'awin' && f > 0 && R2() < .16) wprop('ac', w, u, y0 + f * 3.1, .06); } }
+  function windows(w, len, y0, floors, gap, kind = 'awin', skip = null) { const n = Math.max(1, Math.floor((len - 1.6) / gap)), st = (len - 1.2) / n; for (let f = 0; f < floors; f++) for (let k = 0; k < n; k++) { const u = -len / 2 + .6 + st * (k + .5); if (skip && skip(u, f)) continue; wprop(kind, w, u, y0 + f * 3.1, 0); if (R2() < .55) wdec('streak', w, u, y0 + f * 3.1 - 1.35, 1.5, 1.25, .45 + R2() * .45); if (kind === 'awin' && f > 0 && R2() < .16) wprop('ac', w, u, y0 + f * 3.1, .06); } }
   /* iron stairs zig-zagging down the front of an apartment building */
   function fireEscape(mb, w, u, y0, floors) {
     const c = C('#2c2f33'), P = (a, y, o) => { const [x, z] = on(w[0], w[1], w[2], u + a, o); return [x, y, z]; };
@@ -143,8 +154,8 @@ G.city = (function () {
       for (const a of [1.15, 1.45]) mb.bar(P(a, y0 - 2.1, 1.0), P(a, y0, 1.0), .035, .035, c); for (let k = 0; k < 6; k++) mb.bar(P(1.15, y0 - 2 + k * .34, 1.0), P(1.45, y0 - 2 + k * .34, 1.0), .025, .025, c); });
   }
   const parkTree = (x, z, s = 1, k = null) => { prop(k || G.pick(R2, ['oak', 'maple', 'oak', 'autumn']), x, .15, z, R2() * 6.28, s * (.9 + R2() * .3), G.jit(R2, [1, 1, 1], .25)); solidC(x, z, .5, .5, 4, 'tree'); };
-  const put = (kind, x, z, ry = 0, w = 0, d = 0, h = 1, s = 1, tint = null, y = .15) => { prop(kind, x, y, z, ry, s, tint); if (w) { const v = Math.abs(Math.sin(ry)) > .7; solidC(x, z, v ? d : w, v ? w : d, h, kind); } };
-  const lawn = (mb, x0, z0, x1, z1, n) => { for (let k = 0; k < n; k++) prop('tuft', x0 + R2() * (x1 - x0), .15, z0 + R2() * (z1 - z0), R2() * 6.28, .7 + R2() * .7, G.jit(R2, [.75, .95, .6], .4)); };
+  const put = (kind, x, z, ry = 0, w = 0, d = 0, h = 1, s = 1, tint = null, y = .15) => { prop(kind, x, y, z, ry, s, tint); if (w) { dec('shade', x, z, Math.max(w, .35) * 1.75 + .25, Math.max(d, .35) * 1.75 + .25, ry, .9, 0, y + .024); const v = Math.abs(Math.sin(ry)) > .7; solidC(x, z, v ? d : w, v ? w : d, h, kind); } };
+  const lawn = (mb, x0, z0, x1, z1, n) => { for (let k = 0; k < n; k++) prop('tuft', x0 + R2() * (x1 - x0), .15, z0 + R2() * (z1 - z0), R2() * 6.28, .45 + R2() * .45, G.jit(R2, [1.25, 1.22, .92], .4)); };
 
   /* ---------- ramps and rails. (x, z) is the middle of the low edge, h the way you ride up ---------- */
   function rampY(r, f) { const t = f / r.l; if (r.kind === 'kicker') return r.ht * Math.pow(t, 1.45); if (r.kind === 'quarter') { const L = r.l - r.deck; if (f >= L) return r.ht; const rad = (L * L + r.ht * r.ht) / (2 * r.ht); return Math.min(r.ht, rad - Math.sqrt(Math.max(0, rad * rad - f * f))); } if (r.kind === 'table') { const a = r.up; return f < a ? r.ht * f / a : f > r.l - a ? r.ht * (r.l - f) / a : r.ht; } if (r.kind === 'roller') return r.ht * .5 * (1 - Math.cos(t * PI * 2)); if (r.kind === 'box') return r.ht; return r.ht * t; }
@@ -165,15 +176,18 @@ G.city = (function () {
     mat(mb, MT.chrome, () => { mb.bar([ax, y + .16, az], [bx, y2 + .16, bz], .065, .065, c); for (let k = 0; k <= n; k++) { const t = G.lerp(.04, .96, k / n), x = G.lerp(ax, bx, t), z = G.lerp(az, bz, t), yy = G.lerp(y, y2, t); mb.bar([x, .1, z], [x, yy + .14, z], .05, .05, c.map(v => v * .7)); } });
   }
 
+  function palmAt(x, z, y = .15, s = 1) { prop(R2() < .6 ? 'palm' : 'palmB', x, y, z, R2() * 6.28, s * (.88 + R2() * .30), G.jit(R2, [1, 1, 1], .2)); solidC(x, z, .4, .4, 6, 'tree'); dec('shade', x, z, 1.2, 1.2, 0, .9, 0, y + .024); }
   function lampPost(x, z, dx, dz, dbl = false) {
     prop(dbl ? 'lamp2' : 'lamp', x, .15, z, Math.atan2(dx, dz));
-    solidC(x, z, .3, .3, 6, 'pole');
+    solidC(x, z, .3, .3, 6, 'pole'); dec('shade', x, z, .9, .9, 0, .9, 0, .175);
     lamps.push([x + dx * 1.75, 6.0, z + dz * 1.75]); if (dbl) lamps.push([x - dx * 1.75, 6.0, z - dz * 1.75]);
   }
   function car(x, z, ry, type, color) {
     parked.push({ x, z, ry, type, color }); const w = 1.95, l = type === 'pickup' || type === 'van' || type === 'amb' ? 5.6 : 4.7;
-    const vert = Math.abs(Math.sin(ry)) > .5; solidC(x, z, vert ? l : w, vert ? w : l, 1.6, 'car');
+    const vert = Math.abs(Math.sin(ry)) > .5; solidC(x, z, vert ? l : w, vert ? w : l, 1.6, 'car'); dec('shade', x, z, 2.9, l + 1.0, ry, 1, 0, cityY(x, z)); dec('shade', x, z, 2.5, l + .4, ry, .9, 0, cityY(x, z) + .001); if (R2() < .5) dec('oilspot', x + (R2() - .5), z + (R2() - .5), 1 + R2(), 1 + R2(), R2() * 6, .9, .8, cityY(x, z));
   }
+  /* ground marks sit just above the road or just above a paved lot */
+  const cityY = (x, z) => { const i = nearIdx(xs, x), j = nearIdx(zs, z); return Math.abs(x - xs[i]) < XW[i] || Math.abs(z - zs[j]) < ZW[j] ? ONW : ONL; };
   const CAR_COLORS = ['#e9e9e6', '#151619', '#9ea3a8', '#5a5e63', '#6e1b1b', '#1b2a4a', '#4b1e26', '#2f4a3a', '#a8a08c', '#2c5a8a', '#8c3a1a'];
   const CAR_TYPES = ['sedan', 'sedan', 'suv', 'suv', 'pickup', 'hatch'];
   const COLOR_NAMES = { '#e9e9e6': 'white', '#151619': 'black', '#9ea3a8': 'silver', '#5a5e63': 'gray', '#6e1b1b': 'red', '#1b2a4a': 'navy', '#4b1e26': 'maroon', '#2f4a3a': 'green', '#a8a08c': 'tan', '#2c5a8a': 'blue', '#8c3a1a': 'orange' };
@@ -224,17 +238,29 @@ G.city = (function () {
     if (len < 4) return;
     const along = (t, off) => ns ? [x0 + off, z0 + t] : [x0 + t, z0 + off];
     const rect = (t0, t1, o0, o1, y, c, e) => { const a = along(t0, o0), b = along(t1, o1); mb.flat(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), y, c, e); };
+    { // the surface: two pale wheel tracks and a dark oily line down every lane, dirt by the curb
+      const lanes = blvd ? [2.5, 6.5] : [3], S = [[-hw, .74, .10], [-hw + 1.0, .95, .02], [0, .94, 0]], tone = .84 + R2() * .34;
+      for (const l of lanes) for (const sg of [-1, 1]) for (const [d, k] of [[-1.55, .99], [-.85, 1.13], [-.38, .92], [0, .76], [.38, .92], [.85, 1.13], [1.55, .99]]) S.push([sg * (l + d), k, 0]);
+      S.push([hw - 1.0, .95, .02], [hw, .74, .10]); S.sort((p, q) => p[0] - q[0]); const col = q => { const k = q[1] * tone; return [pal.asph[0] * k + q[2] * .10, pal.asph[1] * k + q[2] * .08, pal.asph[2] * k + q[2] * .04]; }, up = [0, 1, 0];
+      mb.mat = MT.asphalt; for (let k = 1; k < S.length; k++) { const a = S[k - 1], b = S[k]; if (b[0] - a[0] < .01) continue; const p = along(0, a[0]), q = along(len, a[0]), r = along(len, b[0]), s = along(0, b[0]), ca = col(a), cb = col(b), P = v => [v[0], .02, v[1]]; mb.v(P(p), up, ca, 0); mb.v(P(q), up, ca, 0); mb.v(P(r), up, cb, 0); mb.v(P(p), up, ca, 0); mb.v(P(r), up, cb, 0); mb.v(P(s), up, cb, 0); }
+      const D = (name, t, o, w, l, a, al = 1, g = 0) => { const [x, z] = along(t, o); dec(name, x, z, w, l, a, al, g); }, lane = () => (R2() < .5 ? -1 : 1) * G.pick(R2, lanes), long = ns ? PI / 2 : 0, cross = ns ? 0 : PI / 2;
+      for (let k = 0; k < len / 9; k++) { const t = 6 + R2() * (len - 12), r = R2(); if (r < .30) D('crack' + (R2() < .5 ? 0 : 1), t, (R2() - .5) * hw * 1.5, 4 + R2() * 4, 1.5 + R2(), cross + (R2() - .5) * .7, .9); else if (r < .52) D('crack' + (R2() < .5 ? 0 : 1), t, (R2() - .5) * hw * 1.6, 5 + R2() * 5, 1.5 + R2(), long + (R2() - .5) * .25, .9); else if (r < .74) D('tar' + (R2() < .5 ? 0 : 1), t, (R2() - .5) * hw * 1.5, 5 + R2() * 5, 1.1 + R2() * .6, (R2() < .6 ? long : cross) + (R2() - .5) * .3, .95, .9); else if (r < .86) D('gator', t, lane() + (R2() - .5) * 2, 1.8 + R2() * 1.8, 1.8 + R2() * 1.6, R2() * 6, .85); else D('stain0', t, lane(), 2 + R2() * 3, 2 + R2() * 3, R2() * 6, .8); }
+      for (const l of lanes) for (const sg of [-1, 1]) for (let t = 6; t < len - 8; t += 7 + R2() * 9) if (R2() < .5) D('drip', t, sg * l + (R2() - .5) * .3, .8 + R2() * .5, 4 + R2() * 4, ns ? 0 : PI / 2, .7, .4);
+      for (const [t0, dir] of [[0, 1], [len, -1]]) if (R2() < .55) { const pos = (dir === 1) === ns ? 1 : -1, l = pos * G.pick(R2, lanes), L = 4 + R2() * 6, sk = (R2() - .5) * .10; for (const w of [-.74, .74]) D('skid', t0 + dir * (5 + L / 2), l + w, L, .25, long + sk, .9); }
+      for (let t = 5; t < len - 4; t += 5 + R2() * 7) for (const sg of [-1, 1]) if (R2() < .55) D(R2() < .62 ? 'leaves' : R2() < .5 ? 'litter' : 'dirt', t, sg * (hw - .55 - R2() * .5), 1.3 + R2() * 1.5, 1.1 + R2() * .9, R2() * 6, .85);
+    }
     mb.mat = MT.asphalt;
-    rect(0, len, -hw, hw, .02, pal.asph);
-    for (let k = 0; k < (blvd ? 5 : 3); k++) if (R() < .6) { const t = R() * (len - 8) + 4, o = (R() - .5) * hw * 1.4; rect(t, t + 2 + R() * 4, o, o + 1 + R() * 2.5, .024, R() < .5 ? pal.patch : C('#42444a')); }
-    mb.mat = 0;
+    for (let k = 0; k < (blvd ? 5 : 3); k++) if (R() < .6) { const t = R() * (len - 8) + 4, o = (R() - .5) * hw * 1.4, pl = 2 + R() * 4, pw = 1 + R() * 2.5; R(); const [px, pz] = along(t + pl / 2, o + pw / 2); dec('patch', px, pz, ns ? pw : pl, ns ? pl : pw, 0, .92, .15); }
+    mb.mat = MT.line;
     if (blvd) {
       // raised median with double street lights, dashed lane lines
       mat(mb, MT.concrete, () => { const a = along(5, -.7), b = along(len - 5, .7); mb.box((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, Math.abs(b[0] - a[0]), .16, Math.abs(b[1] - a[1]), pal.curb); });
       for (let t = 18; t < len - 10; t += 30) { const [lx, lz] = along(t, 0); lampPost(lx, lz, ns ? 1 : 0, ns ? 0 : 1, true); }
       for (const o of [-4.5, 4.5]) for (let t = 6; t < len - 6; t += 6) rect(t, t + 3, o - .07, o + .07, .028, pal.line);
+      for (let t = 33; t < len - 8; t += 30) { const [lx, lz] = along(t, 0); palmAt(lx, lz, .16); } if (len > 40) { const [lx, lz] = along(8.5, 0); palmAt(lx, lz, .16, .85); }
     } else { rect(4, len - 4, -.22, -.1, .028, pal.yel); rect(4, len - 4, .1, .22, .028, pal.yel); }
     // drains at the curb, reflector studs, oil stains, lane arrows, manholes
+    mb.mat = 0;
     for (const side of [-1, 1]) {
       const a = side > 0 ? len - 7 : 6, edge = side * (hw - .42); rect(a, a + 1.1, edge - .29, edge + .29, .027, C('#101318')); for (let j = 0; j < 8; j++) rect(a + .14 * j, a + .14 * j + .047, edge - .28, edge + .28, .029, C('#596063'));
       for (let k = 0; k < 2; k++) if (R2() < .7) { const [ox, oz] = along(8 + R2() * (len - 16), side * (hw * .5 + (R2() - .5) * 1.2)); mb.floorPic(ox, .0265, oz, .7 + R2() * 1.2, .9 + R2() * 1.6, R2() * 6, U('oil')); }
@@ -244,18 +270,20 @@ G.city = (function () {
       else if (len > 50) { const [bx, bz] = along(dirT > 0 ? 9 : len - 9, side * (hw - 1.0)); mb.floorPic(bx, .029, bz, .95, 1.95, ry, U('bike')); }
     }
     if (R2() < .5) { const [mx, mz] = along(len * (.3 + R2() * .4), (R2() < .5 ? -1 : 1) * hw * .5); mb.floorPic(mx, .028, mz, .95, .95, 0, U('manhole')); if (vents.length < 14 && R2() < .5) vents.push([mx, mz]); }
-    for (let t = 10; t < len - 6; t += 7) { const off = blvd ? .89 : 0; rect(t, t + .13, off - .08, off + .08, .034, C('#ffc356'), .4); }
+    for (let t = 10; t < len - 6; t += 7) { const off = blvd ? .89 : 0; rect(t, t + .07, off - .05, off + .05, .034, C('#ffc356'), .4); }
     // crosswalks, and stop lines on the lanes arriving at each end (traffic keeps right)
+    mb.mat = MT.line;
     for (const [t0, dir] of [[0, 1], [len, -1]]) {
-      for (let o = -hw + .6; o < hw - .4; o += 1.1) rect(t0 + dir * .6, t0 + dir * 3, o, o + .55, .027, pal.line);
+      for (let o = -hw + .6; o < hw - .4; o += 1.1) rect(t0 + dir * .6, t0 + dir * 3, o, o + .55, .027, pal.line, .45);
       const pos = (dir === 1) === ns ? 1 : -1, lane = pos > 0 ? [.5, hw - .3] : [-hw + .3, -.5];
       rect(t0 + dir * 3.4, t0 + dir * 3.9, lane[0], lane[1], .027, pal.line);
     }
+    mb.mat = 0;
     // potholes in the lanes
     const n = R() < .35 ? 0 : R() < .6 ? 1 : 2;
     for (let k = 0; k < n; k++) {
       const t = 8 + R() * (len - 16), o = (R() < .5 ? -1 : 1) * (1.4 + R() * (hw - 2.8)), [px, pz] = along(t, o), r = .45 + R() * .35;
-      mb.disc(px, .026, pz, r + .18, 9, C('#3d3e42'), 0, R); mb.disc(px, .03, pz, r, 9, C('#121214'), 0, R);
+      for (let i = 0; i < 18; i++) R(); dec('gator', px, pz, r * 4.6, r * 4.6, R2() * 6, .8); dec('hole' + (R2() < .5 ? 0 : 1), px, pz, r * 2.75, r * 2.75, R2() * 6.28, 1, 0, .036); if (R2() < .7) dec('dirt', px + (R2() - .5), pz + (R2() - .5), 1.6, 1.4, R2() * 6, .6);
       potholes.push({ x: px, z: pz, r });
     }
     for (const f of [.28, .74]) { const side = (f < .5 ? 1 : -1), [lx, lz] = along(len * f, side * (hw + .7)); lampPost(lx, lz, ns ? -side : 0, ns ? 0 : -side); }
@@ -300,6 +328,7 @@ G.city = (function () {
     mat(mb, MT.concrete, () => { const g = pal.curb.map(v => v * .72); mb.flat(x0 + 1, z0 - .35, x1 - 1, z0, .0245, g); mb.flat(x0 + 1, z1, x1 - 1, z1 + .35, .0245, g); mb.flat(x0 - .35, z0 + 1, x0, z1 - 1, .0245, g); mb.flat(x1, z0 + 1, x1 + .35, z1 - 1, .0245, g); });
     mat(mb, MT.concrete, () => { const y = C('#c8a030'); for (const [cx, cz] of [[x0 + 1.1, z0 + 1.1], [x1 - 1.1, z0 + 1.1], [x0 + 1.1, z1 - 1.1], [x1 - 1.1, z1 - 1.1]]) mb.flat(cx - .55, cz - .55, cx + .55, cz + .55, h + .012, y); });
     mb.mat = 0; loops.push([x0 + 1.85, z0 + 1.85, x1 - 1.85, z1 - 1.85]);
+    const w = x1 - x0, d = z1 - z0; for (let k = 0; k < (w + d) / 5; k++) { const u = R2() * 2 * (w + d), e = .7 + R2() * 1.9; let x, z; if (u < w) { x = x0 + u; z = z0 + e; } else if (u < w + d) { x = x1 - e; z = z0 + u - w; } else if (u < 2 * w + d) { x = x0 + u - w - d; z = z1 - e; } else { x = x0 + e; z = z0 + u - 2 * w - d; } x = G.clamp(x, x0 + 1.2, x1 - 1.2); z = G.clamp(z, z0 + 1.2, z1 - 1.2); const r = R2(), s = .9 + R2() * 1.6; dec(r < .5 ? 'stain0' : r < .72 ? 'stain1' : r < .86 ? 'leaves' : 'litter', x, z, s * (r > .86 ? .75 : 1), s * (r > .86 ? .5 : 1), R2() * 6, .8, 0, ONL); }
   }
 
   /* ---------- houses: two rows with an alley ---------- */
@@ -395,8 +424,8 @@ G.city = (function () {
   function storefront(mb, cx, fz, sw, s, name, hex, pickup = true) {
     const c = C(hex), ry = s > 0 ? 0 : PI, w = [cx, fz, ry], frame = C('#1d1f23'), gw = sw - 3.6, sd = (seedN++ * .137) % 1, gu = -.55;
     // big window with the shop inside it, and a glass door
-    { const [x, z] = on(cx, fz, ry, gu, .05); mb.pane(x, .55, z, gw, 2.2, ry, [0, .40, gw, 2.60], 1 + sd, 0, MT.room); }
-    { const [x, z] = on(cx, fz, ry, sw / 2 - 1.25, .05); mb.pane(x, .17, z, 1.02, 2.2, ry, [gw + .3, .05, gw + 1.32, 2.25], 1 + sd, 0, MT.room); }
+    { const [x, z] = on(cx, fz, ry, gu, .05); mb.pane(x, .55, z, gw, 2.2, ry, [0, .40, gw, 2.60], (pickup ? 3 : 1) + sd, 0, MT.room); }
+    { const [x, z] = on(cx, fz, ry, sw / 2 - 1.25, .05); mb.pane(x, .17, z, 1.02, 2.2, ry, [gw + .3, .05, gw + 1.32, 2.25], (pickup ? 3 : 1) + sd, 0, MT.room); }
     mat(mb, MT.tile, () => wbox(mb, w, gu, .15, gw + .2, .42, .14, C(G.pick(R2, ['#7a6a5a', '#5a6a72', '#8a5a48', '#4a4a50']))));
     mat(mb, MT.paint, () => { for (let u = 0; u <= Math.round(gw / 1.7); u++) wbox(mb, w, gu - gw / 2 + u * gw / Math.round(gw / 1.7), .55, .07, 2.22, .11, frame); wbox(mb, w, gu, 2.72, gw + .1, .09, .13, frame); wbox(mb, w, gu, .53, gw + .1, .07, .16, frame); const du = sw / 2 - 1.25; for (const k of [-.55, .55]) wbox(mb, w, du + k, .15, .09, 2.35, .13, frame); wbox(mb, w, du, 2.38, 1.2, .10, .13, frame); });
     mat(mb, MT.chrome, () => wbox(mb, w, sw / 2 - 1.62, .95, .035, .55, .15, C('#c8ccd0')));
@@ -498,7 +527,7 @@ G.city = (function () {
   /* ---------- the projects: three brick buildings around a courtyard ---------- */
   function projectsBlock(bi, bj, x0, z0, x1, z1) {
     const mb = ch(x0 + 1, z0 + 1), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    mat(mb, MT.grass, () => mb.flat(x0 + SW, z0 + SW, x1 - SW, z1 - SW, .15, C('#4a5a32')));
+    mat(mb, MT.grass, () => mb.flat(x0 + SW, z0 + SW, x1 - SW, z1 - SW, .15, C('#515e36')));
     const brick = C(G.pick(R, ['#7a3e30', '#6e4436']));
     const B = [[x0 + SW + 2, z0 + SW + 2, x1 - SW - 2, z0 + SW + 13, 'n'], [x0 + SW + 2, z0 + SW + 18, x0 + SW + 13, z1 - SW - 8, 'w'], [x1 - SW - 13, z0 + SW + 18, x1 - SW - 2, z1 - SW - 8, 'e']];
     for (const [a, b, c, d, side] of B) {
@@ -723,12 +752,12 @@ G.city = (function () {
   function fastFoodBlock(bi, bj, x0, z0, x1, z1) {
     const mb = ch(x0 + 1, z0 + 1), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     mat(mb, MT.asphalt, () => mb.flat(x0 + SW, z0 + SW, x1 - SW, z1 - SW, .155, pal.pave)); pave(x0 + SW, z0 + SW, x1 - SW, z1 - SW);
-    bldg(mb, cx, cz, 16, 12, 4.9, MT.stucco, C('#ead9b6'), { cap: C('#c8241a') }); mat(mb, MT.paint, () => mb.walls(cx, 4.35, cz, 16.2, .55, 12.2, C('#c8241a'))); mat(mb, MT.neon, () => mb.walls(cx, 4.28, cz, 16.24, .05, 12.24, C('#ffcf5a'), .9)); mat(mb, MT.tile, () => mb.walls(cx, .15, cz, 16.08, 1.0, 12.08, C('#9a4a3a'))); backWall(mb, cx, cz - 6, 16, PI, 4.2, { tags: false }); mb.pane(cx - 8.05, .9, cz, 8, 1.9, -PI / 2, [0, .5, 8, 2.4], 1.31, 0, MT.room);
+    bldg(mb, cx, cz, 16, 12, 4.9, MT.stucco, C('#ead9b6'), { cap: C('#c8241a') }); mat(mb, MT.paint, () => mb.walls(cx, 4.35, cz, 16.2, .55, 12.2, C('#c8241a'))); mat(mb, MT.neon, () => mb.walls(cx, 4.28, cz, 16.24, .05, 12.24, C('#ffcf5a'), .9)); mat(mb, MT.tile, () => mb.walls(cx, .15, cz, 16.08, 1.0, 12.08, C('#9a4a3a'))); backWall(mb, cx, cz - 6, 16, PI, 4.2, { tags: false }); mb.pane(cx - 8.05, .9, cz, 8, 1.9, -PI / 2, [0, .5, 8, 2.4], 3.31, 0, MT.room);
     { // Volt Cycles, the scooter dealer, shares the block
       const vx = cx + 21.2, vz = z0 + SW + 8.5, f = vz + 6.5; bldg(mb, vx, vz, 14, 13, 6.0, MT.stucco, C('#3a3d46'), { cap: C('#cbff52') }); solid(vx - 7, vz - 6.5, vx + 7, vz + 6.5, 6, 'building'); backWall(mb, vx, vz - 6.5, 14, PI, 5.6); for (const q of [-1, 1]) wpic(mb, q < 0 ? 'bb:volt' : 'g:ride', [vx + q * 7, vz, q * PI / 2], 0, 1.0, q < 0 ? 7.4 : 4.6); storefront(mb, vx, f, 14, 1, 'Volt Cycles', '#cbff52', false); places.dealer = { x: vx, z: f + 2.6, name: 'Volt Cycles', type: 'dealer' }; places.display = [['blink', -4.4], ['gator', -2.6], ['raven', 1.6], ['phantom', 3.4]].map(([kind, u]) => ({ kind, x: vx + u, z: f + 1.35, h: -.55 })); solid(vx - 5, f + .7, vx - 2, f + 1.9, 1, 'rack'); solid(vx + 1, f + .7, vx + 4, f + 1.9, 1, 'rack'); }
     solid(cx - 8, cz - 6, cx + 8, cz + 6, 5, 'building');
     storefront(mb, cx, cz + 6, 14, 1, 'Krown Burger', '#ffb31a');
-    { const w = [cx + 8, cz - 2, PI / 2]; mb.pane(cx + 8.05, 1.0, cz - 2, 1.6, 1.3, PI / 2, [0, .6, 1.6, 1.9], 1.44, 0, MT.room); mat(mb, MT.paint, () => { wbox(mb, w, 0, .9, 1.9, .1, .3, C('#c8241a')); wbox(mb, w, 0, 2.3, 2.6, .14, 1.0, C('#c8241a')); }); wpic(mb, 'menu', [cx + 13.2, cz + 8, -PI / 2], 0, .9, 1.9, .06, 1, .6); mat(mb, MT.paint, () => mb.box(cx + 13.25, .15, cz + 8, .1, 2.2, 2.1, C('#2a2c30'))); solidC(cx + 13.25, cz + 8, .2, 2.1, 2, 'sign'); }
+    { const w = [cx + 8, cz - 2, PI / 2]; mb.pane(cx + 8.05, 1.0, cz - 2, 1.6, 1.3, PI / 2, [0, .6, 1.6, 1.9], 3.44, 0, MT.room); mat(mb, MT.paint, () => { wbox(mb, w, 0, .9, 1.9, .1, .3, C('#c8241a')); wbox(mb, w, 0, 2.3, 2.6, .14, 1.0, C('#c8241a')); }); wpic(mb, 'menu', [cx + 13.2, cz + 8, -PI / 2], 0, .9, 1.9, .06, 1, .6); mat(mb, MT.paint, () => mb.box(cx + 13.25, .15, cz + 8, .1, 2.2, 2.1, C('#2a2c30'))); solidC(cx + 13.25, cz + 8, .2, 2.1, 2, 'sign'); }
     for (let z = z0 + SW + 2; z < z1 - SW - 2; z += 3) mb.flat(cx + 10.5, z, cx + 10.62, z + 1.5, .16, pal.line);
     { const px = x0 + SW + 3, pz = z1 - SW - 3; mat(mb, MT.paint, () => { mb.cyl(px, .15, pz, .2, 9, 12, pal.pole); mb.box(px, 8.0, pz, 5.3, 2.7, .4, C('#1d1f23'), 0, 0, true); }); for (const q of [0, PI]) mb.pane(px, 8.1, pz + (q ? -.21 : .21), 5.1, 2.4, q, U('bb:krown'), 1, .85); }
     solidC(x0 + SW + 3, z1 - SW - 3, .4, .4, 9, 'pole'); lamps.push([x0 + SW + 3, 8, z1 - SW - 3]);
@@ -762,6 +791,21 @@ G.city = (function () {
   const lightList = () => [...lamps.map(l => [l[0], l[2], 16, 1.02, .66, .34]), ...glows];
 
   let ground;
+  /* the last pass: palms and trees along the sidewalks, and worn crossings */
+  function dress() {
+    const clear = (x, z, r) => !lamps.some(l => Math.abs(l[0] - x) < 2.4 && Math.abs(l[2] - z) < 2.4) && ![...query(x, z, r)].some(b => x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r);
+    for (const b of blocks) {
+      const home = b.t === 'H' || b.t === 'h', k0 = blockIdx(xs, (b.x0 + b.x1) / 2) + ',' + blockIdx(zs, (b.z0 + b.z1) / 2), drive = (x, z) => home && (paved[k0] || []).some(p => x > p[0] - 1.2 && x < p[2] + 1.2 && z > p[1] - .5 && z < p[3] + .5);
+      for (const [ax, az, bx, bz, ix, iz, hw] of [[b.x0, b.z0, b.x1, b.z0, 0, 1, ZW[b.bj]], [b.x0, b.z1, b.x1, b.z1, 0, -1, ZW[b.bj + 1]], [b.x0, b.z0, b.x0, b.z1, 1, 0, XW[b.bi]], [b.x1, b.z0, b.x1, b.z1, -1, 0, XW[b.bi + 1]]]) {
+        const L = Math.hypot(bx - ax, bz - az), big = hw > 7, st = big ? 13.5 : 11.5; for (let t = 8 + R2() * 4; t < L - 7; t += st * (.8 + R2() * .5)) {
+          if (R2() > (big ? .82 : home ? .50 : .42)) continue; const x = G.lerp(ax, bx, t / L) + ix * .98, z = G.lerp(az, bz, t / L) + iz * .98; if (!clear(x, z, 1.15) || drive(x + ix * 4, z + iz * 4)) continue;
+          const mb = ch(x, z); mat(mb, MT.dirt, () => mb.flat(x - .6, z - .6, x + .6, z + .6, .164, pal.dirt)); mat(mb, MT.concrete, () => { for (const [dx, dz, w, d] of [[0, -.64, 1.4, .1], [0, .64, 1.4, .1], [-.64, 0, .1, 1.2], [.64, 0, .1, 1.2]]) mb.box(x + dx, .15, z + dz, w, .045, d, pal.curb); });
+          if (big ? R2() < .8 : R2() < .22) palmAt(x, z, .15, big ? 1 : .86); else { prop(G.pick(R2, ['oak', 'maple', 'oak', 'autumn']), x, .15, z, R2() * 6.28, .72 + R2() * .28, G.jit(R2, [1, 1, 1], .25)); solidC(x, z, .5, .5, 4, 'tree'); dec('shade', x, z, 1.5, 1.5, 0, .9, 0, .176); if (R2() < .6) dec('leaves', x + (R2() - .5) * 1.4, z + (R2() - .5) * 1.4, 2 + R2() * 1.4, 1.8 + R2(), R2() * 6, .9, 0, ONL); }
+        }
+      }
+    }
+    for (let i = 0; i <= NX; i++) for (let j = 0; j <= NZ; j++) { const x = xs[i], z = zs[j], a = XW[i], b = ZW[j], P = () => [x + (R2() - .5) * a * 1.7, z + (R2() - .5) * b * 1.7]; for (let k = 0; k < 4 + (a + b) / 5; k++) { const [px, pz] = P(), r = R2(); if (r < .3) dec('stain0', px, pz, 3 + R2() * 4, 3 + R2() * 4, R2() * 6, .8); else if (r < .5) dec('tar' + (R2() < .5 ? 0 : 1), px, pz, 5 + R2() * 6, 1.2, R2() * 6, .9, .9); else if (r < .68) dec('crack' + (R2() < .5 ? 0 : 1), px, pz, 5 + R2() * 6, 1.8, R2() * 6, .9); else if (r < .86) { const h = R2() * 6.28, L = 4 + R2() * 6; for (const w of [-.74, .74]) dec('skid', px + Math.cos(h) * 0 + Math.sin(h) * w, pz + Math.cos(h) * w, L, .25, h, .85); } else dec('patch', px, pz, 2 + R2() * 4, 1.6 + R2() * 2.4, R2() < .5 ? 0 : PI / 2, .9, .15); } }
+  }
   function build() {
     roads();
     for (let bj = 0; bj < NZ; bj++) for (let bi = 0; bi < NX; bi++) {
@@ -783,8 +827,9 @@ G.city = (function () {
       else if (t === 'K') autoBlock(bi, bj, x0, z0, x1, z1);
       else if (t === 'F') fastFoodBlock(bi, bj, x0, z0, x1, z1);
       else lotBlock(bi, bj, x0, z0, x1, z1, bi === 7 && bj === 3);
+      if (!'HhPRL'.includes(t)) lotWear(x0 + SW, z0 + SW, x1 - SW, z1 - SW); if (t === 'H' || t === 'h') lotWear(x0 + SW, (z0 + z1) / 2 - 2.6, x1 - SW, (z0 + z1) / 2 + 2.6, 1.6);
     }
-    border();
+    dress(); border();
     const g = new G.MB(); g.mat = MT.grass; g.flat(-500, -500, WX + 500, WZ + 500, -.01, pal.grass);
     ground = g;
   }

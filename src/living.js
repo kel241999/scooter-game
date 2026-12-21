@@ -1,6 +1,6 @@
 // Residents, favors and purchases belong to the selected career.
 G.living=(()=>{
-  const colors=['#26282c','#cb442e','#30869c','#6a418c','#eadca7'];
+  const colors=['#34373d','#cb442e','#30869c','#6a418c','#eadca7'];
   const styles=['Charcoal','Cayenne','Ocean','Grape','Sand'];
   const first=['Imani','Andre','Jules','Keisha','Cam','Toni','Dion','Luis','Sam','Kai'];
   const last=['Banks','Reyes','Price','Sims','Tran','Lee','Grant','Perry','Green'];

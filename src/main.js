@@ -9,17 +9,19 @@ G.simT = 0; G.clockMs = 0;
 
 /* ---------- time of day ---------- */
 const SKY_KEYS = [
-  // hour, sun/moon light, sky ambient, ground ambient, horizon, zenith, fog
-  [0, '#5a6c9c', '#1c2747', '#0c0e16', '#2c2748', '#070d24', '#141b34'],
-  [5.2, '#5a6c9c', '#1c2747', '#0c0e16', '#1e2440', '#060814', '#141a30'],
-  [6.5, '#ff9450', '#54648c', '#33261c', '#f2915c', '#34467e', '#a87e6c'],
-  [8, '#ffe2ba', '#7c9ccc', '#524838', '#c4d6e8', '#4878c4', '#a9bace'],
-  [12, '#fff4e2', '#88acde', '#605646', '#c4d8ee', '#3868ba', '#b4c6dc'],
-  [16.5, '#ffdca6', '#7a98c8', '#544836', '#d2cfca', '#3a66b4', '#b8b8bc'],
-  [18.3, '#ff7c3a', '#7a6aa0', '#40303c', '#ff8c54', '#3c4488', '#c07a68'],
-  [19.3, '#b04e58', '#3a3560', '#15111a', '#8a4468', '#1a1e4a', '#4a3350'],
-  [20.6, '#5a6c9c', '#1c2747', '#0c0e16', '#30284e', '#070d24', '#171d38'],
-  [24, '#5a6c9c', '#1c2747', '#0c0e16', '#2c2748', '#070d24', '#141b34']
+  // hour, sun/moon light, sky ambient, ground ambient, horizon, zenith, haze
+  [0, '#5a6c9c', '#1e2b4a', '#0e1018', '#2b2c40', '#060d20', '#181d2e'],
+  [5.2, '#5a6c9c', '#1e2a4c', '#0e1018', '#2a2a44', '#060a1a', '#181c32'],
+  [6.4, '#ff8e4c', '#5a6890', '#362a22', '#f5a06a', '#3c4c86', '#b88a78'],
+  [7.6, '#ffd6a0', '#7a98c4', '#54483a', '#e6d4bc', '#4a78be', '#c0b8b0'],
+  [10, '#ffeccf', '#88a8d4', '#645844', '#d3dfe6', '#3f74bc', '#bccbd6'],
+  [13, '#fff1da', '#8cacd8', '#685c48', '#d2dee6', '#3a70ba', '#bccad4'],
+  [16, '#ffdca4', '#86a0c8', '#645640', '#e0d9c8', '#3e6eb4', '#c8c0ae'],
+  [17.6, '#ffa85a', '#8088b0', '#54443a', '#f8bd80', '#4a62a4', '#d0a07a'],
+  [18.5, '#ff6e34', '#7a669a', '#42323a', '#ff8a4c', '#4a4688', '#c0705c'],
+  [19.3, '#c8584e', '#4a4470', '#221c26', '#c85e70', '#272c60', '#64486a'],
+  [20.4, '#5a6c9c', '#222d50', '#11131c', '#3c3450', '#0a1530', '#1f2136'],
+  [24, '#5a6c9c', '#1e2b4a', '#0e1018', '#2b2c40', '#060d20', '#181d2e']
 ];
 function environment(hour) {
   let i = 0; while (i < SKY_KEYS.length - 2 && SKY_KEYS[i + 1][0] <= hour) i++;
@@ -30,11 +32,13 @@ function environment(hour) {
   const moon = [-sv[0], Math.abs(sv[1]) * .7 + .3, -sv[2]], ml = Math.hypot(...moon); moon.forEach((v, k) => moon[k] = v / ml);
   // the light never lies flat on the ground, so sunset shadows stay long but readable
   let sun = sv[1] > .02 ? [sv[0], Math.max(sv[1], .13), sv[2]] : moon; const sl = Math.hypot(...sun); sun = sun.map(v => v / sl);
-  const dayK = G.lerp(2.9, .34, night), gold = G.smooth(.42, .05, sv[1]) * (1 - night);
+  const dayK = G.lerp(3.1, .36, night), gold = G.smooth(.42, .05, sv[1]) * (1 - night);
   return {
-    sunVis: sv, sun, night, sunC: c(1).map(v => v * dayK), sky: c(2).map(v => v * G.lerp(.92, 1.15, night)), gnd: c(3).map(v => v * .95),
-    hor: c(4), zen: c(5), fog: c(6).map(v => v * .9), fogD: G.lerp(.0034, .0046, night),
-    bloom: G.lerp(.060, .135, night), bloomThr: 1.05, exposure: G.lerp(1.0, 1.42, night), sat: G.lerp(1.10, 1.16, gold), tint: [G.lerp(.955, .94, night) + gold * .02, 1.0, G.lerp(1.045, 1.07, night) - gold * .02], aoK: G.lerp(.92, .78, night)
+    sunVis: sv, sun, night, sunC: c(1).map(v => v * dayK), sky: c(2).map(v => v * G.lerp(.86, 1.15, night)), gnd: c(3).map(v => v * .95),
+    hor: c(4), zen: c(5), fog: c(6).map(v => v * .92), fogD: G.lerp(.0041, .0050, night) * (1 + gold * .35), haze: 1 + gold * .9, shafts: .07 + gold * .13,
+    bloom: G.lerp(.050, .125, night) + gold * .02, bloomThr: 1.15, exposure: G.lerp(.96, 1.40, night), sat: G.lerp(.96, 1.05, gold) + night * .04,
+    // cool shadows and warm light in the day, purple shadows at sunset, blue shadows and amber light at night
+    tint: G.mixc(G.mixc([.93, .99, 1.07], [.97, .95, 1.10], gold), [.90, .97, 1.12], night), tintH: G.mixc(G.mixc([1.035, 1.0, .945], [1.06, .985, .91], gold), [1.04, 1.0, .95], night), aoK: G.lerp(.95, .80, night), vig: .62
   };
 }
 
@@ -50,7 +54,7 @@ G.wet = 0; G.flashT = 0;
 function atmosphere(env, dt) {
   const { rain, cloud } = weather(G.runnr.hour(), G.runnr.day(), G.settings.weather);
   G.wet += (rain > .08 ? Math.min(dt / 5, 1 - G.wet) * Math.min(1, rain * 2) : -Math.min(G.wet, dt / 55)); G.wet = G.clamp(G.wet, 0, 1);
-  env.rain = rain; env.cloud = cloud; env.wet = Math.max(G.wet, .40 * env.night, .06);
+  env.rain = rain; env.cloud = cloud; env.wet = Math.max(G.wet, .40 * env.night, .06); env.cs = (.30 + .45 * G.smooth(0, .35, cloud)) * (1 - G.smooth(.55, .95, cloud)) * (1 - env.night);
   env.sunC = env.sunC.map(v => v * (1 - cloud * .80)); const gray = [.27, .32, .39].map(v => v * (1 - .90 * env.night));
   for (const k of ['hor', 'zen', 'fog', 'sky']) env[k] = G.mixc(env[k], gray, cloud * (k === 'sky' ? .38 : .74)); env.fogD *= 1 + cloud * .9; env.sat *= 1 - cloud * .12;
   // lightning in heavy rain
@@ -262,18 +266,18 @@ async function boot() {
   if (!ok) { document.getElementById('nogl').classList.remove('hide'); return; }
   G.R.setQuality(G.settings.q); G.audio.setVol(G.settings.vol); if (G.audio.setMusic) G.audio.setMusic(G.settings.music == null ? .6 : G.settings.music);
   const tb = performance.now();
-  await at(.18, 'Painting signs'); G.R.setAtlas(G.tex.build(G.city.SIGNS, G.city.STREETS), G.fx.NAMES);
+  await at(.18, 'Painting signs'); G.R.setAtlas(G.tex.build(G.city.SIGNS, G.city.STREETS), G.fx.NAMES); G.R.setDetail(G.detail.build(), G.detail);
   await at(.28, 'Building cars and scooters'); G.models.init();
   await at(.40, 'Laying out the blocks'); G.city.build();
   await at(.58, 'Pouring concrete');
   const kind = k => k === 'sig' ? { near: G.models.signal.head, far: G.models.signal.head, shade: false, mirror: true } : G.models.props[k];
-  for (const c of G.city.chunks()) { const mesh = G.R.mesh(c.mb), b = mesh.box, o = { mesh, cx: (b[0] + b[3]) / 2, cz: (b[2] + b[5]) / 2, r: Math.hypot(b[3] - b[0], b[5] - b[2]) / 2 + 2, props: [] }; for (const k in c.props) { const d = kind(k); if (!d) { console.warn('no model for ' + k); continue; } const inst = G.R.instances(new Float32Array(c.props[k])); o.props.push({ k, near: G.R.instanced(d.near, inst), far: d.far === d.near ? null : G.R.instanced(d.far, inst), shade: d.shade, mirror: d.mirror, skipFar: d.skipFar }); } for (const q of o.props) if (!q.far) q.far = q.near; c.mb = null; worldMeshes.push(o); }
+  for (const c of G.city.chunks()) { const mesh = G.R.mesh(c.mb), b = mesh.box, o = { mesh, cx: (b[0] + b[3]) / 2, cz: (b[2] + b[5]) / 2, r: Math.hypot(b[3] - b[0], b[5] - b[2]) / 2 + 2, props: [] }; for (const k in c.props) { const d = kind(k); if (!d) { console.warn('no model for ' + k); continue; } const inst = G.R.instances(new Float32Array(c.props[k])); o.props.push({ k, near: G.R.instanced(d.near, inst), far: d.far === d.near ? null : G.R.instanced(d.far, inst), shade: d.shade, mirror: d.mirror, skipFar: d.skipFar }); } for (const q of o.props) if (!q.far) q.far = q.near; if (c.soft && c.soft.n) o.soft = G.R.mesh(c.soft); c.mb = c.soft = null; worldMeshes.push(o); }
   groundMesh = G.R.mesh(G.city.ground());
   await at(.72, 'Turning on the street lights'); { const C = G.city, wall = (x, z) => { for (const b of C.query(x, z, .1)) if (b.h > 2.6 && b.k !== 'pole' && b.k !== 'tree' && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return true; return false; }; G.R.bakeLight(C.lightList(), -34, -34, C.WX + 34, C.WZ + 34, wall); }
   await at(.80, 'Waking the neighbors'); G.body.init(); G.body.work(0, [['hoodM', 1], ['hoodM', 0], ['head0', 0], ['hair:fade', 0], ['bag', 0], ['teeM', 1], ['teeF', 1]]);
   await at(.92, 'Starting traffic');
   const buildMs = performance.now() - tb;
-  G.traffic.spawn(42, 5); G.peds.spawn(90); G.combat.init();
+  G.traffic.spawn(52, 5); G.peds.spawn(120); G.combat.init();
   const H = G.city.home; G.player.place(H.x + 3.2, H.z + 1.2, 0); G.slot = 0;
   refreshDriveways(); cam.yaw = G.player.S.h; for (let i = 0; i < 40; i++) updateCamera(.05);
   G.hud.buildMap(); G.hud.initControls(); if (G.life) G.life.init(); if (G.race) G.race.init();

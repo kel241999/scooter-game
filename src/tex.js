@@ -3,8 +3,8 @@
    - atlas: one big picture with shop signs, street names, billboards, murals, posters, leaves and light sprites */
 G.tex = (function () {
   /* surface size in metres for each material number, and how strong its bumps are */
-  const TILE = { 1: 4, 2: 2.6, 3: 3, 4: 2, 5: 1.6, 6: 2, 7: 1.6, 8: 3, 12: .42, 13: .4, 14: 1.3, 15: 1.1, 16: 1.4, 18: 4, 19: 2, 20: 1.6, 21: 1.2, 22: 1.6, 23: .8, 24: 3 };
-  const BUMP = { 1: .55, 2: .9, 3: .4, 4: .9, 5: .8, 6: .9, 7: .7, 8: .9, 12: .55, 13: .15, 14: 1.0, 15: 1.0, 16: .9, 18: .7, 19: .6, 20: .7, 21: .5, 22: .4, 23: .6, 24: .6 };
+  const TILE = { 1: 2.4, 2: 2.6, 3: 3, 4: 2, 5: 1.6, 6: 2, 7: 1.6, 8: 3, 12: .95, 13: .4, 14: 1.3, 15: 1.1, 16: 1.4, 18: 4, 19: 2, 20: 1.6, 21: 1.2, 22: 1.6, 23: .8, 24: 3 };
+  const BUMP = { 1: .34, 2: .9, 3: .35, 4: .9, 5: .8, 6: .9, 7: .7, 8: .9, 12: .95, 13: .15, 14: 1.0, 15: 1.0, 16: .9, 18: .7, 19: .6, 20: .7, 21: .5, 22: .4, 23: .6, 24: .6 };
   const SURF = `
 precision highp float;precision highp int;in vec2 vU;uniform int uL;layout(location=0)out vec4 o0;layout(location=1)out vec4 o1;
 uvec2 pcg(uvec2 v){v=v*1664525u+1013904223u;v.x+=v.y*1664525u;v.y+=v.x*1664525u;v^=v>>16u;v.x+=v.y*1664525u;v.y+=v.x*1664525u;v^=v>>16u;return v;}
@@ -20,12 +20,12 @@ vec4 vor(vec2 u,vec2 n,float s){vec2 p=u*n,i=floor(p),f=fract(p);float d1=9.,d2=
   if(d<d1){d2=d1;d1=d;id=c;}else if(d<d2)d2=d;}
  return vec4(d1,d2,h2(id+vec2(s*5.+90.,s*3.)));}
 vec3 C;float H,R,A;
+/* thin broken lines, like the edges of drying mud */
+float crk(vec2 u,float n,float s){vec4 q=vor(u+(vec2(fb(u,6.,4,s+20.),fb(u,6.,4,s+30.))-.5)*.16,vec2(n),s);return smoothstep(.034,.006,q.y-q.x);}
 void surf(int L,vec2 u){C=vec3(.5);H=0.;R=.9;A=1.;
- if(L==1){vec4 v=vor(u,vec2(120.),1.);float ag=smoothstep(.62,.12,v.x),f=fb(u,5.,4,2.),g=fb(u,24.,3,6.);
-  C=vec3(.40+.20*(v.z-.35)*ag+.26*(f-.5)+.16*(g-.5));H=ag*.35+g*.35;
-  float k=smoothstep(.0085,.0015,abs(fb(u,5.,5,9.)-.5))*smoothstep(.57,.66,fb(u,3.,2,14.));C*=1.-.38*k;H-=k*.6;
-  float tar=smoothstep(.022,.014,abs(fb(u+.37,2.,4,20.)-.52))*smoothstep(.5,.56,fb(u,2.,2,23.));C=mix(C,vec3(.24),tar*.85);H=mix(H,.45,tar);
-  R=mix(.93-.12*g,.45,tar);}
+ if(L==1){vec4 v=vor(u,vec2(176.),1.),w=vor(u+.31,vec2(64.),3.);float ag=smoothstep(.72,.10,v.x),f=fb(u,4.,5,2.),g=fb(u,34.,3,6.),big=smoothstep(.50,.18,w.x)*step(.62,w.z);
+  C=vec3(.42+.18*(v.z-.4)*ag+.15*big*(w.w-.35)+.22*(f-.5)+.15*(g-.5));H=ag*.34+big*.22+g*.30;
+  float k=crk(u,5.,14.)*smoothstep(.54,.64,fb(u,3.,3,15.));C*=1.-.34*k;H-=k*.5;R=.94-.15*g;}
  else if(L==2){float t=0.,sh=0.;vec3 tint=vec3(0);
   for(int k=0;k<3;k++){float n=k==0?17.:k==1?29.:43.;vec2 p=u*n;vec4 v=vor(u,vec2(n),30.+float(k));
    vec2 i=floor(p),f=fract(p);vec2 c=vec2(0);float b=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),o=h2(mod(i+g,vec2(n))+vec2((30.+float(k))*13.,(30.+float(k))*7.));vec2 q=f-g-o;float d=length(q);if(d<b){b=d;c=q;}}
@@ -35,7 +35,7 @@ void surf(int L,vec2 u){C=vec3(.5);H=0.;R=.9;A=1.;
  else if(L==3||L==24||L==19){float f=fb(u,4.,5,50.),g=fb(u,40.,3,55.);vec4 v=vor(u,vec2(46.),57.);float po=step(.78,v.z)*smoothstep(.2,.09,v.x);
   C=vec3(.5+.20*(f-.5)+.12*(g-.5));H=g*.25+f*.2-po*.35;C*=1.-.28*po;R=.88;
   if(L==19){float s=fb(u,22.,4,60.);H=s*1.1;C=vec3(.5+.10*(s-.5)+.13*(f-.5));}
-  float k=smoothstep(.010,.001,abs(fb(u,3.,5,63.)-.5))*smoothstep(.55,.64,fb(u,3.,2,66.));C*=1.-.45*k;H-=k*.7;
+  float k=crk(u,3.,63.)*smoothstep(.57,.67,fb(u,3.,3,66.))*(L==19?.45:1.);C*=1.-.42*k;H-=k*.6;
   if(L==24){vec2 q=fract(u*2.),id=floor(u*2.),e=min(q,1.-q);float j=min(e.x,e.y);float b=h2(id+70.).x;C*=.90+.2*b;
    float jt=smoothstep(.012,.004,j);H-=jt*1.6;H-=smoothstep(.035,.01,j)*.35;C*=1.-.5*jt;C*=.93+.07*smoothstep(0.,.08,j);
    vec4 w=vor(u,vec2(9.),72.);float gum=step(.62,w.z)*smoothstep(.085,.07,w.x);C=mix(C,vec3(.26),gum*.75);R=mix(R,.6,gum);
@@ -57,8 +57,9 @@ void surf(int L,vec2 u){C=vec3(.5);H=0.;R=.9;A=1.;
   C=vec3(.5)*(.74+.38*bb)*(.80+.26*gr+.14*ring);vec4 kn=vor(u,vec2(5.),118.);if(L==7){float k=step(.8,kn.z)*smoothstep(.16,.05,kn.x);C*=1.-.5*k;}
   float gap=smoothstep(.045,.015,min(t,1.-t));C*=1.-.72*gap;H=.8+gr*.35-gap*1.4;R=L==7?.85:.34+.2*gr;if(L==22){float sj=abs(fract(y*1.5)-.0);C*=1.-.5*smoothstep(.006,.002,min(sj,1.-sj));H*=.5;}}
  else if(L==8){float f=fb(u,4.,5,120.),g=fb(u,28.,3,124.);vec4 v=vor(u,vec2(34.),126.);float pe=step(.7,v.z)*smoothstep(.34,.16,v.x);C=vec3(.42+.42*(f-.5)+.25*(g-.5));C=mix(C,vec3(.62,.62,.60)*(.7+.5*v.w),pe);H=f*.9+g*.5+pe*.7;R=.97;}
- else if(L==12){vec2 p=u*56.;float i=floor(p.x)+floor(p.y);vec2 f=fract(p)-.5;float ov=mod(i,2.);float th=ov<.5?1.-abs(f.x)*1.7:1.-abs(f.y)*1.7;
-  float fo=fb(u,vec2(3.,2.),3,131.);C=vec3(.5)*(.90+.12*th)*(.90+.22*fo);H=th*.25+fo*1.6;R=.92;}
+ else if(L==12){ /* cotton: long soft drapes running along y, small cross wrinkles, a fine grain */
+  vec2 w=vec2(fb(u,3.,3,131.),fb(u,3.,3,133.))-.5,p=u+w*.22;float a=fb(p,vec2(5.,1.),3,135.);a=1.-abs(a*2.-1.)*1.5;a=smoothstep(.25,1.,a);float b=fb(p+.37,vec2(10.,3.),3,138.);b=1.-abs(b*2.-1.)*1.7;b=smoothstep(.35,1.,b);
+  float gr=fb(u,120.,2,140.),pt=fb(u,4.,3,144.);C=vec3(.5)*(.84+.16*a+.09*b)*(.97+.06*gr);H=a*2.6+b*1.1*pt+gr*.10;R=.90;}
  else if(L==13){float f=fb(u,30.,3,136.),g=fb(u,4.,3,138.);C=vec3(.5+.05*(f-.5)+.09*(g-.5));H=f*.3;R=.52;}
  else if(L==14){float t=0.;vec3 q=vec3(0);for(int k=0;k<3;k++){vec4 v=vor(u,vec2(9.+float(k)*4.),140.+float(k));float d=(1.-smoothstep(.05,.62,v.x))*(.55+.45*v.z);if(d>t){t=d;q=vec3(v.z,v.w,0);}}
   C=mix(vec3(.16,.19,.14),vec3(.60,.62,.42),t)*(.8+.4*q.x);H=t*1.6;R=.72;A=.4+.6*t;}
@@ -167,8 +168,10 @@ void main(){
     slot('stunt', 188, 92, (g, w, h) => { g.fillStyle = '#12131a'; g.fillRect(0, 0, w, h); g.fillStyle = '#cbff52'; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(14 + i * 42, h - 14); g.lineTo(32 + i * 42, 16); g.lineTo(50 + i * 42, h - 14); g.lineTo(38 + i * 42, h - 14); g.lineTo(32 + i * 42, 46); g.lineTo(26 + i * 42, h - 14); g.fill(); } });
     slot('oil', 124, 124, (g, w, h) => { g.fillStyle = rad(g, 62, 62, 60, [[0, 'rgba(8,8,10,.95)'], [.55, 'rgba(10,10,12,.8)'], [1, 'rgba(12,12,14,0)']]); g.fillRect(0, 0, w, h); });
     // leaves with see-through gaps
-    leaves('leaf0', 11, [104, 148, 62], 105, false); leaves('leaf1', 19, [122, 152, 58], 95, false); leaves('needle', 27, [66, 104, 62], 120, true); leaves('leaf2', 33, [176, 122, 48], 95, false);
-    slot('tuft', 188, 124, (g, w, h) => { const r = mulberry(77); for (let i = 0; i < 60; i++) { const x = w * (.1 + r() * .8), k = .6 + r() * .5, l = h * (.4 + r() * .55), b = (r() - .5) * 46; g.strokeStyle = `rgb(${Math.round(110 * k)},${Math.round(140 * k)},${Math.round(62 * k)})`; g.lineWidth = 2 + r() * 2; g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + b * .2, h - l * .6, x + b, h - l); g.stroke(); } });
+    leaves('leaf0', 11, [82, 108, 52], 105, false); leaves('leaf1', 19, [98, 114, 50], 95, false); leaves('needle', 27, [56, 82, 52], 120, true); leaves('leaf2', 33, [158, 104, 44], 95, false);
+    // one palm frond, stem at the bottom
+    slot('frond', 124, 252, (g, w, h) => { const r = mulberry(47), n = 46; g.lineCap = 'round'; for (let i = 0; i < n; i++) { const t = i / (n - 1), y = h - 14 - t * (h - 26), len = 58 * Math.sin(Math.PI * Math.pow(.10 + t * .86, .72)) + 5; for (const s of [-1, 1]) { const k = .58 + r() * .55, dy = 20 + 16 * (1 - t) + r() * 8, c = r() < .10 ? [150, 126, 66] : [88, 116, 52]; g.strokeStyle = `rgb(${c.map(v => Math.round(v * k)).join(',')})`; g.lineWidth = 3.4 - t * 1.2; g.beginPath(); g.moveTo(w / 2, y); g.quadraticCurveTo(w / 2 + s * len * .55, y - dy * .75, w / 2 + s * len, y - dy + 9); g.stroke(); } } g.strokeStyle = 'rgb(150,146,78)'; g.lineWidth = 4; g.beginPath(); g.moveTo(w / 2, h); g.lineTo(w / 2, 14); g.stroke(); });
+    slot('tuft', 188, 124, (g, w, h) => { const r = mulberry(77); for (let i = 0; i < 60; i++) { const x = w * (.1 + r() * .8), k = .6 + r() * .5, l = h * (.4 + r() * .55), b = (r() - .5) * 46; g.strokeStyle = `rgb(${Math.round(98 * k)},${Math.round(116 * k)},${Math.round(56 * k)})`; g.lineWidth = 2 + r() * 2; g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + b * .2, h - l * .6, x + b, h - l); g.stroke(); } });
     // soft light and smoke sprites (white, tinted when drawn)
     slot('s:glow', 124, 124, (g, w, h) => { const st = []; for (let i = 0; i <= 12; i++) { const t = i / 12, k = Math.pow(1 - t, 2.6); st.push([t, `rgba(255,255,255,${k.toFixed(4)})`]); } g.fillStyle = rad(g, 62, 62, 61, st); g.fillRect(0, 0, w, h); });
     slot('s:smoke', 124, 124, (g, w, h) => { const r = mulberry(88); for (let i = 0; i < 34; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 34, x = 62 + Math.cos(a) * d, y = 62 + Math.sin(a) * d, q = 12 + r() * 16; g.fillStyle = rad(g, x, y, q, [[0, 'rgba(255,255,255,.13)'], [1, 'rgba(255,255,255,0)']]); g.fillRect(0, 0, w, h); } });
