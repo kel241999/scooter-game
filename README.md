@@ -1,4 +1,36 @@
-# Scooter Game V2 • Night Shift
+# Scooter Game V4 • Night Shift
+
+A third-person electric scooter game set in one city: deliver by day, stay out of trouble at night, make rent. Markel's game. The full design is in [DESIGN.md](DESIGN.md).
+
+Open `index.html` in a WebGL2 browser, sideways or upright. No install and no server. Saves stay in that browser.
+
+## New in V4
+**Graphics**
+- New sky, clouds, haze, sun shafts, film color and automatic exposure for day, sunset, night and rain.
+- Worn streets: cracks, patches, potholes, stains, crossings, leaves, plus palms and street trees.
+- People have sculpted faces, haircuts, clothes with seams and prints, and hands that close around the bars. Cars reflect the street around them.
+- Drawn loading screens and phone wallpaper, made from the game's own scenes (`art/`).
+
+**Riding**
+- Drift: hold BRAKE and steer hard at speed, let go to shoot out. Boost burns Juice, which you earn from tricks.
+- Spins, flips, tailwhips, barspins, manuals and grinds, chained into a combo. There is a skate plaza and a dirt lot.
+
+**Display**
+- New map, meters, buttons and trick feed. The phone has a home screen with Runnr, Map, Street jobs, Notes, Bank, Camera and Settings. Works upright too.
+
+**Saves**
+- V2 and V3 careers load as before. A copy of a save from before V3.2 is kept the first time it is opened.
+
+## Not built yet
+The Lick, buying scooters and clothes (Volt Cycles is only scenery), races, music and new indoor rooms.
+
+## Build and test
+- `python3 build.py` joins `src/` and `art/` into `index.html`.
+- `node test/v2.js`, `node test/streets.js`, `node test/places.js` and `node test/living.js` check the simulation without a screen.
+
+---
+
+# Earlier notes: V2 • Night Shift
 
 This branch builds on the original Slice 2 game. Run `python3 build.py` to regenerate the standalone index.html. Open it in a WebGL2 browser in landscape. Saves stay in the current browser and origin.
 

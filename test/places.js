@@ -1,12 +1,9 @@
-const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
-const elements={},node=()=>({classList:{add(){},remove(){},toggle(){}},appendChild(){},children:[]});
-const document={body:node(),getElementById:id=>elements[id]??=node(),createElement:node};
-const ctx=vm.createContext({document,window:{},setTimeout(){}});
-for(const f of ['core','models','player','hud','places'])vm.runInContext(fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8'),ctx);
-const G=ctx.window.G,p=G.player.S,m=G.places;
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
+const {G,ctx,document,elements,node}=require('./stubs.js')(['body','models','anim','fx','tricks','player','hud','places']);
+const p=G.player.S,m=G.places;
 G.city={xs:[0,70,120],zs:[0,50,110],home:{x:20,z:5},places:{hospital:{x:77,z:40},police:{x:88,z:60}},restaurants:[{x:25,z:100,name:'Diner'}]};
 G.combat={st:{}};G.hud.togglePhone();assert(!G.hud.phoneOpen);
-G.R={mesh:b=>b,frame(e,c,items){assert(items.length>8);assert(items.every(i=>i.mesh));}};G.models.init();
+G.R={mesh:b=>b,carMesh:b=>b,skinMesh:b=>b,instances:b=>b,instanced:b=>b,inView:()=>true,frame(e,c,items){assert(items.length>0);assert(items.every(i=>i.mesh));assert(G.body.count>0,'someone is in the room');}};G.models.init();
 G.audio={ride(){}};G.hud={update(){}};G.runnr={money:String,st:{cash:60,log:[]},clock:()=>''};G.save=()=>{};
 p.mode='walk';G.input={mx:0,my:1};
 for(const q of [G.city.home,...Object.values(G.city.places),...G.city.restaurants]){

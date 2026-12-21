@@ -1,6 +1,6 @@
 /* audio: everything is synthesised, no sound files. Motor whine, tyre hiss, bumps, horns, barks, app chimes. */
 G.audio = (function () {
-  let ac = null, master, motor, motorG, hissG, sirenO, sirenG, vol = .7;
+  let ac = null, master, motor, motorG, hissG, sirenO, sirenG, vol = .7, scrT = 0;
   function start() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
@@ -31,7 +31,7 @@ G.audio = (function () {
   }
   function burst(dur, f, g, type = 'lowpass') {
     if (!ac) return; const t = ac.currentTime, s = ac.createBufferSource(), bp = ac.createBiquadFilter(), gg = ac.createGain();
-    s.buffer = G.audio.noise; s.loopStart = Math.random(); bp.type = type; bp.frequency.value = f; gg.gain.setValueAtTime(g, t); gg.gain.exponentialRampToValueAtTime(.001, t + dur);
+    s.buffer = G.audio.noise; s.loop = true; bp.type = type; bp.frequency.value = f; gg.gain.setValueAtTime(g, t); gg.gain.exponentialRampToValueAtTime(.001, t + dur);
     s.connect(bp); bp.connect(gg); gg.connect(master); s.start(t, Math.random() * 1.5); s.stop(t + dur);
   }
   return {
@@ -52,6 +52,17 @@ G.audio = (function () {
     },
     click() { tone(2200, 1800, .03, 'square', .05); tone(1500, 1200, .04, 'square', .05, .08); },
     swing() { burst(.16, 900, .12, 'bandpass'); },
+    /* riding and tricks */
+    land(k) { tone(120, 48, .16, 'sine', .24 * k); burst(.10, 700, .22 * k); },
+    clank() { tone(1900, 1500, .10, 'triangle', .09); tone(2700, 2300, .16, 'sine', .05, .01); burst(.05, 5200, .09, 'highpass'); },
+    crash(k) { burst(.38, 900, .42 * k); tone(150, 38, .30, 'sine', .34 * k); tone(620, 240, .16, 'square', .04 * k, .05); burst(.12, 4200, .12 * k, 'highpass'); },
+    boost(k = 1) { burst(.50, 1700, .13 * k, 'bandpass'); tone(220, 640, .42, 'sawtooth', .05 * k); },
+    skid() { burst(.34, 2600, .11, 'bandpass'); },
+    step(v) { burst(.045, 520, .04 + Math.min(Math.abs(v), 6) * .012); },
+    scrape(metal) { if (!ac || ac.currentTime < scrT) return; scrT = ac.currentTime + .07; burst(.10, metal ? 4600 : 2200, metal ? .055 : .035, 'bandpass'); },
+    tick(m) { tone(600 + m * 70, 720 + m * 84, .07, 'triangle', .07); },
+    bank() { tone(660, 660, .10, 'triangle', .09); tone(880, 880, .10, 'triangle', .09, .07); tone(1320, 1320, .22, 'triangle', .09, .14); },
+    thunder(d) { burst(1.9, 170, .34 / (1 + d * .25)); tone(55, 28, 1.5, 'sine', .20 / (1 + d * .25)); },
     radio() { burst(.25, 2400, .06, 'bandpass'); tone(1000, 1000, .06, 'square', .03, .3); },
     siren(d) {
       if (!ac) return; const t = ac.currentTime;

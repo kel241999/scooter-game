@@ -41,7 +41,7 @@ G.hud = (function () {
       if (e.code === 'Space' && $('title').classList.contains('hide') && !phoneOpen && $('outcome').classList.contains('hide')) { e.preventDefault(); if (!e.repeat) inp.jump = true; }
       if (G.living.paused) return; keys[e.code] = true; G.audio.start(); if (e.repeat) return;
       if (e.code === 'KeyP') togglePhone(); if (e.code === 'KeyE') { inp.act = true; inp.enterTap = true; } if (e.code === 'KeyF') inp.mount = true;
-      if (e.code === 'KeyQ') G.combat.cycle(); if (e.code === 'KeyR') G.combat.startReload(); if (e.code === 'KeyN' && G.audio.next) G.audio.next(1); if (e.code === 'Enter' && G.runnr.st.offer) G.runnr.accept();
+      if (e.code === 'KeyQ') G.combat.cycle(); if (e.code === 'KeyR') G.combat.startReload(); if (e.code === 'Enter' && G.runnr.st.offer) G.runnr.accept();
     });
     addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyE') inp.act = false; if (e.code === 'KeyF') inp.mount = false; });
     addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -71,7 +71,7 @@ G.hud = (function () {
 
   /* ---------- the phone ---------- */
   const APPS = [['runnr', 'Runnr', '#ff8a3c,#e8364f', 'R'], ['maps', 'Map', '#3ddc84,#128a5a', '<svg viewBox="0 0 24 24"><path d="M12 21s7-6.6 7-11.5A7 7 0 0 0 5 9.5C5 14.4 12 21 12 21zM12 7.2a2.4 2.4 0 1 0 .01 0"/></svg>'], ['jobs', 'Street', '#3a3f55,#14161f', '<svg viewBox="0 0 24 24"><path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/></svg>'], ['notes', 'Notes', '#ffe08a,#f0b429', '<svg viewBox="0 0 24 24" style="color:#3a2a08"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg>'],
-    ['bank', 'Bank', '#2a8a5a,#0f4030', '$'], ['music', 'Radio', '#ff5a9a,#8a2ad0', '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zM20 16a3 3 0 1 1-3-3 3 3 0 0 1 3 3z"/></svg>'], ['gear', 'My stuff', '#6ab8ff,#2a56c8', '<svg viewBox="0 0 24 24"><path d="M7 8a5 5 0 0 1 10 0v12H7zM7 13h10M10 13v3h4v-3"/></svg>'], ['camera', 'Camera', '#dfe5ee,#8f9bae', '<svg viewBox="0 0 24 24" style="color:#1a2130"><path d="M3 8h4l2-3h6l2 3h4v11H3zM12 10a3.5 3.5 0 1 0 .01 0"/></svg>'], ['settings', 'Settings', '#8a93a5,#454d5c', '<svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M15 5v4M4 12h3M11 12h9M9 10v4M4 17h11M19 17h1M17 15v4"/></svg>']];
+    ['bank', 'Bank', '#2a8a5a,#0f4030', '$'], ['gear', 'My stuff', '#6ab8ff,#2a56c8', '<svg viewBox="0 0 24 24"><path d="M7 8a5 5 0 0 1 10 0v12H7zM7 13h10M10 13v3h4v-3"/></svg>'], ['camera', 'Camera', '#dfe5ee,#8f9bae', '<svg viewBox="0 0 24 24" style="color:#1a2130"><path d="M3 8h4l2-3h6l2 3h4v11H3zM12 10a3.5 3.5 0 1 0 .01 0"/></svg>'], ['settings', 'Settings', '#8a93a5,#454d5c', '<svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M15 5v4M4 12h3M11 12h9M9 10v4M4 17h11M19 17h1M17 15v4"/></svg>']];
   function togglePhone(v) {
     if (v !== false && (G.player.S.mode === 'ride' || G.places.room || (G.lick && G.lick.active))) { toast(G.places.room ? 'Exit first.' : G.player.S.mode === 'ride' ? 'Hop off to open your phone.' : 'Not now.', 'info'); return; }
     phoneOpen = v == null ? !phoneOpen : v; $('phone').classList.toggle('hide', !phoneOpen); if (phoneOpen) openApp(G.runnr.st.offer ? 'runnr' : 'home');
@@ -97,7 +97,7 @@ G.hud = (function () {
       if ($('onl')) $('onl').onclick = () => { if (G.shift.target() || G.living.state.favor || (G.race && G.race.busy)) { toast('Finish or cancel your job first.', 'info'); return; } s.online = !s.online; s.nextOffer = 3; renderPhone(); };
     } else if (tab === 'jobs') { G.shift.phone(b); }
     else if (tab === 'notes') {
-      const ns = Object.entries(s.notes); let h = `<h3>Houses you've seen</h3><div class="dim">Every drop tells you something. After dark, a house you know can be a lick.</div>`;
+      const ns = Object.entries(s.notes); let h = `<h3>Houses you've seen</h3><div class="dim">Every drop tells you something about the house and who lives there.</div>`;
       if (!ns.length) h += `<div class="card dim">Nothing yet. Make some deliveries.</div>`;
       for (const [id, n] of ns) { const extra = G.lick ? G.lick.note(+id) : ''; h += `<div class="card"><b>${esc(n.addr)}</b><div>${n.cam ? 'Doorbell camera' : 'No camera'}${n.dog ? ' · ' + n.dog : ''}${n.car ? ' · ' + n.car : ''}</div><div class="dim">${n.seen.join('<br>')}</div>${extra}</div>`; }
       b.innerHTML = h; if (G.lick) G.lick.bind(b);
@@ -105,18 +105,17 @@ G.hud = (function () {
       let h = `<div class="big">${r.money(s.cash)}</div><h3>Coming up</h3>`;
       for (const bl of s.bills) { const left = bl.due - s.t; h += `<div class="line"><span>${bl.name}${bl.late ? ' <b class="neg">OVERDUE</b>' : ''}</span><span>${r.money(bl.amt)} · ${left > 86400 ? Math.floor(left / 86400) + 'd ' : ''}${Math.max(0, Math.floor(left % 86400 / 3600))}h</span></div>`; }
       h += `<div class="line"><span>Food (daily)</span><span>$9.00</span></div><h3>Recent</h3>`; for (const [t, what, amt] of s.log.slice(0, 18)) h += `<div class="line"><span>${esc(what)}<br><span class="dim">${t}</span></span><span class="${amt < 0 ? 'neg' : 'pos'}">${r.money(amt)}</span></div>`; b.innerHTML = h;
-    } else if (tab === 'music') { G.audio.phone ? G.audio.phone(b) : b.innerHTML = '<div class="card dim">No signal.</div>'; }
+    }
     else if (tab === 'gear') { G.life.phone(b); }
     else {
       const S = G.settings, seg = (key, list, cur) => `<div class="seg">${list.map(([v, n]) => `<button data-set="${key}:${v}" class="${String(cur) === String(v) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
       b.innerHTML = `<div class="card"><div class="k">Graphics</div>${seg('q', [[0, 'Low'], [1, 'Medium'], [2, 'High']], S.q)}</div>
       <div class="card"><div class="k">Weather</div>${seg('weather', [['auto', 'auto'], ['clear', 'clear'], ['rain', 'rain']], S.weather || 'auto')}</div>
       <div class="card"><div class="k">Sounds</div>${seg('vol', [[0, 'Off'], [.4, 'Low'], [.8, 'Loud']], S.vol > .6 ? .8 : S.vol > 0 ? .4 : 0)}</div>
-      <div class="card"><div class="k">Music</div>${seg('music', [[0, 'Off'], [.35, 'Low'], [.7, 'Loud']], S.music > .5 ? .7 : S.music > 0 ? .35 : 0)}</div>
       <div class="card"><div class="k">Speed readout</div>${seg('fps', [[0, 'Off'], [1, 'Show frames per second']], S.fps || 0)}</div>
       <div class="card"><b>${G.slot ? 'Career · Slot ' + G.slot : 'Test Mode · Unsaved'}</b><button class="toggle" id="exitGame">${G.slot ? 'Save & return to title' : 'Exit Test Mode'}</button></div>
       <div class="card dim">Rode ${(P.odo / 1609).toFixed(1)} mi · crashed ${P.crashes} times · best combo ${G.tricks.st.best.toLocaleString('en-US')} · longest jump ${P.best.jump.toFixed(1)} m</div>`;
-      b.querySelectorAll('[data-set]').forEach(x => x.onclick = () => { const [k, v] = x.dataset.set.split(':'); S[k] = k === 'weather' ? v : +v; if (k === 'q') G.R.setQuality(S.q); if (k === 'vol') G.audio.setVol(S.vol); if (k === 'music' && G.audio.setMusic) G.audio.setMusic(S.music); G.saveSettings(); renderPhone(); });
+      b.querySelectorAll('[data-set]').forEach(x => x.onclick = () => { const [k, v] = x.dataset.set.split(':'); S[k] = k === 'weather' ? v : +v; if (k === 'q') G.R.setQuality(S.q); if (k === 'vol') G.audio.setVol(S.vol); G.saveSettings(); renderPhone(); });
       $('exitGame').onclick = () => { if (!G.slot || G.save()) location.reload(); else toast('Save failed. This browser may be blocking storage.', 'bad'); };
     }
   }
@@ -153,7 +152,7 @@ G.hud = (function () {
     // the big map gets names on it
     const big = make(), q = big.getContext('2d'); q.drawImage(cv, 0, 0); q.textAlign = 'center'; q.textBaseline = 'middle'; q.lineJoin = 'round'; const name = (t, x, z, size, col, a = 0) => { q.save(); q.translate((x + o) * S, (z + o) * S); q.rotate(a); q.font = `800 ${size}px "Avenir Next Condensed","Arial Narrow",Arial,sans-serif`; q.lineWidth = size * .28; q.strokeStyle = '#10141c'; q.strokeText(t, 0, 0); q.fillStyle = col; q.fillText(t, 0, 0); q.restore(); };
     (C.NSN || []).forEach((n, i) => { name(n, C.xs[i], C.WZ * (i % 2 ? .335 : .785), 31, '#ffffff', -Math.PI / 2); }); (C.EWN || []).forEach((n, j) => { name(n, C.WX * (j % 2 ? .19 : .69), C.zs[j], 31, '#ffffff'); });
-    const lab = (p, t, c) => p && name(t, G.clamp(p.x, 62, C.WX - 62), p.z - 12, 40, c); lab(C.places.police, 'POLICE', '#8ab0ff'); lab(C.places.hospital, 'HOSPITAL', '#ff8a8a'); lab(C.places.dealer, 'VOLT CYCLES', '#cbff52'); lab(C.places.skate, 'SKATE PLAZA', '#ffd98a'); lab(C.places.dirt, 'DIRT JUMPS', '#ffd98a'); lab(C.places.pawn, 'CASH EXPRESS', '#93f7a6');
+    const lab = (p, t, c) => p && name(t, G.clamp(p.x, 62, C.WX - 62), p.z - 12, 40, c); lab(C.places.police, 'POLICE', '#8ab0ff'); lab(C.places.hospital, 'HOSPITAL', '#ff8a8a'); lab(C.places.skate, 'SKATE PLAZA', '#ffd98a'); lab(C.places.dirt, 'DIRT JUMPS', '#ffd98a');
     mapBase = { cv: big, mini: cv, S, o };
   }
   /* small upright signs on the map */
@@ -172,7 +171,7 @@ G.hud = (function () {
     const put = (x, z, kind, col, r, edge) => { let [mx, my] = pt(x, z); const pad = r + 5; if (mx < pad || mx > W - pad || my < pad || my > H - pad) { if (!edge) return; const dx = mx - cx, dy = my - cy, q = Math.min(dx > 0 ? (W - pad - cx) / dx : dx < 0 ? (pad - cx) / dx : 1e9, dy > 0 ? (H - pad - cy) / dy : dy < 0 ? (pad - cy) / dy : 1e9); mx = cx + dx * q; my = cy + dy * q; } blip(g, mx, my, kind, col, r); };
     const dot = (x, z, col, r) => { const [mx, my] = pt(x, z); if (mx < 0 || mx > W || my < 0 || my > H) return; g.beginPath(); g.arc(mx, my, r, 0, 7); g.fillStyle = col; g.fill(); };
     const L = G.city.places, blink = (G.clockMs / 250 | 0) % 2; for (const c of G.traffic.cars) if (!c.lights) dot(c.x, c.z, c.police ? '#7da2ff' : '#ffffff66', c.police ? 6 : 4.5);
-    if (P.batt < .5 || P.mode === 'walk') for (const c of G.city.chargers) put(c.x, c.z, 'bolt', '#58c8ff', 10); put(L.police && L.police.x, L.police && L.police.z, 'P', '#8ab0ff', 11); if (L.hospital) put(L.hospital.x, L.hospital.z, 'plus', '#ff8a8a', 11, P.inj > 60); if (L.dealer) put(L.dealer.x, L.dealer.z, 'V', '#cbff52', 11); if (L.pawn) put(L.pawn.x, L.pawn.z, '$', '#93f7a6', 11); if (L.plug) put(L.plug.x, L.plug.z, '?', '#d8a0ff', 11);
+    if (P.batt < .5 || P.mode === 'walk') for (const c of G.city.chargers) put(c.x, c.z, 'bolt', '#58c8ff', 10); put(L.police && L.police.x, L.police && L.police.z, 'P', '#8ab0ff', 11); if (L.hospital) put(L.hospital.x, L.hospital.z, 'plus', '#ff8a8a', 11, P.inj > 60); if (L.plug) put(L.plug.x, L.plug.z, '?', '#d8a0ff', 11);
     if (G.race) for (const q of G.race.blips()) put(q.x, q.z, q.kind, q.col, q.r || 11, q.edge); const Hm = G.city.home; if (Hm) put(Hm.x, Hm.z, 'home', '#7dffa8', 12, true);
     for (const c of G.traffic.cars) if (c.lights) put(c.x, c.z, '', blink ? '#ff3a3a' : '#3a7dff', 9, true); for (const f of G.combat.fighters) if (!f.out && !f.gone && (f.state === 'hostile' || f.kind === 'cop')) dot(f.x, f.z, f.kind === 'cop' ? '#3a7dff' : '#ff3a3a', 7);
     if (P.mode === 'walk' && !G.player.SC.gone) put(G.player.SC.x, G.player.SC.z, 'S', '#ffd24a', 12, true); const tg = G.runnr.target(); if (tg) put(tg.x, tg.z, '', tg.col[1] > .9 ? '#5dff8a' : '#ff8a3c', 11 + Math.sin(G.clockMs / 160) * 2, true);

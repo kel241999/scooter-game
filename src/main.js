@@ -2,7 +2,7 @@
 G.events = {};
 G.on = (e, f) => (G.events[e] = G.events[e] || []).push(f);
 G.emit = (e, d) => (G.events[e] || []).forEach(f => f(d));
-G.settings = { q: matchMedia('(pointer:coarse)').matches ? 1 : 2, vol: .7, music: .6 };
+G.settings = { q: matchMedia('(pointer:coarse)').matches ? 1 : 2, vol: .7 };
 try { Object.assign(G.settings, JSON.parse(localStorage.getItem('scoot.settings') || '{}')); } catch (e) { }
 G.saveSettings = () => { try { localStorage.setItem('scoot.settings', JSON.stringify(G.settings)); } catch (e) { } };
 G.simT = 0; G.clockMs = 0;
@@ -159,6 +159,8 @@ function gather(t, env) {
   const seen = (x, z, r = 3.4) => { const dx = x - e[0], dz = z - e[2]; return dx * dx + dz * dz < 420 || G.R.inView(x, 1, z, r); };
   for (const c of G.city.parked) { const dx = c.x - P.x, dz = c.z - P.z, d2 = dx * dx + dz * dz; if (d2 < 165 * 165 && (d2 < 2600 || seen(c.x, c.z))) G.fleet.add(c.type === 'sedan' && (c.x * 7 + c.z * 3 | 0) % 3 === 0 ? 'coupe' : c.type, c.x, 0, c.z, c.ry, tint(c.color), Math.sqrt(d2), 0, 0, 0, c.x % 6); }
   for (const h of G.city.houses) if (h.car && G.runnr.isHome(h)) { const c = h.car, dx = c.x - P.x, dz = c.z - P.z, d2 = dx * dx + dz * dz; if (d2 < 130 * 130 && (d2 < 2600 || seen(c.x, c.z))) G.fleet.add(c.type, c.x, .14, c.z, c.ry, tint(c.color), Math.sqrt(d2)); }
+  // the scooters on show outside Volt Cycles
+  for (const d of G.city.places.display || []) if (Math.abs(d.x - P.x) < 80 && Math.abs(d.z - P.z) < 80 && seen(d.x, d.z)) G.models.drawScooter(items, shadow, d.kind, G.M4.mul(G.M4.trs(d.x, .16, d.z, d.h), G.M4.Rz(-.13)), { steer: .5, off: true });
   // lights first: these also show up in puddles
   lampLights(env); const k = 1.1 + env.night * 1.2;
   for (const sig of G.city.signals) {
@@ -172,7 +174,7 @@ function gather(t, env) {
   G.peds.draw(items, shadow, cam); G.player.draw(items, shadow);
   for (const v of G.city.vents) if (Math.abs(v[0] - P.x) < 60 && Math.abs(v[1] - P.z) < 60 && Math.random() < .16) X.steam(v[0], .1, v[1]);
   X.drawAll(e);
-  const tg = G.runnr.target(); if (tg) { const m = G.M4.T(tg.x, .16, tg.z), c = tg.col; fx.push({ mesh: G.models.beam, m, col: c.map(v => v * .5), beam: true }, { mesh: G.models.ring, m, col: c }); }
+  const tg = G.runnr.target(); if (tg) { const m = G.M4.T(tg.x, .16, tg.z), c = tg.col; fx.push({ mesh: G.models.beam, m, col: c.map(v => v * .5), beam: true, a: G.smooth(3, 13, Math.hypot(tg.x - e[0], tg.z - e[2])) }, { mesh: G.models.ring, m, col: c }); }
   const disc = s => new Float32Array([s, 0, 0, 0, 0, 1, 0, 0, 0, 0, s, 0, 0, 0, 0, 1]), at = (x, y, z, s) => G.M4.mul(G.M4.T(x, y, z), disc(s));
   if (P.batt < .3 || P.charging) for (const c of G.city.chargers) if (Math.hypot(c.x - P.x, c.z - P.z) < 160) fx.push({ mesh: G.models.ring, m: G.M4.T(c.x, .16, c.z), col: [.1, .5, 1] });
   if (P.mode === 'walk' && !G.player.SC.gone) { const SC = G.player.SC; fx.push({ mesh: G.models.ring, m: at(SC.x, .02, SC.z, .30), col: [1, .8, .1], a: .5 }); }
@@ -265,7 +267,7 @@ async function boot() {
   await at(.04, 'Waking up the graphics card');
   let ok = false; try { ok = G.R.init(cv); } catch (e) { console.error(e); }
   if (!ok) { document.getElementById('nogl').classList.remove('hide'); return; }
-  G.R.setQuality(G.settings.q); G.audio.setVol(G.settings.vol); if (G.audio.setMusic) G.audio.setMusic(G.settings.music == null ? .6 : G.settings.music);
+  G.R.setQuality(G.settings.q); G.audio.setVol(G.settings.vol);
   const tb = performance.now();
   await at(.18, 'Painting signs'); G.R.setAtlas(G.tex.build(G.city.SIGNS, G.city.STREETS), G.fx.NAMES); G.R.setDetail(G.detail.build(), G.detail);
   await at(.28, 'Building cars and scooters'); G.models.init();

@@ -213,6 +213,7 @@ body:not(.inside) #leave,body:not(.inside) #service,body:not(.inside) #venue,.in
 #nogl{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:30px;text-align:center;background:#0b0d12;z-index:30}
 /* ---------- upright phones ---------- */
 @media (orientation:portrait){
+  #venue{top:calc(66px + var(--st))!important;max-width:88vw}
   #stick{width:50vw;height:42vh}#ring,#knob{left:calc(76px + var(--sl));bottom:calc(118px + var(--sb))}
   #gas{bottom:calc(52px + var(--sb))}#brake,#fire{bottom:calc(44px + var(--sb))}#jump{bottom:calc(128px + var(--sb))}#boost{bottom:calc(157px + var(--sb))}#guard{right:calc(96px + var(--sr));bottom:calc(206px + var(--sb))}
   #speedo{left:50%;bottom:calc(226px + var(--sb))}#act{right:calc(14px + var(--sr));bottom:calc(238px + var(--sb))}#mount{right:calc(14px + var(--sr));bottom:calc(286px + var(--sb))}

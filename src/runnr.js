@@ -139,7 +139,8 @@ G.save = function () {
 G.load = function () {
   if(!G.slot) return false;
   try {
-    const d = JSON.parse(localStorage.getItem(G.slotKey(G.slot)) || 'null'); if (!d || d.v !== 1) return false;
+    const raw = localStorage.getItem(G.slotKey(G.slot)), d = JSON.parse(raw || 'null'); if (!d || d.v !== 1) return false;
+    if (!d.living && !localStorage.getItem('scoot.before4.' + G.slot)) try { localStorage.setItem('scoot.before4.' + G.slot, raw); } catch (e) { } // keep a copy of saves made before V4
     const s = G.runnr.st, P = G.player.S;
     Object.assign(s, { t: d.t, cash: d.cash, ratings: d.ratings, done: d.done, earned: d.earned, notes: d.notes || {}, log: d.log || [], bills: d.bills, lastDay: d.lastDay, strikes: d.strikes || 0 });
     Object.assign(P, { x: d.p.x, z: d.p.z, h: d.p.h, batt: d.p.batt, inj: Math.min(d.p.inj, 90), up: d.p.up, odo: d.p.odo || 0 });

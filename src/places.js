@@ -85,12 +85,14 @@ G.places=(()=>{
     return doors().find(d=>dist(p,d)<3.5);
   }
   function build(type){
-    const m=new G.MB(),box=(x,y,z,w,h,d,color,e=0)=>m.box(x,y,z,w,h,d,G.col(color),e);
+    let m=new G.MB();const box=(x,y,z,w,h,d,color,e=0)=>m.box(x,y,z,w,h,d,G.col(color),e);
     const accent={home:'#bd7042',clinic:'#198778',desk:'#325184',cafe:'#e05232',market:'#418754',style:'#985278',garage:'#cd872a'}[type];
-    box(0,-.15,0,10,.15,9,'#ae987d');
-    for(let i=-4;i<=4;i++)box(i,0,0,.012,.005,9,'#6f6257');
-    box(0,0,4.4,10,4,.2,'#ded7c9');box(0,1,4.25,10,.33,.1,accent);
-    for(const x of [-4.9,4.9])box(x,0,0,.2,4,9,'#998e80');
+    // floor and walls run past the edges of the picture, and cast no shadow into the room
+    box(0,-.15,-3.5,10,.15,16,'#ae987d');
+    for(let i=-4;i<=4;i++)box(i,0,-3.5,.012,.005,16,'#6f6257');
+    box(0,0,4.4,10,9,.2,'#ded7c9');box(0,1,4.25,10,.33,.1,accent);
+    for(const x of [-4.9,4.9])box(x,0,-3.5,.2,9,16,'#998e80');
+    const shell=G.R.mesh(m);m=new G.MB();
     for(const x of [-3,3]){
       box(x,1.55,4.21,2.6,1.9,.12,'#93cbee',.55);
       box(x,1.55,4.1,.08,1.9,.12,'#353345');box(x,1.5,4.08,2.8,.09,.3,'#393e45');
@@ -112,7 +114,7 @@ G.places=(()=>{
         for(let i=0;i<5;i++)box(x-.76+i*.38,.57+j*.64,3.25,.3,.24+.09*(i%3),.35,['#e3b04b','#419697','#892f34','#305080'][(i+j)%4]);
       }
     }
-    return G.R.mesh(m);
+    return {shell,stuff:G.R.mesh(m)};
   }
   function enter(d){
     if(G.combat.st.wanted||G.combat.st.heat>0)return G.hud.toast('Lose the heat first.','bad');
@@ -146,14 +148,18 @@ G.places=(()=>{
     b.textContent=G.story?.here(r)?'Story • Talk':{garage:'Parts',style:'Clothing',market:'Shop',home:'Apartment',desk:'Records',clinic:'Treatment $35',cafe:'Counter'}[r.type];
   }
   function draw(dt,env){
-    const r=room,items=[{mesh:rooms[r.type] ||= build(r.type)}],a=Math.sin(r.phase)*.45;
-    G.models.drawPerson(items,r.x,0,r.z,r.h,G.player.look,{legL:a,legR:-a,armL:-a,armR:a});
-    if(r.type!=='home'||G.story?.here(r))G.models.drawPerson(items,0,0,2.97,Math.PI,{...G.player.look,bag:false,shirt:G.col('#ede6d9')},{});
-    const view={eye:[0,4.7,-7.6],at:[0,1,0],focus:[0,0,0],yaw:0,fov:1.04};
-    env.lamps=new Float32Array(64);env.lampC=new Float32Array(48);env.lamps.set([0,3,0,.65]);env.lampC.set([1,.9,.75]);
-    env.hp=[0,0,0];env.hd=[0,0,1];env.hl=0;env.rain=0;
-    G.R.frame(env,view,items,items,[],G.simT,{indoor:true});G.hud.update(dt,view);
+    const r=room,q=rooms[r.type] ||= build(r.type),items=[{mesh:q.shell},{mesh:q.stuff}],A=G.anim,t=G.clockMs/1000,moving=r.phase!==r.lastPhase;r.lastPhase=r.phase;
+    const view={eye:[r.x*.3,4.1,-7.0],at:[r.x*.4,1.05,.3],focus:[0,0,0],yaw:0,fov:innerHeight>innerWidth?1.5:.98};
+    G.fleet?.begin();G.body?.begin(view.eye,2);G.fx?.begin();
+    const pose={};if(A){if(moving)A.gait(r.x,0,r.z,r.h,r.phase,1.9,1,pose);else A.idle(t,0,pose);}
+    G.models.drawPerson(items,r.x,0,r.z,r.h,G.player.look,pose);
+    if(r.type!=='home'||G.story?.here(r))G.models.drawPerson(items,0,0,2.97,Math.PI,r.clerk ||= clerk(r),A?A.idle(t,2,{}):{});
+    env.lamps=new Float32Array(32);env.lampC=new Float32Array(24);env.lamps.set([0,3,0,.65]);env.lampC.set([1,.9,.75]);
+    Object.assign(env,{hp:[0,0,0],hd:[0,0,1],hl:0,rain:0,cloud:0,cs:0,wet:0,haze:0,shafts:0});
+    G.R.frame(env,view,items,items.slice(1),[],G.simT,{indoor:true});G.hud.update(dt,view);
     G.audio.ride(0,0,'walk');
   }
+  /* whoever works the counter: the same face every time you come back */
+  function clerk(r){const look=G.models.randomLook(G.rng(Math.round(r.xDoor*7+r.zDoor*13)));look.bag=null;look.hi=true;return look;}
   return {clearPin(){pin=null;stamp=-1;},route,refresh,trace,maps,near,enter,step,draw,get room(){return room;}};
 })();
