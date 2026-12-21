@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b0d12">
-<title>Scooter Game V2.1 • Night Shift</title>
+<title>Scooter Game V2.2 • Night Shift</title>
 <meta name="claude:search" content="A 3D open-world scooter game played in the browser. You ride an electric scooter or walk through a neighborhood, take food delivery orders, watch your battery, dodge potholes and traffic, and pay rent on a clock. Guns, police chases with a heat meter, neighborhood crews, a hospital and a police station. Day and night cycle with bloom lighting. Like a small GTA-style game for phones.">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -161,6 +161,15 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #jump:disabled{opacity:.48}
 @media(max-width:750px){#guard{right:calc(216px + env(safe-area-inset-right));bottom:calc(145px + env(safe-area-inset-bottom))}#speedo{left:28%}}
 #phone{z-index:5}
+#slots{margin:auto;width:min(430px,89vw);max-height:94vh;overflow:auto;padding:20px 24px;background:#101625;color:#fff;border:1px solid #ffffff33;border-radius:20px;touch-action:pan-y;font:14px/1.4 Arial,sans-serif}
+#slots::backdrop{background:#080916bc}
+#slots small{font-weight:bold;color:#cbff52;letter-spacing:2px}
+#slots h2{margin:4px 0 10px;font-size:26px}
+#slots p{margin:9px 0;color:#d0d5e0}
+#slots button{display:block;width:100%;padding:12px;margin:6px 0;background:#263148;border-radius:8px;text-align:left;font-weight:bold}
+#slots #begin,#slots button:hover{color:#121723;background:#cbff52}
+#slots #back{background:transparent;text-align:center;color:white;padding:6px}
+#practice{color:white;font-weight:bold}
 
 </style>
 </head>
@@ -203,12 +212,13 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 <div id="outcome" class="hide"><div class="oc-box"><h1 id="ocTitle"></h1><div id="ocLines"></div><button id="ocBtn">OK</button></div></div>
 <div id="title">
   <div class="tbox">
-    <div class="series"><i></i> SCOOTER GAME <b>V2.1</b></div>
+    <div class="series"><i></i> SCOOTER GAME <b>V2.2</b></div>
     <h1>NIGHT<br><em>SHIFT</em></h1>
-    <div class="launch"><button id="play">RIDE</button><button id="guide">Controls</button></div>
-    <button id="fresh" class="ghost hide">New game</button>
+    <div class="launch"><button id="play">CAREER</button><button id="guide">Controls</button></div>
+    <button id="practice" class="ghost">TEST MODE · No saves</button>
+    <dialog id="slots"></dialog>
   </div>
-  <dialog id="how"><h2>Controls</h2><p>Steer with your left thumb. Hold GAS or BRAKE on the right. Drag the street to look around.</p><p>Stop and tap HOP OFF to walk. Tap JUMP on foot or while riding. Face a backyard fence on foot and jump to vault. Hold PUNCH for a three-hit combo or GUARD against melee. Tap your weapon to switch. Hold FIRE to aim and shoot. Empty magazines reload automatically.</p><p>Open the phone for Jobs, upgrades and deliveries. Settings → Test mode unlocks every weapon.</p><p>Keyboard · WASD move, Shift run, Space jump, K guard, F mount, J fire, Q switch, R reload, E interact, P phone.</p><button onclick="this.parentNode.close()">Back</button></dialog>
+  <dialog id="how"><h2>Controls</h2><p>Steer with your left thumb. Hold GAS or BRAKE on the right. Drag the street to look around.</p><p>Stop and tap HOP OFF to walk. Tap JUMP on foot or while riding. Face a backyard fence on foot and jump to vault. Hold PUNCH for a three-hit combo or GUARD against melee. Tap your weapon to switch. Hold FIRE to aim and shoot. Empty magazines reload automatically.</p><p>Open the phone for Jobs, upgrades and deliveries. Test Mode on the title screen unlocks every weapon. Use Phone → Settings to return to the title.</p><p>Keyboard · WASD move, Shift run, Space jump, K guard, F mount, J fire, Q switch, R reload, E interact, P phone.</p><button onclick="this.parentNode.close()">Back</button></dialog>
 </div>
 <div id="turn"><b>📱</b>Turn your phone sideways to ride.</div>
 <div id="nogl" class="hide">This game needs WebGL2. Try Safari 15+, Chrome or Firefox.</div>
@@ -2762,12 +2772,12 @@ G.combat = (function () {
     st.outcome = 'arrest';
     if (st.murder) {
       if (st.testMode) {
-        G.hud.outcome('LOCKED UP', ['Charged with murder. In the real game this ends your save unless you have $100,000 for a lawyer.', 'Test mode is on, so your save is kept. Your guns are gone.'], 'Walk out', () => release('police', fine, true));
+        G.hud.outcome('LOCKED UP', ['Charged with murder. In the real game this ends your save unless you have $100,000 for a lawyer.', 'Test mode is on, so your save is kept. Your practice gear is restored.'], 'Walk out', () => release('police', fine, true));
       } else if (s.cash >= 100000) {
         s.cash -= 100000;
         G.hud.outcome('ARRESTED', ['Charged with murder.', 'Your lawyer cost $100,000, and got you out.', 'Your guns are gone.'], 'Walk out', () => release('police', 0, true));
       } else {
-        G.hud.outcome('LOCKED UP', ['Charged with murder, and you couldn\'t pay the $100,000 for a lawyer.', 'This save is over.'], 'Start over', () => { try { localStorage.removeItem('scoot.save1'); } catch (e) { } location.reload(); });
+        G.hud.outcome('LOCKED UP', ['Charged with murder, and you couldn\'t pay the $100,000 for a lawyer.', 'This save is over.'], 'Start over', () => { try { if(G.slot) localStorage.removeItem(G.slotKey(G.slot)); G.slot=0; } catch (e) { } location.reload(); });
       }
       return;
     }
@@ -2783,7 +2793,7 @@ G.combat = (function () {
     const p = P(), s = G.runnr.st, pl = G.city.places[where];
     s.cash -= cost; s.log.unshift([G.runnr.clock(), where === 'police' ? 'Fine' : 'Hospital bill', -cost]);
     G.player.ground(); st.strike=null; st.swing=0; st.guard=false; st.reload = 0; st.armor = 0; G.shift.cancel();
-    if (takeGuns) { inv.owned = { fists: true }; inv.ammo = empty(); inv.mag = empty(); inv.cur = 'fists'; st.testMode = false; }
+    if (takeGuns) { inv.owned = { fists: true }; inv.ammo = empty(); inv.mag = empty(); inv.cur = 'fists'; if(st.testMode) setTest(true); }
     s.t += (where === 'police' ? 12 : 8) * 3600;
     if (p.mode === 'ride') { Object.assign(G.player.SC, { x: p.x, z: p.z, y: p.y, h: p.h }); p.mode = 'walk'; }
     p.x = pl.x; p.z = pl.z + 1.5; p.h = 0; p.v = 0; p.fall = 0; p.inj = where === 'hospital' ? 25 : Math.min(p.inj, 60);
@@ -3276,6 +3286,10 @@ G.runnr = (function () {
     st.ratings.push(stars); if (st.ratings.length > 40) st.ratings.shift();
     st.cash += pay; st.done++; st.earned += pay; st.log.unshift([clock(), 'Delivery ' + o.house.addr, pay]);
     const note = scout(o.house);
+    if(st.story===1){
+      st.story=2; st.online=false;
+      setTimeout(()=>G.hud.toast('Rios · First one down. Keep delivering or try Harbor sprint in Jobs.','good'),3200);
+    }
     st.order = null; st.nextOffer = 5 + R() * 8;
     G.audio && G.audio.cash();
     G.hud.toast(`Delivered! ${money(pay)} (tip ${money(tip)}) · ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}`, 'good');
@@ -3304,27 +3318,40 @@ G.runnr = (function () {
     st.t = next; P.batt = 1; P.inj = Math.max(0, P.inj - slept * 9);
     G.hud.toast('You slept ' + slept.toFixed(1) + ' hours. Battery full.', 'info'); G.save();
   }
-  return { st, update, accept, decline, target, onCrash, rating, hour, day, clock, money, isHome, sleep, scout };
+  function firstDrop(){
+    st.story=1;st.online=true;
+    st.offer=makeOffer();
+    if(st.offer) accept(); else st.nextOffer=0;
+  }
+  return { firstDrop, st, update, accept, decline, target, onCrash, rating, hour, day, clock, money, isHome, sleep, scout };
 })();
 
 /* save to this browser */
+G.slot=1;
+G.slotKey=n=>'scoot.save'+n;
 G.save = function () {
+  if (!G.slot || G.combat?.st.testMode) return false;
   try {
     const P = G.player.S, s = G.runnr.st;
-    localStorage.setItem('scoot.save1', JSON.stringify({ v: 1, rep: G.shift.rep, t: s.t, cash: s.cash, ratings: s.ratings, done: s.done, earned: s.earned, notes: s.notes, log: s.log.slice(0, 40), bills: s.bills, lastDay: s.lastDay, strikes: s.strikes,
+    localStorage.setItem(G.slotKey(G.slot), JSON.stringify({ v: 1, story: s.story, order: s.order, rep: G.shift.rep, t: s.t, cash: s.cash, ratings: s.ratings, done: s.done, earned: s.earned, notes: s.notes, log: s.log.slice(0, 40), bills: s.bills, lastDay: s.lastDay, strikes: s.strikes,
       deactivated: s.deactivated, combat: G.combat ? G.combat.save() : null,
       p: { x: P.flight?.vault ? P.flight.x : P.x, z: P.flight?.vault ? P.flight.z : P.z, h: P.h, batt: P.batt, inj: P.inj, up: P.up, odo: P.odo, mode: P.mode, sc: G.player.SC } }));
-  } catch (e) { }
+    return true;
+  } catch (e) { return false; }
 };
 G.load = function () {
+  if(!G.slot) return false;
   try {
-    const d = JSON.parse(localStorage.getItem('scoot.save1') || 'null'); if (!d || d.v !== 1) return false;
+    const d = JSON.parse(localStorage.getItem(G.slotKey(G.slot)) || 'null'); if (!d || d.v !== 1) return false;
     const s = G.runnr.st, P = G.player.S;
     Object.assign(s, { t: d.t, cash: d.cash, ratings: d.ratings, done: d.done, earned: d.earned, notes: d.notes || {}, log: d.log || [], bills: d.bills, lastDay: d.lastDay, strikes: d.strikes || 0 });
     Object.assign(P, { x: d.p.x, z: d.p.z, h: d.p.h, batt: d.p.batt, inj: Math.min(d.p.inj, 90), up: d.p.up, odo: d.p.odo || 0 });
     if (d.p.mode === 'walk' && d.p.sc) { P.mode = 'walk'; Object.assign(G.player.SC, d.p.sc); }
     G.shift.rep = d.rep || 0; s.deactivated = d.deactivated || 0;
-    if (G.combat) G.combat.load(d.combat);
+    s.story=d.story || 0;
+    if(d.order){s.order=d.order;s.online=true;}
+    if (G.combat) G.combat.load(d.combat?.test ? {armor:d.combat.armor} : d.combat);
+    if(d.combat?.test && !localStorage.getItem('scoot.legacyTest')) localStorage.setItem('scoot.legacyTest',JSON.stringify(d));
     // a save from the old, smaller map: start at home
     if (d.v === 1 && !d.combat) { const H = G.city.home; Object.assign(P, { x: H.x + 3.2, z: H.z + 1.2, h: 0, mode: 'ride' }); }
     return true;
@@ -3503,11 +3530,11 @@ G.hud = (function () {
       const q = G.settings.q, cs = G.combat.st;
       b.innerHTML = `<h3>Settings</h3><div class="card"><div class="k">Graphics</div>${['Low', 'Medium', 'High'].map((n, i) => `<button class="toggle ${q === i ? '' : 'off'}" data-q="${i}" style="padding:8px;font-size:13px">${n}</button>`).join('')}</div>
       <div class="card"><div class="k">Sound</div><button class="toggle ${G.settings.vol ? '' : 'off'}" id="snd">${G.settings.vol ? 'On' : 'Off'}</button></div>
-      <div class="card"><div class="k">Test mode</div><div class="dim">Gives you every weapon with ammo, to try them out. Getting arrested takes them away.</div><button class="toggle ${cs.testMode ? '' : 'off'}" id="tst">${cs.testMode ? 'On' : 'Off'}</button></div>
+      <div class="card"><b>${G.slot?'Career · Slot '+G.slot:'Test Mode · Unsaved'}</b><button class="toggle" id="exitGame">${G.slot?'Save & return to title':'Exit Test Mode'}</button></div>
       <div class="card dim">Odometer ${(P.odo / 1609).toFixed(1)} mi · crashes ${P.crashes}</div>`;
       b.querySelectorAll('[data-q]').forEach(x => x.onclick = () => { G.settings.q = +x.dataset.q; G.R.setQuality(G.settings.q); G.saveSettings(); renderPhone(); });
       $('snd').onclick = () => { G.settings.vol = G.settings.vol ? 0 : .7; G.audio.setVol(G.settings.vol); G.saveSettings(); renderPhone(); };
-      $('tst').onclick = () => { G.combat.setTest(!cs.testMode); renderPhone(); };
+      $('exitGame').onclick=()=>{if(!G.slot || G.save()) location.reload(); else alert('Save failed. Check browser storage.');};
     }
   }
   /* the plug's trunk */
@@ -3568,7 +3595,7 @@ G.hud = (function () {
   function update(dt, cam) {
     poll();
     const s = G.runnr.st, r = G.runnr, P = G.player.S, CB = G.combat, walk = P.mode === 'walk';
-    $('clock').textContent = r.clock(); $('cash').textContent = r.money(s.cash); $('rate').textContent = '★ ' + r.rating().toFixed(2);
+    $('clock').textContent = (G.slot?'S'+G.slot+' · ':'TEST · ')+r.clock(); $('cash').textContent = r.money(s.cash); $('rate').textContent = '★ ' + r.rating().toFixed(2);
     $('mph').textContent = Math.round(G.player.mph());
     const bp = Math.round(P.batt * 100); $('batt').querySelector('i').style.width = bp + '%'; $('batt').querySelector('span').textContent = bp <= 0 ? 'DEAD · push it' : bp + '%';
     $('batt').className = bp < 15 ? 'low' : bp < 35 ? 'mid' : '';
@@ -3606,6 +3633,11 @@ G.hud = (function () {
       $('tinfo').textContent = info;
       $('temp').classList.toggle('hide', !o || o.stage !== 'dropoff'); $('temp').querySelector('i').style.width = (o ? o.temp : 0) + '%';
     }
+    if(!tg && !s.offer && G.slot && s.story===2 && s.t<7*86400){
+      $('task').classList.remove('hide'); $('arrow').classList.add('hide');
+      $('tlabel').textContent=s.cash>=175?'Rent covered · Keep $175':'Sunday rent · $'+Math.max(0,Math.ceil(175-s.cash))+' to go';
+      $('tinfo').textContent='Phone → Runnr or Jobs'; $('temp').classList.add('hide');
+    } else $('arrow').classList.remove('hide');
     const of = s.offer;
     $('phoneBtn').classList.toggle('ping', !!of);
     if (of) {
@@ -3994,8 +4026,7 @@ function boot() {
   G.combat.init();
   const H = G.city.home;
   G.player.place(H.x + 3.2, H.z + 1.2, 0);
-  const had = G.load();
-  if (had) { document.getElementById('play').textContent = 'CONTINUE'; document.getElementById('fresh').classList.remove('hide'); }
+  G.slot=0;
   refreshDriveways();
   cam.yaw = G.player.S.h; updateCamera(1);
   G.hud.buildMap(); G.hud.initControls();
@@ -4016,11 +4047,43 @@ function boot() {
     if (running) return;
     G.audio.start();
     document.getElementById('title').classList.add('hide'); document.getElementById('hud').classList.remove('hide');
-    if (!had) setTimeout(() => G.hud.toast('Phone → Jobs for street runs. Runnr for deliveries.', 'info'), 600);
+    if(G.slot) G.save();
     running = true; last = performance.now(); requestAnimationFrame(loop);
   };
-  document.getElementById('play').onclick = go;
-  document.getElementById('fresh').onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to wipe your save'; return; } try { localStorage.removeItem('scoot.save1'); } catch (er) { } location.reload(); };
+  const slots=document.getElementById('slots');
+  function launch(n,fresh){
+    G.slot=n;
+    if(n && !fresh && !G.load()){G.slot=0;alert('Could not load this save. It has been left untouched.');location.reload();return;}
+    if(slots.open)slots.close();
+    if(!n) G.combat.setTest(true);
+    if(fresh) G.runnr.firstDrop(); else if(n && !G.runnr.st.story && !G.runnr.st.done && !G.runnr.st.order) G.hud.toast('First shift · Open Runnr and tap Go Online to start delivering.', 'info');
+    refreshDriveways(); cam.yaw=G.player.S.h; updateCamera(1);
+    go();
+  }
+  function intro(n){
+    slots.innerHTML='<small>CHAPTER 01　 /　 MONDAY 8:30 AM</small><h2>First shift</h2><p>You moved in last night. This morning there’s a note under your door. <b>$175 rent due Sunday.</b> You’ve got $23 and a charged scooter.</p><p><b>RIOS</b>　“Remember that delivery app I showed you? I got you on the list. First pickup’s around the corner. Call me after the drop.”</p><p>Follow the orange arrow. Stop at the restaurant, then stop at the green marker to deliver.</p><button id="begin">Take the first order →</button><button id="back">Back</button>';
+    slots.querySelector('#begin').onclick=()=>launch(n,true);
+    slots.querySelector('#back').onclick=menu;
+  }
+  function menu(){
+    slots.innerHTML='<small>NIGHT SHIFT　 /　 CAREER</small><h2>Choose a save</h2>';
+    for(const n of [1,2,3]){
+      const btn=document.createElement('button');
+      try{
+        const raw=localStorage.getItem(G.slotKey(n)), d=JSON.parse(raw);
+        if(raw!==null && (!d || d.v!==1 || !d.p || !Number.isFinite(d.cash)))throw Error();
+        btn.textContent='0'+n+'   /   '+(d?'Day '+(1+Math.floor(d.t/86400))+'  ·  '+G.runnr.money(d.cash)+'  ·  '+d.done+' drops'+(d.combat?.test?'  ·  Reset test gear':''):'New career   +');
+        btn.onclick=()=>d?launch(n,false):intro(n);
+      }catch(e){btn.textContent='Slot '+n+' unavailable';btn.disabled=true;}
+      slots.append(btn);
+    }
+    slots.insertAdjacentHTML('beforeend','<p>Autosaves on this browser. Test Mode is separate.</p><button id="back">Back</button>');
+    slots.querySelector('#back').onclick=()=>slots.close();
+    if(!slots.open)slots.showModal();
+  }
+  document.getElementById('play').onclick=menu;
+  document.getElementById('practice').onclick=()=>launch(0,false);
+  window.addEventListener('pagehide',()=>{if(running && !G.combat.st.outcome)G.save();});
   document.addEventListener('visibilitychange', () => { if (document.hidden && running && !G.combat.st.outcome) G.save(); });
   // test hooks
   window.GAME = {

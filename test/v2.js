@@ -27,5 +27,14 @@ for (const k of C.ORDER.filter(k=>C.W[k].mag)) {
   assert.equal(C.inv.mag[k],C.W[k].mag-1);
   G.input.fire=false;C.startReload();C.update(3);assert.equal(C.inv.mag[k],C.W[k].mag);
 }
-G.save(); S.rep=0;C.st.armor=0;assert(G.load());assert.equal(S.rep,3);assert.equal(C.st.armor,77);
+C.setTest(false); G.save(); S.rep=0;C.st.armor=0;assert(G.load());assert.equal(S.rep,3);assert.equal(C.st.armor,77);
 console.log('V2 contracts, garage, old inventory, firing, reloads and save/load passed');
+for(const n of [1,2,3]){G.slot=n;R.st.cash=n*100;assert(G.save());}
+const before=JSON.stringify([...storage]);
+G.slot=0;C.setTest(true);R.st.cash=1;assert(!G.save());assert(!G.load());
+assert.equal(JSON.stringify([...storage]),before);
+C.setTest(false);
+for(const n of [1,2,3]){G.slot=n;assert(G.load());assert.equal(R.st.cash,n*100);}
+G.city.houses=[{x:180,z:5,addr:'Oak St'}];G.city.restaurants=[{x:0,z:5,name:'Cafe'}];
+R.firstDrop();assert.equal(R.st.order.stage,'pickup');assert(G.save());R.st.order=null;assert(G.load());assert.equal(R.target().label,'Pick up · Cafe');
+console.log('Three slots, test isolation and opening order resume passed');

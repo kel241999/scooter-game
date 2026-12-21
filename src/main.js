@@ -251,8 +251,7 @@ function boot() {
   G.combat.init();
   const H = G.city.home;
   G.player.place(H.x + 3.2, H.z + 1.2, 0);
-  const had = G.load();
-  if (had) { document.getElementById('play').textContent = 'CONTINUE'; document.getElementById('fresh').classList.remove('hide'); }
+  G.slot=0;
   refreshDriveways();
   cam.yaw = G.player.S.h; updateCamera(1);
   G.hud.buildMap(); G.hud.initControls();
@@ -273,11 +272,43 @@ function boot() {
     if (running) return;
     G.audio.start();
     document.getElementById('title').classList.add('hide'); document.getElementById('hud').classList.remove('hide');
-    if (!had) setTimeout(() => G.hud.toast('Phone → Jobs for street runs. Runnr for deliveries.', 'info'), 600);
+    if(G.slot) G.save();
     running = true; last = performance.now(); requestAnimationFrame(loop);
   };
-  document.getElementById('play').onclick = go;
-  document.getElementById('fresh').onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to wipe your save'; return; } try { localStorage.removeItem('scoot.save1'); } catch (er) { } location.reload(); };
+  const slots=document.getElementById('slots');
+  function launch(n,fresh){
+    G.slot=n;
+    if(n && !fresh && !G.load()){G.slot=0;alert('Could not load this save. It has been left untouched.');location.reload();return;}
+    if(slots.open)slots.close();
+    if(!n) G.combat.setTest(true);
+    if(fresh) G.runnr.firstDrop(); else if(n && !G.runnr.st.story && !G.runnr.st.done && !G.runnr.st.order) G.hud.toast('First shift · Open Runnr and tap Go Online to start delivering.', 'info');
+    refreshDriveways(); cam.yaw=G.player.S.h; updateCamera(1);
+    go();
+  }
+  function intro(n){
+    slots.innerHTML='<small>CHAPTER 01　 /　 MONDAY 8:30 AM</small><h2>First shift</h2><p>You moved in last night. This morning there’s a note under your door. <b>$175 rent due Sunday.</b> You’ve got $23 and a charged scooter.</p><p><b>RIOS</b>　“Remember that delivery app I showed you? I got you on the list. First pickup’s around the corner. Call me after the drop.”</p><p>Follow the orange arrow. Stop at the restaurant, then stop at the green marker to deliver.</p><button id="begin">Take the first order →</button><button id="back">Back</button>';
+    slots.querySelector('#begin').onclick=()=>launch(n,true);
+    slots.querySelector('#back').onclick=menu;
+  }
+  function menu(){
+    slots.innerHTML='<small>NIGHT SHIFT　 /　 CAREER</small><h2>Choose a save</h2>';
+    for(const n of [1,2,3]){
+      const btn=document.createElement('button');
+      try{
+        const raw=localStorage.getItem(G.slotKey(n)), d=JSON.parse(raw);
+        if(raw!==null && (!d || d.v!==1 || !d.p || !Number.isFinite(d.cash)))throw Error();
+        btn.textContent='0'+n+'   /   '+(d?'Day '+(1+Math.floor(d.t/86400))+'  ·  '+G.runnr.money(d.cash)+'  ·  '+d.done+' drops'+(d.combat?.test?'  ·  Reset test gear':''):'New career   +');
+        btn.onclick=()=>d?launch(n,false):intro(n);
+      }catch(e){btn.textContent='Slot '+n+' unavailable';btn.disabled=true;}
+      slots.append(btn);
+    }
+    slots.insertAdjacentHTML('beforeend','<p>Autosaves on this browser. Test Mode is separate.</p><button id="back">Back</button>');
+    slots.querySelector('#back').onclick=()=>slots.close();
+    if(!slots.open)slots.showModal();
+  }
+  document.getElementById('play').onclick=menu;
+  document.getElementById('practice').onclick=()=>launch(0,false);
+  window.addEventListener('pagehide',()=>{if(running && !G.combat.st.outcome)G.save();});
   document.addEventListener('visibilitychange', () => { if (document.hidden && running && !G.combat.st.outcome) G.save(); });
   // test hooks
   window.GAME = {

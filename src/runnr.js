@@ -83,6 +83,10 @@ G.runnr = (function () {
     st.ratings.push(stars); if (st.ratings.length > 40) st.ratings.shift();
     st.cash += pay; st.done++; st.earned += pay; st.log.unshift([clock(), 'Delivery ' + o.house.addr, pay]);
     const note = scout(o.house);
+    if(st.story===1){
+      st.story=2; st.online=false;
+      setTimeout(()=>G.hud.toast('Rios · First one down. Keep delivering or try Harbor sprint in Jobs.','good'),3200);
+    }
     st.order = null; st.nextOffer = 5 + R() * 8;
     G.audio && G.audio.cash();
     G.hud.toast(`Delivered! ${money(pay)} (tip ${money(tip)}) · ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}`, 'good');
@@ -111,27 +115,40 @@ G.runnr = (function () {
     st.t = next; P.batt = 1; P.inj = Math.max(0, P.inj - slept * 9);
     G.hud.toast('You slept ' + slept.toFixed(1) + ' hours. Battery full.', 'info'); G.save();
   }
-  return { st, update, accept, decline, target, onCrash, rating, hour, day, clock, money, isHome, sleep, scout };
+  function firstDrop(){
+    st.story=1;st.online=true;
+    st.offer=makeOffer();
+    if(st.offer) accept(); else st.nextOffer=0;
+  }
+  return { firstDrop, st, update, accept, decline, target, onCrash, rating, hour, day, clock, money, isHome, sleep, scout };
 })();
 
 /* save to this browser */
+G.slot=1;
+G.slotKey=n=>'scoot.save'+n;
 G.save = function () {
+  if (!G.slot || G.combat?.st.testMode) return false;
   try {
     const P = G.player.S, s = G.runnr.st;
-    localStorage.setItem('scoot.save1', JSON.stringify({ v: 1, rep: G.shift.rep, t: s.t, cash: s.cash, ratings: s.ratings, done: s.done, earned: s.earned, notes: s.notes, log: s.log.slice(0, 40), bills: s.bills, lastDay: s.lastDay, strikes: s.strikes,
+    localStorage.setItem(G.slotKey(G.slot), JSON.stringify({ v: 1, story: s.story, order: s.order, rep: G.shift.rep, t: s.t, cash: s.cash, ratings: s.ratings, done: s.done, earned: s.earned, notes: s.notes, log: s.log.slice(0, 40), bills: s.bills, lastDay: s.lastDay, strikes: s.strikes,
       deactivated: s.deactivated, combat: G.combat ? G.combat.save() : null,
       p: { x: P.flight?.vault ? P.flight.x : P.x, z: P.flight?.vault ? P.flight.z : P.z, h: P.h, batt: P.batt, inj: P.inj, up: P.up, odo: P.odo, mode: P.mode, sc: G.player.SC } }));
-  } catch (e) { }
+    return true;
+  } catch (e) { return false; }
 };
 G.load = function () {
+  if(!G.slot) return false;
   try {
-    const d = JSON.parse(localStorage.getItem('scoot.save1') || 'null'); if (!d || d.v !== 1) return false;
+    const d = JSON.parse(localStorage.getItem(G.slotKey(G.slot)) || 'null'); if (!d || d.v !== 1) return false;
     const s = G.runnr.st, P = G.player.S;
     Object.assign(s, { t: d.t, cash: d.cash, ratings: d.ratings, done: d.done, earned: d.earned, notes: d.notes || {}, log: d.log || [], bills: d.bills, lastDay: d.lastDay, strikes: d.strikes || 0 });
     Object.assign(P, { x: d.p.x, z: d.p.z, h: d.p.h, batt: d.p.batt, inj: Math.min(d.p.inj, 90), up: d.p.up, odo: d.p.odo || 0 });
     if (d.p.mode === 'walk' && d.p.sc) { P.mode = 'walk'; Object.assign(G.player.SC, d.p.sc); }
     G.shift.rep = d.rep || 0; s.deactivated = d.deactivated || 0;
-    if (G.combat) G.combat.load(d.combat);
+    s.story=d.story || 0;
+    if(d.order){s.order=d.order;s.online=true;}
+    if (G.combat) G.combat.load(d.combat?.test ? {armor:d.combat.armor} : d.combat);
+    if(d.combat?.test && !localStorage.getItem('scoot.legacyTest')) localStorage.setItem('scoot.legacyTest',JSON.stringify(d));
     // a save from the old, smaller map: start at home
     if (d.v === 1 && !d.combat) { const H = G.city.home; Object.assign(P, { x: H.x + 3.2, z: H.z + 1.2, h: 0, mode: 'ride' }); }
     return true;

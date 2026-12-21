@@ -106,11 +106,11 @@ G.hud = (function () {
       const q = G.settings.q, cs = G.combat.st;
       b.innerHTML = `<h3>Settings</h3><div class="card"><div class="k">Graphics</div>${['Low', 'Medium', 'High'].map((n, i) => `<button class="toggle ${q === i ? '' : 'off'}" data-q="${i}" style="padding:8px;font-size:13px">${n}</button>`).join('')}</div>
       <div class="card"><div class="k">Sound</div><button class="toggle ${G.settings.vol ? '' : 'off'}" id="snd">${G.settings.vol ? 'On' : 'Off'}</button></div>
-      <div class="card"><div class="k">Test mode</div><div class="dim">Gives you every weapon with ammo, to try them out. Getting arrested takes them away.</div><button class="toggle ${cs.testMode ? '' : 'off'}" id="tst">${cs.testMode ? 'On' : 'Off'}</button></div>
+      <div class="card"><b>${G.slot?'Career · Slot '+G.slot:'Test Mode · Unsaved'}</b><button class="toggle" id="exitGame">${G.slot?'Save & return to title':'Exit Test Mode'}</button></div>
       <div class="card dim">Odometer ${(P.odo / 1609).toFixed(1)} mi · crashes ${P.crashes}</div>`;
       b.querySelectorAll('[data-q]').forEach(x => x.onclick = () => { G.settings.q = +x.dataset.q; G.R.setQuality(G.settings.q); G.saveSettings(); renderPhone(); });
       $('snd').onclick = () => { G.settings.vol = G.settings.vol ? 0 : .7; G.audio.setVol(G.settings.vol); G.saveSettings(); renderPhone(); };
-      $('tst').onclick = () => { G.combat.setTest(!cs.testMode); renderPhone(); };
+      $('exitGame').onclick=()=>{if(!G.slot || G.save()) location.reload(); else alert('Save failed. Check browser storage.');};
     }
   }
   /* the plug's trunk */
@@ -171,7 +171,7 @@ G.hud = (function () {
   function update(dt, cam) {
     poll();
     const s = G.runnr.st, r = G.runnr, P = G.player.S, CB = G.combat, walk = P.mode === 'walk';
-    $('clock').textContent = r.clock(); $('cash').textContent = r.money(s.cash); $('rate').textContent = '★ ' + r.rating().toFixed(2);
+    $('clock').textContent = (G.slot?'S'+G.slot+' · ':'TEST · ')+r.clock(); $('cash').textContent = r.money(s.cash); $('rate').textContent = '★ ' + r.rating().toFixed(2);
     $('mph').textContent = Math.round(G.player.mph());
     const bp = Math.round(P.batt * 100); $('batt').querySelector('i').style.width = bp + '%'; $('batt').querySelector('span').textContent = bp <= 0 ? 'DEAD · push it' : bp + '%';
     $('batt').className = bp < 15 ? 'low' : bp < 35 ? 'mid' : '';
@@ -209,6 +209,11 @@ G.hud = (function () {
       $('tinfo').textContent = info;
       $('temp').classList.toggle('hide', !o || o.stage !== 'dropoff'); $('temp').querySelector('i').style.width = (o ? o.temp : 0) + '%';
     }
+    if(!tg && !s.offer && G.slot && s.story===2 && s.t<7*86400){
+      $('task').classList.remove('hide'); $('arrow').classList.add('hide');
+      $('tlabel').textContent=s.cash>=175?'Rent covered · Keep $175':'Sunday rent · $'+Math.max(0,Math.ceil(175-s.cash))+' to go';
+      $('tinfo').textContent='Phone → Runnr or Jobs'; $('temp').classList.add('hide');
+    } else $('arrow').classList.remove('hide');
     const of = s.offer;
     $('phoneBtn').classList.toggle('ping', !!of);
     if (of) {

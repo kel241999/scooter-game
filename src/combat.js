@@ -120,12 +120,12 @@ G.combat = (function () {
     st.outcome = 'arrest';
     if (st.murder) {
       if (st.testMode) {
-        G.hud.outcome('LOCKED UP', ['Charged with murder. In the real game this ends your save unless you have $100,000 for a lawyer.', 'Test mode is on, so your save is kept. Your guns are gone.'], 'Walk out', () => release('police', fine, true));
+        G.hud.outcome('LOCKED UP', ['Charged with murder. In the real game this ends your save unless you have $100,000 for a lawyer.', 'Test mode is on, so your save is kept. Your practice gear is restored.'], 'Walk out', () => release('police', fine, true));
       } else if (s.cash >= 100000) {
         s.cash -= 100000;
         G.hud.outcome('ARRESTED', ['Charged with murder.', 'Your lawyer cost $100,000, and got you out.', 'Your guns are gone.'], 'Walk out', () => release('police', 0, true));
       } else {
-        G.hud.outcome('LOCKED UP', ['Charged with murder, and you couldn\'t pay the $100,000 for a lawyer.', 'This save is over.'], 'Start over', () => { try { localStorage.removeItem('scoot.save1'); } catch (e) { } location.reload(); });
+        G.hud.outcome('LOCKED UP', ['Charged with murder, and you couldn\'t pay the $100,000 for a lawyer.', 'This save is over.'], 'Start over', () => { try { if(G.slot) localStorage.removeItem(G.slotKey(G.slot)); G.slot=0; } catch (e) { } location.reload(); });
       }
       return;
     }
@@ -141,7 +141,7 @@ G.combat = (function () {
     const p = P(), s = G.runnr.st, pl = G.city.places[where];
     s.cash -= cost; s.log.unshift([G.runnr.clock(), where === 'police' ? 'Fine' : 'Hospital bill', -cost]);
     G.player.ground(); st.strike=null; st.swing=0; st.guard=false; st.reload = 0; st.armor = 0; G.shift.cancel();
-    if (takeGuns) { inv.owned = { fists: true }; inv.ammo = empty(); inv.mag = empty(); inv.cur = 'fists'; st.testMode = false; }
+    if (takeGuns) { inv.owned = { fists: true }; inv.ammo = empty(); inv.mag = empty(); inv.cur = 'fists'; if(st.testMode) setTest(true); }
     s.t += (where === 'police' ? 12 : 8) * 3600;
     if (p.mode === 'ride') { Object.assign(G.player.SC, { x: p.x, z: p.z, y: p.y, h: p.h }); p.mode = 'walk'; }
     p.x = pl.x; p.z = pl.z + 1.5; p.h = 0; p.v = 0; p.fall = 0; p.inj = where === 'hospital' ? 25 : Math.min(p.inj, 60);

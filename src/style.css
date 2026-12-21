@@ -151,3 +151,12 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #jump:disabled{opacity:.48}
 @media(max-width:750px){#guard{right:calc(216px + env(safe-area-inset-right));bottom:calc(145px + env(safe-area-inset-bottom))}#speedo{left:28%}}
 #phone{z-index:5}
+#slots{margin:auto;width:min(430px,89vw);max-height:94vh;overflow:auto;padding:20px 24px;background:#101625;color:#fff;border:1px solid #ffffff33;border-radius:20px;touch-action:pan-y;font:14px/1.4 Arial,sans-serif}
+#slots::backdrop{background:#080916bc}
+#slots small{font-weight:bold;color:#cbff52;letter-spacing:2px}
+#slots h2{margin:4px 0 10px;font-size:26px}
+#slots p{margin:9px 0;color:#d0d5e0}
+#slots button{display:block;width:100%;padding:12px;margin:6px 0;background:#263148;border-radius:8px;text-align:left;font-weight:bold}
+#slots #begin,#slots button:hover{color:#121723;background:#cbff52}
+#slots #back{background:transparent;text-align:center;color:white;padding:6px}
+#practice{color:white;font-weight:bold}
