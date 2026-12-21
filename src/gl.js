@@ -31,7 +31,7 @@ void main(){
   const FSW = `
 precision highp float;precision highp sampler2DShadow;
 in vec3 vW,vN,vC;in float vE,vM;in vec4 vL;
-uniform vec3 uSun,uSunC,uSky,uGnd,uFog,uCam,uHP,uHD,uHor;uniform float uWet,uFogD,uNight,uSh,uHL,uEmi,uPost;
+uniform vec3 uSun,uSunC,uSky,uGnd,uFog,uCam,uHP,uHD,uHor;uniform vec4 uContact[10];uniform float uStorm,uWet,uFogD,uNight,uSh,uHL,uEmi,uPost;
 uniform vec4 uLamp[16];uniform vec3 uLampC[16];uniform sampler2DShadow uSM;
 out vec4 o;` + NOISE + `
 vec3 detail(vec3 c,float m,vec3 w,vec3 n){
@@ -82,7 +82,7 @@ void main(){vec3 n=normalize(vN);
  float h=bumpH(vM,vW,n);vec3 dpx=dFdx(vW),dpy=dFdy(vW);float hx=dFdx(h),hy=dFdy(h);
  vec3 r1=cross(dpy,n),r2=cross(n,dpx);float det=dot(dpx,r1);
  if(abs(det)>1e-10){vec3 bn=normalize(abs(det)*n-sign(det)*(hx*r1+hy*r2));n=normalize(mix(n,bn,1.-smoothstep(10.,35.,dist)));}
- float sh=shd();
+ float sh=mix(shd(),1.,uStorm*.62);
  vec3 base=mix(detail(vC,vM,vW,n),vC,smoothstep(30.,80.,dist));
  float ao=mix(1.,mix(.5,1.,smoothstep(.0,1.3,vW.y)),1.-abs(n.y));
  vec3 l=mix(uGnd,uSky,n.y*.5+.5)*ao;
@@ -105,6 +105,14 @@ void main(){vec3 n=normalize(vN);
  vec3 H=vW-uHP;float hd=length(H)+.001;vec3 hn=H/hd;
  l+=vec3(1.,.95,.84)*uHL*smoothstep(.84,.97,dot(hn,uHD))*max(-dot(n,hn)*.8+.2,0.)*70./(hd*hd+3.);
  vec3 c=base*l;
+ if(vW.y<.25 && n.y>.85 && dist<32.){
+   float occlusion=0.;
+   for(int j=0;j<10;j++){
+     vec2 d=(vW.xz-uContact[j].xy)*uContact[j].zw;
+     occlusion=max(occlusion,1.-smoothstep(.08,1.,dot(d,d)));
+   }
+   c*=1.-occlusion*.54*(1.-smoothstep(22.,32.,dist));
+ }
  if(wet>0.){
    float fres=pow(1.-clamp(V.y,0.,1.),3.);
    float spec=pow(max(dot(mirror,uSun),0.),85.)*sh;
@@ -349,12 +357,29 @@ void main(){vec3 c=texture(uScene,vU).rgb+texture(uBloom,vU).rgb*uBloomK;c*=uExp
       gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0);
     }
   }
+  const contacts=new Float32Array(40);
+  function contactShadows(){
+    const p=G.player.S;
+    contacts.fill(0);
+    for(let i=0;i<10;i++)contacts.set([1e5,1e5,1,1],i*4);
+    contacts.set([p.x,p.z,1.49+p.air,1.18+p.air]);
+    const nearby=[];
+    for(const c of G.traffic.cars){
+      const d=(p.x-c.x)**2+(p.z-c.z)**2;
+      if(d<1156)nearby.push({c,d});
+    }
+    nearby.sort((a,b)=>a.d-b.d);
+    for(let i=0;i<Math.min(9,nearby.length);i++){
+      const c=nearby[i].c,s=Math.abs(Math.sin(c.h));
+      contacts.set([c.x,c.z,1/(1.33+s*1.28),1/(2.61-s*1.28)],4*i+4);
+    }
+  }
   function worldUniforms(P, env, cam, VP, LM, shadowsOn) {
     const u = P.u; gl.useProgram(P.p);
     gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix4fv(u.uL, false, LM);
     gl.uniform3fv(u.uSun, env.sun); gl.uniform3fv(u.uSunC, env.sunC); gl.uniform3fv(u.uSky, env.sky); gl.uniform3fv(u.uGnd, env.gnd);
     gl.uniform3fv(u.uFog, env.fog); gl.uniform3fv(u.uCam, cam.eye); gl.uniform1f(u.uFogD, env.fogD); gl.uniform1f(u.uNight, env.night);
-    gl.uniform1f(u.uWet, quality ? .43 + .55 * env.night : 0); gl.uniform1f(u.uSh, shadowsOn ? 1 : 0); gl.uniform3fv(u.uHP, env.hp); gl.uniform3fv(u.uHD, env.hd); gl.uniform1f(u.uHL, env.hl);
+    gl.uniform4fv(u.uContact,contacts); gl.uniform1f(u.uStorm,env.rain); gl.uniform1f(u.uWet, quality ? .22+.52*env.night+.55*env.rain : 0); gl.uniform1f(u.uSh, shadowsOn ? 1 : 0); gl.uniform3fv(u.uHP, env.hp); gl.uniform3fv(u.uHD, env.hd); gl.uniform1f(u.uHL, env.hl);
     gl.uniform4fv(u.uLamp, env.lamps); gl.uniform3fv(u.uLampC, env.lampC); gl.uniform3fv(u.uHor, env.hor); gl.uniform1f(u.uPost, post ? 1 : 0);
     gl.uniform1f(u.uEmi, 1); gl.uniform3fv(u.uMul, ONE);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(u.uSM, 0);
@@ -391,6 +416,7 @@ void main(){vec3 c=texture(uScene,vU).rgb+texture(uBloom,vU).rgb*uBloomK;c*=uExp
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
     // world
     plain.length = 0; inst.length = 0; for (const it of items) (it.mesh.inst ? inst : plain).push(it);
+    contactShadows();
     worldUniforms(PR.world, env, cam, VP, LM, shadowsOn); drawList(plain, PR.world, false);
     if (inst.length) { worldUniforms(PR.inst, env, cam, VP, LM, shadowsOn); drawList(inst, PR.inst, false); }
     // additive effects: beams, tracers, flashes, glows

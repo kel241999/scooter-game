@@ -37,6 +37,40 @@ function environment(hour) {
   };
 }
 
+// Weather follows game time so reloading a career keeps the current sky.
+function weather(hour,day,mode){
+  const phase=(hour+day*24)*1.7;
+  const cloud=mode==='rain'?1:mode==='clear'?0:G.smooth(-.2,.85,Math.sin(phase)+.25*Math.cos(phase*.43));
+  const rain=G.smooth(.45,1,cloud);
+  return {cloud,rain};
+}
+const drops=Array.from({length:340},(_,i)=>[(i*.618034)%1,(i*.754878)%1,.4+(i%13)*.05]);
+function atmosphere(env,t,cam){
+  const {rain,cloud}=weather(G.runnr.hour(),G.runnr.day(),G.settings.weather);
+  env.rain=rain;
+  env.sunC=env.sunC.map(v=>v*(1-cloud*.78));
+  const gray=[.26,.32,.4].map(v=>v*(1-.91*env.night));
+  for(const k of ['hor','zen','fog','sky']) env[k]=G.mixc(env[k],gray,cloud*(k==='sky'?.42:.78));
+  env.fogD*=1+cloud*.95;
+  const cv=document.getElementById('rain');
+  if(!rain && cv.hidden)return;
+  cv.hidden=!rain;
+  if(!rain)return;
+  const w=Math.min(innerWidth,1200),h=Math.round(w*innerHeight/innerWidth);
+  if(cv.width!==w || cv.height!==h){cv.width=w;cv.height=h;}
+  const g=cv.getContext('2d');
+  g.clearRect(0,0,w,h);g.strokeStyle='rgba(210,233,255,'+(.29*rain)+')';
+  const drift=.16*Math.cos(cam.yaw)+.08;
+  g.beginPath();
+  const count=Math.floor(rain*(G.settings.q===0?80:340));
+  for(let i=0;i<count;i++){
+    const [a,b,z]=drops[i],y=((b+t*z*1.62)%1)*(h+25)-20;
+    const x=((a*w+y*drift+2*w)%w);
+    g.moveTo(x,y);g.lineTo(x+drift*17*z,y+17*z);
+  }
+  g.stroke();
+}
+
 /* ---------- camera: follows behind, drag to look around ---------- */
 const cam = { eye: [0, 3, -5], at: [0, 1, 0], fov: 1.05, yaw: 0, pitch: 0, focus: [0, 0, 0], dist: 4, lookT: 9, side: 0 };
 function updateCamera(dt) {
@@ -212,6 +246,7 @@ function step() {
 function render(dt) {
   const P = G.player.S, env = environment(G.runnr.hour());
   G.clockMs += dt * 1000; G.flashK = 2.2 / G.lerp(.12, 2.4, env.night);
+  atmosphere(env,G.simT,cam);
   lights(env);
   env.hp = [P.x + Math.sin(P.h) * .7, P.y + P.air + 1.05, P.z + Math.cos(P.h) * .7];
   env.hd = (() => { const v = [Math.sin(P.h), -.2, Math.cos(P.h)], l = Math.hypot(...v); return v.map(x => x / l); })();

@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b0d12">
-<title>Scooter Game V2.2 • Night Shift</title>
+<title>Scooter Game V3.0 • Night Shift</title>
 <meta name="claude:search" content="A 3D open-world scooter game played in the browser. You ride an electric scooter or walk through a neighborhood, take food delivery orders, watch your battery, dodge potholes and traffic, and pay rent on a clock. Guns, police chases with a heat meter, neighborhood crews, a hospital and a police station. Day and night cycle with bloom lighting. Like a small GTA-style game for phones.">
 <style>
 /*CSS*/
 </style>
 </head>
 <body>
-<canvas id="cv"></canvas>
+<canvas id="cv"></canvas><canvas id="rain" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
 <div id="hud" class="hide">
   <div id="look"></div>
   <div id="tl">
@@ -50,7 +50,7 @@
 <div id="outcome" class="hide"><div class="oc-box"><h1 id="ocTitle"></h1><div id="ocLines"></div><button id="ocBtn">OK</button></div></div>
 <div id="title">
   <div class="tbox">
-    <div class="series"><i></i> SCOOTER GAME <b>V2.2</b></div>
+    <div class="series"><i></i> SCOOTER GAME <b>V3.0</b></div>
     <h1>NIGHT<br><em>SHIFT</em></h1>
     <div class="launch"><button id="play">CAREER</button><button id="guide">Controls</button></div>
     <button id="practice" class="ghost">TEST MODE · No saves</button>

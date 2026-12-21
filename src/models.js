@@ -85,9 +85,17 @@ G.models = (function () {
     const legs = new MB(), torso = new MB(), arm = new MB(), head = new MB(), hair = new MB(), shoe = new MB();
     legs.m(MT.cloth, () => legs.limb(.84, .085, .058, WHITE));
     shoe.rbox(0, -.9, .035, .12, .11, .28, WHITE, .45);
+    shoe.rbox(0,-.91,.04,.129,.033,.29,C('#d4dae0'),.33);
+    for(const z of [.062,.094,.126])shoe.box(0,-.802,z,.088,.012,.009,C('#ababab'));
     // torso: hips to shoulders, rounded sections
     const T = [[.83, .16, .1], [.9, .165, .105], [1.05, .155, .1], [1.22, .175, .11], [1.36, .2, .115], [1.42, .19, .1], [1.46, .07, .06], [1.5, .055, .05]];
     torso.m(MT.cloth, () => torso.loft(T.slice(0, 6).map(([y, w, d]) => MB.ring('xz', 0, 0, y, w, d, 16, 2.6)), WHITE));
+    torso.m(MT.cloth,()=>{
+      torso.lathe([[.082,1.405],[.104,1.45],[.088,1.48]],C('#acacac'),12);
+      torso.rbox(0,.875,0,.347,.056,.23,C('#929292'),.3);
+      torso.box(0,.94,.113,.009,.47,.009,C('#bdbdbd'));
+      for(const side of [-1,1])torso.bar([side*.15,1.12,.064],[side*.071,1.01,.107],.009,.009,C('#939393'));
+    });
     arm.m(MT.cloth, () => arm.limb(.36, .058, .05, WHITE));
     // forearm and hand sit lower on the same mesh (skin-colored hand drawn with head colour)
     arm.m(MT.cloth, () => arm.xform(G.M4.T(0, -.34, 0), () => arm.limb(.27, .05, .042, WHITE)));
@@ -100,6 +108,15 @@ G.models = (function () {
     });
     head.sphere(-.04, 1.645, .1, .018, .012, .01, C('#0b0b0b'), 6, 4); head.sphere(.04, 1.645, .1, .018, .012, .01, C('#0b0b0b'), 6, 4);
     hair.m(MT.cloth, () => hair.sphere(0, 1.655, -.012, .114, .11, .122, WHITE, 14, 8));
+    for(const side of [-1,1]){
+      head.bar([side*.021,1.673,.109],[side*.066,1.671,.092],.006,.004,C('#302622'));
+      head.sphere(side*.101,1.605,.015,.012,.02,.017,C('#ad7771'),5,3);
+    }
+    head.bar([-.03,1.564,.103],[.03,1.564,.103],.004,.004,C('#874747'));
+    for(let i=0;i<13;i++){
+      const a=i*2.4;
+      hair.sphere(.086*Math.sin(a),1.713+.02*Math.sin(i*3),.086*Math.cos(a)-.014,.04,.046,.04,WHITE,6,4);
+    }
     const hand = new MB(); hand.m(MT.skin, () => hand.sphere(0, -.66, .0, .045, .055, .04, WHITE, 8, 6));
     const bag = new MB();
     // Reinforced thermal pack, reflective chevrons, piping and strap buckles.
@@ -234,6 +251,11 @@ G.models = (function () {
     const leaf = C('#2f5a22'), leaf2 = C('#3d6b28'), pineC = C('#22401a'), bark = C('#4a3424');
     const tree = (h, w, lc, n) => { const b = new MB();
       b.m(MT.bark, () => b.lathe([[.24, 0], [.17, .4], [.14, h * .55], [.08, h * .8]], bark, 8));
+      for(let j=0;j<5;j++){
+        const a=j*2.4,dx=Math.sin(a)*w,dz=Math.cos(a)*w;
+        b.m(MT.bark,()=>b.bar([0,h*.34,0],[dx*.79,h*.66,dz*.79],.089,.026,bark));
+        b.m(MT.leaf,()=>b.ico(dx*.88,h*(.63+.09*(j%3)),dz*.88,w*.44,G.jit(R,lc,.35),R,.84));
+      }
       b.m(MT.leaf, () => { b.ico(0, h * .78, 0, w, lc, R, 1.05); for (let k = 0; k < n; k++) { const a = k / n * 6.283 + R(); b.ico(Math.cos(a) * w * .55, h * (.62 + R() * .25), Math.sin(a) * w * .55, w * (.55 + R() * .2), G.jit(R, lc, .3), R, .9); } });
       return G.R.mesh(b); };
     P.oak = tree(4.2, 1.7, leaf, 4); P.maple = tree(5.4, 1.4, leaf2, 3);

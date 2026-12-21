@@ -105,10 +105,12 @@ G.hud = (function () {
     } else {
       const q = G.settings.q, cs = G.combat.st;
       b.innerHTML = `<h3>Settings</h3><div class="card"><div class="k">Graphics</div>${['Low', 'Medium', 'High'].map((n, i) => `<button class="toggle ${q === i ? '' : 'off'}" data-q="${i}" style="padding:8px;font-size:13px">${n}</button>`).join('')}</div>
+      <div class="card"><div class="k">Weather</div>${['auto','clear','rain'].map(k=>`<button data-weather="${k}" class="toggle ${(G.settings.weather||'auto')===k?'':'off'}" style="padding:8px;font-size:13px;text-transform:capitalize">${k}</button>`).join('')}</div>
       <div class="card"><div class="k">Sound</div><button class="toggle ${G.settings.vol ? '' : 'off'}" id="snd">${G.settings.vol ? 'On' : 'Off'}</button></div>
       <div class="card"><b>${G.slot?'Career · Slot '+G.slot:'Test Mode · Unsaved'}</b><button class="toggle" id="exitGame">${G.slot?'Save & return to title':'Exit Test Mode'}</button></div>
       <div class="card dim">Odometer ${(P.odo / 1609).toFixed(1)} mi · crashes ${P.crashes}</div>`;
       b.querySelectorAll('[data-q]').forEach(x => x.onclick = () => { G.settings.q = +x.dataset.q; G.R.setQuality(G.settings.q); G.saveSettings(); renderPhone(); });
+      b.querySelectorAll('[data-weather]').forEach(x=>x.onclick=()=>{G.settings.weather=x.dataset.weather;G.saveSettings();renderPhone();});
       $('snd').onclick = () => { G.settings.vol = G.settings.vol ? 0 : .7; G.audio.setVol(G.settings.vol); G.saveSettings(); renderPhone(); };
       $('exitGame').onclick=()=>{if(!G.slot || G.save()) location.reload(); else alert('Save failed. Check browser storage.');};
     }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b0d12">
-<title>Scooter Game V2.2 • Night Shift</title>
+<title>Scooter Game V3.0 • Night Shift</title>
 <meta name="claude:search" content="A 3D open-world scooter game played in the browser. You ride an electric scooter or walk through a neighborhood, take food delivery orders, watch your battery, dodge potholes and traffic, and pay rent on a clock. Guns, police chases with a heat meter, neighborhood crews, a hospital and a police station. Day and night cycle with bloom lighting. Like a small GTA-style game for phones.">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -174,7 +174,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 </style>
 </head>
 <body>
-<canvas id="cv"></canvas>
+<canvas id="cv"></canvas><canvas id="rain" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
 <div id="hud" class="hide">
   <div id="look"></div>
   <div id="tl">
@@ -212,7 +212,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 <div id="outcome" class="hide"><div class="oc-box"><h1 id="ocTitle"></h1><div id="ocLines"></div><button id="ocBtn">OK</button></div></div>
 <div id="title">
   <div class="tbox">
-    <div class="series"><i></i> SCOOTER GAME <b>V2.2</b></div>
+    <div class="series"><i></i> SCOOTER GAME <b>V3.0</b></div>
     <h1>NIGHT<br><em>SHIFT</em></h1>
     <div class="launch"><button id="play">CAREER</button><button id="guide">Controls</button></div>
     <button id="practice" class="ghost">TEST MODE · No saves</button>
@@ -503,7 +503,7 @@ void main(){
   const FSW = `
 precision highp float;precision highp sampler2DShadow;
 in vec3 vW,vN,vC;in float vE,vM;in vec4 vL;
-uniform vec3 uSun,uSunC,uSky,uGnd,uFog,uCam,uHP,uHD,uHor;uniform float uWet,uFogD,uNight,uSh,uHL,uEmi,uPost;
+uniform vec3 uSun,uSunC,uSky,uGnd,uFog,uCam,uHP,uHD,uHor;uniform vec4 uContact[10];uniform float uStorm,uWet,uFogD,uNight,uSh,uHL,uEmi,uPost;
 uniform vec4 uLamp[16];uniform vec3 uLampC[16];uniform sampler2DShadow uSM;
 out vec4 o;` + NOISE + `
 vec3 detail(vec3 c,float m,vec3 w,vec3 n){
@@ -554,7 +554,7 @@ void main(){vec3 n=normalize(vN);
  float h=bumpH(vM,vW,n);vec3 dpx=dFdx(vW),dpy=dFdy(vW);float hx=dFdx(h),hy=dFdy(h);
  vec3 r1=cross(dpy,n),r2=cross(n,dpx);float det=dot(dpx,r1);
  if(abs(det)>1e-10){vec3 bn=normalize(abs(det)*n-sign(det)*(hx*r1+hy*r2));n=normalize(mix(n,bn,1.-smoothstep(10.,35.,dist)));}
- float sh=shd();
+ float sh=mix(shd(),1.,uStorm*.62);
  vec3 base=mix(detail(vC,vM,vW,n),vC,smoothstep(30.,80.,dist));
  float ao=mix(1.,mix(.5,1.,smoothstep(.0,1.3,vW.y)),1.-abs(n.y));
  vec3 l=mix(uGnd,uSky,n.y*.5+.5)*ao;
@@ -577,6 +577,14 @@ void main(){vec3 n=normalize(vN);
  vec3 H=vW-uHP;float hd=length(H)+.001;vec3 hn=H/hd;
  l+=vec3(1.,.95,.84)*uHL*smoothstep(.84,.97,dot(hn,uHD))*max(-dot(n,hn)*.8+.2,0.)*70./(hd*hd+3.);
  vec3 c=base*l;
+ if(vW.y<.25 && n.y>.85 && dist<32.){
+   float occlusion=0.;
+   for(int j=0;j<10;j++){
+     vec2 d=(vW.xz-uContact[j].xy)*uContact[j].zw;
+     occlusion=max(occlusion,1.-smoothstep(.08,1.,dot(d,d)));
+   }
+   c*=1.-occlusion*.54*(1.-smoothstep(22.,32.,dist));
+ }
  if(wet>0.){
    float fres=pow(1.-clamp(V.y,0.,1.),3.);
    float spec=pow(max(dot(mirror,uSun),0.),85.)*sh;
@@ -821,12 +829,29 @@ void main(){vec3 c=texture(uScene,vU).rgb+texture(uBloom,vU).rgb*uBloomK;c*=uExp
       gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0);
     }
   }
+  const contacts=new Float32Array(40);
+  function contactShadows(){
+    const p=G.player.S;
+    contacts.fill(0);
+    for(let i=0;i<10;i++)contacts.set([1e5,1e5,1,1],i*4);
+    contacts.set([p.x,p.z,1.49+p.air,1.18+p.air]);
+    const nearby=[];
+    for(const c of G.traffic.cars){
+      const d=(p.x-c.x)**2+(p.z-c.z)**2;
+      if(d<1156)nearby.push({c,d});
+    }
+    nearby.sort((a,b)=>a.d-b.d);
+    for(let i=0;i<Math.min(9,nearby.length);i++){
+      const c=nearby[i].c,s=Math.abs(Math.sin(c.h));
+      contacts.set([c.x,c.z,1/(1.33+s*1.28),1/(2.61-s*1.28)],4*i+4);
+    }
+  }
   function worldUniforms(P, env, cam, VP, LM, shadowsOn) {
     const u = P.u; gl.useProgram(P.p);
     gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix4fv(u.uL, false, LM);
     gl.uniform3fv(u.uSun, env.sun); gl.uniform3fv(u.uSunC, env.sunC); gl.uniform3fv(u.uSky, env.sky); gl.uniform3fv(u.uGnd, env.gnd);
     gl.uniform3fv(u.uFog, env.fog); gl.uniform3fv(u.uCam, cam.eye); gl.uniform1f(u.uFogD, env.fogD); gl.uniform1f(u.uNight, env.night);
-    gl.uniform1f(u.uWet, quality ? .43 + .55 * env.night : 0); gl.uniform1f(u.uSh, shadowsOn ? 1 : 0); gl.uniform3fv(u.uHP, env.hp); gl.uniform3fv(u.uHD, env.hd); gl.uniform1f(u.uHL, env.hl);
+    gl.uniform4fv(u.uContact,contacts); gl.uniform1f(u.uStorm,env.rain); gl.uniform1f(u.uWet, quality ? .22+.52*env.night+.55*env.rain : 0); gl.uniform1f(u.uSh, shadowsOn ? 1 : 0); gl.uniform3fv(u.uHP, env.hp); gl.uniform3fv(u.uHD, env.hd); gl.uniform1f(u.uHL, env.hl);
     gl.uniform4fv(u.uLamp, env.lamps); gl.uniform3fv(u.uLampC, env.lampC); gl.uniform3fv(u.uHor, env.hor); gl.uniform1f(u.uPost, post ? 1 : 0);
     gl.uniform1f(u.uEmi, 1); gl.uniform3fv(u.uMul, ONE);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(u.uSM, 0);
@@ -863,6 +888,7 @@ void main(){vec3 c=texture(uScene,vU).rgb+texture(uBloom,vU).rgb*uBloomK;c*=uExp
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
     // world
     plain.length = 0; inst.length = 0; for (const it of items) (it.mesh.inst ? inst : plain).push(it);
+    contactShadows();
     worldUniforms(PR.world, env, cam, VP, LM, shadowsOn); drawList(plain, PR.world, false);
     if (inst.length) { worldUniforms(PR.inst, env, cam, VP, LM, shadowsOn); drawList(inst, PR.inst, false); }
     // additive effects: beams, tracers, flashes, glows
@@ -1157,6 +1183,16 @@ G.city = (function () {
     mb.box(doorX, 2.85, front - s * 1.0, 3.4, .12, 2.2, trimC);
     for (const px of [-1.45, 1.45]) mb.cyl(doorX + px, .6, front - s * 1.9, .07, 2.25, 8, trimC);
     mb.sphere(doorX + .75, 2.4, front - s * .1, .07, .1, .07, pal.lamp, 8, 5, 1);
+    // Porch balusters, gutters and inset door glass.
+    for(const side of [-1,1]){
+      const x=doorX+side*1.43;
+      mb.box(x,1.39,front-s,.085,.07,1.86,trimC);
+      for(let j=1;j<6;j++)mb.box(x,.6,front-s*j*.31,.042,.8,.042,trimC);
+      mb.box(hx+side*(hw*.5-.1),.15,front-s*.09,.095,2.92,.1,trimC);
+    }
+    mat(mb,MT.glass,()=>mb.box(doorX,2.02,dF-s*.06,.68,.48,.025,pal.glass));
+    mb.box(doorX,2.02,dF-s*.08,.034,.48,.02,trimC);
+    mb.box(doorX,2.25,dF-s*.08,.68,.03,.02,trimC);
     const lit = R() < .6;
     const win = (wx, wz, ry, on) => prop(on ? 'winL' : 'win', wx, 1.15, wz, ry);
     for (const wx of [hx - hw * .33, hx + hw * .33]) if (Math.abs(wx - doorX) > 1.3) win(wx, front, outRy, lit && R() < .85);
@@ -1222,6 +1258,11 @@ G.city = (function () {
     lettering(mb,cx,fz+s*.29,sw-3,s,name);
     for(let dx=-sw/2+2;dx<sw/2-1.8;dx+=1.8) mb.box(cx+dx,.34,fz+s*.14,.065,2.4,.09,pal.dark);
     mb.box(cx,2.45,fz+s*.18,sw-3,.045,.045,c,1);
+    for(let j=0;j<8;j++){
+      const x=cx-sw/2+.53+j*(sw-.6)/8;
+      mb.box(x,2.57,fz+s*1.628,(sw-.6)/16,.21,.028,C('#fff2ca'));
+    }
+    mb.box(cx,3.43,fz+s*.12,sw-.8,.052,.14,c,1);
     if (pickup) restaurants.push({ id: restaurants.length, name, color: hex, x: cx, z: fz + s * 2.6 });
   }
   const SHOPS = [['Big Mama\'s Wings', '#ff7a2e'], ['Lucky Wok', '#ff3a3a'], ['Tacos El Primo', '#36d17a'], ['Slice House', '#ffcf3a'],
@@ -1702,9 +1743,17 @@ G.models = (function () {
     const legs = new MB(), torso = new MB(), arm = new MB(), head = new MB(), hair = new MB(), shoe = new MB();
     legs.m(MT.cloth, () => legs.limb(.84, .085, .058, WHITE));
     shoe.rbox(0, -.9, .035, .12, .11, .28, WHITE, .45);
+    shoe.rbox(0,-.91,.04,.129,.033,.29,C('#d4dae0'),.33);
+    for(const z of [.062,.094,.126])shoe.box(0,-.802,z,.088,.012,.009,C('#ababab'));
     // torso: hips to shoulders, rounded sections
     const T = [[.83, .16, .1], [.9, .165, .105], [1.05, .155, .1], [1.22, .175, .11], [1.36, .2, .115], [1.42, .19, .1], [1.46, .07, .06], [1.5, .055, .05]];
     torso.m(MT.cloth, () => torso.loft(T.slice(0, 6).map(([y, w, d]) => MB.ring('xz', 0, 0, y, w, d, 16, 2.6)), WHITE));
+    torso.m(MT.cloth,()=>{
+      torso.lathe([[.082,1.405],[.104,1.45],[.088,1.48]],C('#acacac'),12);
+      torso.rbox(0,.875,0,.347,.056,.23,C('#929292'),.3);
+      torso.box(0,.94,.113,.009,.47,.009,C('#bdbdbd'));
+      for(const side of [-1,1])torso.bar([side*.15,1.12,.064],[side*.071,1.01,.107],.009,.009,C('#939393'));
+    });
     arm.m(MT.cloth, () => arm.limb(.36, .058, .05, WHITE));
     // forearm and hand sit lower on the same mesh (skin-colored hand drawn with head colour)
     arm.m(MT.cloth, () => arm.xform(G.M4.T(0, -.34, 0), () => arm.limb(.27, .05, .042, WHITE)));
@@ -1717,6 +1766,15 @@ G.models = (function () {
     });
     head.sphere(-.04, 1.645, .1, .018, .012, .01, C('#0b0b0b'), 6, 4); head.sphere(.04, 1.645, .1, .018, .012, .01, C('#0b0b0b'), 6, 4);
     hair.m(MT.cloth, () => hair.sphere(0, 1.655, -.012, .114, .11, .122, WHITE, 14, 8));
+    for(const side of [-1,1]){
+      head.bar([side*.021,1.673,.109],[side*.066,1.671,.092],.006,.004,C('#302622'));
+      head.sphere(side*.101,1.605,.015,.012,.02,.017,C('#ad7771'),5,3);
+    }
+    head.bar([-.03,1.564,.103],[.03,1.564,.103],.004,.004,C('#874747'));
+    for(let i=0;i<13;i++){
+      const a=i*2.4;
+      hair.sphere(.086*Math.sin(a),1.713+.02*Math.sin(i*3),.086*Math.cos(a)-.014,.04,.046,.04,WHITE,6,4);
+    }
     const hand = new MB(); hand.m(MT.skin, () => hand.sphere(0, -.66, .0, .045, .055, .04, WHITE, 8, 6));
     const bag = new MB();
     // Reinforced thermal pack, reflective chevrons, piping and strap buckles.
@@ -1851,6 +1909,11 @@ G.models = (function () {
     const leaf = C('#2f5a22'), leaf2 = C('#3d6b28'), pineC = C('#22401a'), bark = C('#4a3424');
     const tree = (h, w, lc, n) => { const b = new MB();
       b.m(MT.bark, () => b.lathe([[.24, 0], [.17, .4], [.14, h * .55], [.08, h * .8]], bark, 8));
+      for(let j=0;j<5;j++){
+        const a=j*2.4,dx=Math.sin(a)*w,dz=Math.cos(a)*w;
+        b.m(MT.bark,()=>b.bar([0,h*.34,0],[dx*.79,h*.66,dz*.79],.089,.026,bark));
+        b.m(MT.leaf,()=>b.ico(dx*.88,h*(.63+.09*(j%3)),dz*.88,w*.44,G.jit(R,lc,.35),R,.84));
+      }
       b.m(MT.leaf, () => { b.ico(0, h * .78, 0, w, lc, R, 1.05); for (let k = 0; k < n; k++) { const a = k / n * 6.283 + R(); b.ico(Math.cos(a) * w * .55, h * (.62 + R() * .25), Math.sin(a) * w * .55, w * (.55 + R() * .2), G.jit(R, lc, .3), R, .9); } });
       return G.R.mesh(b); };
     P.oak = tree(4.2, 1.7, leaf, 4); P.maple = tree(5.4, 1.4, leaf2, 3);
@@ -3529,10 +3592,12 @@ G.hud = (function () {
     } else {
       const q = G.settings.q, cs = G.combat.st;
       b.innerHTML = `<h3>Settings</h3><div class="card"><div class="k">Graphics</div>${['Low', 'Medium', 'High'].map((n, i) => `<button class="toggle ${q === i ? '' : 'off'}" data-q="${i}" style="padding:8px;font-size:13px">${n}</button>`).join('')}</div>
+      <div class="card"><div class="k">Weather</div>${['auto','clear','rain'].map(k=>`<button data-weather="${k}" class="toggle ${(G.settings.weather||'auto')===k?'':'off'}" style="padding:8px;font-size:13px;text-transform:capitalize">${k}</button>`).join('')}</div>
       <div class="card"><div class="k">Sound</div><button class="toggle ${G.settings.vol ? '' : 'off'}" id="snd">${G.settings.vol ? 'On' : 'Off'}</button></div>
       <div class="card"><b>${G.slot?'Career · Slot '+G.slot:'Test Mode · Unsaved'}</b><button class="toggle" id="exitGame">${G.slot?'Save & return to title':'Exit Test Mode'}</button></div>
       <div class="card dim">Odometer ${(P.odo / 1609).toFixed(1)} mi · crashes ${P.crashes}</div>`;
       b.querySelectorAll('[data-q]').forEach(x => x.onclick = () => { G.settings.q = +x.dataset.q; G.R.setQuality(G.settings.q); G.saveSettings(); renderPhone(); });
+      b.querySelectorAll('[data-weather]').forEach(x=>x.onclick=()=>{G.settings.weather=x.dataset.weather;G.saveSettings();renderPhone();});
       $('snd').onclick = () => { G.settings.vol = G.settings.vol ? 0 : .7; G.audio.setVol(G.settings.vol); G.saveSettings(); renderPhone(); };
       $('exitGame').onclick=()=>{if(!G.slot || G.save()) location.reload(); else alert('Save failed. Check browser storage.');};
     }
@@ -3812,6 +3877,40 @@ function environment(hour) {
   };
 }
 
+// Weather follows game time so reloading a career keeps the current sky.
+function weather(hour,day,mode){
+  const phase=(hour+day*24)*1.7;
+  const cloud=mode==='rain'?1:mode==='clear'?0:G.smooth(-.2,.85,Math.sin(phase)+.25*Math.cos(phase*.43));
+  const rain=G.smooth(.45,1,cloud);
+  return {cloud,rain};
+}
+const drops=Array.from({length:340},(_,i)=>[(i*.618034)%1,(i*.754878)%1,.4+(i%13)*.05]);
+function atmosphere(env,t,cam){
+  const {rain,cloud}=weather(G.runnr.hour(),G.runnr.day(),G.settings.weather);
+  env.rain=rain;
+  env.sunC=env.sunC.map(v=>v*(1-cloud*.78));
+  const gray=[.26,.32,.4].map(v=>v*(1-.91*env.night));
+  for(const k of ['hor','zen','fog','sky']) env[k]=G.mixc(env[k],gray,cloud*(k==='sky'?.42:.78));
+  env.fogD*=1+cloud*.95;
+  const cv=document.getElementById('rain');
+  if(!rain && cv.hidden)return;
+  cv.hidden=!rain;
+  if(!rain)return;
+  const w=Math.min(innerWidth,1200),h=Math.round(w*innerHeight/innerWidth);
+  if(cv.width!==w || cv.height!==h){cv.width=w;cv.height=h;}
+  const g=cv.getContext('2d');
+  g.clearRect(0,0,w,h);g.strokeStyle='rgba(210,233,255,'+(.29*rain)+')';
+  const drift=.16*Math.cos(cam.yaw)+.08;
+  g.beginPath();
+  const count=Math.floor(rain*(G.settings.q===0?80:340));
+  for(let i=0;i<count;i++){
+    const [a,b,z]=drops[i],y=((b+t*z*1.62)%1)*(h+25)-20;
+    const x=((a*w+y*drift+2*w)%w);
+    g.moveTo(x,y);g.lineTo(x+drift*17*z,y+17*z);
+  }
+  g.stroke();
+}
+
 /* ---------- camera: follows behind, drag to look around ---------- */
 const cam = { eye: [0, 3, -5], at: [0, 1, 0], fov: 1.05, yaw: 0, pitch: 0, focus: [0, 0, 0], dist: 4, lookT: 9, side: 0 };
 function updateCamera(dt) {
@@ -3987,6 +4086,7 @@ function step() {
 function render(dt) {
   const P = G.player.S, env = environment(G.runnr.hour());
   G.clockMs += dt * 1000; G.flashK = 2.2 / G.lerp(.12, 2.4, env.night);
+  atmosphere(env,G.simT,cam);
   lights(env);
   env.hp = [P.x + Math.sin(P.h) * .7, P.y + P.air + 1.05, P.z + Math.cos(P.h) * .7];
   env.hd = (() => { const v = [Math.sin(P.h), -.2, Math.cos(P.h)], l = Math.hypot(...v); return v.map(x => x / l); })();

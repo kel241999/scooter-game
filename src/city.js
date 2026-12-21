@@ -262,6 +262,16 @@ G.city = (function () {
     mb.box(doorX, 2.85, front - s * 1.0, 3.4, .12, 2.2, trimC);
     for (const px of [-1.45, 1.45]) mb.cyl(doorX + px, .6, front - s * 1.9, .07, 2.25, 8, trimC);
     mb.sphere(doorX + .75, 2.4, front - s * .1, .07, .1, .07, pal.lamp, 8, 5, 1);
+    // Porch balusters, gutters and inset door glass.
+    for(const side of [-1,1]){
+      const x=doorX+side*1.43;
+      mb.box(x,1.39,front-s,.085,.07,1.86,trimC);
+      for(let j=1;j<6;j++)mb.box(x,.6,front-s*j*.31,.042,.8,.042,trimC);
+      mb.box(hx+side*(hw*.5-.1),.15,front-s*.09,.095,2.92,.1,trimC);
+    }
+    mat(mb,MT.glass,()=>mb.box(doorX,2.02,dF-s*.06,.68,.48,.025,pal.glass));
+    mb.box(doorX,2.02,dF-s*.08,.034,.48,.02,trimC);
+    mb.box(doorX,2.25,dF-s*.08,.68,.03,.02,trimC);
     const lit = R() < .6;
     const win = (wx, wz, ry, on) => prop(on ? 'winL' : 'win', wx, 1.15, wz, ry);
     for (const wx of [hx - hw * .33, hx + hw * .33]) if (Math.abs(wx - doorX) > 1.3) win(wx, front, outRy, lit && R() < .85);
@@ -327,6 +337,11 @@ G.city = (function () {
     lettering(mb,cx,fz+s*.29,sw-3,s,name);
     for(let dx=-sw/2+2;dx<sw/2-1.8;dx+=1.8) mb.box(cx+dx,.34,fz+s*.14,.065,2.4,.09,pal.dark);
     mb.box(cx,2.45,fz+s*.18,sw-3,.045,.045,c,1);
+    for(let j=0;j<8;j++){
+      const x=cx-sw/2+.53+j*(sw-.6)/8;
+      mb.box(x,2.57,fz+s*1.628,(sw-.6)/16,.21,.028,C('#fff2ca'));
+    }
+    mb.box(cx,3.43,fz+s*.12,sw-.8,.052,.14,c,1);
     if (pickup) restaurants.push({ id: restaurants.length, name, color: hex, x: cx, z: fz + s * 2.6 });
   }
   const SHOPS = [['Big Mama\'s Wings', '#ff7a2e'], ['Lucky Wok', '#ff3a3a'], ['Tacos El Primo', '#36d17a'], ['Slice House', '#ffcf3a'],
