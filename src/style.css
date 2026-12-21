@@ -174,3 +174,12 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #service{bottom:30vh}
 body:not(.inside) #leave,body:not(.inside) #service,body:not(.inside) #venue,.inside #hud>:not(#venue,#leave,#service,#stick,#tl){display:none!important}
 #phone .tabs button{padding:7px 2px;font-size:11px}
+
+#local{margin:auto;width:min(91vw,385px);max-height:88vh;overflow:auto;touch-action:pan-y;background:#111b29;color:#edf5ff;border:1px solid #405369;border-radius:20px;padding:19px;box-shadow:0 15px 65px #0009}
+#local::backdrop{background:#030918aa}
+#local small{color:#b5ff75;letter-spacing:1.5px;font-weight:800}
+#local h2{margin:10px 0 6px;font-size:21px}
+#local p{color:#c8d7e7;font-size:15px;line-height:1.45;margin-bottom:12px}
+#local button{display:block;width:100%;padding:12px 15px;background:#26384b;color:white;border:none;border-radius:12px;margin:6px 0;font-weight:700;text-align:left;min-height:44px;touch-action:manipulation}
+#local button:first-of-type{background:#b5ff75;color:#11231b}
+#local button:last-child{text-align:center;background:#192838;color:#c2d3e7}

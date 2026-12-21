@@ -89,7 +89,7 @@ G.city = (function () {
   const paved = {};
   function pave(x0, z0, x1, z1) { const k = blockIdx(xs, (x0 + x1) / 2) + ',' + blockIdx(zs, (z0 + z1) / 2); (paved[k] = paved[k] || []).push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]); }
   const lamps = [], potholes = [], chargers = [], restaurants = [], houses = [], loops = [], parked = [], dogs = [], blocks = [], signals = [], hangouts = [];
-  const places = {};
+  const places = {shops:[]};
   let home = null;
 
   function tree(x, z, y = .15, s = 1, kind) {
@@ -342,6 +342,8 @@ G.city = (function () {
       mb.box(x,2.57,fz+s*1.628,(sw-.6)/16,.21,.028,C('#fff2ca'));
     }
     mb.box(cx,3.43,fz+s*.12,sw-.8,.052,.14,c,1);
+    if(!pickup && ['Beauty Supply','Dollar Deals','Fresh Cutz'].includes(name))
+      places.shops.push({x:cx,z:fz+s*2.6,name,type:name==='Dollar Deals'?'market':'style'});
     if (pickup) restaurants.push({ id: restaurants.length, name, color: hex, x: cx, z: fz + s * 2.6 });
   }
   const SHOPS = [['Big Mama\'s Wings', '#ff7a2e'], ['Lucky Wok', '#ff3a3a'], ['Tacos El Primo', '#36d17a'], ['Slice House', '#ffcf3a'],
@@ -624,6 +626,7 @@ G.city = (function () {
     mat(mb, MT.dirt, () => mb.flat(x0 + SW, z0 + SW, x1 - SW, z1 - SW, .155, C('#4a4640'))); pave(x0 + SW, z0 + SW, x1 - SW, z1 - SW);
     mat(mb, MT.metal, () => mb.box(a + 13, .15, b + 7, 26, 5.2, 14, C('#b8b0a0'))); solid(a, b, a + 26, b + 14, 6, 'building');
     for (let k = 0; k < 3; k++) { const x = a + 4.5 + k * 8.5; mat(mb, MT.metal, () => mb.box(x, k === 1 ? 3.35 : .15, b + 14.05, 5, k === 1 ? .4 : 3.6, .1, C('#d0ccc0'))); if (k === 1) mb.box(x, .15, b + 13.9, 5, 3.2, .05, C('#121214')); }
+    places.shops.push({x:a+13,z:b+16.5,name:'Eastside Garage',type:'garage'});
     mb.box(a + 13, 4.4, b + 14.15, 10, .8, .2, C('#ffcf3a'), 1);
     for (let k = 0; k < 9; k++) { const x = x0 + SW + 6 + (k % 5) * 10, z = b + 22 + Math.floor(k / 5) * 9;
       car(x + R() * 2, z + R() * 2, R() * 6.28, G.pick(R, CAR_TYPES), G.pick(R, ['#5a4a3a', '#6a6a60', '#7a3a2a', '#3a4a5a', '#8a8a7a'])); }

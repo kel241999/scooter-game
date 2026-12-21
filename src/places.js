@@ -7,7 +7,7 @@ G.places=(()=>{
   function doors(){
     const c=G.city;
     return entries ||= [{...c.home,name:'Apartment',type:'home'},{...c.places.hospital,name:'Hospital',type:'clinic'},
-      {...c.places.police,name:'Police station',type:'desk'},...c.restaurants.map(r=>({...r,type:'cafe'}))];
+      {...c.places.police,name:'Police station',type:'desk'},...(c.places.shops||[]),...c.restaurants.map(r=>({...r,type:'cafe'}))];
   }
   function snap(p){
     const {xs,zs}=G.city, near=(l,v)=>l.reduce((a,b)=>Math.abs(a-v)<Math.abs(b-v)?a:b);
@@ -86,7 +86,7 @@ G.places=(()=>{
   }
   function build(type){
     const m=new G.MB(),box=(x,y,z,w,h,d,color,e=0)=>m.box(x,y,z,w,h,d,G.col(color),e);
-    const accent={home:'#bd7042',clinic:'#198778',desk:'#325184',cafe:'#e05232'}[type];
+    const accent={home:'#bd7042',clinic:'#198778',desk:'#325184',cafe:'#e05232',market:'#418754',style:'#985278',garage:'#cd872a'}[type];
     box(0,-.15,0,10,.15,9,'#ae987d');
     for(let i=-4;i<=4;i++)box(i,0,0,.012,.005,9,'#6f6257');
     box(0,0,4.4,10,4,.2,'#ded7c9');box(0,1,4.25,10,.33,.1,accent);
@@ -106,16 +106,23 @@ G.places=(()=>{
       if(type==='clinic'){box(0,1.8,4.08,.4,1.5,.1,accent);box(0,2.35,4,1.5,.4,.1,accent);}
       else for(let i=-1;i<=1;i++){box(i,2,4.1,.89,1.3,.12,'#253341');for(let j=0;j<5;j++)box(i,2.2+j*.2,4,.56,.04,.07,j? '#ece8db':accent);}
     }
+    if(['market','style','garage'].includes(type)){
+      for(const x of [-3.6,3.6])for(let j=0;j<3;j++){
+        box(x,.5+j*.64,3.3,2,.07,.68,'#352c31');
+        for(let i=0;i<5;i++)box(x-.76+i*.38,.57+j*.64,3.25,.3,.24+.09*(i%3),.35,['#e3b04b','#419697','#892f34','#305080'][(i+j)%4]);
+      }
+    }
     return G.R.mesh(m);
   }
   function enter(d){
     if(G.combat.st.wanted||G.combat.st.heat>0)return G.hud.toast('Lose the heat first.','bad');
     if(!near()||!d)return;
-    room={...d,x:0,z:-2,h:0,phase:0};G.player.S.v=0;
+    room={...d,xDoor:d.x,zDoor:d.z,x:0,z:-2,h:0,phase:0};G.player.S.v=0;
     document.body.classList.add('inside');el('venue').textContent=d.name+' · Walk to the counter';
     el('leave').onclick=()=>{room=null;document.body.classList.remove('inside');stamp=-1;G.input.jump=G.input.tapFire=false;G.look.dx=G.look.dy=0;};
     el('service').onclick=()=>{
       const s=G.runnr.st,t=room.type,p=G.player.S;
+      if(G.living && !['desk','clinic'].includes(t))return G.living.counter(room);
       if(t==='home'){
         if(G.runnr.hour()>=18||G.runnr.hour()<5)G.runnr.sleep();
         else {G.save();el('venue').textContent='Home · Sleep after 6 PM';return;}
@@ -135,7 +142,7 @@ G.places=(()=>{
       r.h=Math.atan2(-i.mx,i.my);r.phase+=dt*9;
     }
     const b=el('service');b.hidden=r.z<0;
-    b.textContent={home:'Rest / save',desk:'Records',clinic:'Treatment $35',cafe:'Meal $6'}[r.type];
+    b.textContent={garage:'Parts',style:'Clothing',market:'Shop',home:'Apartment',desk:'Records',clinic:'Treatment $35',cafe:'Counter'}[r.type];
   }
   function draw(dt,env){
     const r=room,items=[{mesh:rooms[r.type] ||= build(r.type)}],a=Math.sin(r.phase)*.45;
@@ -147,5 +154,5 @@ G.places=(()=>{
     el('rain').hidden=true;G.R.frame(env,view,items,items,[],G.simT);G.hud.update(dt,view);
     G.audio.ride(0,0,'walk');
   }
-  return {route,refresh,trace,maps,near,enter,step,draw,get room(){return room;}};
+  return {clearPin(){pin=null;stamp=-1;},route,refresh,trace,maps,near,enter,step,draw,get room(){return room;}};
 })();

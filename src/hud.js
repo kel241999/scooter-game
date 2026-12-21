@@ -47,6 +47,7 @@ G.hud = (function () {
       if(e.code==='Space' && $('title').classList.contains('hide') && !phoneOpen && $('outcome').classList.contains('hide')){
         e.preventDefault(); if(!e.repeat) inp.jump=true;
       }
+      if(G.living.paused)return;
       keys[e.code] = true; G.audio.start();
       if (e.code === 'KeyP') togglePhone(); if (e.code === 'KeyE') inp.act = true; if (e.code === 'KeyF') inp.mount = true;
       if (e.code === 'KeyQ') G.combat.cycle(); if (e.code === 'KeyR') G.combat.startReload();
@@ -94,7 +95,7 @@ G.hud = (function () {
       if (s.order) { const o = s.order; h += `<div class="card"><div class="k">${o.stage === 'pickup' ? 'PICK UP' : 'DROP OFF'}</div><b>${o.stage === 'pickup' ? o.rest.name : o.house.addr}</b><div class="dim">${r.money(o.base)} + ${r.money(o.tip)} tip (estimated) · ${o.miles.toFixed(1)} mi</div></div>`; }
       else if (s.online) h += `<div class="card dim">Waiting for orders… Stay near restaurants for more.</div>`;
       h += `<div class="dim" style="margin-top:10px">Ratings below 4.0 get you deactivated. Cold food, late drops, spilled bags, and customers who recognize you from the news cost stars.</div>`;
-      b.innerHTML = h; if ($('onl')) $('onl').onclick = () => { if (G.shift.target()) { toast('Finish or cancel your street job first.', 'info'); return; } s.online = !s.online; s.nextOffer = 3; renderPhone(); };
+      b.innerHTML = h; if ($('onl')) $('onl').onclick = () => { if (G.shift.target() || G.living.state.favor) { toast('Finish or cancel your job in Jobs first.', 'info'); return; } s.online = !s.online; s.nextOffer = 3; renderPhone(); };
     } else if (tab === 'jobs') { G.shift.phone(b); }
     else if (tab === 'notes') {
       const ns = Object.values(s.notes);
@@ -215,7 +216,7 @@ G.hud = (function () {
       $('arrow').style.color = tg.col[1] > .9 ? '#4cff7a' : '#ffb347';
       $('tlabel').textContent = tg.label;
       const o = s.order; let info = (d / 1609).toFixed(2) + ' mi';
-      if (!o) info = Math.round(d) + ' m  ·  ' + G.shift.status();
+      if (!o) info = Math.round(d) + ' m  ·  ' + (G.living.state.favor?'Enter and visit counter':G.shift.status());
       if (o && o.stage === 'dropoff') { const left = o.eta - (s.t - o.t0); info += left > 0 ? ' · due in ' + Math.ceil(left / 60) + ' min' : ' · LATE ' + Math.ceil(-left / 60) + ' min'; }
       if (o && s.hold > 0) info = (o.stage === 'pickup' ? 'Picking up' : 'Dropping off') + '…';
       $('tinfo').textContent = info;

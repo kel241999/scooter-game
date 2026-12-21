@@ -17,7 +17,7 @@ G.peds = (function () {
     const loops = G.city.loops;
     for (let i = 0; i < n; i++) {
       const li = Math.floor(R() * loops.length), L = loops[li], u = R() * perim(L), [x, z] = at(L, u);
-      list.push({ li, u, x, z, h: 0, dir: R() < .5 ? 1 : -1, spd: 1.05 + R() * .55, state: 'walk', t: 0, phase: R() * 6, look: G.models.randomLook(R), active: true, say: 0, cross: null, down: 0, night: R() < .45, hp: 60 });
+      list.push({ id:i, li, u, x, z, h: 0, dir: R() < .5 ? 1 : -1, spd: 1.05 + R() * .55, state: 'walk', t: 0, phase: R() * 6, look: G.models.randomLook(R), active: true, say: 0, cross: null, down: 0, night: R() < .45, hp: 60 });
     }
   }
   function carNear(x, z, r) { for (const c of G.traffic.cars) if (Math.abs(c.x - x) < r && Math.abs(c.z - z) < r) return true; return false; }
@@ -29,6 +29,9 @@ G.peds = (function () {
       if (p && p.state === 'out') { p.state = 'walk'; p.hp = 60; p.down = 0; }
       if (p) for (let t = 0; t < 20; t++) { const li = Math.floor(R() * loops.length), L = loops[li], u = R() * perim(L), [x, z] = at(L, u), d = Math.hypot(x - P.x, z - P.z);
         if (d > 45 && d < 140) { Object.assign(p, { li, u, x, z, cross: null }); break; } } }
+    // Hurry during showers and rush hours, linger near stores at lunch.
+    const wet=G.settings.weather==='rain'||(G.settings.weather!=='clear' && weather(hour,G.runnr.day(),'auto').rain>.4);
+    const rush=(hour>=7&&hour<9)||(hour>=16&&hour<18);
     const late = hour < 5.5 || hour > 22.5;
     for (const p of list) {
       p.active = !(late && !p.night);
@@ -77,7 +80,10 @@ G.peds = (function () {
         if (dd < .3) { p.li = p.cross.li; p.u = p.cross.u; p.state = 'walk'; p.cross = null; }
         else { p.x += ddx / dd * p.spd * 1.25 * dt; p.z += ddz / dd * p.spd * 1.25 * dt; }
       } else {
-        const L = loops[p.li], u0 = p.u; p.u += p.dir * p.spd * dt;
+        const L = loops[p.li], u0 = p.u; p.u += p.dir * p.spd * (wet?1.5:rush?1.23:1) * dt;
+        if(!wet && hour>=11 && hour<14 && p.lunch!==G.runnr.day() && G.city.restaurants.some(r=>Math.hypot(r.x-p.x,r.z-p.z)<9)){
+          p.lunch=G.runnr.day();p.state='idle';p.t=6;p.phone=true;
+        }
         const pr = perim(L);
         for (const [cu, cx, cz] of corners(L)) {
           const crossed = p.dir > 0 ? (u0 < cu && p.u >= cu) || (cu === 0 && u0 > pr - 1 && p.u >= pr) : (u0 > cu && p.u <= cu) || (cu === 0 && u0 < 1 && p.u < 0);

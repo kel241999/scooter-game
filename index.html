@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b0d12">
-<title>Scooter Game V3.1 • Night Shift</title>
+<title>Scooter Game V3.2 • Night Shift</title>
 <meta name="claude:search" content="A 3D open-world scooter game played in the browser. You ride an electric scooter or walk through a neighborhood, take food delivery orders, watch your battery, dodge potholes and traffic, and pay rent on a clock. Guns, police chases with a heat meter, neighborhood crews, a hospital and a police station. Day and night cycle with bloom lighting. Like a small GTA-style game for phones.">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -185,6 +185,15 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 body:not(.inside) #leave,body:not(.inside) #service,body:not(.inside) #venue,.inside #hud>:not(#venue,#leave,#service,#stick,#tl){display:none!important}
 #phone .tabs button{padding:7px 2px;font-size:11px}
 
+#local{margin:auto;width:min(91vw,385px);max-height:88vh;overflow:auto;touch-action:pan-y;background:#111b29;color:#edf5ff;border:1px solid #405369;border-radius:20px;padding:19px;box-shadow:0 15px 65px #0009}
+#local::backdrop{background:#030918aa}
+#local small{color:#b5ff75;letter-spacing:1.5px;font-weight:800}
+#local h2{margin:10px 0 6px;font-size:21px}
+#local p{color:#c8d7e7;font-size:15px;line-height:1.45;margin-bottom:12px}
+#local button{display:block;width:100%;padding:12px 15px;background:#26384b;color:white;border:none;border-radius:12px;margin:6px 0;font-weight:700;text-align:left;min-height:44px;touch-action:manipulation}
+#local button:first-of-type{background:#b5ff75;color:#11231b}
+#local button:last-child{text-align:center;background:#192838;color:#c2d3e7}
+
 </style>
 </head>
 <body>
@@ -224,15 +233,15 @@ body:not(.inside) #leave,body:not(.inside) #service,body:not(.inside) #venue,.in
 </div>
 <div id="shop" class="hide"><div class="shop-box"><div class="ph-head"><span>The Plug</span><button id="shopClose">✕</button></div><div id="shopBody"></div></div></div>
 <div id="outcome" class="hide"><div class="oc-box"><h1 id="ocTitle"></h1><div id="ocLines"></div><button id="ocBtn">OK</button></div></div>
-<div id="title">
+<dialog id="local"></dialog><div id="title">
   <div class="tbox">
-    <div class="series"><i></i> SCOOTER GAME <b>V3.1</b></div>
+    <div class="series"><i></i> SCOOTER GAME <b>V3.2</b></div>
     <h1>NIGHT<br><em>SHIFT</em></h1>
     <div class="launch"><button id="play">CAREER</button><button id="guide">Controls</button></div>
     <button id="practice" class="ghost">TEST MODE · No saves</button>
     <dialog id="slots"></dialog>
   </div>
-  <dialog id="how"><h2>Controls</h2><p>Steer with your left thumb. Hold GAS or BRAKE on the right. Drag the street to look around.</p><p>Stop and tap HOP OFF to walk. Tap JUMP on foot or while riding. Face a backyard fence on foot and jump to vault. Hold PUNCH for a three-hit combo or GUARD against melee. Tap your weapon to switch. Hold FIRE to aim and shoot. Empty magazines reload automatically.</p><p>Hop off to open Phone → Map. Tap a street or destination, then Start route. Follow the cyan line while riding. Walk to a main entrance and tap ENTER. Test Mode on the title screen unlocks every weapon. Use Phone → Settings to return to the title.</p><p>Keyboard · WASD move, Shift run, Space jump, K guard, F mount, J fire, Q switch, R reload, E interact, P phone.</p><button onclick="this.parentNode.close()">Back</button></dialog>
+  <dialog id="how"><h2>Controls</h2><p>Steer with your left thumb. Hold GAS or BRAKE on the right. Drag the street to look around.</p><p>Stop and tap HOP OFF to walk. Tap JUMP on foot or while riding. Face a backyard fence on foot and jump to vault. Hold PUNCH for a three-hit combo or GUARD against melee. Tap your weapon to switch. Hold FIRE to aim and shoot. Empty magazines reload automatically.</p><p>Hop off to open Phone → Map. Tap a street or destination, then Start route. Follow the cyan line while riding. Walk up to residents unarmed and tap CHAT for errands. Walk to a main entrance and tap ENTER. Test Mode on the title screen unlocks every weapon. Use Phone → Settings to return to the title.</p><p>Keyboard · WASD move, Shift run, Space jump, K guard, F mount, J fire, Q switch, R reload, E interact, P phone.</p><button onclick="this.parentNode.close()">Back</button></dialog>
 </div>
 <div id="turn"><b>📱</b>Turn your phone sideways to ride.</div>
 <div id="nogl" class="hide">This game needs WebGL2. Try Safari 15+, Chrome or Firefox.</div>
@@ -1024,7 +1033,7 @@ G.city = (function () {
   const paved = {};
   function pave(x0, z0, x1, z1) { const k = blockIdx(xs, (x0 + x1) / 2) + ',' + blockIdx(zs, (z0 + z1) / 2); (paved[k] = paved[k] || []).push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]); }
   const lamps = [], potholes = [], chargers = [], restaurants = [], houses = [], loops = [], parked = [], dogs = [], blocks = [], signals = [], hangouts = [];
-  const places = {};
+  const places = {shops:[]};
   let home = null;
 
   function tree(x, z, y = .15, s = 1, kind) {
@@ -1277,6 +1286,8 @@ G.city = (function () {
       mb.box(x,2.57,fz+s*1.628,(sw-.6)/16,.21,.028,C('#fff2ca'));
     }
     mb.box(cx,3.43,fz+s*.12,sw-.8,.052,.14,c,1);
+    if(!pickup && ['Beauty Supply','Dollar Deals','Fresh Cutz'].includes(name))
+      places.shops.push({x:cx,z:fz+s*2.6,name,type:name==='Dollar Deals'?'market':'style'});
     if (pickup) restaurants.push({ id: restaurants.length, name, color: hex, x: cx, z: fz + s * 2.6 });
   }
   const SHOPS = [['Big Mama\'s Wings', '#ff7a2e'], ['Lucky Wok', '#ff3a3a'], ['Tacos El Primo', '#36d17a'], ['Slice House', '#ffcf3a'],
@@ -1559,6 +1570,7 @@ G.city = (function () {
     mat(mb, MT.dirt, () => mb.flat(x0 + SW, z0 + SW, x1 - SW, z1 - SW, .155, C('#4a4640'))); pave(x0 + SW, z0 + SW, x1 - SW, z1 - SW);
     mat(mb, MT.metal, () => mb.box(a + 13, .15, b + 7, 26, 5.2, 14, C('#b8b0a0'))); solid(a, b, a + 26, b + 14, 6, 'building');
     for (let k = 0; k < 3; k++) { const x = a + 4.5 + k * 8.5; mat(mb, MT.metal, () => mb.box(x, k === 1 ? 3.35 : .15, b + 14.05, 5, k === 1 ? .4 : 3.6, .1, C('#d0ccc0'))); if (k === 1) mb.box(x, .15, b + 13.9, 5, 3.2, .05, C('#121214')); }
+    places.shops.push({x:a+13,z:b+16.5,name:'Eastside Garage',type:'garage'});
     mb.box(a + 13, 4.4, b + 14.15, 10, .8, .2, C('#ffcf3a'), 1);
     for (let k = 0; k < 9; k++) { const x = x0 + SW + 6 + (k % 5) * 10, z = b + 22 + Math.floor(k / 5) * 9;
       car(x + R() * 2, z + R() * 2, R() * 6.28, G.pick(R, CAR_TYPES), G.pick(R, ['#5a4a3a', '#6a6a60', '#7a3a2a', '#3a4a5a', '#8a8a7a'])); }
@@ -2581,7 +2593,7 @@ G.peds = (function () {
     const loops = G.city.loops;
     for (let i = 0; i < n; i++) {
       const li = Math.floor(R() * loops.length), L = loops[li], u = R() * perim(L), [x, z] = at(L, u);
-      list.push({ li, u, x, z, h: 0, dir: R() < .5 ? 1 : -1, spd: 1.05 + R() * .55, state: 'walk', t: 0, phase: R() * 6, look: G.models.randomLook(R), active: true, say: 0, cross: null, down: 0, night: R() < .45, hp: 60 });
+      list.push({ id:i, li, u, x, z, h: 0, dir: R() < .5 ? 1 : -1, spd: 1.05 + R() * .55, state: 'walk', t: 0, phase: R() * 6, look: G.models.randomLook(R), active: true, say: 0, cross: null, down: 0, night: R() < .45, hp: 60 });
     }
   }
   function carNear(x, z, r) { for (const c of G.traffic.cars) if (Math.abs(c.x - x) < r && Math.abs(c.z - z) < r) return true; return false; }
@@ -2593,6 +2605,9 @@ G.peds = (function () {
       if (p && p.state === 'out') { p.state = 'walk'; p.hp = 60; p.down = 0; }
       if (p) for (let t = 0; t < 20; t++) { const li = Math.floor(R() * loops.length), L = loops[li], u = R() * perim(L), [x, z] = at(L, u), d = Math.hypot(x - P.x, z - P.z);
         if (d > 45 && d < 140) { Object.assign(p, { li, u, x, z, cross: null }); break; } } }
+    // Hurry during showers and rush hours, linger near stores at lunch.
+    const wet=G.settings.weather==='rain'||(G.settings.weather!=='clear' && weather(hour,G.runnr.day(),'auto').rain>.4);
+    const rush=(hour>=7&&hour<9)||(hour>=16&&hour<18);
     const late = hour < 5.5 || hour > 22.5;
     for (const p of list) {
       p.active = !(late && !p.night);
@@ -2641,7 +2656,10 @@ G.peds = (function () {
         if (dd < .3) { p.li = p.cross.li; p.u = p.cross.u; p.state = 'walk'; p.cross = null; }
         else { p.x += ddx / dd * p.spd * 1.25 * dt; p.z += ddz / dd * p.spd * 1.25 * dt; }
       } else {
-        const L = loops[p.li], u0 = p.u; p.u += p.dir * p.spd * dt;
+        const L = loops[p.li], u0 = p.u; p.u += p.dir * p.spd * (wet?1.5:rush?1.23:1) * dt;
+        if(!wet && hour>=11 && hour<14 && p.lunch!==G.runnr.day() && G.city.restaurants.some(r=>Math.hypot(r.x-p.x,r.z-p.z)<9)){
+          p.lunch=G.runnr.day();p.state='idle';p.t=6;p.phone=true;
+        }
         const pr = perim(L);
         for (const [cu, cx, cz] of corners(L)) {
           const crossed = p.dir > 0 ? (u0 < cu && p.u >= cu) || (cu === 0 && u0 > pr - 1 && p.u >= pr) : (u0 > cu && p.u <= cu) || (cu === 0 && u0 < 1 && p.u < 0);
@@ -3315,7 +3333,7 @@ G.runnr = (function () {
   }
   function decline() { st.offer = null; st.nextOffer = 6 + R() * 10; }
   function target() {
-    if (!st.order) return G.shift.target();
+    if (!st.order) return G.shift.target() || G.living?.target() || null;
     const o = st.order, p = o.stage === 'pickup' ? o.rest : o.house;
     return { x: p.x, z: p.z, label: o.stage === 'pickup' ? 'Pick up · ' + o.rest.name : 'Drop off · ' + o.house.addr, col: o.stage === 'pickup' ? [1, .55, .15] : [.15, 1, .55] };
   }
@@ -3410,7 +3428,7 @@ G.save = function () {
   if (!G.slot || G.combat?.st.testMode) return false;
   try {
     const P = G.player.S, s = G.runnr.st;
-    localStorage.setItem(G.slotKey(G.slot), JSON.stringify({ v: 1, story: s.story, order: s.order, rep: G.shift.rep, t: s.t, cash: s.cash, ratings: s.ratings, done: s.done, earned: s.earned, notes: s.notes, log: s.log.slice(0, 40), bills: s.bills, lastDay: s.lastDay, strikes: s.strikes,
+    localStorage.setItem(G.slotKey(G.slot), JSON.stringify({ v: 1, living:G.living?.state, story: s.story, order: s.order, rep: G.shift.rep, t: s.t, cash: s.cash, ratings: s.ratings, done: s.done, earned: s.earned, notes: s.notes, log: s.log.slice(0, 40), bills: s.bills, lastDay: s.lastDay, strikes: s.strikes,
       deactivated: s.deactivated, combat: G.combat ? G.combat.save() : null,
       p: { x: P.flight?.vault ? P.flight.x : P.x, z: P.flight?.vault ? P.flight.z : P.z, h: P.h, batt: P.batt, inj: P.inj, up: P.up, odo: P.odo, mode: P.mode, sc: G.player.SC } }));
     return true;
@@ -3425,6 +3443,7 @@ G.load = function () {
     Object.assign(P, { x: d.p.x, z: d.p.z, h: d.p.h, batt: d.p.batt, inj: Math.min(d.p.inj, 90), up: d.p.up, odo: d.p.odo || 0 });
     if (d.p.mode === 'walk' && d.p.sc) { P.mode = 'walk'; Object.assign(G.player.SC, d.p.sc); }
     G.shift.rep = d.rep || 0; s.deactivated = d.deactivated || 0;
+    G.living?.load(d.living);
     s.story=d.story || 0;
     if(d.order){s.order=d.order;s.online=true;}
     if (G.combat) G.combat.load(d.combat?.test ? {armor:d.combat.armor} : d.combat);
@@ -3548,6 +3567,7 @@ G.hud = (function () {
       if(e.code==='Space' && $('title').classList.contains('hide') && !phoneOpen && $('outcome').classList.contains('hide')){
         e.preventDefault(); if(!e.repeat) inp.jump=true;
       }
+      if(G.living.paused)return;
       keys[e.code] = true; G.audio.start();
       if (e.code === 'KeyP') togglePhone(); if (e.code === 'KeyE') inp.act = true; if (e.code === 'KeyF') inp.mount = true;
       if (e.code === 'KeyQ') G.combat.cycle(); if (e.code === 'KeyR') G.combat.startReload();
@@ -3595,7 +3615,7 @@ G.hud = (function () {
       if (s.order) { const o = s.order; h += `<div class="card"><div class="k">${o.stage === 'pickup' ? 'PICK UP' : 'DROP OFF'}</div><b>${o.stage === 'pickup' ? o.rest.name : o.house.addr}</b><div class="dim">${r.money(o.base)} + ${r.money(o.tip)} tip (estimated) · ${o.miles.toFixed(1)} mi</div></div>`; }
       else if (s.online) h += `<div class="card dim">Waiting for orders… Stay near restaurants for more.</div>`;
       h += `<div class="dim" style="margin-top:10px">Ratings below 4.0 get you deactivated. Cold food, late drops, spilled bags, and customers who recognize you from the news cost stars.</div>`;
-      b.innerHTML = h; if ($('onl')) $('onl').onclick = () => { if (G.shift.target()) { toast('Finish or cancel your street job first.', 'info'); return; } s.online = !s.online; s.nextOffer = 3; renderPhone(); };
+      b.innerHTML = h; if ($('onl')) $('onl').onclick = () => { if (G.shift.target() || G.living.state.favor) { toast('Finish or cancel your job in Jobs first.', 'info'); return; } s.online = !s.online; s.nextOffer = 3; renderPhone(); };
     } else if (tab === 'jobs') { G.shift.phone(b); }
     else if (tab === 'notes') {
       const ns = Object.values(s.notes);
@@ -3716,7 +3736,7 @@ G.hud = (function () {
       $('arrow').style.color = tg.col[1] > .9 ? '#4cff7a' : '#ffb347';
       $('tlabel').textContent = tg.label;
       const o = s.order; let info = (d / 1609).toFixed(2) + ' mi';
-      if (!o) info = Math.round(d) + ' m  ·  ' + G.shift.status();
+      if (!o) info = Math.round(d) + ' m  ·  ' + (G.living.state.favor?'Enter and visit counter':G.shift.status());
       if (o && o.stage === 'dropoff') { const left = o.eta - (s.t - o.t0); info += left > 0 ? ' · due in ' + Math.ceil(left / 60) + ' min' : ' · LATE ' + Math.ceil(-left / 60) + ' min'; }
       if (o && s.hold > 0) info = (o.stage === 'pickup' ? 'Picking up' : 'Dropping off') + '…';
       $('tinfo').textContent = info;
@@ -3772,7 +3792,7 @@ G.shift = (() => {
   const distance = (p,q) => Math.hypot(p.x-q.x,p.z-q.z);
   function start(id) {
     const s = G.runnr.st, c = G.city, p = G.player.S;
-    if (job || s.order || G.combat.st.outcome || !offers[id]) return false;
+    if (G.living?.state.favor || job || s.order || G.combat.st.outcome || !offers[id]) return false;
     s.online = false; s.offer = null;
     const gate = (i,j) => ({x:c.xs[i], z:c.zs[j], name:c.NSN[i]});
     const routes = [
@@ -3838,6 +3858,7 @@ G.shift = (() => {
     const s = G.runnr.st, c = G.combat;
     let html = '<h3>Street jobs · Rep '+rep+' · '+G.runnr.money(s.cash)+'</h3>';
     if (job) html += '<div class="item">'+offers[job.id][0]+'<button id="quitJob">Cancel</button></div>';
+    else if (G.living?.state.favor) html += '<div class="item">Parcel in progress<button id="dropFavor">Cancel parcel</button></div>';
     else if (s.order) html += '<p>Finish your Runnr order first.</p>';
     else html += offers.map(([name,desc,pay],i)=>`<div class="item"><div><b>${name}</b><div class="dim">${desc}</div></div><button data-job="${i}">${pay?'$'+(pay+Math.min(rep,10)*5):'GPS'}</button></div>`).join('');
     html += '<h3>Garage & gear</h3>';
@@ -3853,13 +3874,14 @@ G.shift = (() => {
     b.innerHTML = html;
     b.onclick = e => {
       const {job:id,up,equip} = e.target.dataset;
+      if(e.target.id==="dropFavor"){G.living.state.favor=null;G.save();phone(b);return;}
       if (id != null) start(+id);
       if (e.target.id === 'quitJob') { cancel(); phone(b); }
       if (up) { buy(up); phone(b); }
       if (equip && c.inv.owned[equip]) { c.inv.cur = equip; c.st.reload = 0; G.hud.togglePhone(false); }
     };
   }
-  return { start, target, cancel, buy, status, step, phone, get rep(){return rep;}, set rep(n){rep=n;} };
+  return { price, start, target, cancel, buy, status, step, phone, get rep(){return rep;}, set rep(n){rep=n;} };
 })();
 
 // Grid navigation. Attach both ends to the closest street and compare
@@ -3871,7 +3893,7 @@ G.places=(()=>{
   function doors(){
     const c=G.city;
     return entries ||= [{...c.home,name:'Apartment',type:'home'},{...c.places.hospital,name:'Hospital',type:'clinic'},
-      {...c.places.police,name:'Police station',type:'desk'},...c.restaurants.map(r=>({...r,type:'cafe'}))];
+      {...c.places.police,name:'Police station',type:'desk'},...(c.places.shops||[]),...c.restaurants.map(r=>({...r,type:'cafe'}))];
   }
   function snap(p){
     const {xs,zs}=G.city, near=(l,v)=>l.reduce((a,b)=>Math.abs(a-v)<Math.abs(b-v)?a:b);
@@ -3950,7 +3972,7 @@ G.places=(()=>{
   }
   function build(type){
     const m=new G.MB(),box=(x,y,z,w,h,d,color,e=0)=>m.box(x,y,z,w,h,d,G.col(color),e);
-    const accent={home:'#bd7042',clinic:'#198778',desk:'#325184',cafe:'#e05232'}[type];
+    const accent={home:'#bd7042',clinic:'#198778',desk:'#325184',cafe:'#e05232',market:'#418754',style:'#985278',garage:'#cd872a'}[type];
     box(0,-.15,0,10,.15,9,'#ae987d');
     for(let i=-4;i<=4;i++)box(i,0,0,.012,.005,9,'#6f6257');
     box(0,0,4.4,10,4,.2,'#ded7c9');box(0,1,4.25,10,.33,.1,accent);
@@ -3970,16 +3992,23 @@ G.places=(()=>{
       if(type==='clinic'){box(0,1.8,4.08,.4,1.5,.1,accent);box(0,2.35,4,1.5,.4,.1,accent);}
       else for(let i=-1;i<=1;i++){box(i,2,4.1,.89,1.3,.12,'#253341');for(let j=0;j<5;j++)box(i,2.2+j*.2,4,.56,.04,.07,j? '#ece8db':accent);}
     }
+    if(['market','style','garage'].includes(type)){
+      for(const x of [-3.6,3.6])for(let j=0;j<3;j++){
+        box(x,.5+j*.64,3.3,2,.07,.68,'#352c31');
+        for(let i=0;i<5;i++)box(x-.76+i*.38,.57+j*.64,3.25,.3,.24+.09*(i%3),.35,['#e3b04b','#419697','#892f34','#305080'][(i+j)%4]);
+      }
+    }
     return G.R.mesh(m);
   }
   function enter(d){
     if(G.combat.st.wanted||G.combat.st.heat>0)return G.hud.toast('Lose the heat first.','bad');
     if(!near()||!d)return;
-    room={...d,x:0,z:-2,h:0,phase:0};G.player.S.v=0;
+    room={...d,xDoor:d.x,zDoor:d.z,x:0,z:-2,h:0,phase:0};G.player.S.v=0;
     document.body.classList.add('inside');el('venue').textContent=d.name+' · Walk to the counter';
     el('leave').onclick=()=>{room=null;document.body.classList.remove('inside');stamp=-1;G.input.jump=G.input.tapFire=false;G.look.dx=G.look.dy=0;};
     el('service').onclick=()=>{
       const s=G.runnr.st,t=room.type,p=G.player.S;
+      if(G.living && !['desk','clinic'].includes(t))return G.living.counter(room);
       if(t==='home'){
         if(G.runnr.hour()>=18||G.runnr.hour()<5)G.runnr.sleep();
         else {G.save();el('venue').textContent='Home · Sleep after 6 PM';return;}
@@ -3999,7 +4028,7 @@ G.places=(()=>{
       r.h=Math.atan2(-i.mx,i.my);r.phase+=dt*9;
     }
     const b=el('service');b.hidden=r.z<0;
-    b.textContent={home:'Rest / save',desk:'Records',clinic:'Treatment $35',cafe:'Meal $6'}[r.type];
+    b.textContent={garage:'Parts',style:'Clothing',market:'Shop',home:'Apartment',desk:'Records',clinic:'Treatment $35',cafe:'Counter'}[r.type];
   }
   function draw(dt,env){
     const r=room,items=[{mesh:rooms[r.type] ||= build(r.type)}],a=Math.sin(r.phase)*.45;
@@ -4011,7 +4040,114 @@ G.places=(()=>{
     el('rain').hidden=true;G.R.frame(env,view,items,items,[],G.simT);G.hud.update(dt,view);
     G.audio.ride(0,0,'walk');
   }
-  return {route,refresh,trace,maps,near,enter,step,draw,get room(){return room;}};
+  return {clearPin(){pin=null;stamp=-1;},route,refresh,trace,maps,near,enter,step,draw,get room(){return room;}};
+})();
+
+// Residents, favors and purchases belong to the selected career.
+G.living=(()=>{
+  const colors=['#26282c','#cb442e','#30869c','#6a418c','#eadca7'];
+  const styles=['Charcoal','Cayenne','Ocean','Grape','Sand'];
+  const first=['Imani','Andre','Jules','Keisha','Cam','Toni','Dion','Luis','Sam','Kai'];
+  const last=['Banks','Reyes','Price','Sims','Tran','Lee','Grant','Perry','Green'];
+  const name=i=>first[i%10]+' '+last[Math.floor(i/10)%9];
+  const jobs=['Line cook','Student','Mechanic','Courier','Nurse'];
+  const greetings=['I’m due back at the grill in ten.','I’ve got class across town.','Been fixing flats since sunrise.','My battery quit halfway through a run.','I just worked a double.'];
+  const state={friends:{},owned:[0],shirt:0,stash:0,meals:0,favor:null};
+  const dialog=()=>document.getElementById('local');
+  const cash=()=>G.runnr.st;
+  function wear(i){state.shirt=i;G.player.look.shirt=G.col(colors[i]);}
+  function load(d){if(d){Object.assign(state,d);wear(state.shirt);}}
+  function panel(title,msg,buttons){
+    const d=dialog();
+    d.innerHTML='<small>NIGHT SHIFT　 /　 '+G.runnr.money(cash().cash)+'</small><h2></h2><p></p>';
+    d.querySelector('h2').textContent=title;d.querySelector('p').textContent=msg;
+    for(const [label,fn] of [...buttons,['Close',()=>d.close()]]){
+      const b=document.createElement('button');b.textContent=label;b.onclick=fn;d.append(b);
+    }
+    if(!d.open)d.showModal();
+  }
+  function pay(cost,label,apply){
+    const s=cash();
+    if(cost>0 && cost>s.cash)return panel(label,'Not enough cash.',[]);
+    s.cash-=cost;if(cost)s.log.unshift([G.runnr.clock(),label,-cost]);apply();G.save();
+  }
+  function nearby(){
+    const p=G.player.S;
+    if(p.mode!=='walk'||G.combat.armed()||G.combat.st.wanted)return;
+    return G.peds.list.find(o=>o.active && ['idle','walk'].includes(o.state) && Math.hypot(p.x-o.x,p.z-o.z)<2.6 && G.city.raycast(p.x,p.z,o.x,o.z,1)===null);
+  }
+  function chat(o){
+    const i=o.id,s=cash(),day=G.runnr.day(),friend=state.friends[i] ||= {level:0,day:-1};
+    const title=name(i)+' · '+jobs[i%5];
+    const buttons=[],p=G.player.S;
+    o.h=Math.atan2(p.x-o.x,p.z-o.z);o.state='idle';o.t=3;o.phone=false;
+    let text=friend.level?'Good to see you again. ':greetings[i%5]+' ';
+    if(friend.day!==day)buttons.push(['Catch up',()=>{
+      friend.day=day;friend.level++;G.save();chat(o);
+    }]);
+    else text+=['The apartment charger is free.','The garage is on the east side.','Hop over potholes before your front wheel hits.','You can stash rent money at home.','Dinner heals you faster than waiting.'][i%5]+' ';
+    if(state.favor)text+='Your parcel goes to '+state.favor.name+'.';
+    else if(!s.order && !G.shift.target() && friend.finished!==day){
+      const choices=G.city.restaurants.filter(r=>Math.hypot(r.x-p.x,r.z-p.z)>85);
+      if(choices.length){
+        const dest=choices[(i+day)%choices.length],fee=18+Math.min(12,friend.level*3);
+        text+='Can you take a parcel to '+dest.name+'?';
+        buttons.push(['Take parcel · $'+fee,()=>{
+          state.favor={x:dest.x,z:dest.z,name:dest.name,i,fee};s.online=false;s.offer=null;
+          G.places.clearPin();G.save();dialog().close();G.hud.toast('Enter '+dest.name+' and speak to the clerk.','info');
+        }]);
+      }
+    }
+    panel(title,text+'   •   Trust '+friend.level,buttons);
+  }
+  function target(){
+    const f=state.favor;
+    return f && {...f,label:'Parcel · '+f.name,col:[.24,1,.9]};
+  }
+  function counter(r){
+    const t=r.type,f=state.favor,buttons=[];
+    let msg='What do you need?';
+    const again=()=>counter(r);
+    if(f && Math.hypot(f.x-r.xDoor,f.z-r.zDoor)<.1){
+      buttons.push(['Hand over parcel · +$'+f.fee,()=>pay(-f.fee,'Favor for '+name(f.i),()=>{
+        const friend=state.friends[f.i];friend.finished=G.runnr.day();friend.level++;state.favor=null;
+        panel(r.name,'Delivered. '+name(f.i)+' sent you $'+f.fee+'.',[]);
+      })]);
+    }
+    if(t==='home'){
+      msg='Stash $'+state.stash+' · '+state.meals+' meals in the fridge. Withdraw cash before bills come due.';
+      buttons.push(['Save game',()=>panel(r.name,G.slot&&G.save()?'Career saved.':'No save written.',[])],
+        ['Stash $10',()=>pay(10,'Home deposit',()=>{state.stash+=10;again();})]);
+      if(state.stash)buttons.push(['Withdraw $10',()=>pay(-10,'Home withdrawal',()=>{state.stash-=10;again();})]);
+      if(state.meals)buttons.push(['Eat a meal · heal 18',()=>{
+        if(!G.player.S.inj)return panel(r.name,'Already healthy.',[]);
+        state.meals--;G.player.S.inj=Math.max(0,G.player.S.inj-18);G.save();again();
+      }]);
+      if(G.runnr.hour()>=18||G.runnr.hour()<5)buttons.push(['Sleep until morning',()=>{G.runnr.sleep();dialog().close();}]);
+      else msg+=' Sleep after 6 PM.';
+    }
+    if(t==='home'||t==='style')styles.forEach((label,i)=>{
+      const own=state.owned.includes(i);
+      if(!own && t==='home')return;
+      buttons.push([(own?'Wear ':'Buy $14 · ')+label+(state.shirt===i?' ✓':''),()=>pay(own?0:14,label+' jacket',()=>{
+        if(!own)state.owned.push(i);wear(i);again();
+      })]);
+    });
+    if(t==='garage'){
+      msg='Parts and installation included.';
+      for(const key of ['motor','battery','tires','brakes']){
+        const cost=G.shift.price(key);
+        if(cost)buttons.push([key+' · $'+cost,()=>{if(G.shift.buy(key))again();else panel(r.name,'Not enough cash.',[]);}]);
+      }
+      if(!buttons.length)msg='All parts fully upgraded.';
+    }
+    if(t==='cafe'||t==='market'){
+      buttons.push(['Take home two meals · $9',()=>pay(9,'Groceries',()=>{state.meals+=2;panel(r.name,'Two meals stocked at your apartment.',[]);})]);
+      if(G.player.S.inj)buttons.push(['Eat here · $6',()=>pay(6,'Hot meal',()=>{G.player.S.inj=Math.max(0,G.player.S.inj-12);again();})]);
+    }
+    panel(r.name,msg,buttons);
+  }
+  return {state,load,nearby,chat,target,counter,get paused(){return dialog().open;}};
 })();
 
 /* main: time of day lighting, the camera, actions (charge, sleep, talk), draw lists, the frame loop and start-up. */
@@ -4126,6 +4262,7 @@ G.actionHere = function () {
   const door=G.places.near();
   if(door)return {label:'ENTER',door};
   if (G.combat.plugNear()) return { label: 'TALK', plug: true };
+  const person=G.living.nearby(); if(person)return {label:'CHAT',person};
   for (const c of G.city.chargers) if (Math.hypot(sc.x - c.x, sc.z - c.z) < 2.8 && Math.hypot(P.x - c.x, P.z - c.z) < 4 && Math.abs(P.v) < .6)
     return { label: P.charging ? 'STOP' : c.price ? 'CHARGE $' + c.price.toFixed(2) + '/%' : 'CHARGE', charger: c };
   const H = G.city.home;
@@ -4139,7 +4276,8 @@ function actions(dt) {
   if (!inp.mount) mountLatch = false;
   if (inp.enterTap || (inp.act && !actLatch)) {
     inp.enterTap=false; actLatch = true;
-    if(a && a.door) G.places.enter(a.door);
+    if(a && a.person) G.living.chat(a.person);
+    else if(a && a.door) G.places.enter(a.door);
     else if (a && a.plug) G.hud.openShop();
     else if (a && a.sleep) { if (G.combat.st.wanted) G.hud.toast('Not with the police looking for you.', 'bad'); else G.runnr.sleep(); }
     else if (a && a.charger) { P.charging = !P.charging; if (P.charging) G.hud.toast('Charging at ' + a.charger.name + (a.charger.price ? ' · $' + a.charger.price.toFixed(2) + ' per 1%' : ' · free'), 'info'); }
@@ -4249,6 +4387,7 @@ function lights(env) {
 let last = 0, acc = 0, running = false, saveT = 0;
 const DT = 1 / 60;
 function step() {
+  if(G.living.paused)return;
   if(G.places.room){G.places.step(DT);return;}
   if(G.hud.phoneOpen){G.input.jump=G.input.tapFire=false;return;}
   const hour = G.runnr.hour();

@@ -18,7 +18,7 @@ G.shift = (() => {
   const distance = (p,q) => Math.hypot(p.x-q.x,p.z-q.z);
   function start(id) {
     const s = G.runnr.st, c = G.city, p = G.player.S;
-    if (job || s.order || G.combat.st.outcome || !offers[id]) return false;
+    if (G.living?.state.favor || job || s.order || G.combat.st.outcome || !offers[id]) return false;
     s.online = false; s.offer = null;
     const gate = (i,j) => ({x:c.xs[i], z:c.zs[j], name:c.NSN[i]});
     const routes = [
@@ -84,6 +84,7 @@ G.shift = (() => {
     const s = G.runnr.st, c = G.combat;
     let html = '<h3>Street jobs · Rep '+rep+' · '+G.runnr.money(s.cash)+'</h3>';
     if (job) html += '<div class="item">'+offers[job.id][0]+'<button id="quitJob">Cancel</button></div>';
+    else if (G.living?.state.favor) html += '<div class="item">Parcel in progress<button id="dropFavor">Cancel parcel</button></div>';
     else if (s.order) html += '<p>Finish your Runnr order first.</p>';
     else html += offers.map(([name,desc,pay],i)=>`<div class="item"><div><b>${name}</b><div class="dim">${desc}</div></div><button data-job="${i}">${pay?'$'+(pay+Math.min(rep,10)*5):'GPS'}</button></div>`).join('');
     html += '<h3>Garage & gear</h3>';
@@ -99,11 +100,12 @@ G.shift = (() => {
     b.innerHTML = html;
     b.onclick = e => {
       const {job:id,up,equip} = e.target.dataset;
+      if(e.target.id==="dropFavor"){G.living.state.favor=null;G.save();phone(b);return;}
       if (id != null) start(+id);
       if (e.target.id === 'quitJob') { cancel(); phone(b); }
       if (up) { buy(up); phone(b); }
       if (equip && c.inv.owned[equip]) { c.inv.cur = equip; c.st.reload = 0; G.hud.togglePhone(false); }
     };
   }
-  return { start, target, cancel, buy, status, step, phone, get rep(){return rep;}, set rep(n){rep=n;} };
+  return { price, start, target, cancel, buy, status, step, phone, get rep(){return rep;}, set rep(n){rep=n;} };
 })();

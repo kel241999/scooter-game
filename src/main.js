@@ -110,6 +110,7 @@ G.actionHere = function () {
   const door=G.places.near();
   if(door)return {label:'ENTER',door};
   if (G.combat.plugNear()) return { label: 'TALK', plug: true };
+  const person=G.living.nearby(); if(person)return {label:'CHAT',person};
   for (const c of G.city.chargers) if (Math.hypot(sc.x - c.x, sc.z - c.z) < 2.8 && Math.hypot(P.x - c.x, P.z - c.z) < 4 && Math.abs(P.v) < .6)
     return { label: P.charging ? 'STOP' : c.price ? 'CHARGE $' + c.price.toFixed(2) + '/%' : 'CHARGE', charger: c };
   const H = G.city.home;
@@ -123,7 +124,8 @@ function actions(dt) {
   if (!inp.mount) mountLatch = false;
   if (inp.enterTap || (inp.act && !actLatch)) {
     inp.enterTap=false; actLatch = true;
-    if(a && a.door) G.places.enter(a.door);
+    if(a && a.person) G.living.chat(a.person);
+    else if(a && a.door) G.places.enter(a.door);
     else if (a && a.plug) G.hud.openShop();
     else if (a && a.sleep) { if (G.combat.st.wanted) G.hud.toast('Not with the police looking for you.', 'bad'); else G.runnr.sleep(); }
     else if (a && a.charger) { P.charging = !P.charging; if (P.charging) G.hud.toast('Charging at ' + a.charger.name + (a.charger.price ? ' · $' + a.charger.price.toFixed(2) + ' per 1%' : ' · free'), 'info'); }
@@ -233,6 +235,7 @@ function lights(env) {
 let last = 0, acc = 0, running = false, saveT = 0;
 const DT = 1 / 60;
 function step() {
+  if(G.living.paused)return;
   if(G.places.room){G.places.step(DT);return;}
   if(G.hud.phoneOpen){G.input.jump=G.input.tapFire=false;return;}
   const hour = G.runnr.hour();
