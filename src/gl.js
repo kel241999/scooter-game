@@ -31,7 +31,7 @@ void main(){
   const FSW = `
 precision highp float;precision highp sampler2DShadow;
 in vec3 vW,vN,vC;in float vE,vM;in vec4 vL;
-uniform vec3 uSun,uSunC,uSky,uGnd,uFog,uCam,uHP,uHD,uHor;uniform float uFogD,uNight,uSh,uHL,uEmi,uPost;
+uniform vec3 uSun,uSunC,uSky,uGnd,uFog,uCam,uHP,uHD,uHor;uniform float uWet,uFogD,uNight,uSh,uHL,uEmi,uPost;
 uniform vec4 uLamp[16];uniform vec3 uLampC[16];uniform sampler2DShadow uSM;
 out vec4 o;` + NOISE + `
 vec3 detail(vec3 c,float m,vec3 w,vec3 n){
@@ -81,15 +81,42 @@ void main(){vec3 n=normalize(vN);
  float ao=mix(1.,mix(.5,1.,smoothstep(.0,1.3,vW.y)),1.-abs(n.y));
  vec3 l=mix(uGnd,uSky,n.y*.5+.5)*ao;
  l+=uSunC*max(dot(n,uSun),0.)*sh;
- vec3 lamp=vec3(0.);
- for(int i=0;i<16;i++){vec3 L=uLamp[i].xyz-vW;float d2=dot(L,L);lamp+=uLampC[i]*(uLamp[i].w*max(dot(n,L*inversesqrt(d2))*.75+.25,0.)*58./(d2+10.));}
+ // Patchy wet pavement. Reflect the active local lights in the road plane.
+ float wet=0.;
+ if(uWet>0. && vM>.5 && vM<1.5 && n.y>.88){
+   wet=uWet*(.22+.78*smoothstep(.34,.66,fbm(vW.xz*vec2(.48,.23))));
+ }
+ vec3 lamp=vec3(0.), shine=vec3(0.);
+ vec3 mirror=reflect(-V,normalize(mix(vec3(0.,1.,0.),n,.32)));
+ for(int i=0;i<16;i++){vec3 L=uLamp[i].xyz-vW;float d2=dot(L,L)+.001;
+ if(wet>0. && uLamp[i].w>0.){
+   vec3 diff=L*inversesqrt(d2)-mirror;
+   float a=dot(diff.xz,diff.xz)*155.+diff.y*diff.y*11.;
+   shine+=uLampC[i]*uLamp[i].w*35./((d2+5.)*(1.+a*a));
+ }
+ lamp+=uLampC[i]*(uLamp[i].w*max(dot(n,L*inversesqrt(d2))*.75+.25,0.)*58./(d2+10.));}
  l+=lamp;
  vec3 H=vW-uHP;float hd=length(H)+.001;vec3 hn=H/hd;
  l+=vec3(1.,.95,.84)*uHL*smoothstep(.84,.97,dot(hn,uHD))*max(-dot(n,hn)*.8+.2,0.)*70./(hd*hd+3.);
  vec3 c=base*l;
+ if(wet>0.){
+   float fres=pow(1.-clamp(V.y,0.,1.),3.);
+   float spec=pow(max(dot(mirror,uSun),0.),85.)*sh;
+   c=c*(1.-.32*wet)+wet*(shine*1.8+uSunC*spec*.65+mix(uHor,uSky,mirror.y)*fres*.26);
+ }
+ // Backlighting on foliage, fabric and skin.
+ if(vM>11.5 && vM<14.5){
+   float rim=pow(1.-abs(dot(n,V)),3.);
+   c+=rim*(uSky*.22+uSunC*sh*.37*max(dot(-V,uSun),0.));
+ }
  if(vM>8.5&&vM<11.5){float k=vM<9.5?.35:vM<10.5?.9:.7,pw=vM<9.5?60.:vM<10.5?120.:30.;
   vec3 r=reflect(-uSun,n);float sp=pow(max(dot(r,V),0.),pw)*sh;
   float fr=pow(1.-max(dot(n,V),0.),3.)*k;vec3 env=mix(uHor,uSky*1.4,clamp(reflect(-V,n).y,0.,1.));
+  vec3 rv=reflect(-V,n);
+  float strip=floor(atan(rv.z,rv.x)*17.);
+  float skyline=.08+hs(vec2(strip,4.))*.29;
+  env*=.24+.76*smoothstep(skyline-.035,skyline+.025,rv.y);
+  if(vM>9.5 && vM<10.5) fr=max(fr,.36);
   c=mix(c,env,fr*(1.-uNight*.6))+uSunC*sp*k*1.6+lamp*.15*k;}
  if(vE>1.)c+=vec3(1.,.72,.38)*(vE-1.)*uNight*1.7;
  else c+=vC*vE*mix(.12,2.4,uNight)*uEmi;
@@ -129,7 +156,25 @@ void main(){vec4 a=uInv*vec4(vP,1.,1.);vec3 d=normalize(a.xyz/a.w-uCam);
   vec3 cc=mix((uZen+uHor)*.65,vec3(1.05),.55)*(1.-uNight*.85)+uSunC*.22*pow(s,3.)*(1.-uNight);
   cc=mix(cc,vec3(.06,.07,.1),uNight*.8);
   c=mix(c,cc,cl*.88);}
- c=mix(c,uFog,1.-smoothstep(-.02,.22,d.y));
+ c=mix(c,uFog,1.-smoothstep(-.035,.22,d.y));
+ // Two layers of distant high-rises beyond the playable grid.
+ if(d.y>0. && d.y<.25){
+   for(int i=0;i<2;i++){
+     float layer=float(i), a=atan(d.z,d.x)*(31.+layer*14.)+layer*15.;
+     float r=hs(vec2(floor(a),layer));
+     float ht=.04+(.16-layer*.07)*r*r;
+     float edge=abs(fract(a)-.5);
+     ht+=.016*step(edge,.27)+.027*step(edge,.018)*step(.83,r);
+     if(d.y<ht && edge<.478){
+       vec3 b=mix(uFog,uZen,.44)*(.64-.2*layer+.1*r);
+       vec2 tile=vec2(a*7.,d.y*205.);
+       float light=step(.78,hs(floor(tile)))*step(.4,fract(tile.x))*step(.5,fract(tile.y));
+       b+=vec3(.72,.42,.21)*light*uNight*.32;
+       c=mix(c,b,smoothstep(.01,.07,d.y)*.86);
+     }
+   }
+ }
+ c+=uSunC*pow(s,35.)*.19*(1.-uNight);
  if(uPost>.5){o=vec4(c,1.);return;}
  c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);o=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);}`;
   const VSF = `
@@ -151,7 +196,7 @@ void main(){vec2 t=uTexel;vec3 c=texture(uTex,vU).rgb*4.;
 precision highp float;uniform sampler2D uScene,uBloom;uniform float uBloomK,uExp,uT,uVig;in vec2 vU;out vec4 o;
 void main(){vec3 c=texture(uScene,vU).rgb+texture(uBloom,vU).rgb*uBloomK;c*=uExp;
  c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);
- float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.12);
+ float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.18); c=smoothstep(vec3(-.065),vec3(1.12),c)*.42+c*.58;
  c=mix(c*vec3(.95,1.,1.05),c*vec3(1.05,1.,.94),smoothstep(.15,.85,l));
  vec2 q=vU-.5;c*=1.-dot(q,q)*uVig;
  c=pow(clamp(c,0.,1.),vec3(1./2.2));
@@ -216,7 +261,16 @@ void main(){vec3 c=texture(uScene,vU).rgb+texture(uBloom,vU).rgb*uBloomK;c*=uExp
     gl.bindVertexArray(null);
     return { vao, n: m.n, count: inst.length / 8, inst: true };
   }
-  function setQuality(q) { quality = q; wantTargets = true; }
+  let scale = 1, frames = 0, span = 0;
+  function adjust(dt) {
+    span += dt;
+    if (++frames < 36) return;
+    const avg = span / frames;
+    if (avg > .042) scale = Math.max(.65, scale - .15);
+    else if (avg < .021) scale = Math.min(1, scale + .05);
+    frames = span = 0;
+  }
+  function setQuality(q) { scale = 1; frames = span = 0; quality = q; wantTargets = true; }
   /* ---------- post-processing targets ---------- */
   function tex(w, h) {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -291,7 +345,7 @@ void main(){vec3 c=texture(uScene,vU).rgb+texture(uBloom,vU).rgb*uBloomK;c*=uExp
     gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix4fv(u.uL, false, LM);
     gl.uniform3fv(u.uSun, env.sun); gl.uniform3fv(u.uSunC, env.sunC); gl.uniform3fv(u.uSky, env.sky); gl.uniform3fv(u.uGnd, env.gnd);
     gl.uniform3fv(u.uFog, env.fog); gl.uniform3fv(u.uCam, cam.eye); gl.uniform1f(u.uFogD, env.fogD); gl.uniform1f(u.uNight, env.night);
-    gl.uniform1f(u.uSh, shadowsOn ? 1 : 0); gl.uniform3fv(u.uHP, env.hp); gl.uniform3fv(u.uHD, env.hd); gl.uniform1f(u.uHL, env.hl);
+    gl.uniform1f(u.uWet, quality ? .43 + .55 * env.night : 0); gl.uniform1f(u.uSh, shadowsOn ? 1 : 0); gl.uniform3fv(u.uHP, env.hp); gl.uniform3fv(u.uHD, env.hd); gl.uniform1f(u.uHL, env.hl);
     gl.uniform4fv(u.uLamp, env.lamps); gl.uniform3fv(u.uLampC, env.lampC); gl.uniform3fv(u.uHor, env.hor); gl.uniform1f(u.uPost, post ? 1 : 0);
     gl.uniform1f(u.uEmi, 1); gl.uniform3fv(u.uMul, ONE);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(u.uSM, 0);
@@ -299,7 +353,7 @@ void main(){vec3 c=texture(uScene,vU).rgb+texture(uBloom,vU).rgb*uBloomK;c*=uExp
   const plain = [], inst = [];
   function frame(env, cam, items, shadowItems, fx, t) {
     if (!ok) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, quality === 2 ? 2 : quality === 1 ? 1.5 : 1);
+    const dpr = scale * Math.min(Math.sqrt(2400000 / Math.max(1,cv.clientWidth * cv.clientHeight)),window.devicePixelRatio || 1, quality === 2 ? 2 : quality === 1 ? 1.5 : 1);
     const w = Math.max(1, Math.floor(cv.clientWidth * dpr)), h = Math.max(1, Math.floor(cv.clientHeight * dpr));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; wantTargets = true; }
     if (wantTargets) { wantTargets = false; makeTargets(w, h); }
@@ -355,5 +409,5 @@ void main(){vec3 c=texture(uScene,vU).rgb+texture(uBloom,vU).rgb*uBloomK;c*=uExp
     const r = G.M4.xf(cam.VP, p); if (r[3] <= 0.1) return null;
     return [(r[0] * .5 + .5) * cam.w, (1 - (r[1] * .5 + .5)) * cam.h];
   }
-  return { init, mesh, instanced, frame, project, setQuality, get gl() { return gl; }, get post() { return post; }, get samples() { return samples; } };
+  return { init, mesh, instanced, frame, project, adjust, setQuality, get gl() { return gl; }, get post() { return post; }, get samples() { return samples; } };
 })();

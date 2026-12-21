@@ -98,6 +98,8 @@ G.models = (function () {
     const hand = new MB(); hand.m(MT.skin, () => hand.sphere(0, -.66, .0, .045, .055, .04, WHITE, 8, 6));
     const bag = new MB();
     bag.rbox(0, .98, -.32, .46, .5, .34, C('#c8331f'), .25); bag.box(0, 1.2, -.495, .3, .12, .012, C('#f2f2f2'), .3);
+    for (const y of [1.04,1.39]) bag.box(0,y,-.493,.41,.018,.018,C('#f8edb5'),.65);
+    for (const x of [-.18,.18]) bag.box(x,1.06,-.493,.03,.33,.018,C('#181721'));
     bag.m(MT.cloth, () => { for (const sx of [-.12, .12]) bag.box(sx, 1.0, -.14, .05, .44, .03, C('#2a2a2a')); });
     const cap = new MB(); cap.m(MT.cloth, () => { cap.sphere(0, 1.67, -.005, .118, .07, .125, WHITE, 14, 6); cap.rbox(0, 1.665, .13, .2, .025, .13, WHITE, .5); });
     return { legs: G.R.mesh(legs), torso: G.R.mesh(torso), arm: G.R.mesh(arm), head: G.R.mesh(head), hair: G.R.mesh(hair), shoe: G.R.mesh(shoe), bag: G.R.mesh(bag), hand: G.R.mesh(hand), cap: G.R.mesh(cap) };
@@ -178,6 +180,23 @@ G.models = (function () {
     s.xform(G.M4.mul(G.M4.T(0, .02, -.06), G.M4.Rx(.3)), () => s.m(MT.wood, () => s.rbox(0, -.1, 0, .032, .1, .05, wood, .35)));
     s.box(0, .095, .64, .008, .012, .008, steel);
     W.shotgun = G.R.mesh(s);
+    const rev = new MB(), micro = new MB(), scout = new MB();
+    rev.m(MT.chrome, () => {
+      rev.bar([0,.05,-.02],[0,.05,.08],.045,.045,steel);
+      rev.bar([0,.065,.08],[0,.065,.25],.02,.02,steel);
+      rev.box(0,.067,.16,.027,.025,.16,dark);
+    });
+    rev.bar([0,.03,-.02],[0,-.12,-.064],.044,.054,wood);
+    micro.m(MT.paint, () => micro.rbox(0,.015,.07,.064,.093,.31,dark,.18));
+    micro.bar([0,.065,.2],[0,.065,.3],.017,.017,steel);
+    micro.box(0,-.21,0,.04,.25,.058,poly);
+    for(let i=0;i<6;i++) micro.box(0,.1,.025*i,.068,.017,.012,steel);
+    scout.m(MT.wood, () => scout.bar([0,.012,-.4],[0,.04,.35],.08,.038,wood));
+    scout.bar([0,.07,0],[0,.07,.86],.025,.016,dark);
+    scout.box(0,.075,.06,.035,.07,.14,steel);
+    scout.bar([0,.15,-.09],[0,.15,.26],.03,.045,dark);
+    scout.bar([0,.15,.26],[0,.15,.264],.035,.035,C('#5497bf'));
+    W.revolver = G.R.mesh(rev); W.smg = G.R.mesh(micro); W.scout = G.R.mesh(scout);
     return W;
   }
   /* repeated props, drawn instanced: origin at the base, facing +z */

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b0d12">
-<title>Scooter Game</title>
+<title>Scooter Game V2 • Night Shift</title>
 <meta name="claude:search" content="A 3D open-world scooter game played in the browser. You ride an electric scooter or walk through a neighborhood, take food delivery orders, watch your battery, dodge potholes and traffic, and pay rent on a clock. Guns, police chases with a heat meter, neighborhood crews, a hospital and a police station. Day and night cycle with bloom lighting. Like a small GTA-style game for phones.">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -80,15 +80,28 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .dim{opacity:.6;font-size:12px}
 .line{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #ffffff10;font-size:12px}
 .neg{color:#ff7a6a}.pos{color:#7dff9b}
-#title{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 120%,#3a1a4acc 0%,#0b0d12d9 65%);z-index:5}
-.tbox{text-align:center;max-width:440px;padding:20px}
-.logo{font-size:44px;font-weight:900;letter-spacing:2px;line-height:1;background:linear-gradient(180deg,#fff,#ff9d2e);-webkit-background-clip:text;background-clip:text;color:transparent}
-.logo span{display:block;font-size:22px;letter-spacing:12px;color:#2ad0ff;-webkit-text-fill-color:#2ad0ff}
-.sub{font-size:11px;letter-spacing:3px;opacity:.6;margin:10px 0;text-transform:uppercase}
-.tbox p{opacity:.85;font-size:14px;line-height:1.45}
-#play{margin-top:10px;padding:14px 56px;border-radius:30px;background:#ff7a2e;font-size:20px;font-weight:900;letter-spacing:3px;box-shadow:0 6px 24px #ff7a2e66}
-.ghost{display:block;margin:12px auto 0;background:none;opacity:.6;font-size:13px;text-decoration:underline}
-.keys{margin-top:18px;font-size:11px;opacity:.5;line-height:1.5}
+#title{position:fixed;inset:0;z-index:5;display:flex;align-items:center;background:linear-gradient(90deg,#080b1aee 0%,#090c1e8c 31%,transparent 66%),linear-gradient(0deg,#080b1880,transparent 36%)}
+.tbox{margin-left:max(7vw,env(safe-area-inset-left));font-family:Arial,sans-serif}
+.series{display:flex;align-items:center;gap:10px;font-weight:900;font-size:clamp(11px,1.1vw,17px);letter-spacing:.18em}
+.series i{display:block;background:#ff6543;width:22px;height:10px;transform:skew(-25deg);box-shadow:-5px 0 #111122,-9px 0 #ff6543}
+.series b{background:#fff;color:#121528;letter-spacing:0;padding:2px 5px;border-radius:3px}
+.tbox h1{margin:4vh 0 6vh -.055em;color:#fffcf0;letter-spacing:-.026em;line-height:.78;font-size:min(12.4vw,23vh);font-weight:1000;transform:skew(-10deg) scaleX(.89);transform-origin:left bottom;-webkit-text-stroke:.018em;filter:drop-shadow(0 .035em 0 #0b0c21)}
+.tbox em{font-style:normal;color:#ff6745}
+.launch{display:flex;align-items:center;gap:14px}
+#play,#how button{font-size:clamp(14px,1.25vw,22px);font-weight:900;letter-spacing:.06em;background:#cbff52;color:#101627;padding:.9em 1.6em;border-radius:6px}
+#play:after{content:'➜';margin-left:1.3em}
+#guide,.ghost{background:none;font-weight:bold;font-size:14px;padding:12px 5px}
+.ghost{color:#cac9cd;font-weight:500}
+#how{width:min(460px,85vw);max-height:86vh;overflow:auto;border:1px solid #ffffff28;color:white;border-radius:20px;padding:24px;background:#101522;font-size:14px;line-height:1.45;touch-action:pan-y}
+#how::backdrop{background:#080b18aa}
+#how h2{margin:0}
+#armor{background:#55ccff;height:4px;margin-top:3px;border-radius:2px}
+#phBody,.shop-box{touch-action:pan-y}
+#hud #ret.hit{border:3px solid white;box-shadow:0 0 8px #ff6445;transform:scale(1.2)}
+#phone .tabs button.on,.item button:enabled,#gas{background:#cbff52;color:#101522}
+#phone .item{gap:6px}
+#phone .dim{opacity:.8}
+#heat span{color:#ffcc61}
 #turn{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:#0b0d12f2;z-index:8;font-weight:800;font-size:18px;text-align:center;padding:30px}
 #turn b{font-size:54px;display:block;animation:rot 2s infinite}@keyframes rot{50%{transform:rotate(90deg)}}
 @media (orientation:portrait) and (pointer:coarse){#turn{display:flex}}
@@ -123,6 +136,25 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .oc-box h1{font-size:44px;margin:0 0 12px;letter-spacing:4px;color:#ff4a3a;text-shadow:0 4px 20px #000}
 .oc-box div{font-size:14px;line-height:1.6;opacity:.92}
 .oc-box button{margin-top:18px;padding:12px 40px;border-radius:26px;background:#ff7a2e;font-weight:900;font-size:16px;letter-spacing:2px}
+@media (max-height:540px) {
+  #tr{flex-direction:row-reverse;align-items:flex-start}
+  #map{width:min(27vh,108px);height:min(27vh,108px)}
+  #task{max-width:41vw}
+  #act{right:calc(140px + env(safe-area-inset-right));bottom:calc(146px + env(safe-area-inset-bottom))!important;width:61px;height:61px}
+  #wpn{bottom:calc(123px + env(safe-area-inset-bottom))}
+  #phone{height:96vh}
+  #phone .dim{font-size:12px}
+  #toasts{max-width:44vw}
+}
+#speedo{left:31%;padding:6px 10px;background:#090f1b99;border-radius:12px}
+#mph,.unit{display:inline-block}
+#mph{font-size:26px}
+#batt{width:102px}
+@media(max-height:540px){
+  #offer{right:50%;transform:translateX(50%)}
+  #offer button{pointer-events:auto}
+  #speedo{left:32%}
+}
 
 </style>
 </head>
@@ -135,7 +167,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
     <div id="cash">$23.00</div>
     <div id="rate">★ 4.80</div>
     <div id="hp"><i></i></div>
-    <div id="heat" class="hide"><span>HEAT</span><b><i></i></b></div>
+    <div id="armor"></div><div id="heat" class="hide"><span>HEAT</span><b><i></i></b></div>
   </div>
   <div id="task" class="hide"><div id="arrow">▲</div><div><div id="tlabel"></div><div id="tinfo"></div><div id="temp"><i></i></div></div></div>
   <div id="tr"><canvas id="map" width="300" height="300"></canvas><button id="phoneBtn" aria-label="Phone">📱</button></div>
@@ -156,20 +188,19 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 </div>
 <div id="phone" class="hide">
   <div class="ph-head"><span id="phTime"></span><button id="phClose">✕</button></div>
-  <div class="tabs"><button data-t="runnr" class="on">Runnr</button><button data-t="notes">Notes</button><button data-t="bank">Bank</button><button data-t="settings">⚙︎</button></div>
+  <div class="tabs"><button data-t="runnr" class="on">Runnr</button><button data-t="jobs">Jobs</button><button data-t="notes">Notes</button><button data-t="bank">Bank</button><button data-t="settings">⚙︎</button></div>
   <div id="phBody"></div>
 </div>
 <div id="shop" class="hide"><div class="shop-box"><div class="ph-head"><span>The Plug</span><button id="shopClose">✕</button></div><div id="shopBody"></div></div></div>
 <div id="outcome" class="hide"><div class="oc-box"><h1 id="ocTitle"></h1><div id="ocLines"></div><button id="ocBtn">OK</button></div></div>
 <div id="title">
   <div class="tbox">
-    <div class="logo">SCOOTER<span>GAME</span></div>
-    <div class="sub">working title · slice 2: the block</div>
-    <p>Broke, one scooter, rent due Sunday. Run Runnr orders by day. Watch your battery, the potholes, the block, and the police.</p>
-    <button id="play">RIDE</button>
+    <div class="series"><i></i> SCOOTER GAME <b>V2</b></div>
+    <h1>NIGHT<br><em>SHIFT</em></h1>
+    <div class="launch"><button id="play">RIDE</button><button id="guide">Controls</button></div>
     <button id="fresh" class="ghost hide">New game</button>
-    <div class="keys">Phone: left thumb moves and steers, right thumb GAS/BRAKE (riding) or RUN/FIRE (on foot), drag the screen to look around. Keyboard: WASD or arrows, Shift run, F hop off/on, J or click fire, Q switch weapon, R reload, E action, P phone.</div>
   </div>
+  <dialog id="how"><h2>Controls</h2><p>Steer with your left thumb. Hold GAS or BRAKE on the right. Drag the street to look around.</p><p>Stop and tap HOP OFF to walk. Tap your weapon to switch. Hold FIRE to aim and shoot. Empty magazines reload automatically.</p><p>Open the phone for Jobs, upgrades and deliveries. Settings → Test mode unlocks every weapon.</p><p>Keyboard · WASD move, Shift run, F mount, J fire, Q switch, R reload, E interact, P phone.</p><button onclick="this.parentNode.close()">Back</button></dialog>
 </div>
 <div id="turn"><b>📱</b>Turn your phone sideways to ride.</div>
 <div id="nogl" class="hide">This game needs WebGL2. Try Safari 15+, Chrome or Firefox.</div>
@@ -454,7 +485,7 @@ void main(){
   const FSW = `
 precision highp float;precision highp sampler2DShadow;
 in vec3 vW,vN,vC;in float vE,vM;in vec4 vL;
-uniform vec3 uSun,uSunC,uSky,uGnd,uFog,uCam,uHP,uHD,uHor;uniform float uFogD,uNight,uSh,uHL,uEmi,uPost;
+uniform vec3 uSun,uSunC,uSky,uGnd,uFog,uCam,uHP,uHD,uHor;uniform float uWet,uFogD,uNight,uSh,uHL,uEmi,uPost;
 uniform vec4 uLamp[16];uniform vec3 uLampC[16];uniform sampler2DShadow uSM;
 out vec4 o;` + NOISE + `
 vec3 detail(vec3 c,float m,vec3 w,vec3 n){
@@ -504,15 +535,42 @@ void main(){vec3 n=normalize(vN);
  float ao=mix(1.,mix(.5,1.,smoothstep(.0,1.3,vW.y)),1.-abs(n.y));
  vec3 l=mix(uGnd,uSky,n.y*.5+.5)*ao;
  l+=uSunC*max(dot(n,uSun),0.)*sh;
- vec3 lamp=vec3(0.);
- for(int i=0;i<16;i++){vec3 L=uLamp[i].xyz-vW;float d2=dot(L,L);lamp+=uLampC[i]*(uLamp[i].w*max(dot(n,L*inversesqrt(d2))*.75+.25,0.)*58./(d2+10.));}
+ // Patchy wet pavement. Reflect the active local lights in the road plane.
+ float wet=0.;
+ if(uWet>0. && vM>.5 && vM<1.5 && n.y>.88){
+   wet=uWet*(.22+.78*smoothstep(.34,.66,fbm(vW.xz*vec2(.48,.23))));
+ }
+ vec3 lamp=vec3(0.), shine=vec3(0.);
+ vec3 mirror=reflect(-V,normalize(mix(vec3(0.,1.,0.),n,.32)));
+ for(int i=0;i<16;i++){vec3 L=uLamp[i].xyz-vW;float d2=dot(L,L)+.001;
+ if(wet>0. && uLamp[i].w>0.){
+   vec3 diff=L*inversesqrt(d2)-mirror;
+   float a=dot(diff.xz,diff.xz)*155.+diff.y*diff.y*11.;
+   shine+=uLampC[i]*uLamp[i].w*35./((d2+5.)*(1.+a*a));
+ }
+ lamp+=uLampC[i]*(uLamp[i].w*max(dot(n,L*inversesqrt(d2))*.75+.25,0.)*58./(d2+10.));}
  l+=lamp;
  vec3 H=vW-uHP;float hd=length(H)+.001;vec3 hn=H/hd;
  l+=vec3(1.,.95,.84)*uHL*smoothstep(.84,.97,dot(hn,uHD))*max(-dot(n,hn)*.8+.2,0.)*70./(hd*hd+3.);
  vec3 c=base*l;
+ if(wet>0.){
+   float fres=pow(1.-clamp(V.y,0.,1.),3.);
+   float spec=pow(max(dot(mirror,uSun),0.),85.)*sh;
+   c=c*(1.-.32*wet)+wet*(shine*1.8+uSunC*spec*.65+mix(uHor,uSky,mirror.y)*fres*.26);
+ }
+ // Backlighting on foliage, fabric and skin.
+ if(vM>11.5 && vM<14.5){
+   float rim=pow(1.-abs(dot(n,V)),3.);
+   c+=rim*(uSky*.22+uSunC*sh*.37*max(dot(-V,uSun),0.));
+ }
  if(vM>8.5&&vM<11.5){float k=vM<9.5?.35:vM<10.5?.9:.7,pw=vM<9.5?60.:vM<10.5?120.:30.;
   vec3 r=reflect(-uSun,n);float sp=pow(max(dot(r,V),0.),pw)*sh;
   float fr=pow(1.-max(dot(n,V),0.),3.)*k;vec3 env=mix(uHor,uSky*1.4,clamp(reflect(-V,n).y,0.,1.));
+  vec3 rv=reflect(-V,n);
+  float strip=floor(atan(rv.z,rv.x)*17.);
+  float skyline=.08+hs(vec2(strip,4.))*.29;
+  env*=.24+.76*smoothstep(skyline-.035,skyline+.025,rv.y);
+  if(vM>9.5 && vM<10.5) fr=max(fr,.36);
   c=mix(c,env,fr*(1.-uNight*.6))+uSunC*sp*k*1.6+lamp*.15*k;}
  if(vE>1.)c+=vec3(1.,.72,.38)*(vE-1.)*uNight*1.7;
  else c+=vC*vE*mix(.12,2.4,uNight)*uEmi;
@@ -552,7 +610,25 @@ void main(){vec4 a=uInv*vec4(vP,1.,1.);vec3 d=normalize(a.xyz/a.w-uCam);
   vec3 cc=mix((uZen+uHor)*.65,vec3(1.05),.55)*(1.-uNight*.85)+uSunC*.22*pow(s,3.)*(1.-uNight);
   cc=mix(cc,vec3(.06,.07,.1),uNight*.8);
   c=mix(c,cc,cl*.88);}
- c=mix(c,uFog,1.-smoothstep(-.02,.22,d.y));
+ c=mix(c,uFog,1.-smoothstep(-.035,.22,d.y));
+ // Two layers of distant high-rises beyond the playable grid.
+ if(d.y>0. && d.y<.25){
+   for(int i=0;i<2;i++){
+     float layer=float(i), a=atan(d.z,d.x)*(31.+layer*14.)+layer*15.;
+     float r=hs(vec2(floor(a),layer));
+     float ht=.04+(.16-layer*.07)*r*r;
+     float edge=abs(fract(a)-.5);
+     ht+=.016*step(edge,.27)+.027*step(edge,.018)*step(.83,r);
+     if(d.y<ht && edge<.478){
+       vec3 b=mix(uFog,uZen,.44)*(.64-.2*layer+.1*r);
+       vec2 tile=vec2(a*7.,d.y*205.);
+       float light=step(.78,hs(floor(tile)))*step(.4,fract(tile.x))*step(.5,fract(tile.y));
+       b+=vec3(.72,.42,.21)*light*uNight*.32;
+       c=mix(c,b,smoothstep(.01,.07,d.y)*.86);
+     }
+   }
+ }
+ c+=uSunC*pow(s,35.)*.19*(1.-uNight);
  if(uPost>.5){o=vec4(c,1.);return;}
  c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);o=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);}`;
   const VSF = `
@@ -574,7 +650,7 @@ void main(){vec2 t=uTexel;vec3 c=texture(uTex,vU).rgb*4.;
 precision highp float;uniform sampler2D uScene,uBloom;uniform float uBloomK,uExp,uT,uVig;in vec2 vU;out vec4 o;
 void main(){vec3 c=texture(uScene,vU).rgb+texture(uBloom,vU).rgb*uBloomK;c*=uExp;
  c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);
- float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.12);
+ float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.18); c=smoothstep(vec3(-.065),vec3(1.12),c)*.42+c*.58;
  c=mix(c*vec3(.95,1.,1.05),c*vec3(1.05,1.,.94),smoothstep(.15,.85,l));
  vec2 q=vU-.5;c*=1.-dot(q,q)*uVig;
  c=pow(clamp(c,0.,1.),vec3(1./2.2));
@@ -639,7 +715,16 @@ void main(){vec3 c=texture(uScene,vU).rgb+texture(uBloom,vU).rgb*uBloomK;c*=uExp
     gl.bindVertexArray(null);
     return { vao, n: m.n, count: inst.length / 8, inst: true };
   }
-  function setQuality(q) { quality = q; wantTargets = true; }
+  let scale = 1, frames = 0, span = 0;
+  function adjust(dt) {
+    span += dt;
+    if (++frames < 36) return;
+    const avg = span / frames;
+    if (avg > .042) scale = Math.max(.65, scale - .15);
+    else if (avg < .021) scale = Math.min(1, scale + .05);
+    frames = span = 0;
+  }
+  function setQuality(q) { scale = 1; frames = span = 0; quality = q; wantTargets = true; }
   /* ---------- post-processing targets ---------- */
   function tex(w, h) {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -714,7 +799,7 @@ void main(){vec3 c=texture(uScene,vU).rgb+texture(uBloom,vU).rgb*uBloomK;c*=uExp
     gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix4fv(u.uL, false, LM);
     gl.uniform3fv(u.uSun, env.sun); gl.uniform3fv(u.uSunC, env.sunC); gl.uniform3fv(u.uSky, env.sky); gl.uniform3fv(u.uGnd, env.gnd);
     gl.uniform3fv(u.uFog, env.fog); gl.uniform3fv(u.uCam, cam.eye); gl.uniform1f(u.uFogD, env.fogD); gl.uniform1f(u.uNight, env.night);
-    gl.uniform1f(u.uSh, shadowsOn ? 1 : 0); gl.uniform3fv(u.uHP, env.hp); gl.uniform3fv(u.uHD, env.hd); gl.uniform1f(u.uHL, env.hl);
+    gl.uniform1f(u.uWet, quality ? .43 + .55 * env.night : 0); gl.uniform1f(u.uSh, shadowsOn ? 1 : 0); gl.uniform3fv(u.uHP, env.hp); gl.uniform3fv(u.uHD, env.hd); gl.uniform1f(u.uHL, env.hl);
     gl.uniform4fv(u.uLamp, env.lamps); gl.uniform3fv(u.uLampC, env.lampC); gl.uniform3fv(u.uHor, env.hor); gl.uniform1f(u.uPost, post ? 1 : 0);
     gl.uniform1f(u.uEmi, 1); gl.uniform3fv(u.uMul, ONE);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(u.uSM, 0);
@@ -722,7 +807,7 @@ void main(){vec3 c=texture(uScene,vU).rgb+texture(uBloom,vU).rgb*uBloomK;c*=uExp
   const plain = [], inst = [];
   function frame(env, cam, items, shadowItems, fx, t) {
     if (!ok) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, quality === 2 ? 2 : quality === 1 ? 1.5 : 1);
+    const dpr = scale * Math.min(Math.sqrt(2400000 / Math.max(1,cv.clientWidth * cv.clientHeight)),window.devicePixelRatio || 1, quality === 2 ? 2 : quality === 1 ? 1.5 : 1);
     const w = Math.max(1, Math.floor(cv.clientWidth * dpr)), h = Math.max(1, Math.floor(cv.clientHeight * dpr));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; wantTargets = true; }
     if (wantTargets) { wantTargets = false; makeTargets(w, h); }
@@ -778,7 +863,7 @@ void main(){vec3 c=texture(uScene,vU).rgb+texture(uBloom,vU).rgb*uBloomK;c*=uExp
     const r = G.M4.xf(cam.VP, p); if (r[3] <= 0.1) return null;
     return [(r[0] * .5 + .5) * cam.w, (1 - (r[1] * .5 + .5)) * cam.h];
   }
-  return { init, mesh, instanced, frame, project, setQuality, get gl() { return gl; }, get post() { return post; }, get samples() { return samples; } };
+  return { init, mesh, instanced, frame, project, adjust, setQuality, get gl() { return gl; }, get post() { return post; }, get samples() { return samples; } };
 })();
 
 /* city: builds the neighborhood. 8 x 7 blocks of mixed sizes on a street grid with two 4-lane boulevards
@@ -1056,6 +1141,24 @@ G.city = (function () {
   }
 
   /* ---------- storefront helper: lit sign, glass, door and awning on a wall facing +z (s=1) or -z (s=-1) ---------- */
+  // Bake shop lettering into the chunk once, with one quad per lit scanline run.
+  const sign = document.createElement('canvas');
+  sign.width=200; sign.height=16;
+  const ink=sign.getContext('2d',{willReadFrequently:true});
+  function lettering(mb,cx,z,width,s,name) {
+    ink.clearRect(0,0,200,16);
+    ink.font='900 13px sans-serif';
+    ink.fillText(name.toUpperCase(),0,13,198);
+    const w=Math.min(199,Math.ceil(ink.measureText(name.toUpperCase()).width));
+    const pix=ink.getImageData(0,0,200,16).data, unit=Math.min(width/w,.061);
+    const point=(x,y)=>[cx+s*(x-w/2)*unit,4.1+(8-y)*unit,z];
+    for(let y=0;y<16;y++) for(let x=0;x<w;x++) {
+      if(pix[4*(y*200+x)+3]<105) continue;
+      let start=x;
+      while(x<w && pix[4*(y*200+x)+3]>=105) x++;
+      mb.quad(point(start,y),point(x,y),point(x,y+1),point(start,y+1),[0,0,s],[1,.92,.75],.85);
+    }
+  }
   function storefront(mb, cx, fz, sw, s, name, hex, pickup = true) {
     const c = C(hex);
     mat(mb, MT.glass, () => mb.box(cx, .3, fz + s * .05, sw - 3, 2.5, .1, pal.glass, 1.75));
@@ -1063,7 +1166,10 @@ G.city = (function () {
     mb.box(cx + sw / 2 - 1.2, .15, fz + s * .06, 1.1, 2.3, .1, C('#1a1c20'));
     mat(mb, MT.cloth, () => { const ac = c.map(v => v * .55); mb.quad([cx - sw / 2 + .3, 3.4, fz], [cx + sw / 2 - .3, 3.4, fz], [cx + sw / 2 - .3, 2.8, fz + s * 1.6], [cx - sw / 2 + .3, 2.8, fz + s * 1.6], [0, .94, .35 * s], ac); mb.box(cx, 2.55, fz + s * 1.6, sw - .6, .25, .04, ac); });
     mb.box(cx, 3.6, fz + s * .1, sw - 2.5, 1.0, .25, c, 1);
-    mb.box(cx, 3.6, fz + s * .25, sw - 3.2, .55, .04, C('#ffffff'), 1);
+    mb.box(cx, 3.67, fz + s * .25, sw - 2.65, .86, .04, C('#141421'));
+    lettering(mb,cx,fz+s*.29,sw-3,s,name);
+    for(let dx=-sw/2+2;dx<sw/2-1.8;dx+=1.8) mb.box(cx+dx,.34,fz+s*.14,.065,2.4,.09,pal.dark);
+    mb.box(cx,2.45,fz+s*.18,sw-3,.045,.045,c,1);
     if (pickup) restaurants.push({ id: restaurants.length, name, color: hex, x: cx, z: fz + s * 2.6 });
   }
   const SHOPS = [['Big Mama\'s Wings', '#ff7a2e'], ['Lucky Wok', '#ff3a3a'], ['Tacos El Primo', '#36d17a'], ['Slice House', '#ffcf3a'],
@@ -1556,6 +1662,8 @@ G.models = (function () {
     const hand = new MB(); hand.m(MT.skin, () => hand.sphere(0, -.66, .0, .045, .055, .04, WHITE, 8, 6));
     const bag = new MB();
     bag.rbox(0, .98, -.32, .46, .5, .34, C('#c8331f'), .25); bag.box(0, 1.2, -.495, .3, .12, .012, C('#f2f2f2'), .3);
+    for (const y of [1.04,1.39]) bag.box(0,y,-.493,.41,.018,.018,C('#f8edb5'),.65);
+    for (const x of [-.18,.18]) bag.box(x,1.06,-.493,.03,.33,.018,C('#181721'));
     bag.m(MT.cloth, () => { for (const sx of [-.12, .12]) bag.box(sx, 1.0, -.14, .05, .44, .03, C('#2a2a2a')); });
     const cap = new MB(); cap.m(MT.cloth, () => { cap.sphere(0, 1.67, -.005, .118, .07, .125, WHITE, 14, 6); cap.rbox(0, 1.665, .13, .2, .025, .13, WHITE, .5); });
     return { legs: G.R.mesh(legs), torso: G.R.mesh(torso), arm: G.R.mesh(arm), head: G.R.mesh(head), hair: G.R.mesh(hair), shoe: G.R.mesh(shoe), bag: G.R.mesh(bag), hand: G.R.mesh(hand), cap: G.R.mesh(cap) };
@@ -1636,6 +1744,23 @@ G.models = (function () {
     s.xform(G.M4.mul(G.M4.T(0, .02, -.06), G.M4.Rx(.3)), () => s.m(MT.wood, () => s.rbox(0, -.1, 0, .032, .1, .05, wood, .35)));
     s.box(0, .095, .64, .008, .012, .008, steel);
     W.shotgun = G.R.mesh(s);
+    const rev = new MB(), micro = new MB(), scout = new MB();
+    rev.m(MT.chrome, () => {
+      rev.bar([0,.05,-.02],[0,.05,.08],.045,.045,steel);
+      rev.bar([0,.065,.08],[0,.065,.25],.02,.02,steel);
+      rev.box(0,.067,.16,.027,.025,.16,dark);
+    });
+    rev.bar([0,.03,-.02],[0,-.12,-.064],.044,.054,wood);
+    micro.m(MT.paint, () => micro.rbox(0,.015,.07,.064,.093,.31,dark,.18));
+    micro.bar([0,.065,.2],[0,.065,.3],.017,.017,steel);
+    micro.box(0,-.21,0,.04,.25,.058,poly);
+    for(let i=0;i<6;i++) micro.box(0,.1,.025*i,.068,.017,.012,steel);
+    scout.m(MT.wood, () => scout.bar([0,.012,-.4],[0,.04,.35],.08,.038,wood));
+    scout.bar([0,.07,0],[0,.07,.86],.025,.016,dark);
+    scout.box(0,.075,.06,.035,.07,.14,steel);
+    scout.bar([0,.15,-.09],[0,.15,.26],.03,.045,dark);
+    scout.bar([0,.15,.26],[0,.15,.264],.035,.035,C('#5497bf'));
+    W.revolver = G.R.mesh(rev); W.smg = G.R.mesh(micro); W.scout = G.R.mesh(scout);
     return W;
   }
   /* repeated props, drawn instanced: origin at the base, facing +z */
@@ -2333,11 +2458,15 @@ G.combat = (function () {
     knife: { name: 'Knife', melee: true, dmg: 38, range: 1.8, rate: 1.9, icon: '🔪', price: 40 },
     pistol: { name: 'Pistol', dmg: 30, range: 40, rate: 4, mag: 15, reload: 1.3, acc: .82, pellets: 1, icon: '🔫', price: 350, ammoPrice: 20, ammoPack: 15 },
     ar: { name: 'Mini AR', dmg: 22, range: 50, rate: 10, mag: 30, reload: 2.0, acc: .72, pellets: 1, icon: '▬', price: 1100, ammoPrice: 45, ammoPack: 30, long: true },
+    revolver: { name: 'Revolver', dmg: 62, range: 47, rate: 1.75, mag: 6, reload: 2.2, acc: .9, pellets: 1, icon: '◉', price: 460, ammoPrice: 16, ammoPack: 12 },
+    smg: { name: 'Micro SMG', dmg: 15, range: 32, rate: 14, mag: 24, reload: 1.45, acc: .66, pellets: 1, icon: '▥', price: 720, ammoPrice: 30, ammoPack: 24 },
+    scout: { name: 'Scout', dmg: 87, range: 90, rate: .88, mag: 5, reload: 2.4, acc: .97, pellets: 1, icon: '⊕', price: 1350, ammoPrice: 24, ammoPack: 10, long: true },
     shotgun: { name: 'Shotgun', dmg: 13, range: 20, rate: 1.15, mag: 6, reload: 2.6, acc: .6, pellets: 8, icon: '═', price: 600, ammoPrice: 18, ammoPack: 6, long: true }
   };
-  const ORDER = ['fists', 'knife', 'pistol', 'ar', 'shotgun'];
-  const inv = { owned: { fists: true, knife: true }, ammo: { pistol: 0, ar: 0, shotgun: 0 }, mag: { pistol: 0, ar: 0, shotgun: 0 }, cur: 'fists' };
-  const st = { heat: 0, seenT: 99, murder: false, reload: 0, cool: 0, swing: 0, aimT: 0, target: null, lastShot: -99, outcome: null, testMode: false,
+  const ORDER = Object.keys(W), guns = ORDER.filter(k => W[k].mag);
+  const empty = () => Object.fromEntries(guns.map(k => [k, 0]));
+  const inv = { owned: { fists: true, knife: true }, ammo: empty(), mag: empty(), cur: 'fists' };
+  const st = { armor: 0, heat: 0, seenT: 99, murder: false, reload: 0, cool: 0, swing: 0, aimT: 0, target: null, lastShot: -99, outcome: null, testMode: false,
     wanted: false, callT: -1, callX: 0, callZ: 0, unitT: 0, brandishSay: 0, now: 0, hurtFlash: 0, killed: 0 };
   const fighters = [], fx = [], flashes = [], drops = [];
   const CREWS = { north: { name: 'Northside', color: '#2f8a4a' }, south: { name: 'Southside', color: '#7a3a9a' } };
@@ -2396,7 +2525,7 @@ G.combat = (function () {
   }
   function units() { return G.traffic.cars.filter(c => c.unit); }
   function dispatch() {
-    const want = st.heat >= 70 ? 4 : st.heat >= 40 ? 3 : 2, p = P();
+    const want = Math.max(1, Math.ceil(st.heat / 20)), p = P();
     const cops = G.traffic.cars.filter(c => c.police).sort((a, b) => dist(a, p) - dist(b, p));
     for (const c of cops.slice(0, want)) {
       if (!c.unit) { c.unit = true; if (dist(c, p) > 220) G.traffic.respawn(c, 90, 170); }
@@ -2412,7 +2541,8 @@ G.combat = (function () {
     const n = st.heat >= 50 ? 2 : 1;
     for (let k = 0; k < n; k++) {
       const side = k ? 1 : -1, x = c.x + Math.cos(c.h) * side * 1.4, z = c.z - Math.sin(c.h) * side * 1.4;
-      const f = fighter({ kind: 'cop', team: 'cop', x, z, h: c.h, home: { x, z, h: c.h }, look: lookFor('cop'), weapon: 'pistol', mag: 15, hp: 110, maxHp: 110, state: 'chase', car: c });
+      const heavy = st.heat > 80 && k === 1;
+      const f = fighter({ kind: 'cop', team: 'cop', x, z, h: c.h, home: { x, z, h: c.h }, look: lookFor('cop'), weapon: heavy ? 'smg' : 'pistol', mag: heavy ? 24 : 15, hp: heavy ? 145 : 110, maxHp: heavy ? 145 : 110, state: 'chase', car: c });
       fighters.push(f); say(f, G.pick(R, COPS), 2);
     }
     G.audio && G.audio.radio && G.audio.radio();
@@ -2459,7 +2589,8 @@ G.combat = (function () {
   function release(where, cost, takeGuns) {
     const p = P(), s = G.runnr.st, pl = G.city.places[where];
     s.cash -= cost; s.log.unshift([G.runnr.clock(), where === 'police' ? 'Fine' : 'Hospital bill', -cost]);
-    if (takeGuns) { inv.owned = { fists: true }; inv.ammo = { pistol: 0, ar: 0, shotgun: 0 }; inv.mag = { pistol: 0, ar: 0, shotgun: 0 }; inv.cur = 'fists'; st.testMode = false; }
+    st.reload = 0; st.armor = 0; G.shift.cancel();
+    if (takeGuns) { inv.owned = { fists: true }; inv.ammo = empty(); inv.mag = empty(); inv.cur = 'fists'; st.testMode = false; }
     s.t += (where === 'police' ? 12 : 8) * 3600;
     if (p.mode === 'ride') { Object.assign(G.player.SC, { x: p.x, z: p.z, y: p.y, h: p.h }); p.mode = 'walk'; }
     p.x = pl.x; p.z = pl.z + 1.5; p.h = 0; p.v = 0; p.fall = 0; p.inj = where === 'hospital' ? 25 : Math.min(p.inj, 60);
@@ -2470,13 +2601,13 @@ G.combat = (function () {
   }
 
   /* ---------- weapons ---------- */
-  const longOwned = () => ['ar', 'shotgun'].find(k => inv.owned[k]);
+  const longOwned = () => guns.find(k => W[k].long && inv.owned[k]);
   function give(k, ammo = 0, quiet = false) {
     const w = W[k];
     if (w.long && !st.testMode) { const old = longOwned(); if (old && old !== k) { inv.owned[old] = false; if (inv.cur === old) inv.cur = k; if (!quiet) toast('No room for two long guns. You left the ' + W[old].name + '.', 'info'); } }
     const had = inv.owned[k]; inv.owned[k] = true;
     if (w.mag) { inv.ammo[k] += ammo; if (!had) { const take = Math.min(w.mag, inv.ammo[k]); inv.mag[k] = take; inv.ammo[k] -= take; } }
-    if (!had) inv.cur = k;
+    if (!had) { inv.cur = k; st.reload = 0; }
   }
   function cycle() {
     const own = ORDER.filter(k => inv.owned[k]), i = own.indexOf(inv.cur);
@@ -2566,7 +2697,7 @@ G.combat = (function () {
     inv.mag[k]--; st.cool = 1 / w.rate; st.lastShot = st.now;
     const m = muzzle(p, aimH);
     flash(m, aimH); G.audio && G.audio.gun && G.audio.gun(k, 0);
-    p.shake = Math.max(p.shake, k === 'shotgun' ? .6 : .25);
+    p.shake = Math.max(p.shake, k === 'shotgun' || k === 'scout' || k === 'revolver' ? .6 : .25);
     let downed = null;
     for (let i = 0; i < w.pellets; i++) {
       const spread = (k === 'shotgun' ? .09 : .025) * (R() - .5) * 2;
@@ -2577,7 +2708,7 @@ G.combat = (function () {
         if (R() < chance) {
           hit = true; end = [tgt.x + (R() - .5) * .3, 1.0 + R() * .5, tgt.z + (R() - .5) * .3];
           const dmg = w.dmg * (k === 'shotgun' ? Math.max(.25, 1 - d / w.range) : 1);
-          if (damage(tgt, dmg, p)) downed = tgt;
+          st.hitUntil = st.now + .14; if (damage(tgt, dmg, p)) downed = tgt;
         }
       }
       if (!hit) {
@@ -2617,7 +2748,7 @@ G.combat = (function () {
     let chance = w.acc * .5 * (1 - Math.min(1, d / w.range) * .7) * (f.kind === 'cop' ? 1.1 : 1);
     if (p.mode === 'ride' && Math.abs(p.v) > 5) chance *= .45; else if (Math.abs(p.v) > 3) chance *= .7;
     for (let i = 0; i < w.pellets; i++) {
-      if (R() < chance) { const dmg = w.dmg * .5 * (f.weapon === 'shotgun' ? Math.max(.3, 1 - d / w.range) : 1); p.inj = Math.min(100, p.inj + dmg); st.hurtFlash = .4; p.shake = Math.max(p.shake, .35); tracer(m, [p.x, (p.y || .16) + 1.1, p.z], [1, .7, .4]); G.audio && G.audio.thud(.25); }
+      if (R() < chance) { const dmg = w.dmg * .5 * (f.weapon === 'shotgun' ? Math.max(.3, 1 - d / w.range) : 1); const block = Math.min(st.armor, dmg * .75); st.armor -= block; p.inj = Math.min(100, p.inj + dmg - block); st.hurtFlash = .4; p.shake = Math.max(p.shake, .35); tracer(m, [p.x, (p.y || .16) + 1.1, p.z], [1, .7, .4]); G.audio && G.audio.thud(.25); }
       else { const hh = h + (R() - .5) * .3; tracer(m, [p.x + Math.sin(hh) * 4, 1 + R(), p.z + Math.cos(hh) * 4], [1, .7, .4]); }
     }
     G.peds.panic(f.x, f.z, 40);
@@ -2657,7 +2788,7 @@ G.combat = (function () {
           if (los && f.cool <= 0 && p.fall <= 0) npcShoot(f, d);
         } else {
           if (d > 1.4) { move(f, dx, dz, 4.6, dt); f.moving = true; }
-          else if (f.cool <= 0) { f.cool = 1.1; f.swing = .32; const dmg = f.weapon === 'knife' ? 20 : 7; p.inj = Math.min(100, p.inj + dmg); st.hurtFlash = .4; p.shake = .4; G.audio && G.audio.thud(.5); if (p.mode === 'ride' && R() < .3) G.player.crash(4, 'ped'); }
+          else if (f.cool <= 0) { f.cool = 1.1; f.swing = .32; const dmg = f.weapon === 'knife' ? 20 : 7; const block = Math.min(st.armor, dmg * .75); st.armor -= block; p.inj = Math.min(100, p.inj + dmg - block); st.hurtFlash = .4; p.shake = .4; G.audio && G.audio.thud(.5); if (p.mode === 'ride' && R() < .3) G.player.crash(4, 'ped'); }
         }
         break;
       }
@@ -2811,10 +2942,10 @@ G.combat = (function () {
   }
   function setTest(on) {
     st.testMode = on;
-    if (on) { for (const k of ORDER) inv.owned[k] = true; for (const k of ['pistol', 'ar', 'shotgun']) { inv.mag[k] = W[k].mag; inv.ammo[k] = Math.max(inv.ammo[k], 240); } toast('Test mode: every weapon with ammo.', 'info'); }
+    if (on) { for (const k of ORDER) inv.owned[k] = true; for (const k of guns) { inv.mag[k] = W[k].mag; inv.ammo[k] = Math.max(inv.ammo[k], 240); } toast('Test mode: every weapon with ammo.', 'info'); }
   }
-  function save() { return { inv, heat: st.heat, wanted: false, test: st.testMode }; }
-  function load(d) { if (!d) return; if (d.inv) Object.assign(inv, d.inv); st.testMode = !!d.test; }
+  function save() { return { inv, armor: st.armor, heat: st.heat, wanted: false, test: st.testMode }; }
+  function load(d) { if (!d) return; if (d.inv) Object.assign(inv, d.inv, { ammo: {...empty(), ...d.inv.ammo}, mag: {...empty(), ...d.inv.mag} }); st.armor = d.armor || 0; st.testMode = !!d.test; }
   function init() { spawnCrews(); G.on('pedhit', q => crime('hitrun', 6, q.x, q.z)); }
   return { W, ORDER, inv, st, fighters, init, update, draw, lights, playerPose, cycle, startReload, armed, plugNear, buy, give, setTest, knockedOut, arrested, save, load, crime, CREWS };
 })();
@@ -2856,7 +2987,7 @@ G.runnr = (function () {
   }
   function decline() { st.offer = null; st.nextOffer = 6 + R() * 10; }
   function target() {
-    if (!st.order) return null;
+    if (!st.order) return G.shift.target();
     const o = st.order, p = o.stage === 'pickup' ? o.rest : o.house;
     return { x: p.x, z: p.z, label: o.stage === 'pickup' ? 'Pick up · ' + o.rest.name : 'Drop off · ' + o.house.addr, col: o.stage === 'pickup' ? [1, .55, .15] : [.15, 1, .55] };
   }
@@ -2939,7 +3070,7 @@ G.runnr = (function () {
 G.save = function () {
   try {
     const P = G.player.S, s = G.runnr.st;
-    localStorage.setItem('scoot.save1', JSON.stringify({ v: 1, t: s.t, cash: s.cash, ratings: s.ratings, done: s.done, earned: s.earned, notes: s.notes, log: s.log.slice(0, 40), bills: s.bills, lastDay: s.lastDay, strikes: s.strikes,
+    localStorage.setItem('scoot.save1', JSON.stringify({ v: 1, rep: G.shift.rep, t: s.t, cash: s.cash, ratings: s.ratings, done: s.done, earned: s.earned, notes: s.notes, log: s.log.slice(0, 40), bills: s.bills, lastDay: s.lastDay, strikes: s.strikes,
       deactivated: s.deactivated, combat: G.combat ? G.combat.save() : null,
       p: { x: P.x, z: P.z, h: P.h, batt: P.batt, inj: P.inj, up: P.up, odo: P.odo, mode: P.mode, sc: G.player.SC } }));
   } catch (e) { }
@@ -2951,7 +3082,7 @@ G.load = function () {
     Object.assign(s, { t: d.t, cash: d.cash, ratings: d.ratings, done: d.done, earned: d.earned, notes: d.notes || {}, log: d.log || [], bills: d.bills, lastDay: d.lastDay, strikes: d.strikes || 0 });
     Object.assign(P, { x: d.p.x, z: d.p.z, h: d.p.h, batt: d.p.batt, inj: Math.min(d.p.inj, 90), up: d.p.up, odo: d.p.odo || 0 });
     if (d.p.mode === 'walk' && d.p.sc) { P.mode = 'walk'; Object.assign(G.player.SC, d.p.sc); }
-    s.deactivated = d.deactivated || 0;
+    G.shift.rep = d.rep || 0; s.deactivated = d.deactivated || 0;
     if (G.combat) G.combat.load(d.combat);
     // a save from the old, smaller map: start at home
     if (d.v === 1 && !d.combat) { const H = G.city.home; Object.assign(P, { x: H.x + 3.2, z: H.z + 1.2, h: 0, mode: 'ride' }); }
@@ -3006,6 +3137,8 @@ G.audio = (function () {
     gun(type, d) {
       const g = 1 / (1 + d / 14);
       if (type === 'shotgun') { burst(.32, 1300, .7 * g); tone(95, 32, .3, 'sine', .6 * g); }
+      else if (type === 'revolver' || type === 'scout') { burst(.21,1900,.63*g); tone(112,38,.22,'sine',.65*g); tone(82,30,.13,'sine',.2*g,.14); }
+      else if (type === 'smg') { burst(.055,3700,.35*g); tone(185,76,.055,'triangle',.36*g); }
       else if (type === 'ar') { burst(.08, 3200, .45 * g); tone(140, 60, .07, 'sine', .4 * g); }
       else { burst(.13, 2600, .55 * g); tone(160, 50, .1, 'sine', .45 * g); }
     },
@@ -3096,7 +3229,7 @@ G.hud = (function () {
   function togglePhone(v) { phoneOpen = v == null ? !phoneOpen : v; $('phone').classList.toggle('hide', !phoneOpen); if (phoneOpen) renderPhone(); }
   function renderPhone() {
     const s = G.runnr.st, r = G.runnr, P = G.player.S, b = $('phBody');
-    $('phTime').textContent = r.clock();
+    b.onclick = null; $('phTime').textContent = r.clock();
     if (tab === 'runnr') {
       let h = `<h3>Runnr <span class="dim">· courier</span></h3>`;
       if (s.deactivated > 0) h += `<div class="card"><b style="color:#ff7a6a">Account deactivated</b><div class="dim">Your rating fell below 4.0. Appeal decision in ${Math.max(1, Math.ceil((s.deactivated - s.t) / 86400))} day(s).</div></div>`;
@@ -3105,8 +3238,9 @@ G.hud = (function () {
       if (s.order) { const o = s.order; h += `<div class="card"><div class="k">${o.stage === 'pickup' ? 'PICK UP' : 'DROP OFF'}</div><b>${o.stage === 'pickup' ? o.rest.name : o.house.addr}</b><div class="dim">${r.money(o.base)} + ${r.money(o.tip)} tip (estimated) · ${o.miles.toFixed(1)} mi</div></div>`; }
       else if (s.online) h += `<div class="card dim">Waiting for orders… Stay near restaurants for more.</div>`;
       h += `<div class="dim" style="margin-top:10px">Ratings below 4.0 get you deactivated. Cold food, late drops, spilled bags, and customers who recognize you from the news cost stars.</div>`;
-      b.innerHTML = h; if ($('onl')) $('onl').onclick = () => { s.online = !s.online; s.nextOffer = 3; renderPhone(); };
-    } else if (tab === 'notes') {
+      b.innerHTML = h; if ($('onl')) $('onl').onclick = () => { if (G.shift.target()) { toast('Finish or cancel your street job first.', 'info'); return; } s.online = !s.online; s.nextOffer = 3; renderPhone(); };
+    } else if (tab === 'jobs') { G.shift.phone(b); }
+    else if (tab === 'notes') {
       const ns = Object.values(s.notes);
       let h = `<h3>Notes</h3><div class="dim">What you've noticed on drops.</div>`;
       if (!ns.length) h += `<div class="card dim">Nothing yet. Every drop-off tells you something about the house.</div>`;
@@ -3134,7 +3268,7 @@ G.hud = (function () {
     const C = G.combat, W = C.W, inv = C.inv, s = G.runnr.st, body = $('shopBody');
     const render = (msg) => {
       let h = `<div class="dim" style="margin:6px 0">${msg || 'One long gun at a time. That\'s all the bag holds.'} · You have ${G.runnr.money(s.cash)}</div>`;
-      for (const k of ['knife', 'pistol', 'shotgun', 'ar']) {
+      for (const k of C.ORDER.slice(1)) {
         const w = W[k], own = inv.owned[k];
         h += `<div class="item"><div><b>${w.icon} ${w.name}</b><div class="dim">${w.melee ? 'Close range' : (w.pellets > 1 ? 'Spread, close range' : w.rate > 6 ? 'Full auto' : 'Semi-auto') + ' · ' + w.mag + '-round mag'}</div></div><button data-b="${k}" ${own ? 'disabled' : ''}>${own ? 'Owned' : '$' + w.price}</button></div>`;
         if (w.mag) h += `<div class="item"><div><b>${w.name} ammo</b><div class="dim">${w.ammoPack} rounds · you carry ${inv.ammo[k] + inv.mag[k]}</div></div><button data-b="ammo:${k}" ${own ? '' : 'disabled'}>$${w.ammoPrice}</button></div>`;
@@ -3194,7 +3328,10 @@ G.hud = (function () {
     $('hp').querySelector('i').style.width = Math.max(0, 100 - P.inj) + '%';
     $('inj').classList.toggle('hide', P.inj < 8); $('inj').textContent = P.inj > 50 ? 'Badly hurt · slower' : 'Hurt · healing';
     $('hurtfx').style.opacity = P.fall > 0 ? .45 : Math.max(CB.st.hurtFlash * 1.6, Math.min(.5, P.inj / 120));
-    const heat = CB.st.heat; $('heat').classList.toggle('hide', heat <= 0 && !CB.st.wanted); $('heat').classList.toggle('wanted', CB.st.wanted);
+    $('armor').style.width = CB.st.armor + 'px';
+    $('ret').classList.toggle('hit', CB.st.hitUntil > CB.st.now);
+    const heat = CB.st.heat;
+    $('heat').querySelector('span').textContent = (CB.st.wanted ? '★' : '•').repeat(Math.ceil(heat / 20)); $('heat').classList.toggle('hide', heat <= 0 && !CB.st.wanted); $('heat').classList.toggle('wanted', CB.st.wanted);
     $('heat').querySelector('i').style.width = heat + '%';
     $('gas').textContent = walk ? 'RUN' : 'GAS'; $('brake').classList.toggle('hide', walk);
     const w = CB.W[CB.inv.cur];
@@ -3213,10 +3350,11 @@ G.hud = (function () {
       $('arrow').style.color = tg.col[1] > .9 ? '#4cff7a' : '#ffb347';
       $('tlabel').textContent = tg.label;
       const o = s.order; let info = (d / 1609).toFixed(2) + ' mi';
-      if (o.stage === 'dropoff') { const left = o.eta - (s.t - o.t0); info += left > 0 ? ' · due in ' + Math.ceil(left / 60) + ' min' : ' · LATE ' + Math.ceil(-left / 60) + ' min'; }
-      if (s.hold > 0) info = (o.stage === 'pickup' ? 'Picking up' : 'Dropping off') + '…';
+      if (!o) info = Math.round(d) + ' m  ·  ' + G.shift.status();
+      if (o && o.stage === 'dropoff') { const left = o.eta - (s.t - o.t0); info += left > 0 ? ' · due in ' + Math.ceil(left / 60) + ' min' : ' · LATE ' + Math.ceil(-left / 60) + ' min'; }
+      if (o && s.hold > 0) info = (o.stage === 'pickup' ? 'Picking up' : 'Dropping off') + '…';
       $('tinfo').textContent = info;
-      $('temp').classList.toggle('hide', o.stage !== 'dropoff'); $('temp').querySelector('i').style.width = o.temp + '%';
+      $('temp').classList.toggle('hide', !o || o.stage !== 'dropoff'); $('temp').querySelector('i').style.width = (o ? o.temp : 0) + '%';
     }
     const of = s.offer;
     $('phoneBtn').classList.toggle('ping', !!of);
@@ -3238,9 +3376,119 @@ G.hud = (function () {
       b.el.style.display = ''; b.el.style.left = p[0] + 'px'; b.el.style.top = p[1] + 'px';
     }
     drawMap(cam.yaw + Math.PI);
-    if (phoneOpen && (lastPhone += dt) > 1) { lastPhone = 0; if (tab !== 'settings') renderPhone(); }
+    if (phoneOpen && (lastPhone += dt) > 1) { lastPhone = 0; if (tab !== 'settings' && tab !== 'jobs') renderPhone(); }
   }
   return { initControls, toast, bubble, update, buildMap, togglePhone, renderPhone, openShop, outcome };
+})();
+
+/* Street contracts use the same map, clock and cash ledger as Runnr.
+   Jobs are session-only. Rep, purchases and rewards persist. */
+G.shift = (() => {
+  let job = null, rep = 0;
+  const offers = [
+    ['Harbor sprint', 'Ride through five gates on the boulevard in 95 seconds.', 85],
+    ['Sealed cargo', 'Collect a case at the hospital. Shake the patrol and get home clean.', 240],
+    ['Clean run', 'Visit three stores without crashing. Stop at each door.', 125],
+    ['The Plug', 'Track the weapons dealer. Hop off and tap TALK.', 0]
+  ];
+  const upgrades = {
+    motor: ['Motor', '+1.3 m/s top speed and quicker starts', 85],
+    battery: ['Battery', '+35% of stock capacity', 65],
+    brakes: ['Brakes', '+1.5 m/s² braking', 40],
+    tires: ['Tires', '+15% steering response', 50],
+    armor: ['Body armor', 'Refill protection against attacks', 75]
+  };
+  const distance = (p,q) => Math.hypot(p.x-q.x,p.z-q.z);
+  function start(id) {
+    const s = G.runnr.st, c = G.city, p = G.player.S;
+    if (job || s.order || G.combat.st.outcome || !offers[id]) return false;
+    s.online = false; s.offer = null;
+    const gate = (i,j) => ({x:c.xs[i], z:c.zs[j], name:c.NSN[i]});
+    const routes = [
+      [gate(3,3), gate(4,3), gate(5,3), gate(5,4), gate(4,4)],
+      [{...c.places.hospital,name:'Collect case'}, {...c.home,name:'Return home'}],
+      c.restaurants.slice().sort((a,b)=>distance(p,a)-distance(p,b)).filter((a,i,l)=>!i || distance(a,l[i-1])>22).slice(0,3),
+      [{...c.places.plug,name:'The Plug'}]
+    ];
+    job = {id, route:routes[id], index:0, time:[95,220,150,Infinity][id], crashes:p.crashes, hold:0};
+    G.hud.togglePhone(false);
+    G.hud.toast(offers[id][0] + ' · Follow the beacon', 'info');
+    return true;
+  }
+  function cancel() { job = null; }
+  function target() {
+    if (!job) return null;
+    const {route,index,id} = job, pt = route[index];
+    const label = id === 0 ? 'Gate '+(index+1)+' / 5' : id === 1 && index && G.combat.st.wanted ? 'Lose the patrol' : pt.name;
+    return {x:pt.x,z:pt.z,label,col:[.22,1.15,.95]};
+  }
+  function status() {
+    if (job.id === 3) return 'Hop off nearby';
+    return Math.ceil(job.time)+'s · '+(job.id === 0 ? 'Ride through' : 'Stop nearby');
+  }
+  function step(dt) {
+    if (!job) return;
+    const p = G.player.S, st = G.combat.st, {id,route,index} = job;
+    if (st.outcome || (job.time -= dt) <= 0 || (id === 2 && p.crashes !== job.crashes)) {
+      G.hud.toast('Contract lost · Try again in Jobs', 'bad'); cancel(); return;
+    }
+    if (id === 3) { if (G.combat.plugNear()) { cancel(); G.hud.toast('Tap TALK to shop', 'info'); } return; }
+    const near = distance(p,route[index]) < (id === 0 ? 10 : 4);
+    if (!near || p.fall > 0 || (id === 0 ? p.mode !== 'ride' : Math.abs(p.v)>1.5)
+        || (id === 1 && index && st.wanted)) { job.hold = 0; return; }
+    if ((job.hold += dt) < (id === 0 ? 0 : .5)) return;
+    job.hold = 0;
+    if (++job.index < route.length) {
+      if (id === 1) {
+        st.heat = Math.max(48,st.heat); st.wanted = true; st.seenT = 0; st.unitT = 0;
+        G.hud.toast('Case tracked! Lose the police before returning.', 'bad');
+      }
+      G.audio.chime(1); return;
+    }
+    const [name,,base] = offers[id], pay = base + Math.min(rep,10)*5;
+    const s = G.runnr.st;
+    s.cash += pay; s.log.unshift([G.runnr.clock(), name, pay]); rep++;
+    cancel(); G.audio.cash(); G.hud.toast(name+'  +$'+pay+'  ·  Rep '+rep, 'good'); G.save();
+  }
+  function price(key) {
+    const level = G.player.S.up[key];
+    if (key === 'armor') return G.combat.st.armor >= 100 ? 0 : upgrades.armor[2];
+    return level >= 3 ? 0 : upgrades[key][2]*(level+1);
+  }
+  function buy(key) {
+    const cost = price(key), s = G.runnr.st;
+    if (!cost || cost > s.cash || G.combat.st.outcome) return false;
+    if (key === 'armor') G.combat.st.armor = 100;
+    else G.player.S.up[key]++;
+    s.cash -= cost; s.log.unshift([G.runnr.clock(), upgrades[key][0], -cost]);
+    G.audio.cash(); G.save(); return true;
+  }
+  function phone(b) {
+    const s = G.runnr.st, c = G.combat;
+    let html = '<h3>Street jobs · Rep '+rep+' · '+G.runnr.money(s.cash)+'</h3>';
+    if (job) html += '<div class="item">'+offers[job.id][0]+'<button id="quitJob">Cancel</button></div>';
+    else if (s.order) html += '<p>Finish your Runnr order first.</p>';
+    else html += offers.map(([name,desc,pay],i)=>`<div class="item"><div><b>${name}</b><div class="dim">${desc}</div></div><button data-job="${i}">${pay?'$'+(pay+Math.min(rep,10)*5):'GPS'}</button></div>`).join('');
+    html += '<h3>Garage & gear</h3>';
+    for (const [key,[name,desc]] of Object.entries(upgrades)) {
+      const cost = price(key), level = key === 'armor' ? Math.ceil(c.st.armor)+'%' : G.player.S.up[key]+'/3';
+      html += `<div class="item"><div><b>${name} · ${level}</b><div class="dim">${desc}</div></div><button data-up="${key}" ${!cost||s.cash<cost?'disabled':''}>${cost?'$'+cost:'Full'}</button></div>`;
+    }
+    html += '<h3>Loadout</h3>';
+    for (const k of c.ORDER.filter(k=>c.inv.owned[k])) {
+      const w = c.W[k];
+      html += `<div class="item">${w.name} ${w.mag?c.inv.mag[k]+' / '+c.inv.ammo[k]:''}<button data-equip="${k}">${k===c.inv.cur?'Ready':'Equip'}</button></div>`;
+    }
+    b.innerHTML = html;
+    b.onclick = e => {
+      const {job:id,up,equip} = e.target.dataset;
+      if (id != null) start(+id);
+      if (e.target.id === 'quitJob') { cancel(); phone(b); }
+      if (up) { buy(up); phone(b); }
+      if (equip && c.inv.owned[equip]) { c.inv.cur = equip; c.st.reload = 0; G.hud.togglePhone(false); }
+    };
+  }
+  return { start, target, cancel, buy, status, step, phone, get rep(){return rep;}, set rep(n){rep=n;} };
 })();
 
 /* main: time of day lighting, the camera, actions (charge, sleep, talk), draw lists, the frame loop and start-up. */
@@ -3255,16 +3503,16 @@ G.simT = 0; G.clockMs = 0;
 /* ---------- time of day ---------- */
 const SKY_KEYS = [
   // hour, sun/moon light, sky ambient, ground ambient, horizon, zenith, fog
-  [0, '#4a5a80', '#1a2440', '#0a0c12', '#141c30', '#03050c', '#0e1422'],
+  [0, '#4a5a80', '#1a2440', '#0a0c12', '#392447', '#060c20', '#161e36'],
   [5.2, '#4a5a80', '#1a2440', '#0a0c12', '#1a2034', '#05070f', '#121828'],
   [6.4, '#ff9a5a', '#4a5a7a', '#2a2018', '#f09060', '#2a3a6a', '#a07a6a'],
   [8, '#ffe4c0', '#7a9ac8', '#4a4232', '#b8cce0', '#4a7ac0', '#a8b8cc'],
   [12, '#fff6e8', '#8eb0e0', '#5a5040', '#c8d8ec', '#3a6ab8', '#b8c8dc'],
   [16.5, '#ffe2b4', '#7a98c8', '#4a4030', '#c4ccd8', '#3a64b0', '#b0b8c8'],
-  [18.4, '#ff8040', '#5a5a80', '#2a2018', '#ff9a5a', '#3a3a70', '#b07a6a'],
+  [18.4, '#ff864a', '#8074ab', '#403651', '#ff9872', '#384589', '#bd7784'],
   [19.4, '#a04a5a', '#2e2e50', '#100c10', '#6a3a5a', '#141838', '#3a2a40'],
-  [20.6, '#4a5a80', '#1a2440', '#0a0c12', '#141c30', '#03050c', '#0e1422'],
-  [24, '#4a5a80', '#1a2440', '#0a0c12', '#141c30', '#03050c', '#0e1422']
+  [20.6, '#4a5a80', '#1a2440', '#0a0c12', '#392447', '#060c20', '#161e36'],
+  [24, '#4a5a80', '#1a2440', '#0a0c12', '#392447', '#060c20', '#161e36']
 ];
 function environment(hour) {
   let i = 0; while (i < SKY_KEYS.length - 2 && SKY_KEYS[i + 1][0] <= hour) i++;
@@ -3278,7 +3526,7 @@ function environment(hour) {
   return {
     sunVis: sv, sun, night, sunC: c(1).map(v => v * dayK), sky: c(2).map(v => v * G.lerp(.85, 1.0, night)), gnd: c(3).map(v => v * .8),
     hor: c(4), zen: c(5), fog: c(6).map(v => v * .9), fogD: G.lerp(.0042, .0056, night),
-    bloom: G.lerp(.06, .13, night), bloomThr: 1.0, exposure: G.lerp(1.0, 1.3, night)
+    bloom: G.lerp(.075, .155, night), bloomThr: 1.0, exposure: G.lerp(1.0, 1.3, night)
   };
 }
 
@@ -3310,7 +3558,7 @@ function updateCamera(dt) {
   const ey = [P.x - fx * cam.dist + rx * cam.side + rnd(), P.y + hgt + py + rnd(), P.z - fz * cam.dist + rz * cam.side + rnd()];
   for (let k = 0; k < 3; k++) cam.eye[k] += (ey[k] - cam.eye[k]) * Math.min(1, dt * 12);
   cam.at = [P.x + fx * 4.2 + rx * cam.side, P.y + 1.15 - py * .3, P.z + fz * 4.2 + rz * cam.side];
-  cam.fov += ((60 + sp * (walk ? .5 : 1.4)) * Math.PI / 180 - cam.fov) * Math.min(1, dt * 3);
+  cam.fov += (((walk && P.aiming ? (G.combat.inv.cur === 'scout' ? 34 : 51) : 60) + sp * (walk ? .5 : 1.4)) * Math.PI / 180 - cam.fov) * Math.min(1, dt * 3);
   cam.focus = [P.x, P.y, P.z];
 }
 
@@ -3388,6 +3636,10 @@ function gather(t, env) {
   G.peds.draw(items, shadow, cam);
   G.combat.draw(items, shadow, cam, fx);
   G.player.draw(items, shadow);
+  if (env.night>.1 && G.settings.q) for (const l of G.city.lamps) {
+    if ((l[0]-P.x)**2+(l[2]-P.z)**2 < 4900)
+      fx.push({mesh:G.models.fx.glow,m:billboardM([l[0],l[1]-.12,l[2]],2.7),col:[1,.58,.23],a:env.night*.57});
+  }
   // glows over police lights
   const ph = (G.clockMs / 110 | 0) % 3;
   for (const c of G.traffic.cars) if (c.lights && Math.hypot(c.x - P.x, c.z - P.z) < 120) {
@@ -3413,6 +3665,9 @@ const lampBuf = new Float32Array(64), lampCol = new Float32Array(48);
 function lights(env) {
   const P = G.player.S, list = [];
   if (env.night > .02) for (const l of G.city.lamps) list.push([l[0], l[1], l[2], env.night, 1, .66, .36]);
+  if (env.night>.02) for (const r of G.city.restaurants) {
+    const rgb=tint(r.color); list.push([r.x,3,r.z,env.night*1.4,...rgb]);
+  }
   G.traffic.lights(list, env.night); G.combat.lights(list);
   for (const l of list) { const dx = l[0] - P.x, dz = l[2] - P.z; l[7] = dx * dx + dz * dz - (l[3] > 2 ? 900 : 0); }
   list.sort((a, b) => a[7] - b[7]);
@@ -3433,7 +3688,7 @@ function step() {
   G.traffic.update(DT);
   G.peds.update(DT, hour);
   G.combat.update(DT);
-  G.runnr.update(DT);
+  G.runnr.update(DT); G.shift.step(DT);
   if ((dwT -= DT) <= 0) { dwT = 2; refreshDriveways(); }
   updateCamera(DT);
   G.simT += DT;
@@ -3454,6 +3709,7 @@ function render(dt) {
 function loop(now) {
   if (!running) return;
   const dt = Math.min(.1, (now - last) / 1000 || DT); last = now;
+  G.R.adjust(dt);
   acc += dt; let n = 0;
   while (acc >= DT && n < 6) { step(); acc -= DT; n++; }
   if (n === 6) acc = 0;
@@ -3484,15 +3740,29 @@ function boot() {
   refreshDriveways();
   cam.yaw = G.player.S.h; updateCamera(1);
   G.hud.buildMap(); G.hud.initControls();
-  render(0);
+  // Compose a static boulevard shot with the actual rider, without advancing a save.
+  function titleFrame() {
+    const p=G.player.S, prev={...p}, view={...cam}, t=G.runnr.st.t;
+    const x=G.city.xs[4]+20,z=G.city.zs[3]+3;
+    Object.assign(p,{x,z,y:.02,h:-1.28,mode:'ride',lean:.08});
+    G.runnr.st.t=18.22*3600;
+    Object.assign(cam,{eye:[x+3.3,.76,z-1.6],at:[x-.25,.96,z+1.9],yaw:-.8,focus:[x,0,z],fov:.76});
+    render(0);
+    Object.assign(p,prev); Object.assign(cam,view); G.runnr.st.t=t;
+  }
+  titleFrame();
+  document.getElementById('guide').onclick = () => document.getElementById('how').showModal();
+  window.addEventListener('resize',()=>{if(!running && !document.getElementById('title').classList.contains('hide')) titleFrame();});
   const go = () => {
+    if (running) return;
     G.audio.start();
     document.getElementById('title').classList.add('hide'); document.getElementById('hud').classList.remove('hide');
-    if (!had) setTimeout(() => G.hud.toast('Open your phone 📱 and go online to get orders.', 'info'), 600);
+    if (!had) setTimeout(() => G.hud.toast('Phone → Jobs for street runs. Runnr for deliveries.', 'info'), 600);
     running = true; last = performance.now(); requestAnimationFrame(loop);
   };
   document.getElementById('play').onclick = go;
   document.getElementById('fresh').onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to wipe your save'; return; } try { localStorage.removeItem('scoot.save1'); } catch (er) { } location.reload(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && running && !G.combat.st.outcome) G.save(); });
   // test hooks
   window.GAME = {
     G, cam,

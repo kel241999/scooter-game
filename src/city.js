@@ -273,6 +273,24 @@ G.city = (function () {
   }
 
   /* ---------- storefront helper: lit sign, glass, door and awning on a wall facing +z (s=1) or -z (s=-1) ---------- */
+  // Bake shop lettering into the chunk once, with one quad per lit scanline run.
+  const sign = document.createElement('canvas');
+  sign.width=200; sign.height=16;
+  const ink=sign.getContext('2d',{willReadFrequently:true});
+  function lettering(mb,cx,z,width,s,name) {
+    ink.clearRect(0,0,200,16);
+    ink.font='900 13px sans-serif';
+    ink.fillText(name.toUpperCase(),0,13,198);
+    const w=Math.min(199,Math.ceil(ink.measureText(name.toUpperCase()).width));
+    const pix=ink.getImageData(0,0,200,16).data, unit=Math.min(width/w,.061);
+    const point=(x,y)=>[cx+s*(x-w/2)*unit,4.1+(8-y)*unit,z];
+    for(let y=0;y<16;y++) for(let x=0;x<w;x++) {
+      if(pix[4*(y*200+x)+3]<105) continue;
+      let start=x;
+      while(x<w && pix[4*(y*200+x)+3]>=105) x++;
+      mb.quad(point(start,y),point(x,y),point(x,y+1),point(start,y+1),[0,0,s],[1,.92,.75],.85);
+    }
+  }
   function storefront(mb, cx, fz, sw, s, name, hex, pickup = true) {
     const c = C(hex);
     mat(mb, MT.glass, () => mb.box(cx, .3, fz + s * .05, sw - 3, 2.5, .1, pal.glass, 1.75));
@@ -280,7 +298,10 @@ G.city = (function () {
     mb.box(cx + sw / 2 - 1.2, .15, fz + s * .06, 1.1, 2.3, .1, C('#1a1c20'));
     mat(mb, MT.cloth, () => { const ac = c.map(v => v * .55); mb.quad([cx - sw / 2 + .3, 3.4, fz], [cx + sw / 2 - .3, 3.4, fz], [cx + sw / 2 - .3, 2.8, fz + s * 1.6], [cx - sw / 2 + .3, 2.8, fz + s * 1.6], [0, .94, .35 * s], ac); mb.box(cx, 2.55, fz + s * 1.6, sw - .6, .25, .04, ac); });
     mb.box(cx, 3.6, fz + s * .1, sw - 2.5, 1.0, .25, c, 1);
-    mb.box(cx, 3.6, fz + s * .25, sw - 3.2, .55, .04, C('#ffffff'), 1);
+    mb.box(cx, 3.67, fz + s * .25, sw - 2.65, .86, .04, C('#141421'));
+    lettering(mb,cx,fz+s*.29,sw-3,s,name);
+    for(let dx=-sw/2+2;dx<sw/2-1.8;dx+=1.8) mb.box(cx+dx,.34,fz+s*.14,.065,2.4,.09,pal.dark);
+    mb.box(cx,2.45,fz+s*.18,sw-3,.045,.045,c,1);
     if (pickup) restaurants.push({ id: restaurants.length, name, color: hex, x: cx, z: fz + s * 2.6 });
   }
   const SHOPS = [['Big Mama\'s Wings', '#ff7a2e'], ['Lucky Wok', '#ff3a3a'], ['Tacos El Primo', '#36d17a'], ['Slice House', '#ffcf3a'],

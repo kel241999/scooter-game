@@ -1,3 +1,15 @@
+# Scooter Game V2 • Night Shift
+
+This branch builds on the original Slice 2 game. Run `python3 build.py` to regenerate the standalone index.html. Open it in a WebGL2 browser in landscape. Saves stay in the current browser and origin.
+
+- Open **Phone → Jobs** to race through Harbor sprint, escape a police chase with Sealed cargo, or stop at three storefronts without crashing in Clean run. Finish deliveries before taking a job. Timed jobs end when you reload.
+- Rep earns an extra $5 per completed job up to a $50 bonus. Scroll down in Jobs for the garage, armor and loadout. GPS tracks The Plug. Stop and hop off near the dealer to shop.
+- Added the revolver, Micro SMG and Scout. Settings → Test mode grants all eight weapon choices. Police response now scales from one to five patrol cars, with armored backup at maximum heat.
+- Wet pavement lighting, illuminated storefront names, a layered skyline, new glass and fabric shading, updated camera and adaptive resolution. Low graphics disables wet reflections, shadows and bloom.
+- Run `node test/v2.js` for simulation checks. The Playwright script accepts a CHROMIUM executable path.
+
+## Original development notes
+
 # Scooter Game (working title)
 
 An electric-scooter, GTA-style hood game: run deliveries by day, hit licks by night, survive.

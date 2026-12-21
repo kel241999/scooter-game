@@ -45,6 +45,8 @@ G.audio = (function () {
     gun(type, d) {
       const g = 1 / (1 + d / 14);
       if (type === 'shotgun') { burst(.32, 1300, .7 * g); tone(95, 32, .3, 'sine', .6 * g); }
+      else if (type === 'revolver' || type === 'scout') { burst(.21,1900,.63*g); tone(112,38,.22,'sine',.65*g); tone(82,30,.13,'sine',.2*g,.14); }
+      else if (type === 'smg') { burst(.055,3700,.35*g); tone(185,76,.055,'triangle',.36*g); }
       else if (type === 'ar') { burst(.08, 3200, .45 * g); tone(140, 60, .07, 'sine', .4 * g); }
       else { burst(.13, 2600, .55 * g); tone(160, 50, .1, 'sine', .45 * g); }
     },

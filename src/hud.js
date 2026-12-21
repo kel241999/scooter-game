@@ -73,7 +73,7 @@ G.hud = (function () {
   function togglePhone(v) { phoneOpen = v == null ? !phoneOpen : v; $('phone').classList.toggle('hide', !phoneOpen); if (phoneOpen) renderPhone(); }
   function renderPhone() {
     const s = G.runnr.st, r = G.runnr, P = G.player.S, b = $('phBody');
-    $('phTime').textContent = r.clock();
+    b.onclick = null; $('phTime').textContent = r.clock();
     if (tab === 'runnr') {
       let h = `<h3>Runnr <span class="dim">· courier</span></h3>`;
       if (s.deactivated > 0) h += `<div class="card"><b style="color:#ff7a6a">Account deactivated</b><div class="dim">Your rating fell below 4.0. Appeal decision in ${Math.max(1, Math.ceil((s.deactivated - s.t) / 86400))} day(s).</div></div>`;
@@ -82,8 +82,9 @@ G.hud = (function () {
       if (s.order) { const o = s.order; h += `<div class="card"><div class="k">${o.stage === 'pickup' ? 'PICK UP' : 'DROP OFF'}</div><b>${o.stage === 'pickup' ? o.rest.name : o.house.addr}</b><div class="dim">${r.money(o.base)} + ${r.money(o.tip)} tip (estimated) · ${o.miles.toFixed(1)} mi</div></div>`; }
       else if (s.online) h += `<div class="card dim">Waiting for orders… Stay near restaurants for more.</div>`;
       h += `<div class="dim" style="margin-top:10px">Ratings below 4.0 get you deactivated. Cold food, late drops, spilled bags, and customers who recognize you from the news cost stars.</div>`;
-      b.innerHTML = h; if ($('onl')) $('onl').onclick = () => { s.online = !s.online; s.nextOffer = 3; renderPhone(); };
-    } else if (tab === 'notes') {
+      b.innerHTML = h; if ($('onl')) $('onl').onclick = () => { if (G.shift.target()) { toast('Finish or cancel your street job first.', 'info'); return; } s.online = !s.online; s.nextOffer = 3; renderPhone(); };
+    } else if (tab === 'jobs') { G.shift.phone(b); }
+    else if (tab === 'notes') {
       const ns = Object.values(s.notes);
       let h = `<h3>Notes</h3><div class="dim">What you've noticed on drops.</div>`;
       if (!ns.length) h += `<div class="card dim">Nothing yet. Every drop-off tells you something about the house.</div>`;
@@ -111,7 +112,7 @@ G.hud = (function () {
     const C = G.combat, W = C.W, inv = C.inv, s = G.runnr.st, body = $('shopBody');
     const render = (msg) => {
       let h = `<div class="dim" style="margin:6px 0">${msg || 'One long gun at a time. That\'s all the bag holds.'} · You have ${G.runnr.money(s.cash)}</div>`;
-      for (const k of ['knife', 'pistol', 'shotgun', 'ar']) {
+      for (const k of C.ORDER.slice(1)) {
         const w = W[k], own = inv.owned[k];
         h += `<div class="item"><div><b>${w.icon} ${w.name}</b><div class="dim">${w.melee ? 'Close range' : (w.pellets > 1 ? 'Spread, close range' : w.rate > 6 ? 'Full auto' : 'Semi-auto') + ' · ' + w.mag + '-round mag'}</div></div><button data-b="${k}" ${own ? 'disabled' : ''}>${own ? 'Owned' : '$' + w.price}</button></div>`;
         if (w.mag) h += `<div class="item"><div><b>${w.name} ammo</b><div class="dim">${w.ammoPack} rounds · you carry ${inv.ammo[k] + inv.mag[k]}</div></div><button data-b="ammo:${k}" ${own ? '' : 'disabled'}>$${w.ammoPrice}</button></div>`;
@@ -171,7 +172,10 @@ G.hud = (function () {
     $('hp').querySelector('i').style.width = Math.max(0, 100 - P.inj) + '%';
     $('inj').classList.toggle('hide', P.inj < 8); $('inj').textContent = P.inj > 50 ? 'Badly hurt · slower' : 'Hurt · healing';
     $('hurtfx').style.opacity = P.fall > 0 ? .45 : Math.max(CB.st.hurtFlash * 1.6, Math.min(.5, P.inj / 120));
-    const heat = CB.st.heat; $('heat').classList.toggle('hide', heat <= 0 && !CB.st.wanted); $('heat').classList.toggle('wanted', CB.st.wanted);
+    $('armor').style.width = CB.st.armor + 'px';
+    $('ret').classList.toggle('hit', CB.st.hitUntil > CB.st.now);
+    const heat = CB.st.heat;
+    $('heat').querySelector('span').textContent = (CB.st.wanted ? '★' : '•').repeat(Math.ceil(heat / 20)); $('heat').classList.toggle('hide', heat <= 0 && !CB.st.wanted); $('heat').classList.toggle('wanted', CB.st.wanted);
     $('heat').querySelector('i').style.width = heat + '%';
     $('gas').textContent = walk ? 'RUN' : 'GAS'; $('brake').classList.toggle('hide', walk);
     const w = CB.W[CB.inv.cur];
@@ -190,10 +194,11 @@ G.hud = (function () {
       $('arrow').style.color = tg.col[1] > .9 ? '#4cff7a' : '#ffb347';
       $('tlabel').textContent = tg.label;
       const o = s.order; let info = (d / 1609).toFixed(2) + ' mi';
-      if (o.stage === 'dropoff') { const left = o.eta - (s.t - o.t0); info += left > 0 ? ' · due in ' + Math.ceil(left / 60) + ' min' : ' · LATE ' + Math.ceil(-left / 60) + ' min'; }
-      if (s.hold > 0) info = (o.stage === 'pickup' ? 'Picking up' : 'Dropping off') + '…';
+      if (!o) info = Math.round(d) + ' m  ·  ' + G.shift.status();
+      if (o && o.stage === 'dropoff') { const left = o.eta - (s.t - o.t0); info += left > 0 ? ' · due in ' + Math.ceil(left / 60) + ' min' : ' · LATE ' + Math.ceil(-left / 60) + ' min'; }
+      if (o && s.hold > 0) info = (o.stage === 'pickup' ? 'Picking up' : 'Dropping off') + '…';
       $('tinfo').textContent = info;
-      $('temp').classList.toggle('hide', o.stage !== 'dropoff'); $('temp').querySelector('i').style.width = o.temp + '%';
+      $('temp').classList.toggle('hide', !o || o.stage !== 'dropoff'); $('temp').querySelector('i').style.width = (o ? o.temp : 0) + '%';
     }
     const of = s.offer;
     $('phoneBtn').classList.toggle('ping', !!of);
@@ -215,7 +220,7 @@ G.hud = (function () {
       b.el.style.display = ''; b.el.style.left = p[0] + 'px'; b.el.style.top = p[1] + 'px';
     }
     drawMap(cam.yaw + Math.PI);
-    if (phoneOpen && (lastPhone += dt) > 1) { lastPhone = 0; if (tab !== 'settings') renderPhone(); }
+    if (phoneOpen && (lastPhone += dt) > 1) { lastPhone = 0; if (tab !== 'settings' && tab !== 'jobs') renderPhone(); }
   }
   return { initControls, toast, bubble, update, buildMap, togglePhone, renderPhone, openShop, outcome };
 })();

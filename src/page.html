@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b0d12">
-<title>Scooter Game</title>
+<title>Scooter Game V2 • Night Shift</title>
 <meta name="claude:search" content="A 3D open-world scooter game played in the browser. You ride an electric scooter or walk through a neighborhood, take food delivery orders, watch your battery, dodge potholes and traffic, and pay rent on a clock. Guns, police chases with a heat meter, neighborhood crews, a hospital and a police station. Day and night cycle with bloom lighting. Like a small GTA-style game for phones.">
 <style>
 /*CSS*/
@@ -20,7 +20,7 @@
     <div id="cash">$23.00</div>
     <div id="rate">★ 4.80</div>
     <div id="hp"><i></i></div>
-    <div id="heat" class="hide"><span>HEAT</span><b><i></i></b></div>
+    <div id="armor"></div><div id="heat" class="hide"><span>HEAT</span><b><i></i></b></div>
   </div>
   <div id="task" class="hide"><div id="arrow">▲</div><div><div id="tlabel"></div><div id="tinfo"></div><div id="temp"><i></i></div></div></div>
   <div id="tr"><canvas id="map" width="300" height="300"></canvas><button id="phoneBtn" aria-label="Phone">📱</button></div>
@@ -41,20 +41,19 @@
 </div>
 <div id="phone" class="hide">
   <div class="ph-head"><span id="phTime"></span><button id="phClose">✕</button></div>
-  <div class="tabs"><button data-t="runnr" class="on">Runnr</button><button data-t="notes">Notes</button><button data-t="bank">Bank</button><button data-t="settings">⚙︎</button></div>
+  <div class="tabs"><button data-t="runnr" class="on">Runnr</button><button data-t="jobs">Jobs</button><button data-t="notes">Notes</button><button data-t="bank">Bank</button><button data-t="settings">⚙︎</button></div>
   <div id="phBody"></div>
 </div>
 <div id="shop" class="hide"><div class="shop-box"><div class="ph-head"><span>The Plug</span><button id="shopClose">✕</button></div><div id="shopBody"></div></div></div>
 <div id="outcome" class="hide"><div class="oc-box"><h1 id="ocTitle"></h1><div id="ocLines"></div><button id="ocBtn">OK</button></div></div>
 <div id="title">
   <div class="tbox">
-    <div class="logo">SCOOTER<span>GAME</span></div>
-    <div class="sub">working title · slice 2: the block</div>
-    <p>Broke, one scooter, rent due Sunday. Run Runnr orders by day. Watch your battery, the potholes, the block, and the police.</p>
-    <button id="play">RIDE</button>
+    <div class="series"><i></i> SCOOTER GAME <b>V2</b></div>
+    <h1>NIGHT<br><em>SHIFT</em></h1>
+    <div class="launch"><button id="play">RIDE</button><button id="guide">Controls</button></div>
     <button id="fresh" class="ghost hide">New game</button>
-    <div class="keys">Phone: left thumb moves and steers, right thumb GAS/BRAKE (riding) or RUN/FIRE (on foot), drag the screen to look around. Keyboard: WASD or arrows, Shift run, F hop off/on, J or click fire, Q switch weapon, R reload, E action, P phone.</div>
   </div>
+  <dialog id="how"><h2>Controls</h2><p>Steer with your left thumb. Hold GAS or BRAKE on the right. Drag the street to look around.</p><p>Stop and tap HOP OFF to walk. Tap your weapon to switch. Hold FIRE to aim and shoot. Empty magazines reload automatically.</p><p>Open the phone for Jobs, upgrades and deliveries. Settings → Test mode unlocks every weapon.</p><p>Keyboard · WASD move, Shift run, F mount, J fire, Q switch, R reload, E interact, P phone.</p><button onclick="this.parentNode.close()">Back</button></dialog>
 </div>
 <div id="turn"><b>📱</b>Turn your phone sideways to ride.</div>
 <div id="nogl" class="hide">This game needs WebGL2. Try Safari 15+, Chrome or Firefox.</div>

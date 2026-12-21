@@ -10,16 +10,16 @@ G.simT = 0; G.clockMs = 0;
 /* ---------- time of day ---------- */
 const SKY_KEYS = [
   // hour, sun/moon light, sky ambient, ground ambient, horizon, zenith, fog
-  [0, '#4a5a80', '#1a2440', '#0a0c12', '#141c30', '#03050c', '#0e1422'],
+  [0, '#4a5a80', '#1a2440', '#0a0c12', '#392447', '#060c20', '#161e36'],
   [5.2, '#4a5a80', '#1a2440', '#0a0c12', '#1a2034', '#05070f', '#121828'],
   [6.4, '#ff9a5a', '#4a5a7a', '#2a2018', '#f09060', '#2a3a6a', '#a07a6a'],
   [8, '#ffe4c0', '#7a9ac8', '#4a4232', '#b8cce0', '#4a7ac0', '#a8b8cc'],
   [12, '#fff6e8', '#8eb0e0', '#5a5040', '#c8d8ec', '#3a6ab8', '#b8c8dc'],
   [16.5, '#ffe2b4', '#7a98c8', '#4a4030', '#c4ccd8', '#3a64b0', '#b0b8c8'],
-  [18.4, '#ff8040', '#5a5a80', '#2a2018', '#ff9a5a', '#3a3a70', '#b07a6a'],
+  [18.4, '#ff864a', '#8074ab', '#403651', '#ff9872', '#384589', '#bd7784'],
   [19.4, '#a04a5a', '#2e2e50', '#100c10', '#6a3a5a', '#141838', '#3a2a40'],
-  [20.6, '#4a5a80', '#1a2440', '#0a0c12', '#141c30', '#03050c', '#0e1422'],
-  [24, '#4a5a80', '#1a2440', '#0a0c12', '#141c30', '#03050c', '#0e1422']
+  [20.6, '#4a5a80', '#1a2440', '#0a0c12', '#392447', '#060c20', '#161e36'],
+  [24, '#4a5a80', '#1a2440', '#0a0c12', '#392447', '#060c20', '#161e36']
 ];
 function environment(hour) {
   let i = 0; while (i < SKY_KEYS.length - 2 && SKY_KEYS[i + 1][0] <= hour) i++;
@@ -33,7 +33,7 @@ function environment(hour) {
   return {
     sunVis: sv, sun, night, sunC: c(1).map(v => v * dayK), sky: c(2).map(v => v * G.lerp(.85, 1.0, night)), gnd: c(3).map(v => v * .8),
     hor: c(4), zen: c(5), fog: c(6).map(v => v * .9), fogD: G.lerp(.0042, .0056, night),
-    bloom: G.lerp(.06, .13, night), bloomThr: 1.0, exposure: G.lerp(1.0, 1.3, night)
+    bloom: G.lerp(.075, .155, night), bloomThr: 1.0, exposure: G.lerp(1.0, 1.3, night)
   };
 }
 
@@ -65,7 +65,7 @@ function updateCamera(dt) {
   const ey = [P.x - fx * cam.dist + rx * cam.side + rnd(), P.y + hgt + py + rnd(), P.z - fz * cam.dist + rz * cam.side + rnd()];
   for (let k = 0; k < 3; k++) cam.eye[k] += (ey[k] - cam.eye[k]) * Math.min(1, dt * 12);
   cam.at = [P.x + fx * 4.2 + rx * cam.side, P.y + 1.15 - py * .3, P.z + fz * 4.2 + rz * cam.side];
-  cam.fov += ((60 + sp * (walk ? .5 : 1.4)) * Math.PI / 180 - cam.fov) * Math.min(1, dt * 3);
+  cam.fov += (((walk && P.aiming ? (G.combat.inv.cur === 'scout' ? 34 : 51) : 60) + sp * (walk ? .5 : 1.4)) * Math.PI / 180 - cam.fov) * Math.min(1, dt * 3);
   cam.focus = [P.x, P.y, P.z];
 }
 
@@ -143,6 +143,10 @@ function gather(t, env) {
   G.peds.draw(items, shadow, cam);
   G.combat.draw(items, shadow, cam, fx);
   G.player.draw(items, shadow);
+  if (env.night>.1 && G.settings.q) for (const l of G.city.lamps) {
+    if ((l[0]-P.x)**2+(l[2]-P.z)**2 < 4900)
+      fx.push({mesh:G.models.fx.glow,m:billboardM([l[0],l[1]-.12,l[2]],2.7),col:[1,.58,.23],a:env.night*.57});
+  }
   // glows over police lights
   const ph = (G.clockMs / 110 | 0) % 3;
   for (const c of G.traffic.cars) if (c.lights && Math.hypot(c.x - P.x, c.z - P.z) < 120) {
@@ -168,6 +172,9 @@ const lampBuf = new Float32Array(64), lampCol = new Float32Array(48);
 function lights(env) {
   const P = G.player.S, list = [];
   if (env.night > .02) for (const l of G.city.lamps) list.push([l[0], l[1], l[2], env.night, 1, .66, .36]);
+  if (env.night>.02) for (const r of G.city.restaurants) {
+    const rgb=tint(r.color); list.push([r.x,3,r.z,env.night*1.4,...rgb]);
+  }
   G.traffic.lights(list, env.night); G.combat.lights(list);
   for (const l of list) { const dx = l[0] - P.x, dz = l[2] - P.z; l[7] = dx * dx + dz * dz - (l[3] > 2 ? 900 : 0); }
   list.sort((a, b) => a[7] - b[7]);
@@ -188,7 +195,7 @@ function step() {
   G.traffic.update(DT);
   G.peds.update(DT, hour);
   G.combat.update(DT);
-  G.runnr.update(DT);
+  G.runnr.update(DT); G.shift.step(DT);
   if ((dwT -= DT) <= 0) { dwT = 2; refreshDriveways(); }
   updateCamera(DT);
   G.simT += DT;
@@ -209,6 +216,7 @@ function render(dt) {
 function loop(now) {
   if (!running) return;
   const dt = Math.min(.1, (now - last) / 1000 || DT); last = now;
+  G.R.adjust(dt);
   acc += dt; let n = 0;
   while (acc >= DT && n < 6) { step(); acc -= DT; n++; }
   if (n === 6) acc = 0;
@@ -239,15 +247,29 @@ function boot() {
   refreshDriveways();
   cam.yaw = G.player.S.h; updateCamera(1);
   G.hud.buildMap(); G.hud.initControls();
-  render(0);
+  // Compose a static boulevard shot with the actual rider, without advancing a save.
+  function titleFrame() {
+    const p=G.player.S, prev={...p}, view={...cam}, t=G.runnr.st.t;
+    const x=G.city.xs[4]+20,z=G.city.zs[3]+3;
+    Object.assign(p,{x,z,y:.02,h:-1.28,mode:'ride',lean:.08});
+    G.runnr.st.t=18.22*3600;
+    Object.assign(cam,{eye:[x+3.3,.76,z-1.6],at:[x-.25,.96,z+1.9],yaw:-.8,focus:[x,0,z],fov:.76});
+    render(0);
+    Object.assign(p,prev); Object.assign(cam,view); G.runnr.st.t=t;
+  }
+  titleFrame();
+  document.getElementById('guide').onclick = () => document.getElementById('how').showModal();
+  window.addEventListener('resize',()=>{if(!running && !document.getElementById('title').classList.contains('hide')) titleFrame();});
   const go = () => {
+    if (running) return;
     G.audio.start();
     document.getElementById('title').classList.add('hide'); document.getElementById('hud').classList.remove('hide');
-    if (!had) setTimeout(() => G.hud.toast('Open your phone 📱 and go online to get orders.', 'info'), 600);
+    if (!had) setTimeout(() => G.hud.toast('Phone → Jobs for street runs. Runnr for deliveries.', 'info'), 600);
     running = true; last = performance.now(); requestAnimationFrame(loop);
   };
   document.getElementById('play').onclick = go;
   document.getElementById('fresh').onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to wipe your save'; return; } try { localStorage.removeItem('scoot.save1'); } catch (er) { } location.reload(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && running && !G.combat.st.outcome) G.save(); });
   // test hooks
   window.GAME = {
     G, cam,
