@@ -18,6 +18,19 @@ G.mixc = (a, b, t) => [G.lerp(a[0], b[0], t), G.lerp(a[1], b[1], t), G.lerp(a[2]
 G.jit = (r, c, amt = .12) => { const k = 1 + (r() - .5) * amt; return [c[0] * k, c[1] * k, c[2] * k]; };
 G.angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 
+/* 32-bit float to 16-bit half float */
+G.toHalf = (() => {
+  const f = new Float32Array(1), u = new Uint32Array(f.buffer), base = new Uint16Array(512), sh = new Uint8Array(512);
+  for (let i = 0; i < 256; i++) {
+    const e = i - 127;
+    if (e < -27) { base[i] = 0; base[i | 256] = 0x8000; sh[i] = sh[i | 256] = 24; }
+    else if (e < -14) { base[i] = 0x400 >> (-e - 14); base[i | 256] = base[i] | 0x8000; sh[i] = sh[i | 256] = -e - 1; }
+    else if (e <= 15) { base[i] = (e + 15) << 10; base[i | 256] = base[i] | 0x8000; sh[i] = sh[i | 256] = 13; }
+    else { base[i] = 0x7c00; base[i | 256] = 0xfc00; sh[i] = sh[i | 256] = e < 128 ? 24 : 13; }
+  }
+  return v => { f[0] = v; const b = u[0], e = (b >>> 23) & 511; return base[e] + ((b & 0x7fffff) >>> sh[e]); };
+})();
+
 /* column-major 4x4 matrices. Ry(h) maps local +z to (sin h, 0, cos h). */
 const M4 = G.M4 = {
   I() { const o = new Float32Array(16); o[0] = o[5] = o[10] = o[15] = 1; return o; },
@@ -72,7 +85,8 @@ const M4 = G.M4 = {
 /* Mesh builder. Vertex: position 3, normal 3, color 3, emissive 1, material 1.
    Emissive 0..1 glows in its own color; 1..2 is a window: glass by day, warm light at night.
    Material picks a surface pattern in the shader (see G.MAT). xform() nests transforms. */
-G.MAT = { plain: 0, asphalt: 1, grass: 2, concrete: 3, siding: 4, brick: 5, shingle: 6, wood: 7, dirt: 8, paint: 9, glass: 10, chrome: 11, cloth: 12, skin: 13, leaf: 14, bark: 15, metal: 16, chain: 17 };
+G.MAT = { plain: 0, asphalt: 1, grass: 2, concrete: 3, siding: 4, brick: 5, shingle: 6, wood: 7, dirt: 8, paint: 9, glass: 10, chrome: 11, cloth: 12, skin: 13, leaf: 14, bark: 15, metal: 16, chain: 17,
+  roof: 18, stucco: 19, block: 20, tile: 21, floor: 22, carpet: 23, walk: 24, decal: 25, room: 26, neon: 27, card: 28, car: 29, wheel: 30 };
 G.MB = class {
   constructor() { this.f = new Float32Array(11 * 4096); this.n = 0; this.mat = 0; this.M = null; }
   v(p, n, c, e) {
@@ -84,26 +98,55 @@ G.MB = class {
     f[k + 6] = c[0]; f[k + 7] = c[1]; f[k + 8] = c[2]; f[k + 9] = e; f[k + 10] = this.mat; this.n += 11;
   }
   get count() { return this.n / 11; }
-  /* shared vertices are merged and drawn with an index list, which cuts memory several times over */
+  /* shared vertices are merged and drawn with an index list, then packed to 24 bytes each:
+     position 3 x float, normal 3 x int8 + material, colour (or picture coordinates) + emissive 4 x half float */
   data() {
     const nv = this.n / 11, src = this.f, bits = new Uint32Array(src.buffer, 0, this.n);
     let size = 1; while (size < nv * 2) size <<= 1;
-    const table = new Int32Array(size).fill(-1), out = new Float32Array(this.n), idx = new Uint32Array(nv);
+    const table = new Int32Array(size).fill(-1), first = new Uint32Array(nv), idx = new Uint32Array(nv);
     let m = 0;
     for (let i = 0; i < nv; i++) {
       const o = i * 11; let h = 2166136261;
       for (let k = 0; k < 11; k++) { h ^= bits[o + k]; h = Math.imul(h, 16777619); }
+      h ^= h >>> 15;
       let s = (h >>> 0) & (size - 1);
       for (;;) {
         const t = table[s];
-        if (t < 0) { table[s] = m; for (let k = 0; k < 11; k++) out[m * 11 + k] = src[o + k]; idx[i] = m++; break; }
-        const q = t * 11; let same = true;
-        for (let k = 0; k < 11; k++) if (out[q + k] !== src[o + k]) { same = false; break; }
+        if (t < 0) { table[s] = m; first[m] = o; idx[i] = m++; break; }
+        const q = first[t]; let same = true;
+        for (let k = 0; k < 11; k++) if (bits[q + k] !== bits[o + k]) { same = false; break; }
         if (same) { idx[i] = t; break; }
         s = (s + 1) & (size - 1);
       }
     }
-    return { v: out.slice(0, m * 11), i: idx };
+    const vb = new ArrayBuffer(m * 24), F = new Float32Array(vb), B = new Int8Array(vb), H = new Uint16Array(vb), half = G.toHalf;
+    let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+    for (let i = 0; i < m; i++) {
+      const o = first[i], f = i * 6, b = i * 24 + 12, w = i * 12 + 8, x = src[o], y = src[o + 1], z = src[o + 2];
+      F[f] = x; F[f + 1] = y; F[f + 2] = z;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+      B[b] = Math.round(src[o + 3] * 127); B[b + 1] = Math.round(src[o + 4] * 127); B[b + 2] = Math.round(src[o + 5] * 127); B[b + 3] = src[o + 10];
+      H[w] = half(src[o + 6]); H[w + 1] = half(src[o + 7]); H[w + 2] = half(src[o + 8]); H[w + 3] = half(src[o + 9]);
+    }
+    return { vb, nv: m, i: m < 65536 ? Uint16Array.from(idx) : idx, box: [x0, y0, z0, x1, y1, z1] };
+  }
+  /* a flat picture or window pane: colour carries the picture coordinates. ry is the way it faces.
+     uv = [u0, v0, u1, v1] with v0 at the bottom; b is the third number (tint, seed) and e the glow */
+  pane(x, y, z, w, h, ry, uv, b = 1, e = 0, mat = G.MAT.decal, tilt = 0) {
+    const nx = Math.sin(ry), nz = Math.cos(ry), W = w / 2, ct = Math.cos(tilt), st = Math.sin(tilt), om = this.mat; this.mat = mat;
+    const P = (u, v) => [x + nz * u * W + nx * st * v * h, y + ct * v * h, z - nx * u * W + nz * st * v * h];
+    const n = [nx * ct, -st, nz * ct];
+    const a = P(-1, 0), bb = P(1, 0), c = P(1, 1), d = P(-1, 1), ca = [uv[0], uv[1], b], cb = [uv[2], uv[1], b], cc = [uv[2], uv[3], b], cd = [uv[0], uv[3], b];
+    this.v(a, n, ca, e); this.v(bb, n, cb, e); this.v(c, n, cc, e); this.v(a, n, ca, e); this.v(c, n, cc, e); this.v(d, n, cd, e);
+    this.mat = om;
+  }
+  /* a picture lying on the ground, its top pointing along ry */
+  floorPic(x, y, z, w, l, ry, uv, b = 1, e = 0) {
+    const s = Math.sin(ry), c = Math.cos(ry), om = this.mat; this.mat = G.MAT.decal;
+    const P = (u, v) => [x + -c * u * w / 2 + s * v * l / 2, y, z + s * u * w / 2 + c * v * l / 2], n = [0, 1, 0];
+    const a = P(-1, -1), bb = P(1, -1), cc = P(1, 1), d = P(-1, 1), ca = [uv[0], uv[1], b], cb = [uv[2], uv[1], b], c2 = [uv[2], uv[3], b], cd = [uv[0], uv[3], b];
+    this.v(a, n, ca, e); this.v(bb, n, cb, e); this.v(cc, n, c2, e); this.v(a, n, ca, e); this.v(cc, n, c2, e); this.v(d, n, cd, e);
+    this.mat = om;
   }
   /* a straight bar from a to b with a w x h cross-section (wires, gun barrels, rails) */
   bar(a, b, w, h, c, e = 0) {
@@ -134,6 +177,11 @@ G.MB = class {
     this.quad(P(W, 0, D), P(W, 0, -D), P(W, h, -D), P(W, h, D), N(1, 0, 0), c, e);
     this.quad(P(-W, 0, -D), P(-W, 0, D), P(-W, h, D), P(-W, h, -D), N(-1, 0, 0), c, e);
     if (bot) this.quad(P(-W, 0, D), P(W, 0, D), P(W, 0, -D), P(-W, 0, -D), [0, -1, 0], c, e);
+  }
+  /* four walls with no top or bottom */
+  walls(x, y, z, w, h, d, c, e = 0) {
+    const W = w / 2, D = d / 2, q = (a, b, n) => this.quad([a[0], y, a[1]], [b[0], y, b[1]], [b[0], y + h, b[1]], [a[0], y + h, a[1]], n, c, e);
+    q([x - W, z + D], [x + W, z + D], [0, 0, 1]); q([x + W, z - D], [x - W, z - D], [0, 0, -1]); q([x + W, z + D], [x + W, z - D], [1, 0, 0]); q([x - W, z - D], [x - W, z + D], [-1, 0, 0]);
   }
   /* gable roof, ridge along local x */
   gable(x, y, z, w, h, d, c, ry = 0) {

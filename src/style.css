@@ -183,3 +183,9 @@ body:not(.inside) #leave,body:not(.inside) #service,body:not(.inside) #venue,.in
 #local button{display:block;width:100%;padding:12px 15px;background:#26384b;color:white;border:none;border-radius:12px;margin:6px 0;font-weight:700;text-align:left;min-height:44px;touch-action:manipulation}
 #local button:first-of-type{background:#b5ff75;color:#11231b}
 #local button:last-child{text-align:center;background:#192838;color:#c2d3e7}
+
+#loading{position:fixed;inset:0;z-index:20;background:#0b0d16;display:flex;align-items:center;justify-content:center}
+.ld{width:min(340px,76vw);font-family:Arial,sans-serif}
+.ld b{display:block;font-size:44px;font-weight:1000;letter-spacing:-.02em;transform:skew(-10deg);margin-bottom:18px}.ld em{font-style:normal;color:#ff6745}
+#loadtrack{height:8px;background:#ffffff1c;border-radius:4px;overflow:hidden}#loadbar{display:block;height:100%;width:0;background:#cbff52;transition:width .15s}
+#loadsay{display:block;margin-top:10px;font-size:14px;color:#c8cede}

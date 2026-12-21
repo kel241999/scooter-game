@@ -5,7 +5,7 @@
    toward you without stopping, then pull up and let officers out (see combat.js). */
 G.traffic = (function () {
   const cars = [], R = G.rng(99);
-  const TYPES = ['sedan', 'sedan', 'suv', 'suv', 'pickup', 'hatch', 'sedan', 'van'];
+  const TYPES = ['sedan', 'coupe', 'suv', 'suv', 'pickup', 'hatch', 'sedan', 'van', 'sedan', 'cab', 'box', 'hatch'];
   const COLORS = ['#e9e9e6', '#151619', '#9ea3a8', '#5a5e63', '#6e1b1b', '#1b2a4a', '#4b1e26', '#2f4a3a', '#2c5a8a', '#8c3a1a', '#c8b02a'];
   const key = (i, j) => i * 100 + j;
   const C = () => G.city;
@@ -215,18 +215,25 @@ G.traffic = (function () {
     } else P.v *= .5;
   }
   function draw(out, shadow, cam) {
+    const night = G.env ? G.env.night : 0, ph = (G.clockMs / 130 | 0) % 4, X = G.fx;
     for (const c of cars) {
-      const dx = c.x - cam.focus[0], dz = c.z - cam.focus[2];
-      if (dx * dx + dz * dz > 150 * 150) continue;
-      G.models.drawCar(out, dx * dx + dz * dz < 60 * 60 ? shadow : null, c, c.braking);
+      const dx = c.x - cam.focus[0], dz = c.z - cam.focus[2], d2 = dx * dx + dz * dz; if (d2 > 190 * 190) continue; const d = Math.sqrt(d2);
+      // the body leans back under power and dips under the brakes
+      const acc = c.v - (c.v0 == null ? c.v : c.v0); c.v0 = c.v; c.pit = G.lerp(c.pit || 0, G.clamp(-acc * .10, -.022, .03), .12); const dh = G.angDiff(c.h0 == null ? c.h : c.h0, c.h); c.h0 = c.h; c.st = G.lerp(c.st || 0, G.clamp(dh * 22, -.55, .55), .18); c.rol = G.lerp(c.rol || 0, G.clamp(dh * c.v * .12, -.03, .03), .12);
+      const k = G.models.cars[c.type], flags = (c.braking ? 1 : 0) | (night > .22 ? 2 : 0) | (c.lights && ph === 0 ? 4 : 0) | (c.lights && ph === 2 ? 8 : 0); c.spin = ((c.spin || 0) + c.v / 60 / k.wr) % 6.28318;
+      G.fleet.add(c.type, c.x, 0, c.z, c.h, c.mul, d, flags, c.pit, c.rol, c.spin, c.st);
+      if (night > .15 && d < 170) { // glow at the lamps and a pool of light on the road
+        const s = Math.sin(c.h), q = Math.cos(c.h), to = (cam.eye[0] - c.x) * s + (cam.eye[2] - c.z) * q, fz = k.zf - .02, bz = k.zk + .02; for (const sd of [-1, 1]) { const lx = q * k.lx * sd, lz = -s * k.lx * sd; if (to > 0) X.glow(c.x + s * fz + lx, k.hy, c.z + q * fz + lz, .42 + d * .006, [1.15, 1.05, .88], night * .9, X.ID.star); else X.glow(c.x + s * bz + lx, k.ty, c.z + q * bz + lz, .28 + d * .003, [1, .06, .03], night * (c.braking ? 1.3 : .5)); }
+        if (d < 110) X.add(c.x + s * (k.zf + 4.2), .045, c.z + q * (k.zf + 4.2), 2.1, 4.6, .34 * night, .31 * night, .25 * night, 0, X.ID.pool, c.h, 1);
+      }
+      if (c.lights && d < 170) { const y = k.roof + .16, s = Math.sin(c.h), q = Math.cos(c.h); if (ph === 0) X.glow(c.x - q * .3 - s * .3, y, c.z + s * .3 - q * .3, 1.5, [3, .12, .08], 1); if (ph === 2) X.glow(c.x + q * .3 - s * .3, y, c.z - s * .3 - q * .3, 1.5, [.12, .3, 3.4], 1); }
     }
   }
   /* headlights at night, flashing red and blue on police cars running lights: [x, y, z, power, r, g, b] */
   function lights(list, night) {
     for (const c of cars) {
-      if (night > .05) list.push([c.x + Math.sin(c.h) * 5, 1.0, c.z + Math.cos(c.h) * 5, .55 * night, 1, .95, .85]);
-      if (c.lights) { const k = G.models.cars[c.type], ph = (G.clockMs / 110 | 0) % 3, y = (k.lightY || 1.6) + .3, sx = Math.cos(c.h) * .5, sz = -Math.sin(c.h) * .5;
-        list.push([c.x - sx, y, c.z - sz, ph === 0 ? 2.4 : .1, 1, .1, .05], [c.x + sx, y, c.z + sz, ph === 1 ? 2.4 : .1, .1, .25, 1]); }
+      if (night > .05) list.push([c.x + Math.sin(c.h) * 5.5, .9, c.z + Math.cos(c.h) * 5.5, .30 * night, 1, .95, .85]);
+      if (c.lights) { const ph = (G.clockMs / 130 | 0) % 4, y = 2.0; if (ph === 0) list.push([c.x, y, c.z, 2.6, 1, .08, .04]); else if (ph === 2) list.push([c.x, y, c.z, 2.8, .08, .22, 1]); }
     }
   }
   return { cars, spawn, update, draw, lights, local, chase, park, release, respawn };

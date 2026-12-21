@@ -32,10 +32,10 @@ G.combat = (function () {
   /* ---------- people ---------- */
   function lookFor(team) {
     const L = G.models.randomLook(R), C = G.col;
-    if (team === 'cop') return Object.assign(L, { shirt: C('#1c2846'), pants: C('#141a2c'), cap: C('#121828'), shoes: C('#111111') });
-    if (team === 'plug') return Object.assign(L, { shirt: C('#e8e8e8'), pants: C('#1a1a1a'), cap: C('#1a1a1a') });
+    if (team === 'cop') return Object.assign(L, { shirt: C('#22335a'), pants: C('#18203a'), acc: C('#141c30'), acc2: C('#0c0d10'), hat: 'copcap', cap: null, shoes: C('#111111'), sole: C('#111111'), body: L.f ? 'shirtF' : 'shirtM', bag: null, gear: null });
+    if (team === 'plug') return Object.assign(L, { f: 0, body: 'puffM', style: 'locs', beard: 'full', shirt: C('#e8e8e8'), pants: C('#1a1a1a'), hat: 'beanie', acc: C('#1a1a1a'), acc2: C('#c8a030'), gear: ['chain', 'shades'], bag: null });
     const cc = C(CREWS[team].color);
-    if (R() < .5) L.shirt = cc; else if (R() < .6) L.cap = cc; else { L.shirt = C(G.pick(R, ['#151515', '#e8e8e8', '#2a2a30'])); L.cap = cc; }
+    const dark = C(G.pick(R, ['#151515', '#e8e8e8', '#2a2a30'])); if (R() < .5) L.shirt = cc; else { if (R() >= .6) L.shirt = dark; L.acc = cc; L.hat = G.pick(R, ['cap', 'capB', 'beanie']); } L.acc2 = cc; if (R() < .45) (L.gear = L.gear || []).push('chain');
     L.pants = C(G.pick(R, ['#151820', '#2a3550', '#1a1a1a', '#4a4a50']));
     return L;
   }
@@ -186,7 +186,7 @@ G.combat = (function () {
     for (const q of G.peds.list) if (q.active && q.state !== 'out') consider(q, false);
     return best;
   }
-  function muzzle(o, h) { return [o.x + Math.sin(h) * .55 - Math.cos(h) * .18, (o.y || .16) + 1.35, o.z + Math.cos(h) * .55 + Math.sin(h) * .18]; }
+  function muzzle(o, h) { return [o.x + Math.sin(h) * .72 - Math.cos(h) * .10, (o.y || .16) + 1.42, o.z + Math.cos(h) * .72 + Math.sin(h) * .10]; }
   function tracer(a, b, col = [1, .85, .5]) { fx.push({ k: 'tracer', a, b, t: .06, col }); }
   function flash(pos, h) { fx.push({ k: 'flash', pos, h, t: .05 }); flashes.push({ pos, t: .06 }); }
   function spark(pos) { fx.push({ k: 'spark', pos, t: .12 }); }
@@ -244,23 +244,18 @@ G.combat = (function () {
     crime('assault',k==='knife'?18:9,p.x,p.z,{victim:hit});
     if(down)onDown(hit,'player');
   }
+  /* punches, the kick and the knife. Hands: + is outward, legs swing forward when negative */
   function meleePose(k,n,t,guard=false){
     const thrust=G.smooth(.16,.46,t)*(1-G.smooth(.51,.94,t));
     const prep=Math.sin(Math.PI*G.clamp(t/.35,0,1));
-    const pose={armL:-.82,elbowL:-1.55,armLz:.24,armR:-.76,elbowR:-1.58,armRz:-.24,lean:.07};
-    if(guard) return {...pose,armL:-1.12,armR:-1.12,elbowL:-1.62,elbowR:-1.62,lean:.16};
-    if(k==='knife'){
-      return {...pose, weapon:k, lean:.04+.22*thrust,twist:.22*prep-.38*thrust,
-        armR:-.45+.36*prep-1.02*thrust,elbowR:-1.04+.93*thrust,
-        armRz:n?.52*prep-.42*thrust:.13-.25*thrust,wrist:n?.2-.38*thrust:.1};
-    }
-    if(n===2) return {...pose,legR:-1.48*thrust-.96*prep,kneeR:1.32*prep+.13*thrust,
-      legL:.1*thrust,armR:.28*thrust,elbowR:-.7,lean:-.18*thrust,twist:-.32*thrust};
+    const pose={armL:-.82,elbowL:-1.75,armLz:-.24,armR:-.76,elbowR:-1.80,armRz:-.24,lean:.07,headPitch:.05};
+    if(guard) return {...pose,armL:-1.25,armR:-1.25,elbowL:-1.95,elbowR:-1.95,armLz:-.30,armRz:-.30,lean:.20,drop:-.05};
+    if(k==='knife') return {...pose, weapon:k, lean:.04+.22*thrust,twist:-.22*prep+.42*thrust,
+        armR:-.45+.36*prep-1.02*thrust,elbowR:-1.04+.93*thrust,armRz:n?.52*prep-.42*thrust:.13-.25*thrust};
+    if(n===2) return {...pose,kickLeg:true,legR:-1.48*thrust-.96*prep,kneeR:1.32*prep*(1-thrust)+.10*thrust,armR:.28*thrust-.6,elbowR:-.9,lean:-.24*thrust,twist:.32*thrust};
     const side=n?'R':'L';
-    pose['arm'+side]=-.7+.22*prep-.83*thrust;
-    pose['elbow'+side]=-1.45+1.4*thrust;
-    pose.twist=(n?-1:1)*(.41*thrust-.23*prep);
-    pose.lean+=.12*thrust; return pose;
+    pose['arm'+side]=-.7+.22*prep-.83*thrust; pose['elbow'+side]=-1.6+1.52*thrust; pose['arm'+side+'z']=-.10-.06*thrust;
+    pose.twist=(n?1:-1)*(.50*thrust-.26*prep); pose.lean+=.14*thrust; return pose;
   }
   function fire() {
     const p = P(), k = inv.cur, w = W[k];
@@ -323,7 +318,7 @@ G.combat = (function () {
     const l = Math.hypot(dx, dz); if (l < 1e-4) { f.v = 0; return; }
     let nx = f.x + dx / l * spd * dt, nz = f.z + dz / l * spd * dt;
     if (blocked(nx, nz)) { if (!blocked(nx, f.z)) nz = f.z; else if (!blocked(f.x, nz)) nx = f.x; else { nx = f.x + dz / l * spd * dt; nz = f.z - dx / l * spd * dt; if (blocked(nx, nz)) { nx = f.x; nz = f.z; } } }
-    f.x = nx; f.z = nz; f.v = spd; f.phase += spd * dt * 3.2;
+    f.x = nx; f.z = nz; f.v = spd; f.phase += spd * dt * (G.anim ? G.anim.rate(spd) : 3.2);
     f.y += (G.city.heightOf(G.city.surface(f.x, f.z)) - f.y) * Math.min(1, dt * 10);
   }
   function npcShoot(f, d) {
@@ -331,7 +326,7 @@ G.combat = (function () {
     if (f.mag <= 0) { f.cool = w.reload * 1.3; f.mag = w.mag; return; }
     f.mag--; f.cool = (1 / w.rate) * (f.weapon === 'ar' ? 1.6 : 2.6) * (f.kind === 'cop' ? .9 : 1) + R() * .3;
     const h = Math.atan2(p.x - f.x, p.z - f.z), m = muzzle(f, h);
-    flash(m, h); G.audio && G.audio.gun && G.audio.gun(f.weapon, d);
+    f.shotT = 0; flash(m, h); G.audio && G.audio.gun && G.audio.gun(f.weapon, d);
     let chance = w.acc * .5 * (1 - Math.min(1, d / w.range) * .7) * (f.kind === 'cop' ? 1.1 : 1);
     if (p.mode === 'ride' && Math.abs(p.v) > 5) chance *= .45; else if (Math.abs(p.v) > 3) chance *= .7;
     for (let i = 0; i < w.pellets; i++) {
@@ -343,7 +338,7 @@ G.combat = (function () {
   }
   function updFighter(f, dt) {
     const p = P(), dx = p.x - f.x, dz = p.z - f.z, d = Math.hypot(dx, dz), toP = Math.atan2(dx, dz);
-    f.say -= dt; f.cool -= dt; f.stagger = Math.max(0, f.stagger - dt); f.swing = Math.max(0, f.swing - dt);
+    f.say -= dt; f.cool -= dt; f.shotT = (f.shotT == null ? 1 : f.shotT) + dt; f.stagger = Math.max(0, f.stagger - dt); f.swing = Math.max(0, f.swing - dt);
     if (f.out) { f.down = Math.min(1, f.down + dt * 4); f.outT += dt * G.TIME_SCALE; if (f.kind !== 'cop' && f.outT > 3 * 3600 && d > 120) { f.out = false; f.hp = f.maxHp; f.x = f.home.x; f.z = f.home.z; f.state = 'idle'; f.down = 0; if (f.kind === 'crew' && !f.weapon && R() < .4) f.weapon = 'pistol'; } return; }
     f.moving = false;
     // the scooter runs into someone
@@ -459,69 +454,59 @@ G.combat = (function () {
   }
 
   /* ---------- drawing ---------- */
-  function npcPose(f) {
-    if (f.out) return { down: f.down, armL: -2.6, armR: -.4 };
-    const sw = f.moving ? Math.sin(f.phase) * .6 : 0, w = f.weapon && W[f.weapon];
-    const pose = { legL: sw, legR: -sw, armL: -sw * .7, armR: sw * .7 };
-    if (f.stagger > 0) Object.assign(pose, { lean: -.35, armL: -1.6, armR: -1.6 });
-    if (f.state === 'idle' && f.kind !== 'cop' && !f.moving) Object.assign(pose, f.kind === 'plug' ? { armL: -.5, armR: -.5, armLz: .9, armRz: -.9 } : (f.phase % 2 < 1 ? { armL: -.45, armR: -.45, armLz: .95, armRz: -.95 } : { armR: -.2 }));
-    const showW = w && (f.state === 'hostile' || f.state === 'chase' || f.showGun || (f.kind === 'plug' && f.state !== 'idle'));
-    if (showW) {
-      pose.weapon = f.weapon;
-      if (!w.melee && (f.state === 'hostile' || f.state === 'chase')) Object.assign(pose, w.long ? { armR: -1.45, armL: -1.3, armLz: .55 } : { armR: -1.52, armL: -1.35, armLz: .4 });
-      if(w.melee && f.swing>0) Object.assign(pose,meleePose(f.weapon,0,1-f.swing/.32));
-    } else if (f.swing > 0) pose.armR = -2 + (1 - f.swing / .32) * 2;
-    if (f.state === 'chase' && !showW) Object.assign(pose, { lean: .2 });
-    return pose;
+  const IDLE = ['crossed', 'pockets', 'talk', 'smoke', 'talk', 'pockets', 'phone'];
+  function npcPose(f, t) {
+    const A = G.anim, sd = f.phase0 == null ? (f.phase0 = f.phase % 6) : f.phase0, sz = f.look.size || 1; let p = {};
+    if (f.out) return A.fallen(f.down, sd, p);
+    const w = f.weapon && W[f.weapon], fight = f.state === 'hostile' || f.state === 'chase', gun = w && !w.melee, show = w && (fight || f.showGun || (f.kind === 'plug' && f.state !== 'idle'));
+    if (show) p.weapon = f.weapon;
+    if (f.stagger > 0) { p.lean = -.35; p.armL = -1.2; p.armR = -1.4; p.elbowL = p.elbowR = -.8; p.headPitch = -.25; return A.stance(f.x, f.y, f.z, f.h, sz, p); }
+    if (f.swing > 0) { Object.assign(p, meleePose(w && w.melee ? f.weapon : 'fists', 1, 1 - f.swing / .32)); return A.stance(f.x, f.y, f.z, f.h, sz, p); }
+    if (f.moving) A.gait(f.x, f.y, f.z, f.h, f.phase, f.v || 2, sz, p);
+    else if (fight) { if (!gun) Object.assign(p, meleePose('fists', 0, 0)); A.stance(f.x, f.y, f.z, f.h, sz, p); }
+    else { const k = f.kind === 'plug' ? 'crossed' : show ? 'pockets' : IDLE[Math.floor(sd * 1.17) % IDLE.length]; if (k === 'phone') A.phone(t + sd, p); else A[k](t, sd, p); if (show && !gun) p.armR = -.2; if (st.target === f) p.headYaw = 0; }
+    if (gun && fight) A.aim(f.x, f.y, f.z, f.h, !!w.long, Math.max(0, .2 - (f.shotT || 1)) * 5, sz, p); else if (gun && show) { p.armR = -.55; p.elbowR = -.9; p.armRz = -.15; }
+    return p;
   }
+  /* what the player's arms do: { pose, weapon, hold } */
   function playerPose(run) {
-    const k = inv.cur, w = W[k], aim = st.aimT > 0 || G.input.fire;
-    if(st.guard) return {...meleePose(k,0,0,true),weapon:k==='knife'?k:null};
-    if(w.melee && st.swing>0 && st.lastMelee===k) return meleePose(k,st.combo,1-st.swing/st.duration);
-    if(k==='fists')return st.chainUntil>st.now ? meleePose(k,0,0) : {};
-    const pose={weapon:k};
-    if(w.melee) return {...pose,armR:-.34,elbowR:-.7,armRz:.16,wrist:-.22};
-    const recoil=Math.max(0,1-(st.now-st.lastShot)/.15);
-    if(aim && recoil>0) return {...pose,armR:-1.46-.23*recoil,elbowR:-.09,armL:-1.35,armLz:.48,lean:.06-.1*recoil,wrist:-.09*recoil};
-    if (aim) return Object.assign(pose, w.long ? { armR: -1.45, armL: -1.3, armLz: .55 } : { armR: -1.52, armL: -1.35, armLz: .4 }, st.reload > 0 ? { armR: -.9, armL: -1.0 } : {});
-    if (w.long) return Object.assign(pose, { armR: -.55, armL: -.95, armLz: .7 });
-    return Object.assign(pose, { armR: run ? -.6 : -.15 });
+    const k = inv.cur, w = W[k], aim = st.aimT > 0 || G.input.fire, P0 = P(), A = G.anim, still = Math.abs(P0.v) < .15;
+    const set = (pose, weapon) => { if (still) A.stance(P0.x, P0.y + P0.air, P0.z, P0.h, 1, pose, pose.kickLeg ? 'R' : null, pose.kickLeg ? .8 : 1); return { pose, weapon, busy: still }; };
+    if (st.guard) return set(meleePose(k, 0, 0, true), k === 'knife' ? k : null);
+    if (w.melee && st.swing > 0 && st.lastMelee === k) return set(meleePose(k, st.combo, 1 - st.swing / st.duration), k === 'knife' ? k : null);
+    if (k === 'fists') return st.chainUntil > st.now ? set(meleePose(k, 0, 0), null) : {};
+    if (w.melee) return { pose: { armR: -.34, elbowR: -.7, armRz: .06 }, weapon: k };
+    const kick = Math.max(0, 1 - (st.now - st.lastShot) / .15);
+    if (aim) { if (st.reload > 0) return { pose: { armR: -.8, elbowR: -1.2, armL: -.95, elbowL: -1.35, armLz: -.45 + Math.sin(st.now * 14) * .1, headPitch: .3 }, weapon: k }; const pose = {}; if (still) A.stance(P0.x, P0.y + P0.air, P0.z, P0.h, 1, pose); return { pose, weapon: k, hold: { long: !!w.long, kick }, busy: still }; }
+    if (w.long) return { pose: { armR: -.42, elbowR: -1.05, armRz: -.12, armL: -.75, elbowL: -1.15, armLz: -.38 }, weapon: k };
+    return { pose: run ? {} : { armR: -.12, elbowR: -.30 }, weapon: k };
   }
   function draw(out, shadow, cam, fxOut) {
-    const fc = cam.focus;
+    const fc = cam.focus, t = G.clockMs / 1000, far = G.settings && G.settings.q === 0 ? 55 : 88;
     for (const f of fighters) {
       if (f.gone) continue;
-      const dx = f.x - fc[0], dz = f.z - fc[2]; if (dx * dx + dz * dz > 95 * 95) continue;
-      const n0 = out.length;
-      G.models.drawPerson(out, f.x, f.y, f.z, f.h, f.look, npcPose(f));
-      if (dx * dx + dz * dz < 45 * 45) for (let i = n0; i < out.length; i++) shadow.push({ mesh: out[i].mesh, m: out[i].m });
+      const dx = f.x - fc[0], dz = f.z - fc[2], d2 = dx * dx + dz * dz; if (d2 > far * far || (d2 > 500 && !G.R.inView(f.x, 1, f.z, 2.5))) continue;
+      G.models.drawPerson(out, f.x, f.y, f.z, f.h, f.look, npcPose(f, t), d2 < 1300);
     }
     const T = G.M4;
     for (const dr of drops) {
-      const m = T.mul(T.trs(dr.x, .2, dr.z, dr.r), T.Rz(Math.PI / 2));
+      const m = T.mul(T.trs(dr.x, .32 + Math.sin(st.now * 2.4) * .05, dr.z, dr.r + st.now * 1.2), T.Rz(.5));
       out.push({ mesh: G.models.weapons[dr.weapon], m });
       fxOut.push({ mesh: G.models.ring, m: T.mul(T.T(dr.x, 0, dr.z), new Float32Array([.25, 0, 0, 0, 0, 1, 0, 0, 0, 0, .25, 0, 0, 0, 0, 1])), col: [1, .8, .2], a: .8 + Math.sin(st.now * 5) * .3 });
     }
-    const F = G.models.fx;
+    const F = G.models.fx, X = G.fx;
     for (const e of fx) {
       if (e.k === 'tracer') {
         const d = [e.b[0] - e.a[0], e.b[1] - e.a[1], e.b[2] - e.a[2]], L = Math.hypot(...d); if (L < .01) continue;
         const z = d.map(v => v / L), up = Math.abs(z[1]) > .9 ? [1, 0, 0] : [0, 1, 0];
         let x = [up[1] * z[2] - up[2] * z[1], up[2] * z[0] - up[0] * z[2], up[0] * z[1] - up[1] * z[0]]; const lx = Math.hypot(...x); x = x.map(v => v / lx);
         const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
-        fxOut.push({ mesh: F.tracer, m: new Float32Array([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0] * L, z[1] * L, z[2] * L, 0, e.a[0], e.a[1], e.a[2], 1]), col: e.col.map(v => v * 2), a: e.t / .06 });
+        fxOut.push({ mesh: F.tracer, m: new Float32Array([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0] * L, z[1] * L, z[2] * L, 0, e.a[0], e.a[1], e.a[2], 1]), col: e.col.map(v => v * 3), a: e.t / .06 });
       } else if (e.k === 'flash') {
-        const m = T.mul(T.trs(e.pos[0], e.pos[1], e.pos[2], e.h), T.Rz(R() * 3));
-        fxOut.push({ mesh: F.flash, m, col: [2.4, 1.7, .7], a: 1 });
-        fxOut.push({ mesh: F.glow, m: billboard(cam, e.pos, .3), col: [1.1, .75, .3], a: 1 });
-      } else if (e.k === 'spark') fxOut.push({ mesh: F.glow, m: billboard(cam, e.pos, .18), col: [5, 4, 2.5], a: e.t / .12 });
+        fxOut.push({ mesh: F.flash, m: T.mul(T.trs(e.pos[0], e.pos[1], e.pos[2], e.h), T.Rz(R() * 3)), col: [6, 4, 1.7], a: 1 });
+        X.glow(e.pos[0], e.pos[1], e.pos[2], .55, [5, 3.2, 1.3], 1, X.ID.star);
+      } else if (e.k === 'spark') { X.glow(e.pos[0], e.pos[1], e.pos[2], .22, [5, 4, 2.5], e.t / .12); if (!e.done) { e.done = true; X.sparks(e.pos[0], e.pos[1], e.pos[2], 0, 0, 5, .7); } }
     }
-  }
-  function billboard(cam, p, s) {
-    const fwd = [cam.at[0] - cam.eye[0], cam.at[1] - cam.eye[1], cam.at[2] - cam.eye[2]], l = Math.hypot(...fwd), f = fwd.map(v => v / l);
-    let r = [f[2], 0, -f[0]]; const rl = Math.hypot(...r) || 1; r = r.map(v => v / rl);
-    const u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]];
-    return new Float32Array([r[0] * s, r[1] * s, r[2] * s, 0, u[0] * s, u[1] * s, u[2] * s, 0, -f[0], -f[1], -f[2], 0, p[0], p[1], p[2], 1]);
   }
   /* bright, short lights for the renderer: [x, y, z, power, r, g, b] */
   function lights(list) { for (const f of flashes) list.push([f.pos[0], f.pos[1], f.pos[2], 1.3, 1, .75, .4]); }

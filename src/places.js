@@ -152,7 +152,7 @@ G.places=(()=>{
     const view={eye:[0,4.7,-7.6],at:[0,1,0],focus:[0,0,0],yaw:0,fov:1.04};
     env.lamps=new Float32Array(64);env.lampC=new Float32Array(48);env.lamps.set([0,3,0,.65]);env.lampC.set([1,.9,.75]);
     env.hp=[0,0,0];env.hd=[0,0,1];env.hl=0;env.rain=0;
-    el('rain').hidden=true;G.R.frame(env,view,items,items,[],G.simT);G.hud.update(dt,view);
+    G.R.frame(env,view,items,items,[],G.simT,{indoor:true});G.hud.update(dt,view);
     G.audio.ride(0,0,'walk');
   }
   return {clearPin(){pin=null;stamp=-1;},route,refresh,trace,maps,near,enter,step,draw,get room(){return room;}};

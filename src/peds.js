@@ -1,8 +1,11 @@
 /* peds: people walk the sidewalks, stop to look at their phones, cross at corners when it is clear,
-   jump out of the way of a scooter coming at them, and talk about it. Dogs guard their yards. */
+   jump out of the way of a scooter coming at them, and talk about it. Others sit at bus stops and on benches,
+   lean on walls, talk in pairs or dance by a speaker. When you land something wild they cheer and film you.
+   Dogs guard their yards. */
 G.peds = (function () {
   const list = [], R = G.rng(4242);
   const DODGE = ['Watch out!', 'Damn, bro!', 'Slow down!', 'Bruh!', 'You see me?!', 'Whoa!'];
+  const HYPE = ['AYYY!', 'Sheesh!', 'Do it again!', 'Yo, you see that?!', 'No way!', 'I got that on video!', 'Okay, scooter!', 'WOOO!'];
   const HIT = ['You blind?!', 'Really?!', 'I\'m calling somebody!', 'Ow, man!'];
   function perim(L) { return 2 * ((L[2] - L[0]) + (L[3] - L[1])); }
   function at(L, u) {
@@ -17,15 +20,28 @@ G.peds = (function () {
     const loops = G.city.loops;
     for (let i = 0; i < n; i++) {
       const li = Math.floor(R() * loops.length), L = loops[li], u = R() * perim(L), [x, z] = at(L, u);
-      list.push({ id:i, li, u, x, z, h: 0, dir: R() < .5 ? 1 : -1, spd: 1.05 + R() * .55, state: 'walk', t: 0, phase: R() * 6, look: G.models.randomLook(R), active: true, say: 0, cross: null, down: 0, night: R() < .45, hp: 60 });
+      list.push({ id:i, li, u, x, z, h: 0, dir: R() < .5 ? 1 : -1, spd: 1.05 + R() * .55, state: 'walk', t: 0, phase: R() * 6, seed: R() * 6, look: G.models.randomLook(R), active: true, say: 0, cross: null, down: 0, night: R() < .45, hp: 60 });
     }
+    if (G.city.spots) settle();
   }
+  /* people who have somewhere to be: benches, bus stops, shop fronts, corners */
+  function actor(act, x, z, h, y = .15) { const look = G.models.randomLook(R); list.push({ id: list.length, act, spot: { x, z, h, y }, li: 0, u: 0, x, z, h, dir: 1, spd: 1.2 + R() * .4, state: 'act', t: 0, phase: R() * 6, seed: R() * 6, look, active: true, say: 0, cross: null, down: 0, night: R() < .4, hp: 60 }); return list[list.length - 1]; }
+  function settle() {
+    const C = G.city; for (const s of C.spots || []) if (R() < .42) actor(s.kind, s.x, s.z, s.h, s.y);
+    for (const r of C.restaurants) { if (R() < .55) { const a = R() < .5 ? -1 : 1, x = r.x + a * (2.2 + R()), z = r.z - .6; actor('talk', x, z, a * -.2 + Math.PI / 2 * a * -1); actor(R() < .5 ? 'talk' : 'smoke', x - a * .95, z + .15, Math.PI / 2 * a); } else if (R() < .6) actor(G.pick(R, ['phone', 'lean', 'call']), r.x + (R() < .5 ? -3.1 : 3.1), r.z - 2.05, 0); }
+    for (const h of C.houses) if (R() < .10) actor(G.pick(R, ['phone', 'smoke', 'call']), h.x + .9, h.z + (h.z > 0 ? 0 : 0), R() * 6);
+    const sk = C.places.skate; if (sk) for (let k = 0; k < 7; k++) actor(k < 2 ? 'dance' : k < 4 ? 'film' : 'talk', sk.x - 9 + k * 3 + R(), sk.z + 3.6 + R() * .8, Math.PI + (R() - .5) * .6);
+    for (const b of C.blocks) if (b.t === 'P' || b.t === 'J') for (let k = 0; k < 3; k++) { const x = (b.x0 + b.x1) / 2 + (R() - .5) * 26, z = (b.z0 + b.z1) / 2 + 14 + R() * 6; if (![...C.query(x, z, 1)].some(q => x > q.x0 - .5 && x < q.x1 + .5 && z > q.z0 - .5 && z < q.z1 + .5)) actor(k === 0 ? 'dance' : 'talk', x, z, R() * 6); }
+  }
+  /* someone just saw you land a combo: nearby people turn, cheer and film. Returns how many */
+  function watch(x, z, total) { let n = 0; for (const p of list) { if (!p.active || !['walk', 'idle', 'act'].includes(p.state) || Math.hypot(p.x - x, p.z - z) > 28) continue; n++; if (total < 350) continue; p.state = 'gawk'; p.t = 2.2 + R() * 1.6; p.gawk = R() < .5 ? 'film' : 'cheer'; if (n < 4 && p.say <= 0) { G.hud.bubble([p.x, 2.05, p.z], G.pick(R, HYPE), 1.8); p.say = 3; } } return n; }
   function carNear(x, z, r) { for (const c of G.traffic.cars) if (Math.abs(c.x - x) < r && Math.abs(c.z - z) < r) return true; return false; }
   let recycleT = 0;
+  const rate = v => G.anim ? G.anim.rate(v) : 3.4;
   function update(dt, hour) {
     const P = G.player.S, loops = G.city.loops;
     // walkers that wander far off come back around the corner near you
-    if ((recycleT -= dt) <= 0) { recycleT = .3; const p = list.find(q => (q.state === 'walk' || q.state === 'out') && Math.hypot(q.x - P.x, q.z - P.z) > 170);
+    if ((recycleT -= dt) <= 0) { recycleT = .3; for (const q of list) if (q.spot && q.state === 'out' && Math.hypot(q.x - P.x, q.z - P.z) > 120) { q.state = 'act'; q.hp = 60; q.down = 0; Object.assign(q, { x: q.spot.x, z: q.spot.z, h: q.spot.h }); } const p = list.find(q => !q.spot && (q.state === 'walk' || q.state === 'out') && Math.hypot(q.x - P.x, q.z - P.z) > 170);
       if (p && p.state === 'out') { p.state = 'walk'; p.hp = 60; p.down = 0; }
       if (p) for (let t = 0; t < 20; t++) { const li = Math.floor(R() * loops.length), L = loops[li], u = R() * perim(L), [x, z] = at(L, u), d = Math.hypot(x - P.x, z - P.z);
         if (d > 45 && d < 140) { Object.assign(p, { li, u, x, z, cross: null }); break; } } }
@@ -39,14 +55,14 @@ G.peds = (function () {
       p.say -= dt;
       const ox = p.x, oz = p.z;
       if (p.state === 'out') { p.down = Math.min(1, p.down + dt * 4); continue; }
-      if (p.state === 'down') { p.down = Math.min(1, p.down + dt * 4); p.t -= dt; if (p.t <= 0) { p.state = 'walk'; p.down = 0; G.hud.bubble([p.x, 2, p.z], G.pick(R, HIT), 2); } continue; }
+      if (p.state === 'down') { p.down = Math.min(1, p.down + dt * 4); p.t -= dt; if (p.t <= 0) { p.state = p.spot ? 'return' : 'walk'; p.down = 0; G.hud.bubble([p.x, 2, p.z], G.pick(R, HIT), 2); } continue; }
       if (p.state === 'flee') {
         p.t -= dt; const fx = p.x - p.fx, fz = p.z - p.fz, fd = Math.hypot(fx, fz) || 1;
         let nx = p.x + fx / fd * 4.6 * dt, nz = p.z + fz / fd * 4.6 * dt;
         for (const b of G.city.query(nx, nz, 1)) if (b.h > .5 && nx > b.x0 - .3 && nx < b.x1 + .3 && nz > b.z0 - .3 && nz < b.z1 + .3) { nx = p.x + fz / fd * 4.6 * dt * p.side; nz = p.z - fx / fd * 4.6 * dt * p.side; break; }
         p.x = nx; p.z = nz;
         if (p.t <= 0) { p.state = 'return'; }
-        const mx = p.x - ox, mz = p.z - oz, mv = Math.hypot(mx, mz); if (mv > .001) { p.h = Math.atan2(mx, mz); p.phase += mv * 3; } p.moving = true;
+        const mx = p.x - ox, mz = p.z - oz, mv = Math.hypot(mx, mz); if (mv > .001) { p.h = Math.atan2(mx, mz); p.phase += mv * rate(4.6); } p.moving = true; p.vel = 4.6;
         continue;
       }
       // dodge a scooter headed our way
@@ -68,10 +84,14 @@ G.peds = (function () {
         p.x += p.dx * 4.2 * dt; p.z += p.dz * 4.2 * dt; p.t -= dt;
         if (p.t <= 0) { p.state = 'return'; }
       } else if (p.state === 'return') {
-        const [tx, tz] = at(loops[p.li], p.u), ddx = tx - p.x, ddz = tz - p.z, dd = Math.hypot(ddx, ddz);
-        if (dd < .2) p.state = 'walk'; else { p.x += ddx / dd * p.spd * dt; p.z += ddz / dd * p.spd * dt; }
+        const [tx, tz] = p.spot ? [p.spot.x, p.spot.z] : at(loops[p.li], p.u), ddx = tx - p.x, ddz = tz - p.z, dd = Math.hypot(ddx, ddz);
+        if (dd < .2) { p.state = p.spot ? 'act' : 'walk'; if (p.spot) { p.x = tx; p.z = tz; p.h = p.spot.h; } } else { p.x += ddx / dd * p.spd * dt; p.z += ddz / dd * p.spd * dt; }
       } else if (p.state === 'idle') {
-        p.t -= dt; if (p.t <= 0) p.state = 'walk';
+        p.t -= dt; if (p.t <= 0) p.state = p.spot ? 'act' : 'walk';
+      } else if (p.state === 'gawk') {
+        p.t -= dt; p.h += G.angDiff(p.h, Math.atan2(P.x - p.x, P.z - p.z)) * Math.min(1, dt * 6); if (p.t <= 0) { p.state = p.spot ? 'act' : 'walk'; if (p.spot) p.h = p.spot.h; }
+      } else if (p.state === 'act') {
+        if (p.act !== 'sit' && p.act !== 'lean' && d < 3.2) p.look_ = Math.atan2(P.x - p.x, P.z - p.z); else p.look_ = null;
       } else if (p.state === 'wait') {
         if (!carNear((p.x + p.cross.x) / 2, (p.z + p.cross.z) / 2, 16)) p.state = 'cross';
         else { p.t -= dt; if (p.t <= 0) { p.state = 'walk'; p.cross = null; } }
@@ -94,8 +114,8 @@ G.peds = (function () {
         if (R() < dt * .03) { p.state = 'idle'; p.t = 2 + R() * 5; p.phone = R() < .6; }
       }
       const mx = p.x - ox, mz = p.z - oz, mv = Math.hypot(mx, mz);
-      if (mv > .001) { p.h += G.angDiff(p.h, Math.atan2(mx, mz)) * Math.min(1, dt * 10); p.phase += mv * 3.4; }
-      p.moving = mv / dt > .3;
+      if (mv > .001 && p.state !== 'act' && p.state !== 'gawk') { p.h += G.angDiff(p.h, Math.atan2(mx, mz)) * Math.min(1, dt * 10); p.phase += mv * rate(mv / dt); }
+      p.moving = mv / dt > .3; p.vel = mv / dt;
     }
     updateDogs(dt);
   }
@@ -119,34 +139,28 @@ G.peds = (function () {
       d.bark -= dt; d.t -= dt;
       let tx = d.tx, tz = d.tz, spd = 1.2;
       if (dist < 12) { tx = G.clamp(P.x, y[0], y[2]); tz = G.clamp(P.z, y[1], y[3]); spd = 4.5;
-        if (d.bark <= 0) { d.bark = 1.4 + Math.random(); G.hud.bubble([d.x, 1.3, d.z], d.size < .6 ? 'yip yip!' : 'WOOF!', .9); G.audio && G.audio.bark(dist, d.size); G.emit && G.emit('dog', d); } }
+        if (d.bark <= 0) { d.bark = d.barkTop = 1.4 + Math.random(); G.hud.bubble([d.x, 1.3, d.z], d.size < .6 ? 'yip yip!' : 'WOOF!', .9); G.audio && G.audio.bark(dist, d.size); G.emit && G.emit('dog', d); } }
       else if (d.t <= 0) { d.t = 3 + Math.random() * 5; d.tx = y[0] + Math.random() * (y[2] - y[0]); d.tz = y[1] + Math.random() * (y[3] - y[1]); tx = d.tx; tz = d.tz; }
       const dx = tx - d.x, dz = tz - d.z, dd = Math.hypot(dx, dz);
-      if (dd > .3) { d.x += dx / dd * spd * dt; d.z += dz / dd * spd * dt; d.h = Math.atan2(dx, dz); d.run = spd > 2; } else d.run = false;
+      if (dd > .3) { d.x += dx / dd * spd * dt; d.z += dz / dd * spd * dt; d.h += G.angDiff(d.h, Math.atan2(dx, dz)) * Math.min(1, dt * 9); d.run = spd > 2; d.ph = (d.ph || 0) + spd * dt * (spd > 2 ? 3.6 : 7) / d.size; d.go = true; } else { d.run = false; d.go = false; if (dist < 12) d.h += G.angDiff(d.h, Math.atan2(P.x - d.x, P.z - d.z)) * Math.min(1, dt * 8); }
       d.mul = d.mul || G.col(DOGCOL[d.breed] || '#8a6a4a');
     }
   }
   function draw(out, shadow, cam) {
-    const f = cam.focus;
+    const f = cam.focus, t = G.clockMs / 1000, A = G.anim, q = G.settings ? G.settings.q : 2, far = q === 0 ? 48 : q === 1 ? 74 : 92;
     for (const p of list) {
       if (!p.active) continue;
-      const dx = p.x - f[0], dz = p.z - f[2]; if (dx * dx + dz * dz > 95 * 95) continue;
-      const sw = p.moving ? Math.sin(p.phase) * .55 : 0;
-      const pose = p.state === 'down' || p.state === 'out' ? { down: p.down, armL: -2.8, armR: -.3 }
-        : p.state === 'flee' ? { legL: sw * 1.4, legR: -sw * 1.4, armL: -1.2 - sw, armR: -1.2 + sw, lean: .25 }
-        : p.state === 'dodge' ? { armL: -2.4, armR: -2.4, legL: .5, legR: -.5, lean: -.25 }
-        : p.state === 'idle' && p.phone ? { armR: -1.6, armL: 0, legL: 0, legR: 0, lean: .08 }
-        : { legL: sw, legR: -sw, armL: -sw * .8, armR: sw * .8 };
-      const n0 = out.length;
-      G.models.drawPerson(out, p.x, .16, p.z, p.h, p.look, pose);
-      if (dx * dx + dz * dz < 40 * 40) for (let i = n0; i < out.length; i++) shadow.push({ mesh: out[i].mesh, m: out[i].m });
+      const dx = p.x - f[0], dz = p.z - f[2], d2 = dx * dx + dz * dz; if (d2 > far * far || (d2 > 500 && !G.R.inView(p.x, 1, p.z, 2.5))) continue;
+      const sz = p.look.size || 1, y = p.state === 'act' && p.act === 'sit' ? .15 : G.city.surface(p.x, p.z) === 'road' ? .02 : .15; let pose = {}, h = p.h;
+      if (p.state === 'down' || p.state === 'out') A.fallen(p.down, p.seed, pose);
+      else if (p.state === 'dodge') Object.assign(pose, { armL: -2.0, armR: -2.0, armLz: .5, armRz: .5, elbowL: -.6, elbowR: -.6, legL: -.7, kneeL: .5, legR: .35, kneeR: .3, lean: -.25, drop: -.05 });
+      else if (p.moving) { if (p.state === 'flee') { pose.armL = -2.1 + Math.sin(p.phase) * .3; pose.armR = -2.1 - Math.sin(p.phase) * .3; pose.elbowL = pose.elbowR = -.8; } A.gait(p.x, y, p.z, h, p.phase, p.vel || p.spd, sz, pose); }
+      else if (p.state === 'gawk') A[p.gawk](t, p.seed, pose);
+      else if (p.state === 'act') { const a = p.act; if (a === 'phone' || a === 'call') A[a](t + p.seed, pose); else A[a](t, p.seed, pose); if (p.look_ != null && a !== 'dance') pose.headYaw = G.clamp(G.angDiff(h, p.look_), -1.1, 1.1); }
+      else if (p.state === 'idle' && p.phone) A.phone(t + p.seed, pose); else A.idle(t, p.seed, pose);
+      G.models.drawPerson(out, p.x, y, p.z, h, p.look, pose, d2 < 1200);
     }
-    for (const d of G.city.dogs) {
-      const dx = d.x - f[0], dz = d.z - f[2]; if (dx * dx + dz * dz > 80 * 80) continue;
-      const hop = d.run ? Math.abs(Math.sin(performance.now() / 70)) * .08 : 0;
-      const m = G.M4.mul(G.M4.trs(d.x, .16 + hop, d.z, d.h || 0), new Float32Array([d.size, 0, 0, 0, 0, d.size, 0, 0, 0, 0, d.size, 0, 0, 0, 0, 1]));
-      out.push({ mesh: G.models.dog, m, mul: d.mul }); shadow.push({ mesh: G.models.dog, m });
-    }
+    for (const d of G.city.dogs) { const dx = d.x - f[0], dz = d.z - f[2]; if (dx * dx + dz * dz > 70 * 70) continue; G.body.dog(d, d.mul || (d.mul = G.col(DOGCOL[d.breed] || '#8a6a4a')), d.x, .15, d.z, d.h || 0, d.go ? d.ph : null, d.run); }
   }
   /* gunfire and fights: people nearby run away from the spot, some yell */
   const SCREAM = ['AAAH!', 'They shooting!', 'RUN!', 'Oh my God!', 'Get down!', 'Call 911!'];
@@ -166,5 +180,5 @@ G.peds = (function () {
   }
   /* how many people could see something happen here */
   function witnesses(x, z, r) { let n = 0; for (const p of list) if (p.active && p.state !== 'out' && p.state !== 'down' && Math.hypot(p.x - x, p.z - z) < r) n++; return n; }
-  return { list, spawn, update, draw, panic, hurt, witnesses };
+  return { list, spawn, update, draw, panic, hurt, witnesses, watch };
 })();

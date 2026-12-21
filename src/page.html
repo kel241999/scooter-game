@@ -12,7 +12,7 @@
 </style>
 </head>
 <body>
-<canvas id="cv"></canvas><canvas id="rain" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
+<canvas id="cv"></canvas>
 <div id="hud" class="hide">
   <div id="gps" hidden></div><div id="venue"></div><button id="leave">EXIT</button><button id="service" hidden></button><div id="look"></div>
   <div id="tl">
@@ -58,6 +58,7 @@
   </div>
   <dialog id="how"><h2>Controls</h2><p>Steer with your left thumb. Hold GAS or BRAKE on the right. Drag the street to look around.</p><p>Stop and tap HOP OFF to walk. Tap JUMP on foot or while riding. Face a backyard fence on foot and jump to vault. Hold PUNCH for a three-hit combo or GUARD against melee. Tap your weapon to switch. Hold FIRE to aim and shoot. Empty magazines reload automatically.</p><p>Hop off to open Phone → Map. Tap a street or destination, then Start route. Follow the cyan line while riding. Walk up to residents unarmed and tap CHAT for errands. Walk to a main entrance and tap ENTER. Test Mode on the title screen unlocks every weapon. Use Phone → Settings to return to the title.</p><p>Keyboard · WASD move, Shift run, Space jump, K guard, F mount, J fire, Q switch, R reload, E interact, P phone.</p><button onclick="this.parentNode.close()">Back</button></dialog>
 </div>
+<div id="loading"><div class="ld"><b>NIGHT <em>SHIFT</em></b><div id="loadtrack"><i id="loadbar"></i></div><span id="loadsay">Loading</span></div></div>
 <div id="turn"><b>📱</b>Turn your phone sideways to ride.</div>
 <div id="nogl" class="hide">This game needs WebGL2. Try Safari 15+, Chrome or Firefox.</div>
 <script>

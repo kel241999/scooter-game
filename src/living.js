@@ -29,7 +29,7 @@ G.living=(()=>{
   function nearby(){
     const p=G.player.S;
     if(p.mode!=='walk'||G.combat.armed()||G.combat.st.wanted)return;
-    return G.peds.list.find(o=>o.active && ['idle','walk'].includes(o.state) && Math.hypot(p.x-o.x,p.z-o.z)<2.6 && G.city.raycast(p.x,p.z,o.x,o.z,1)===null);
+    return G.peds.list.find(o=>o.active && ['idle','walk','act','gawk'].includes(o.state) && Math.hypot(p.x-o.x,p.z-o.z)<2.6 && G.city.raycast(p.x,p.z,o.x,o.z,1)===null);
   }
   function chat(o){
     const i=o.id,s=cash(),day=G.runnr.day(),friend=state.friends[i] ||= {level:0,day:-1};
