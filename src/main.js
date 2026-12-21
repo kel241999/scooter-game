@@ -52,7 +52,7 @@ function updateCamera(dt) {
   }
   G.camYaw = cam.yaw;
   const sp = Math.max(0, P.v);
-  let dist = walk ? (P.aiming ? 3.0 : 3.7) : 5.0 + sp * .16, hgt = walk ? 1.95 : 2.35 + sp * .05;
+  let dist = walk ? (P.aiming ? 3.0 : 3.7) : 5.45 + sp * .16, hgt = walk ? 1.95 : 2.35 + sp * .05;
   const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
   cam.side += ((walk && P.aiming ? .55 : 0) - cam.side) * Math.min(1, dt * 6);
   for (let k = .3; k <= 1.001; k += .1) {
@@ -62,9 +62,9 @@ function updateCamera(dt) {
   }
   cam.dist += (dist - cam.dist) * Math.min(1, dt * 5);
   const sh = P.shake * .12, rnd = () => (Math.random() - .5) * sh, py = cam.pitch * cam.dist * 1.1;
-  const ey = [P.x - fx * cam.dist + rx * cam.side + rnd(), P.y + hgt + py + rnd(), P.z - fz * cam.dist + rz * cam.side + rnd()];
+  const ey = [P.x - fx * cam.dist + rx * cam.side + rnd(), P.y + P.air*.55 + hgt + py + rnd(), P.z - fz * cam.dist + rz * cam.side + rnd()];
   for (let k = 0; k < 3; k++) cam.eye[k] += (ey[k] - cam.eye[k]) * Math.min(1, dt * 12);
-  cam.at = [P.x + fx * 4.2 + rx * cam.side, P.y + 1.15 - py * .3, P.z + fz * 4.2 + rz * cam.side];
+  cam.at = [P.x + fx * 4.2 + rx * cam.side, P.y + P.air*.6 + (walk ? 1.15 : .9) - py * .3, P.z + fz * 4.2 + rz * cam.side];
   cam.fov += (((walk && P.aiming ? (G.combat.inv.cur === 'scout' ? 34 : 51) : 60) + sp * (walk ? .5 : 1.4)) * Math.PI / 180 - cam.fov) * Math.min(1, dt * 3);
   cam.focus = [P.x, P.y, P.z];
 }
@@ -72,7 +72,7 @@ function updateCamera(dt) {
 /* ---------- things in the world you can do ---------- */
 G.actionHere = function () {
   const P = G.player.S, r = G.runnr, sc = G.player.scooterPos();
-  if (P.fall > 0) return null;
+  if (P.flight || P.fall > 0) return null;
   if (G.combat.plugNear()) return { label: 'TALK', plug: true };
   for (const c of G.city.chargers) if (Math.hypot(sc.x - c.x, sc.z - c.z) < 2.8 && Math.hypot(P.x - c.x, P.z - c.z) < 4 && Math.abs(P.v) < .6)
     return { label: P.charging ? 'STOP' : c.price ? 'CHARGE $' + c.price.toFixed(2) + '/%' : 'CHARGE', charger: c };
@@ -147,6 +147,11 @@ function gather(t, env) {
     if ((l[0]-P.x)**2+(l[2]-P.z)**2 < 4900)
       fx.push({mesh:G.models.fx.glow,m:billboardM([l[0],l[1]-.12,l[2]],2.7),col:[1,.58,.23],a:env.night*.57});
   }
+  if(P.mode==='ride' && P.fall<=0){
+    const x=P.x-Math.sin(P.h)*.66,z=P.z-Math.cos(P.h)*.66;
+    fx.push({mesh:G.models.fx.glow,m:billboardM([x,P.y+P.air+.25,z],P.braking?.78:.4),
+      col:[1.6,.035,.01],a:P.braking?.84:.12+.26*env.night});
+  }
   // glows over police lights
   const ph = (G.clockMs / 110 | 0) % 3;
   for (const c of G.traffic.cars) if (c.lights && Math.hypot(c.x - P.x, c.z - P.z) < 120) {
@@ -174,6 +179,10 @@ function lights(env) {
   if (env.night > .02) for (const l of G.city.lamps) list.push([l[0], l[1], l[2], env.night, 1, .66, .36]);
   if (env.night>.02) for (const r of G.city.restaurants) {
     const rgb=tint(r.color); list.push([r.x,3,r.z,env.night*1.4,...rgb]);
+  }
+  if(P.mode==='ride' && P.fall<=0 && env.night>.06){
+    list.push([P.x,P.y+P.air+.12,P.z,.072*env.night,.035,.57,1]);
+    if(P.braking)list.push([P.x-Math.sin(P.h)*.8,P.y+P.air+.22,P.z-Math.cos(P.h)*.8,.16*env.night,1,.045,.01]);
   }
   G.traffic.lights(list, env.night); G.combat.lights(list);
   for (const l of list) { const dx = l[0] - P.x, dz = l[2] - P.z; l[7] = dx * dx + dz * dz - (l[3] > 2 ? 900 : 0); }
@@ -204,7 +213,7 @@ function render(dt) {
   const P = G.player.S, env = environment(G.runnr.hour());
   G.clockMs += dt * 1000; G.flashK = 2.2 / G.lerp(.12, 2.4, env.night);
   lights(env);
-  env.hp = [P.x + Math.sin(P.h) * .7, P.y + 1.05, P.z + Math.cos(P.h) * .7];
+  env.hp = [P.x + Math.sin(P.h) * .7, P.y + P.air + 1.05, P.z + Math.cos(P.h) * .7];
   env.hd = (() => { const v = [Math.sin(P.h), -.2, Math.cos(P.h)], l = Math.hypot(...v); return v.map(x => x / l); })();
   env.hl = P.fall > 0 || P.mode === 'walk' ? 0 : G.smooth(.15, .6, env.night);
   const { items, shadow, fx } = gather(G.simT, env);

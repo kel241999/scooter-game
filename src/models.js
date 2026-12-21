@@ -77,6 +77,11 @@ G.models = (function () {
     return out;
   }
   function person() {
+    const thigh=new MB(),shin=new MB(),upper=new MB(),fore=new MB();
+    thigh.m(MT.cloth,()=>thigh.limb(.445,.088,.074,WHITE));
+    shin.m(MT.cloth,()=>shin.xform(G.M4.T(0,-.425,0),()=>shin.limb(.42,.073,.055,WHITE)));
+    upper.m(MT.cloth,()=>upper.limb(.36,.064,.053,WHITE));
+    fore.m(MT.cloth,()=>fore.xform(G.M4.T(0,-.34,0),()=>fore.limb(.28,.054,.042,WHITE)));
     const legs = new MB(), torso = new MB(), arm = new MB(), head = new MB(), hair = new MB(), shoe = new MB();
     legs.m(MT.cloth, () => legs.limb(.84, .085, .058, WHITE));
     shoe.rbox(0, -.9, .035, .12, .11, .28, WHITE, .45);
@@ -97,12 +102,29 @@ G.models = (function () {
     hair.m(MT.cloth, () => hair.sphere(0, 1.655, -.012, .114, .11, .122, WHITE, 14, 8));
     const hand = new MB(); hand.m(MT.skin, () => hand.sphere(0, -.66, .0, .045, .055, .04, WHITE, 8, 6));
     const bag = new MB();
-    bag.rbox(0, .98, -.32, .46, .5, .34, C('#c8331f'), .25); bag.box(0, 1.2, -.495, .3, .12, .012, C('#f2f2f2'), .3);
-    for (const y of [1.04,1.39]) bag.box(0,y,-.493,.41,.018,.018,C('#f8edb5'),.65);
-    for (const x of [-.18,.18]) bag.box(x,1.06,-.493,.03,.33,.018,C('#181721'));
-    bag.m(MT.cloth, () => { for (const sx of [-.12, .12]) bag.box(sx, 1.0, -.14, .05, .44, .03, C('#2a2a2a')); });
+    // Reinforced thermal pack, reflective chevrons, piping and strap buckles.
+    const nylon=C('#141a23'), orange=C('#e74724'), tape=C('#fff5c4');
+    bag.m(MT.cloth,()=>{
+      bag.rbox(0,.96,-.29,.49,.51,.34,nylon,.2);
+      bag.rbox(0,1,-.305,.46,.43,.34,orange,.2);
+      bag.rbox(0,1.39,-.30,.5,.088,.365,C('#ec5a31'),.2);
+      bag.rbox(0,1.025,-.48,.39,.225,.04,nylon,.23);
+      for(const side of [-1,1]){
+        const x=.18*side;
+        bag.box(x,1.23,-.48,.031,.186,.027,nylon);
+        bag.box(x,1.274,-.496,.044,.044,.018,C('#9ca1a8'));
+        bag.box(x*.76,.99,-.12,.05,.45,.056,nylon);
+        bag.box(.233*side,1.08,-.30,.018,.027,.3,tape,.35);
+      }
+    });
+    for(let i=-1;i<=1;i++){
+      const x=i*.074;
+      for(const j of [-1,1])bag.bar([x-.026,1.14+j*.052,-.508],[x+.024,1.14,-.508],.014,.014,tape);
+    }
+    bag.box(0,1.357,-.48,.32,.017,.012,tape,.32);
+    bag.box(0,.99,-.475,.39,.016,.015,tape,.4);
     const cap = new MB(); cap.m(MT.cloth, () => { cap.sphere(0, 1.67, -.005, .118, .07, .125, WHITE, 14, 6); cap.rbox(0, 1.665, .13, .2, .025, .13, WHITE, .5); });
-    return { legs: G.R.mesh(legs), torso: G.R.mesh(torso), arm: G.R.mesh(arm), head: G.R.mesh(head), hair: G.R.mesh(hair), shoe: G.R.mesh(shoe), bag: G.R.mesh(bag), hand: G.R.mesh(hand), cap: G.R.mesh(cap) };
+    return { thigh:G.R.mesh(thigh),shin:G.R.mesh(shin),upper:G.R.mesh(upper),fore:G.R.mesh(fore),legs: G.R.mesh(legs), torso: G.R.mesh(torso), arm: G.R.mesh(arm), head: G.R.mesh(head), hair: G.R.mesh(hair), shoe: G.R.mesh(shoe), bag: G.R.mesh(bag), hand: G.R.mesh(hand), cap: G.R.mesh(cap) };
   }
   function scooter() {
     const b = new MB(), dark = C('#1c1e22'), body = C('#2e3238'), acc = C('#c9c9c9');
@@ -112,8 +134,15 @@ G.models = (function () {
     b.m(MT.paint, () => { b.rbox(0, .23, -.5, .13, .03, .32, dark, .5); b.rbox(0, .23, .48, .11, .025, .22, dark, .5); });
     b.sphere(0, .17, -.44, .045, .02, .01, C('#ff2a1a'), 8, 4, 1);
     for (const sx of [-1, 1]) b.box(sx * .104, .1, -.03, .008, .02, .6, C('#2ad0ff'), .9);
+    for(const side of [-1,1]){
+      b.bar([side*.057,.13,-.52],[side*.057,.18,-.29],.021,.025,body);
+      b.bar([side*.05,.125,.47],[side*.05,.27,.422],.018,.019,acc);
+      b.box(side*.055,.22,-.657,.043,.032,.014,C('#ff3521'),.95);
+    }
+    b.box(0,.224,-.659,.12,.02,.014,C('#ff2111'),.9);
     const stem = new MB(); stem.m(MT.paint, () => stem.cyl(0, 0, 0, .028, 1.0, 10, body));
     stem.m(MT.paint, () => stem.cyl(0, 0, 0, .042, .12, 10, dark));
+    stem.wire([.027,.18,0],[.045,.88,.015],.13,C('#fe582f'),.009);
     const bar = new MB();
     bar.m(MT.chrome, () => bar.cyl(0, 0, 0, .016, .54, 10, C('#3a3d42'), 'x'));
     for (const sx of [-.22, .22]) bar.cyl(sx, 0, 0, .022, .1, 10, C('#151515'), 'x');
@@ -269,21 +298,32 @@ G.models = (function () {
   /* push one person into the draw list. pose: {legL, legR, armL, armR, lean, roll, down} */
   M.drawPerson = function (out, x, y, z, h, look, pose) {
     const T = G.M4, p = M.person;
+    const bend=(m,offset,angle)=>T.mul(m,T.mul(T.T(0,-offset,0),T.mul(T.Rx(angle),T.T(0,offset,0))));
     let base = T.trs(x, y, z, h);
     if (pose.down) base = T.mul(base, T.mul(T.T(0, .2, 0), T.Rx(-Math.PI / 2 * pose.down)));
     if (pose.roll) base = T.mul(base, T.Rz(pose.roll));
     if (pose.lean) base = T.mul(base, T.mul(T.T(0, .85, 0), T.mul(T.Rx(pose.lean), T.T(0, -.85, 0))));
     for (const [sx, a] of [[-.09, pose.legL || 0], [.09, pose.legR || 0]]) {
-      const m = T.mul(base, T.mul(T.T(sx, .88, 0), T.Rx(a)));
-      out.push({ mesh: p.legs, m, mul: look.pants }, { mesh: p.shoe, m, mul: look.shoes });
+      const hip=sx<0?pose.hipL:pose.hipR;
+      const m = T.mul(base,T.mul(T.T(sx,.88,0),hip?T.mul(T.Rz(hip),T.Rx(a)):T.Rx(a)));
+      const knee=sx<0?pose.kneeL:pose.kneeR;
+      if(knee){
+        const lower=bend(m,.43,knee);
+        out.push({mesh:p.thigh,m,mul:look.pants},{mesh:p.shin,m:lower,mul:look.pants},{mesh:p.shoe,m:lower,mul:look.shoes});
+      } else out.push({ mesh: p.legs, m, mul: look.pants }, { mesh: p.shoe, m, mul: look.shoes });
     }
+    if(pose.twist) base=T.mul(base,T.Ry(pose.twist));
     out.push({ mesh: p.torso, m: base, mul: look.shirt });
     let armR = null;
     for (const [sx, a, r] of [[-.215, pose.armL || 0, pose.armLz != null ? pose.armLz : -.1], [.215, pose.armR || 0, pose.armRz != null ? pose.armRz : .1]]) {
       const m = T.mul(base, T.mul(T.T(sx, 1.38, 0), T.mul(T.Rx(a), T.Rz(r))));
-      out.push({ mesh: p.arm, m, mul: look.shirt }, { mesh: p.hand, m, mul: look.skin }); armR = m;
+      const elbow=sx<0?pose.elbowL:pose.elbowR;
+      armR=elbow?bend(m,.35,elbow):m;
+      if(elbow) out.push({mesh:p.upper,m,mul:look.shirt},{mesh:p.fore,m:armR,mul:look.shirt});
+      else out.push({mesh:p.arm,m,mul:look.shirt});
+      out.push({mesh:p.hand,m:armR,mul:look.skin});
     }
-    if (pose.weapon && M.weapons[pose.weapon]) out.push({ mesh: M.weapons[pose.weapon], m: T.mul(armR, T.mul(T.T(0, -.67, .01), T.Rx(Math.PI / 2))) });
+    if (pose.weapon && M.weapons[pose.weapon]) out.push({ mesh: M.weapons[pose.weapon], m: T.mul(armR, T.mul(T.T(0, -.67, .01), T.Rx(Math.PI / 2 + (pose.wrist || 0)))) });
     out.push({ mesh: p.head, m: base, mul: look.skin });
     if (look.cap) out.push({ mesh: p.cap, m: base, mul: look.cap }); else out.push({ mesh: p.hair, m: base, mul: look.hair });
     if (look.bag) out.push({ mesh: p.bag, m: base });

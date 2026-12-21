@@ -120,7 +120,7 @@ G.save = function () {
     const P = G.player.S, s = G.runnr.st;
     localStorage.setItem('scoot.save1', JSON.stringify({ v: 1, rep: G.shift.rep, t: s.t, cash: s.cash, ratings: s.ratings, done: s.done, earned: s.earned, notes: s.notes, log: s.log.slice(0, 40), bills: s.bills, lastDay: s.lastDay, strikes: s.strikes,
       deactivated: s.deactivated, combat: G.combat ? G.combat.save() : null,
-      p: { x: P.x, z: P.z, h: P.h, batt: P.batt, inj: P.inj, up: P.up, odo: P.odo, mode: P.mode, sc: G.player.SC } }));
+      p: { x: P.flight?.vault ? P.flight.x : P.x, z: P.flight?.vault ? P.flight.z : P.z, h: P.h, batt: P.batt, inj: P.inj, up: P.up, odo: P.odo, mode: P.mode, sc: G.player.SC } }));
   } catch (e) { }
 };
 G.load = function () {

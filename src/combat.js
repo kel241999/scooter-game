@@ -140,7 +140,7 @@ G.combat = (function () {
   function release(where, cost, takeGuns) {
     const p = P(), s = G.runnr.st, pl = G.city.places[where];
     s.cash -= cost; s.log.unshift([G.runnr.clock(), where === 'police' ? 'Fine' : 'Hospital bill', -cost]);
-    st.reload = 0; st.armor = 0; G.shift.cancel();
+    G.player.ground(); st.strike=null; st.swing=0; st.guard=false; st.reload = 0; st.armor = 0; G.shift.cancel();
     if (takeGuns) { inv.owned = { fists: true }; inv.ammo = empty(); inv.mag = empty(); inv.cur = 'fists'; st.testMode = false; }
     s.t += (where === 'police' ? 12 : 8) * 3600;
     if (p.mode === 'ride') { Object.assign(G.player.SC, { x: p.x, z: p.z, y: p.y, h: p.h }); p.mode = 'walk'; }
@@ -222,26 +222,62 @@ G.combat = (function () {
     }
     say(f, why === 'aimed' ? 'You pointing that at me?!' : G.pick(R, ANGRY), 2);
   }
+  // Resolve contact during extension, after the wind-up. A moving target can evade it.
+  function contact(p,attack){
+    const {k,n,h}=attack, kick=k==='fists' && n===2;
+    let hit=null, nearest=W[k].range+(kick?.35:0);
+    function consider(o){
+      const d=dist(o,p);
+      if(d>=nearest || Math.abs(G.angDiff(h,Math.atan2(o.x-p.x,o.z-p.z)))>.85) return;
+      if(G.city.raycast(p.x,p.z,o.x,o.z,1.05)!==null) return;
+      nearest=d; hit=o;
+    }
+    for(const f of fighters) if(!f.out && !f.gone) consider(f);
+    for(const q of G.peds.list) if(q.active && q.state!=='out') consider(q);
+    if(!hit)return;
+    const down=damage(hit,kick?21:W[k].dmg+(n===1?3:0),p);
+    if(kick && !down && hit.kind) hit.stagger=.68;
+    st.hitUntil=st.now+.15;
+    p.shake=Math.max(p.shake,kick?.4:.14);
+    G.audio && G.audio.thud(kick?.74:.46);
+    if(hit.out===undefined && !down) G.peds.panic(hit.x,hit.z,8);
+    crime('assault',k==='knife'?18:9,p.x,p.z,{victim:hit});
+    if(down)onDown(hit,'player');
+  }
+  function meleePose(k,n,t,guard=false){
+    const thrust=G.smooth(.16,.46,t)*(1-G.smooth(.51,.94,t));
+    const prep=Math.sin(Math.PI*G.clamp(t/.35,0,1));
+    const pose={armL:-.82,elbowL:-1.55,armLz:.24,armR:-.76,elbowR:-1.58,armRz:-.24,lean:.07};
+    if(guard) return {...pose,armL:-1.12,armR:-1.12,elbowL:-1.62,elbowR:-1.62,lean:.16};
+    if(k==='knife'){
+      return {...pose, weapon:k, lean:.04+.22*thrust,twist:.22*prep-.38*thrust,
+        armR:-.45+.36*prep-1.02*thrust,elbowR:-1.04+.93*thrust,
+        armRz:n?.52*prep-.42*thrust:.13-.25*thrust,wrist:n?.2-.38*thrust:.1};
+    }
+    if(n===2) return {...pose,legR:-1.48*thrust-.96*prep,kneeR:1.32*prep+.13*thrust,
+      legL:.1*thrust,armR:.28*thrust,elbowR:-.7,lean:-.18*thrust,twist:-.32*thrust};
+    const side=n?'R':'L';
+    pose['arm'+side]=-.7+.22*prep-.83*thrust;
+    pose['elbow'+side]=-1.45+1.4*thrust;
+    pose.twist=(n?-1:1)*(.41*thrust-.23*prep);
+    pose.lean+=.12*thrust; return pose;
+  }
   function fire() {
     const p = P(), k = inv.cur, w = W[k];
-    if (p.mode !== 'walk' || p.fall > 0 || st.outcome) return;
+    if (p.mode !== 'walk' || p.fall > 0 || p.flight || st.guard || st.outcome) return;
     if (st.cool > 0 || st.reload > 0) return;
     const tgt = st.target;
     const yaw = G.camYaw != null ? G.camYaw : p.h;
     const aimH = tgt ? Math.atan2(tgt.x - p.x, tgt.z - p.z) : yaw;
     p.aiming = true; p.aimH = aimH; st.aimT = 1.2;
     if (w.melee) {
-      st.cool = 1 / w.rate; st.swing = .32; G.audio && G.audio.swing && G.audio.swing();
-      // hit whoever is right in front
-      const cand = []; for (const f of fighters) if (!f.out && !f.gone) cand.push(f); for (const q of G.peds.list) if (q.active && q.state !== 'out') cand.push(q);
-      let hit = null, hd = w.range;
-      for (const o of cand) { const d = dist(o, p); if (d < hd && Math.abs(G.angDiff(aimH, Math.atan2(o.x - p.x, o.z - p.z))) < .9) { hd = d; hit = o; } }
-      if (hit) {
-        const down = damage(hit, w.dmg, p); G.audio && G.audio.thud(.5);
-        if (hit.out === undefined && !down) G.peds.panic(hit.x, hit.z, 8);
-        crime('assault', k === 'knife' ? 18 : 9, p.x, p.z, { victim: hit });
-        if (down) onDown(hit, 'player');
-      }
+      const n=st.now<st.chainUntil && st.lastMelee===k ? (st.combo+1)%(k==='knife'?2:3) : 0;
+      const kick=k==='fists' && n===2;
+      st.lastMelee=k; st.combo=n; st.chainUntil=st.now+.89;
+      st.cool=kick?.64:1/w.rate;
+      st.swing=st.duration=kick?.57:k==='knife'?.46:.36;
+      st.strike={k,n,h:aimH,at:st.now+st.duration*.42};
+      G.audio && G.audio.swing();
       return;
     }
     if (inv.mag[k] <= 0) { startReload(); return; }
@@ -339,7 +375,11 @@ G.combat = (function () {
           if (los && f.cool <= 0 && p.fall <= 0) npcShoot(f, d);
         } else {
           if (d > 1.4) { move(f, dx, dz, 4.6, dt); f.moving = true; }
-          else if (f.cool <= 0) { f.cool = 1.1; f.swing = .32; const dmg = f.weapon === 'knife' ? 20 : 7; const block = Math.min(st.armor, dmg * .75); st.armor -= block; p.inj = Math.min(100, p.inj + dmg - block); st.hurtFlash = .4; p.shake = .4; G.audio && G.audio.thud(.5); if (p.mode === 'ride' && R() < .3) G.player.crash(4, 'ped'); }
+          else if (f.cool <= 0 && !p.flight?.vault && G.city.raycast(f.x,f.z,p.x,p.z,1.05)===null) {
+            f.cool=1.1; f.swing=.32;
+            const guarded=st.guard && Math.abs(G.angDiff(p.h,Math.atan2(f.x-p.x,f.z-p.z)))<1.25;
+            if(guarded) { f.stagger=.32; G.audio && G.audio.thud(.25); }
+            const dmg=(f.weapon==='knife'?20:7)*(guarded?.2:1); const block = Math.min(st.armor, dmg * .75); st.armor -= block; p.inj = Math.min(100, p.inj + dmg - block); st.hurtFlash = .4; p.shake = .4; G.audio && G.audio.thud(.5); if (p.mode === 'ride' && R() < .3) G.player.crash(4, 'ped'); }
         }
         break;
       }
@@ -380,10 +420,14 @@ G.combat = (function () {
     st.cool -= dt; st.swing = Math.max(0, st.swing - dt); st.hurtFlash = Math.max(0, st.hurtFlash - dt); st.aimT = Math.max(0, st.aimT - dt);
     if (st.reload > 0) { st.reload -= dt; if (st.reload <= 0) { const k = inv.cur, w = W[k], take = Math.min(w.mag - inv.mag[k], inv.ammo[k]); inv.mag[k] += take; inv.ammo[k] -= take; } }
     p.aiming = st.aimT > 0 && p.mode === 'walk';
+    const ready=p.mode==='walk' && !p.flight && p.fall<=0 && !st.outcome;
+    st.guard=!!(ready && G.input.guard && W[inv.cur].melee && !st.swing);
+    if(!ready || inv.cur!==st.lastMelee){st.strike=null;st.swing=0;st.chainUntil=0;}
+    if(st.strike && st.now>=st.strike.at){ contact(p,st.strike);st.strike=null; }
     // weapon use
     if (p.mode === 'walk' && !st.outcome) {
       st.target = inv.cur !== 'fists' || G.input.fire ? pickTarget() : null;
-      if (G.input.fire) fire();
+      if (G.input.fire || G.input.tapFire) fire(); G.input.tapFire=false;
       const w = W[inv.cur]; if (w.mag && inv.mag[inv.cur] === 0 && inv.ammo[inv.cur] > 0 && st.reload <= 0) startReload();
     } else st.target = null;
     // someone called it in
@@ -425,16 +469,20 @@ G.combat = (function () {
     if (showW) {
       pose.weapon = f.weapon;
       if (!w.melee && (f.state === 'hostile' || f.state === 'chase')) Object.assign(pose, w.long ? { armR: -1.45, armL: -1.3, armLz: .55 } : { armR: -1.52, armL: -1.35, armLz: .4 });
-      if (w.melee && f.swing > 0) pose.armR = -2.4 + (1 - f.swing / .32) * 2.4;
+      if(w.melee && f.swing>0) Object.assign(pose,meleePose(f.weapon,0,1-f.swing/.32));
     } else if (f.swing > 0) pose.armR = -2 + (1 - f.swing / .32) * 2;
     if (f.state === 'chase' && !showW) Object.assign(pose, { lean: .2 });
     return pose;
   }
   function playerPose(run) {
     const k = inv.cur, w = W[k], aim = st.aimT > 0 || G.input.fire;
-    if (k === 'fists') return st.swing > 0 ? { armR: -1.6 + (st.swing / .32) * -.4, armL: -1.2, armRz: -.3 } : {};
-    const pose = { weapon: k };
-    if (w.melee) { if (st.swing > 0) pose.armR = -2.4 + (1 - st.swing / .32) * 2.4; return pose; }
+    if(st.guard) return {...meleePose(k,0,0,true),weapon:k==='knife'?k:null};
+    if(w.melee && st.swing>0 && st.lastMelee===k) return meleePose(k,st.combo,1-st.swing/st.duration);
+    if(k==='fists')return st.chainUntil>st.now ? meleePose(k,0,0) : {};
+    const pose={weapon:k};
+    if(w.melee) return {...pose,armR:-.34,elbowR:-.7,armRz:.16,wrist:-.22};
+    const recoil=Math.max(0,1-(st.now-st.lastShot)/.15);
+    if(aim && recoil>0) return {...pose,armR:-1.46-.23*recoil,elbowR:-.09,armL:-1.35,armLz:.48,lean:.06-.1*recoil,wrist:-.09*recoil};
     if (aim) return Object.assign(pose, w.long ? { armR: -1.45, armL: -1.3, armLz: .55 } : { armR: -1.52, armL: -1.35, armLz: .4 }, st.reload > 0 ? { armR: -.9, armL: -1.0 } : {});
     if (w.long) return Object.assign(pose, { armR: -.55, armL: -.95, armLz: .7 });
     return Object.assign(pose, { armR: run ? -.6 : -.15 });

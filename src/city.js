@@ -43,6 +43,16 @@ G.city = (function () {
   function solid(x0, z0, x1, z1, h = 3, k = 'wall') {
     const b = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), h, k };
     cols.push(b);
+    if(k==='fence') {
+      const x=(b.x0+b.x1)/2,z=(b.z0+b.z1)/2,mb=ch(x,z);
+      const w=b.x1-b.x0,d=b.z1-b.z0,n=Math.ceil(Math.max(w,d)/3.2);
+      const wood=h===1.8, tint=wood?C('#473327'):C('#8b969c');
+      mb.m(wood?MT.wood:MT.chrome,()=>{
+        for(let i=0;i<=n;i++)mb.box(x+(w>d?w*(i/n-.5):0),.15,z+(w>d?0:d*(i/n-.5)),.13,h+.09,.13,tint);
+        mb.box(x,h+.12,z,Math.max(w,.135),.07,Math.max(d,.135),tint);
+        if(wood)mb.box(x,.65,z,Math.max(w,.14),.09,Math.max(d,.14),tint);
+      });
+    }
     for (let i = Math.floor(b.x0 / CELL); i <= Math.floor(b.x1 / CELL); i++)
       for (let j = Math.floor(b.z0 / CELL); j <= Math.floor(b.z1 / CELL); j++) {
         const key = i * 1000 + j; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(b);
@@ -144,6 +154,21 @@ G.city = (function () {
       for (let t = 18; t < len - 10; t += 30) { const [lx, lz] = along(t, 0); lampPost(lx, lz, ns ? 1 : 0, ns ? 0 : 1, true); }
       for (const o of [-4.5, 4.5]) for (let t = 6; t < len - 6; t += 6) rect(t, t + 3, o - .07, o + .07, .028, pal.line);
     } else { rect(4, len - 4, -.22, -.1, .028, pal.yel); rect(4, len - 4, .1, .22, .028, pal.yel); }
+    // Rubber streaks near the stop lines, reflector studs and drain grates.
+    for(const side of [-1,1]){
+      const off=side*(hw-1.8);
+      for(let j=0;j<2;j++){
+        const t=side<0?7:len-17, q=off-side*(.7+1.45*j);
+        rect(t,t+10,q-.08,q+.08,.026,C('#232429'));
+      }
+      const a=side>0?len-7:6, edge=side*(hw-.42);
+      rect(a,a+1.1,edge-.29,edge+.29,.027,C('#101318'));
+      for(let j=0;j<8;j++)rect(a+.14*j,a+.14*j+.047,edge-.28,edge+.28,.029,C('#596063'));
+    }
+    for(let t=10;t<len-6;t+=7){
+      const off=blvd?.89:0;
+      rect(t,t+.13,off-.08,off+.08,.034,C('#ffc356'),.53);
+    }
     // crosswalks, and stop lines on the lanes arriving at each end (traffic keeps right)
     for (const [t0, dir] of [[0, 1], [len, -1]]) {
       for (let o = -hw + .6; o < hw - .4; o += 1.1) rect(t0 + dir * .6, t0 + dir * 3, o, o + .55, .027, pal.line);
@@ -251,7 +276,7 @@ G.city = (function () {
     mb.cyl(dx + (driveLeft ? 2 : -2), .15, zf + s * .4, .05, 1.0, 8, pal.wood); mat(mb, MT.paint, () => mb.rbox(dx + (driveLeft ? 2 : -2), 1.1, zf + s * .4, .24, .24, .48, C('#2a2a2c'), .5));
     const wood = R() < .6, fc = wood ? C(G.pick(R, ['#7a5a3c', '#8d6d4a', '#5d4632'])) : pal.chain;
     const fh = wood ? 1.8 : 1.3, zbk = hz + s * (hd / 2);
-    mb.mat = wood ? MT.wood : MT.chrome;
+    mb.mat = wood ? MT.wood : MT.chain;
     if (k > 0) { mb.box(lx0, .15, (zbk + zb) / 2, .1, fh, Math.abs(zb - zbk), fc); solid(lx0 - .06, zbk, lx0 + .06, zb, fh, 'fence'); }
     const gate = lx0 + 3 + R() * (lw - 6.5);
     mb.box((lx0 + gate) / 2, .15, zb - s * .05, gate - lx0, fh, .1, fc); solid(lx0, zb - s * .1, gate, zb, fh, 'fence');
@@ -462,7 +487,7 @@ G.city = (function () {
     mat(mb, MT.grass, () => { for (let i = 0; i < 14; i++) { const x = x0 + SW + 3 + R() * (w - 12), z = z0 + SW + 3 + R() * (h - 12); mb.disc(x, .153, z, 1.5 + R() * 2.5, 9, R() < .5 ? pal.grass : C('#5a6a34'), 0, R); } });
     for (let i = 0; i < 9; i++) bush(x0 + SW + 3 + R() * (w - 12), z0 + SW + 3 + R() * (h - 12));
     const fx0 = x0 + SW + .5, fx1 = x1 - SW - .5, fz0 = z0 + SW + .5, fz1 = z1 - SW - .5;
-    mb.mat = MT.chrome;
+    mb.mat = MT.chain;
     const fence = (a, b, c, d) => { mb.box((a + c) / 2, .15, (b + d) / 2, Math.max(c - a, .06), 2.2, Math.max(d - b, .06), pal.chain); solid(a - .05, b - .05, c + .05, d + .05, 2.2, 'fence'); };
     fence(fx0, fz0, fx1, fz0); fence(fx0, fz0, fx0, fz1); fence(fx1, fz0, fx1, fz1);
     fence(fx0, fz1, (fx0 + fx1) / 2 - 3, fz1); fence((fx0 + fx1) / 2 + 3, fz1, fx1, fz1);
@@ -570,6 +595,7 @@ G.city = (function () {
       if (R() < .5) mat(mb, MT.metal, () => mb.box(x, 2.75, z, 2.44, 2.6, 6.1, C(G.pick(R, cc)))); }
     for (let k = 0; k < 6; k++) mat(mb, MT.wood, () => mb.box(c - 6 + (k % 3) * 1.3, .15 + Math.floor(k / 3) * .15, z1 - SW - 10, 1.2, .14, 1.2, C('#9a7a50')));
     mb.mat = MT.chrome;
+    mb.mat = MT.chain;
     const fx0 = x0 + SW + .6, fx1 = x1 - SW - .6, fz1 = z1 - SW - .6;
     const fence = (p, q, r, s) => { mb.box((p + r) / 2, .15, (q + s) / 2, Math.max(r - p, .06), 2.4, Math.max(s - q, .06), pal.chain); solid(p - .05, q - .05, r + .05, s + .05, 2.4, 'fence'); };
     fence(fx0, fz1, (fx0 + fx1) / 2 - 4, fz1); fence((fx0 + fx1) / 2 + 4, fz1, fx1, fz1);
@@ -587,7 +613,7 @@ G.city = (function () {
     for (let k = 0; k < 9; k++) { const x = x0 + SW + 6 + (k % 5) * 10, z = b + 22 + Math.floor(k / 5) * 9;
       car(x + R() * 2, z + R() * 2, R() * 6.28, G.pick(R, CAR_TYPES), G.pick(R, ['#5a4a3a', '#6a6a60', '#7a3a2a', '#3a4a5a', '#8a8a7a'])); }
     for (let k = 0; k < 8; k++) { const x = x1 - SW - 4 - (k % 2) * 1.6, z = b + 2 + Math.floor(k / 2) * 1.8; for (let t = 0; t < 4; t++) mb.cyl(x, .15 + t * .24, z, .33, .23, 10, pal.dark); solidC(x, z, .7, .7, 1, 'tires'); }
-    mb.mat = MT.chrome;
+    mb.mat = MT.chain;
     const fz1 = z1 - SW - .6; mb.box((x0 + x1) / 2 - 8, .15, fz1, x1 - x0 - 2 * SW - 16, 2.2, .06, pal.chain); solid(x0 + SW, fz1 - .05, x1 - SW - 16, fz1 + .05, 2.2, 'fence');
     mb.mat = 0;
     lampPost(x1 - 10, z1 - 8, -1, 0);
@@ -682,11 +708,11 @@ G.city = (function () {
   function streetAt(x, z) { const i = nearIdx(xs, x), j = nearIdx(zs, z); return Math.abs(x - xs[i]) < Math.abs(z - zs[j]) ? NSN[i] : EWN[j]; }
   let sigMap = null;
   function signalFor(key) { if (!sigMap) { sigMap = {}; for (const s of signals) sigMap[s.key] = s; } return sigMap[key] || null; }
-  /* signal colour for traffic moving along an axis ('x' or 'z'): 30 second cycle */
+  /* signal colour for traffic moving along an axis ('x' or 'z'): 22 second cycle */
   function signalState(sig, axis, T) {
-    const t = (T + sig.off) % 30;
+    const t = (T + sig.off) % 22;
     if (axis === 'x') return t < 12 ? 'g' : t < 15 ? 'y' : 'r';
-    return t >= 16 && t < 27 ? 'g' : t >= 27 && t < 29.5 ? 'y' : 'r';
+    return t >= 12 && t < 19 ? 'g' : t >= 19 && t < 21.5 ? 'y' : 'r';
   }
 
   return { build, chunks: () => chunks, ground: () => ground, xs, zs, XW, ZW, NX, NZ, WX, WZ, SW, query, raycast, cols, surface, heightOf,

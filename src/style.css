@@ -145,3 +145,9 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
   #offer button{pointer-events:auto}
   #speedo{left:32%}
 }
+#jump,#guard{position:absolute;right:calc(212px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));width:62px;height:62px;background:#162435db;color:#ecfffa;border:2px solid #adfff2aa;border-radius:50%;font-size:11px;font-weight:900;letter-spacing:.4px;box-shadow:0 3px 9px #0006}
+#guard{bottom:calc(104px + env(safe-area-inset-bottom));right:calc(230px + env(safe-area-inset-right));border-color:#ffdc8aaa}
+#guard.on,#jump:active{background:#cbff52;color:#101522}
+#jump:disabled{opacity:.48}
+@media(max-width:750px){#guard{right:calc(216px + env(safe-area-inset-right));bottom:calc(145px + env(safe-area-inset-bottom))}#speedo{left:28%}}
+#phone{z-index:5}

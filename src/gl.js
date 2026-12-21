@@ -36,6 +36,7 @@ uniform vec4 uLamp[16];uniform vec3 uLampC[16];uniform sampler2DShadow uSM;
 out vec4 o;` + NOISE + `
 vec3 detail(vec3 c,float m,vec3 w,vec3 n){
  float u=abs(n.x)>.5?w.z:w.x;
+ if(m>16.5)return c;
  if(m<.5)return c;
  if(m<1.5)return c*(.8+fbm(w.xz*.3)*.28+hs(floor(w.xz*30.))*.1);
  if(m<2.5){float g=fbm(w.xz*.15);return mix(c*.78,c*vec3(1.3,1.18,.72),g)*(.88+hs(floor(w.xz*18.))*.22);}
@@ -54,7 +55,7 @@ vec3 detail(vec3 c,float m,vec3 w,vec3 n){
 /* small surface heights in metres, used to tilt the normal */
 float bumpH(float m,vec3 w,vec3 n){
  float u=abs(n.x)>.5?w.z:w.x;
- if(m<.5)return 0.;
+ if(m>16.5 || m<.5)return 0.;
  if(m<1.5)return (vn(w.xz*7.)*.6+hs(floor(w.xz*40.))*.4)*.004;
  if(m<2.5)return vn(w.xz*5.)*.012;
  if(m<3.5)return vn(w.xz*5.+w.y*3.)*.003;
@@ -72,6 +73,11 @@ float shd(){if(uSh<.5)return 1.;vec3 p=vL.xyz/vL.w*.5+.5;
  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=texture(uSM,vec3(p.xy+vec2(i,j)*t*1.3,p.z-.0009));
  float f=s/9.;vec2 e=abs(p.xy-.5)*2.;return mix(f,1.,smoothstep(.8,1.,max(e.x,e.y)));}
 void main(){vec3 n=normalize(vN);
+ if(vM>16.5){
+   float lateral=abs(n.x)>.5?vW.z:vW.x;
+   vec2 mesh=abs(fract(vec2(lateral+vW.y,lateral-vW.y)*5.)-.5);
+   if(min(mesh.x,mesh.y)>.058)discard;
+ }
  float dist=length(vW-uCam);vec3 V=(uCam-vW)/dist;
  float h=bumpH(vM,vW,n);vec3 dpx=dFdx(vW),dpy=dFdy(vW);float hx=dFdx(h),hy=dFdy(h);
  vec3 r1=cross(dpy,n),r2=cross(n,dpx);float det=dot(dpx,r1);
@@ -128,7 +134,7 @@ void main(){vec3 n=normalize(vN);
  c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,1.12);
  o=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);}`;
   const VSS = `
-layout(location=0)in vec3 aP;
+layout(location=0)in vec3 aP;layout(location=4)in float aM;
 #ifdef INST
 layout(location=5)in vec4 iP;layout(location=6)in vec4 iC;
 #endif
@@ -139,7 +145,7 @@ void main(){
 #else
  mat4 M=uM;
 #endif
- gl_Position=uL*M*vec4(aP,1.);}`;
+ gl_Position=aM>16.5?vec4(2.,2.,2.,1.):uL*M*vec4(aP,1.);}`;
   const FSS = `precision mediump float;void main(){}`;
   const VSQ = `const vec2 p[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));out vec2 vU;out vec2 vP;
 void main(){vP=p[gl_VertexID];vU=vP*.5+.5;gl_Position=vec4(vP,.99999,1.);}`;
@@ -155,7 +161,10 @@ void main(){vec4 a=uInv*vec4(vP,1.,1.);vec3 d=normalize(a.xyz/a.w-uCam);
   float cl=fbm(p)*.6+fbm(p*2.7+3.)*.4;cl=smoothstep(.48,.82,cl)*smoothstep(.0,.22,d.y);
   vec3 cc=mix((uZen+uHor)*.65,vec3(1.05),.55)*(1.-uNight*.85)+uSunC*.22*pow(s,3.)*(1.-uNight);
   cc=mix(cc,vec3(.06,.07,.1),uNight*.8);
-  c=mix(c,cc,cl*.88);}
+  float shade=fbm(p*3.3+vec2(.16,.2));
+  cc*=.74+.47*shade;
+  cc+=uSunC*(1.-uNight)*pow(s,5.)*smoothstep(.04,.26,cl)*(1.-cl)*.55;
+  c=mix(c,cc,cl*.92);}
  c=mix(c,uFog,1.-smoothstep(-.035,.22,d.y));
  // Two layers of distant high-rises beyond the playable grid.
  if(d.y>0. && d.y<.25){
