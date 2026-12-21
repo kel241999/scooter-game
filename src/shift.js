@@ -62,7 +62,7 @@ G.shift = (() => {
       }
       G.audio.chime(1); return;
     }
-    const [name,,base] = offers[id], pay = base + Math.min(rep,10)*5;
+    const [name,,base] = offers[id], pay = base + Math.min(rep,10)*5+(G.story?.bonus('solo')||0);
     const s = G.runnr.st;
     s.cash += pay; s.log.unshift([G.runnr.clock(), name, pay]); rep++;
     cancel(); G.audio.cash(); G.hud.toast(name+'  +$'+pay+'  ·  Rep '+rep, 'good'); G.save();
@@ -82,11 +82,11 @@ G.shift = (() => {
   }
   function phone(b) {
     const s = G.runnr.st, c = G.combat;
-    let html = '<h3>Street jobs · Rep '+rep+' · '+G.runnr.money(s.cash)+'</h3>';
+    let html = (G.story?.card()||'')+'<h3>Street jobs · Rep '+rep+' · '+G.runnr.money(s.cash)+'</h3>';
     if (job) html += '<div class="item">'+offers[job.id][0]+'<button id="quitJob">Cancel</button></div>';
     else if (G.living?.state.favor) html += '<div class="item">Parcel in progress<button id="dropFavor">Cancel parcel</button></div>';
     else if (s.order) html += '<p>Finish your Runnr order first.</p>';
-    else html += offers.map(([name,desc,pay],i)=>`<div class="item"><div><b>${name}</b><div class="dim">${desc}</div></div><button data-job="${i}">${pay?'$'+(pay+Math.min(rep,10)*5):'GPS'}</button></div>`).join('');
+    else html += offers.map(([name,desc,pay],i)=>`<div class="item"><div><b>${name}</b><div class="dim">${desc}</div></div><button data-job="${i}">${pay?'$'+(pay+Math.min(rep,10)*5+(G.story?.bonus('solo')||0)):'GPS'}</button></div>`).join('');
     html += '<h3>Garage & gear</h3>';
     for (const [key,[name,desc]] of Object.entries(upgrades)) {
       const cost = price(key), level = key === 'armor' ? Math.ceil(c.st.armor)+'%' : G.player.S.up[key]+'/3';
@@ -100,6 +100,7 @@ G.shift = (() => {
     b.innerHTML = html;
     b.onclick = e => {
       const {job:id,up,equip} = e.target.dataset;
+      if(e.target.id==='trackStory'){G.story.toggle();phone(b);return;}
       if(e.target.id==="dropFavor"){G.living.state.favor=null;G.save();phone(b);return;}
       if (id != null) start(+id);
       if (e.target.id === 'quitJob') { cancel(); phone(b); }

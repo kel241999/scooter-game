@@ -119,8 +119,9 @@ G.places=(()=>{
     if(!near()||!d)return;
     room={...d,xDoor:d.x,zDoor:d.z,x:0,z:-2,h:0,phase:0};G.player.S.v=0;
     document.body.classList.add('inside');el('venue').textContent=d.name+' · Walk to the counter';
+    el('service').onclick=()=>G.story?.here(room)?G.story.talk(room,service):service();
     el('leave').onclick=()=>{room=null;document.body.classList.remove('inside');stamp=-1;G.input.jump=G.input.tapFire=false;G.look.dx=G.look.dy=0;};
-    el('service').onclick=()=>{
+    const service=()=>{
       const s=G.runnr.st,t=room.type,p=G.player.S;
       if(G.living && !['desk','clinic'].includes(t))return G.living.counter(room);
       if(t==='home'){
@@ -142,12 +143,12 @@ G.places=(()=>{
       r.h=Math.atan2(-i.mx,i.my);r.phase+=dt*9;
     }
     const b=el('service');b.hidden=r.z<0;
-    b.textContent={garage:'Parts',style:'Clothing',market:'Shop',home:'Apartment',desk:'Records',clinic:'Treatment $35',cafe:'Counter'}[r.type];
+    b.textContent=G.story?.here(r)?'Story • Talk':{garage:'Parts',style:'Clothing',market:'Shop',home:'Apartment',desk:'Records',clinic:'Treatment $35',cafe:'Counter'}[r.type];
   }
   function draw(dt,env){
     const r=room,items=[{mesh:rooms[r.type] ||= build(r.type)}],a=Math.sin(r.phase)*.45;
     G.models.drawPerson(items,r.x,0,r.z,r.h,G.player.look,{legL:a,legR:-a,armL:-a,armR:a});
-    if(r.type!=='home')G.models.drawPerson(items,0,0,2.97,Math.PI,{...G.player.look,bag:false,shirt:G.col('#ede6d9')},{});
+    if(r.type!=='home'||G.story?.here(r))G.models.drawPerson(items,0,0,2.97,Math.PI,{...G.player.look,bag:false,shirt:G.col('#ede6d9')},{});
     const view={eye:[0,4.7,-7.6],at:[0,1,0],focus:[0,0,0],yaw:0,fov:1.04};
     env.lamps=new Float32Array(64);env.lampC=new Float32Array(48);env.lamps.set([0,3,0,.65]);env.lampC.set([1,.9,.75]);
     env.hp=[0,0,0];env.hd=[0,0,1];env.hl=0;env.rain=0;

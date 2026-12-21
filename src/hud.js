@@ -216,7 +216,7 @@ G.hud = (function () {
       $('arrow').style.color = tg.col[1] > .9 ? '#4cff7a' : '#ffb347';
       $('tlabel').textContent = tg.label;
       const o = s.order; let info = (d / 1609).toFixed(2) + ' mi';
-      if (!o) info = Math.round(d) + ' m  ·  ' + (G.living.state.favor?'Enter and visit counter':G.shift.status());
+      if (!o) info = Math.round(d) + ' m  ·  ' + ((tg.campaign || G.living.state.favor)?'Enter and visit counter':G.shift.status());
       if (o && o.stage === 'dropoff') { const left = o.eta - (s.t - o.t0); info += left > 0 ? ' · due in ' + Math.ceil(left / 60) + ' min' : ' · LATE ' + Math.ceil(-left / 60) + ' min'; }
       if (o && s.hold > 0) info = (o.stage === 'pickup' ? 'Picking up' : 'Dropping off') + '…';
       $('tinfo').textContent = info;

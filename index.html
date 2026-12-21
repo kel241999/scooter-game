@@ -3333,7 +3333,7 @@ G.runnr = (function () {
   }
   function decline() { st.offer = null; st.nextOffer = 6 + R() * 10; }
   function target() {
-    if (!st.order) return G.shift.target() || G.living?.target() || null;
+    if (!st.order) return G.shift.target() || G.living?.target() || G.story?.target() || null;
     const o = st.order, p = o.stage === 'pickup' ? o.rest : o.house;
     return { x: p.x, z: p.z, label: o.stage === 'pickup' ? 'Pick up · ' + o.rest.name : 'Drop off · ' + o.house.addr, col: o.stage === 'pickup' ? [1, .55, .15] : [.15, 1, .55] };
   }
@@ -3372,7 +3372,7 @@ G.runnr = (function () {
     const o = st.order, late = (st.t - o.t0) - o.eta;    // game seconds late
     let k = late <= 0 ? 1.15 : late < 600 ? 1 : late < 1500 ? .6 : .25;
     if (o.temp < 35) k *= .5; if (o.spill) k *= o.spill > 1 ? .1 : .5;
-    const tip = Math.round(o.tip * k * 4) / 4, pay = o.base + tip;
+    const tip = Math.round(o.tip * k * 4) / 4, pay = o.base + tip + (G.story?.bonus('coop')||0);
     let stars = 5; if (late > 600) stars--; if (late > 1500) stars--; if (o.temp < 35) stars--; if (o.spill) stars -= o.spill > 1 ? 3 : 1;
     if (stars === 5 && R() < .08) stars = 4;
     const recognized = G.combat && G.combat.st.heat > 40 && R() < .6;
@@ -3383,7 +3383,7 @@ G.runnr = (function () {
     const note = scout(o.house);
     if(st.story===1){
       st.story=2; st.online=false;
-      setTimeout(()=>G.hud.toast('Rios · First one down. Keep delivering or try Harbor sprint in Jobs.','good'),3200);
+      setTimeout(()=>G.hud.toast('Rios · Check under your door. Head to your apartment.','good'),3200);
     }
     st.order = null; st.nextOffer = 5 + R() * 8;
     G.audio && G.audio.cash();
@@ -3736,7 +3736,7 @@ G.hud = (function () {
       $('arrow').style.color = tg.col[1] > .9 ? '#4cff7a' : '#ffb347';
       $('tlabel').textContent = tg.label;
       const o = s.order; let info = (d / 1609).toFixed(2) + ' mi';
-      if (!o) info = Math.round(d) + ' m  ·  ' + (G.living.state.favor?'Enter and visit counter':G.shift.status());
+      if (!o) info = Math.round(d) + ' m  ·  ' + ((tg.campaign || G.living.state.favor)?'Enter and visit counter':G.shift.status());
       if (o && o.stage === 'dropoff') { const left = o.eta - (s.t - o.t0); info += left > 0 ? ' · due in ' + Math.ceil(left / 60) + ' min' : ' · LATE ' + Math.ceil(-left / 60) + ' min'; }
       if (o && s.hold > 0) info = (o.stage === 'pickup' ? 'Picking up' : 'Dropping off') + '…';
       $('tinfo').textContent = info;
@@ -3836,7 +3836,7 @@ G.shift = (() => {
       }
       G.audio.chime(1); return;
     }
-    const [name,,base] = offers[id], pay = base + Math.min(rep,10)*5;
+    const [name,,base] = offers[id], pay = base + Math.min(rep,10)*5+(G.story?.bonus('solo')||0);
     const s = G.runnr.st;
     s.cash += pay; s.log.unshift([G.runnr.clock(), name, pay]); rep++;
     cancel(); G.audio.cash(); G.hud.toast(name+'  +$'+pay+'  ·  Rep '+rep, 'good'); G.save();
@@ -3856,11 +3856,11 @@ G.shift = (() => {
   }
   function phone(b) {
     const s = G.runnr.st, c = G.combat;
-    let html = '<h3>Street jobs · Rep '+rep+' · '+G.runnr.money(s.cash)+'</h3>';
+    let html = (G.story?.card()||'')+'<h3>Street jobs · Rep '+rep+' · '+G.runnr.money(s.cash)+'</h3>';
     if (job) html += '<div class="item">'+offers[job.id][0]+'<button id="quitJob">Cancel</button></div>';
     else if (G.living?.state.favor) html += '<div class="item">Parcel in progress<button id="dropFavor">Cancel parcel</button></div>';
     else if (s.order) html += '<p>Finish your Runnr order first.</p>';
-    else html += offers.map(([name,desc,pay],i)=>`<div class="item"><div><b>${name}</b><div class="dim">${desc}</div></div><button data-job="${i}">${pay?'$'+(pay+Math.min(rep,10)*5):'GPS'}</button></div>`).join('');
+    else html += offers.map(([name,desc,pay],i)=>`<div class="item"><div><b>${name}</b><div class="dim">${desc}</div></div><button data-job="${i}">${pay?'$'+(pay+Math.min(rep,10)*5+(G.story?.bonus('solo')||0)):'GPS'}</button></div>`).join('');
     html += '<h3>Garage & gear</h3>';
     for (const [key,[name,desc]] of Object.entries(upgrades)) {
       const cost = price(key), level = key === 'armor' ? Math.ceil(c.st.armor)+'%' : G.player.S.up[key]+'/3';
@@ -3874,6 +3874,7 @@ G.shift = (() => {
     b.innerHTML = html;
     b.onclick = e => {
       const {job:id,up,equip} = e.target.dataset;
+      if(e.target.id==='trackStory'){G.story.toggle();phone(b);return;}
       if(e.target.id==="dropFavor"){G.living.state.favor=null;G.save();phone(b);return;}
       if (id != null) start(+id);
       if (e.target.id === 'quitJob') { cancel(); phone(b); }
@@ -4005,8 +4006,9 @@ G.places=(()=>{
     if(!near()||!d)return;
     room={...d,xDoor:d.x,zDoor:d.z,x:0,z:-2,h:0,phase:0};G.player.S.v=0;
     document.body.classList.add('inside');el('venue').textContent=d.name+' · Walk to the counter';
+    el('service').onclick=()=>G.story?.here(room)?G.story.talk(room,service):service();
     el('leave').onclick=()=>{room=null;document.body.classList.remove('inside');stamp=-1;G.input.jump=G.input.tapFire=false;G.look.dx=G.look.dy=0;};
-    el('service').onclick=()=>{
+    const service=()=>{
       const s=G.runnr.st,t=room.type,p=G.player.S;
       if(G.living && !['desk','clinic'].includes(t))return G.living.counter(room);
       if(t==='home'){
@@ -4028,12 +4030,12 @@ G.places=(()=>{
       r.h=Math.atan2(-i.mx,i.my);r.phase+=dt*9;
     }
     const b=el('service');b.hidden=r.z<0;
-    b.textContent={garage:'Parts',style:'Clothing',market:'Shop',home:'Apartment',desk:'Records',clinic:'Treatment $35',cafe:'Counter'}[r.type];
+    b.textContent=G.story?.here(r)?'Story • Talk':{garage:'Parts',style:'Clothing',market:'Shop',home:'Apartment',desk:'Records',clinic:'Treatment $35',cafe:'Counter'}[r.type];
   }
   function draw(dt,env){
     const r=room,items=[{mesh:rooms[r.type] ||= build(r.type)}],a=Math.sin(r.phase)*.45;
     G.models.drawPerson(items,r.x,0,r.z,r.h,G.player.look,{legL:a,legR:-a,armL:-a,armR:a});
-    if(r.type!=='home')G.models.drawPerson(items,0,0,2.97,Math.PI,{...G.player.look,bag:false,shirt:G.col('#ede6d9')},{});
+    if(r.type!=='home'||G.story?.here(r))G.models.drawPerson(items,0,0,2.97,Math.PI,{...G.player.look,bag:false,shirt:G.col('#ede6d9')},{});
     const view={eye:[0,4.7,-7.6],at:[0,1,0],focus:[0,0,0],yaw:0,fov:1.04};
     env.lamps=new Float32Array(64);env.lampC=new Float32Array(48);env.lamps.set([0,3,0,.65]);env.lampC.set([1,.9,.75]);
     env.hp=[0,0,0];env.hd=[0,0,1];env.hl=0;env.rain=0;
@@ -4147,7 +4149,71 @@ G.living=(()=>{
     }
     panel(r.name,msg,buttons);
   }
-  return {state,load,nearby,chat,target,counter,get paused(){return dialog().open;}};
+  return {panel,state,load,nearby,chat,target,counter,get paused(){return dialog().open;}};
+})();
+
+// First Shift is the opening Runnr order. Store subsequent beats in the slot's living data.
+G.story=(()=>{
+  const titles=['First Shift','Short Change','Paper Trail','On the Record','Sunday Morning'];
+  const data=()=>G.living.state.campaign ||= {beat:0,choices:[],paused:false};
+  const ready=()=>G.slot && (G.runnr.st.story>=2 || (!G.runnr.st.story && G.runnr.st.done>0));
+  const chapter=b=>[2,2,3,3,4,4,5,5][b];
+  function scene(){
+    const c=G.city,a=data(),[share,source,publicity]=a.choices;
+    const home={...c.home,name:'Apartment'},garage=c.places.shops.find(x=>x.type==='garage');
+    const diner=c.restaurants[0],market=c.places.shops.find(x=>x.type==='market');
+    const hospital={...c.places.hospital,name:'Hospital'},station={...c.places.police,name:'Police station'};
+    // Destination, speaker, line and [reply, payout] pairs. Choice zero builds solidarity.
+    switch(a.beat){
+      case 0:return [home,'Rios','Check the receipt under your door. The customer left me twelve bucks. Runnr paid me two. Mina kept the kitchen copy. Will you get it?',['I’ll go ask Mina',0]];
+      case 1:return [diner,'Mina','Same missing ten on every night order. I’ve got $40 in the riders’ jar for whoever sorts this out. Rios needs a new tire before tonight.',['Split with Rios · +$20',20],['Keep the fee · +$40',40]];
+      case 2:return [garage,'Rios',(share?'I walked here. Tire’s still flat.':'That twenty got me rolling again. Thanks.')+' We need a second receipt. Nurse Dee kept hers. The market manager also offered cash for a private audit.',['Visit Dee at the hospital',0],['Take the market contract',0]];
+      case 3:return source?[market,'Leon','I signed off on the deductions. They called it a service fee. Here’s the whole ledger and what I owe you. Keep my name out of it.',['Copy the ledger · +$55',55]]:[hospital,'Dee','My whole ward tipped after that storm. We still have the receipts. Take them, and take this for the ride.',['Collect signed receipts · +$30',30]];
+      case 4:return [diner,'Mina',(source?'Leon’s ledger shows six months of deductions.':'Twelve signatures from one ward. That’ll get their attention.')+' We can file together or take a settlement. Runnr wants an answer tonight.',['File a public report',0],['Negotiate privately',0]];
+      case 5:return publicity?[garage,'Rios','They agreed to a refund. They want one rider to sign for all of us. Take the advance and read the terms at home.',['Collect advance · +$55',55]]:[station,'Officer Bell','Your report is on file. The riders raised money for your time. Take this stamped copy to the garage.',['Take the stamped copy · +$35',35]];
+      case 6:return [publicity?home:garage,'Rios',(publicity?'There’s a catch. Sign alone and the rest of us lose our claim.':'The report worked. They’re releasing the money, but we need someone to run dispatch.')+' Mina’s waiting at the kitchen. You get the last word.',['Meet Mina',0]];
+      case 7:return [diner,'Mina',(share?'Rios still remembers that tire.':'Rios vouched for you.')+' We can run our own night shift, or you can take the solo contract. Which key do you want?',['Rider co-op · +$'+coopPay()+' and $3 per delivery',coopPay()],['Solo contract · +$110 and $10 per street job',110]];
+    }
+  }
+  function coopPay(){return 40+data().choices.filter(x=>x===0).length*15;}
+  function bonus(kind){return data().ending===kind?(kind==='coop'?3:10):0;}
+  function target(){
+    if(!ready()||data().paused||data().ending)return null;
+    const [d]=scene();
+    return {x:d.x,z:d.z,label:'Ch. '+chapter(data().beat)+' · '+d.name,col:[1,.69,.18],campaign:true};
+  }
+  function here(r){
+    const t=target();
+    return t && Math.hypot(t.x-r.xDoor,t.z-r.zDoor)<.1 && !G.runnr.st.order && !G.shift.target() && !G.living.state.favor;
+  }
+  function ending(){
+    return data().ending==='coop'?'Our Shift · Mina handles dispatch. Rios takes the first run. Every Runnr delivery now pays $3 extra.':'Own Lane · Your name is on the contract. Rios starts his own route. Every paid street job now earns $10 extra.';
+  }
+  function talk(r,service){
+    const a=data(),beat=a.beat,n=chapter(beat),[,speaker,line,...opts]=scene();
+    const buttons=opts.map(([label,pay],i)=>[label,()=>{
+      if(a.beat!==beat)return;
+      if(opts.length>1)a.choices.push(i);
+      const s=G.runnr.st;
+      if(pay){s.cash+=pay;s.earned+=pay;s.log.unshift([G.runnr.clock(),titles[n-1],pay]);G.audio.cash();}
+      a.beat++;
+      if(a.beat===8)a.ending=i?'solo':'coop';
+      G.places.clearPin();G.save();
+      G.living.panel(a.ending?'Credits · Night Shift':titles[n-1],a.ending?ending():'Next stop · '+target().label+'. Go inside and walk to the counter.',[['Use counter',service]]);
+    }]);
+    buttons.push(['Use counter instead',service]);
+    G.living.panel('0'+n+' / '+titles[n-1],speaker+' — “'+line+'”',buttons);
+  }
+  function card(){
+    if(!G.slot)return '';
+    if(!ready())return '<h3>01 · First Shift</h3><p>Complete your first Runnr delivery to hear from Rios.</p>';
+    const a=data();
+    if(a.ending)return '<h3>Story complete</h3><p>'+ending()+'</p>';
+    const n=chapter(a.beat),[d,speaker]=scene();
+    return '<h3>Story · 0'+n+' / 05 · '+titles[n-1]+'</h3><div class="item"><div>'+speaker+' · '+d.name+'<div class="dim">Enter and visit the counter. Active jobs take priority.</div></div><button id="trackStory">'+(a.paused?'Resume':'Pause')+'</button></div>';
+  }
+  function toggle(){const a=data();a.paused=!a.paused;if(!a.paused)G.places.clearPin();G.save();}
+  return {card,toggle,here,talk,target,bonus};
 })();
 
 /* main: time of day lighting, the camera, actions (charge, sleep, talk), draw lists, the frame loop and start-up. */
@@ -4482,7 +4548,7 @@ function boot() {
     go();
   }
   function intro(n){
-    slots.innerHTML='<small>CHAPTER 01　 /　 MONDAY 8:30 AM</small><h2>First shift</h2><p>You moved in last night. This morning there’s a note under your door. <b>$175 rent due Sunday.</b> You’ve got $23 and a charged scooter.</p><p><b>RIOS</b>　“Remember that delivery app I showed you? I got you on the list. First pickup’s around the corner. Call me after the drop.”</p><p>Follow the orange arrow. Stop at the restaurant, then stop at the green marker to deliver.</p><button id="begin">Take the first order →</button><button id="back">Back</button>';
+    slots.innerHTML='<small>CHAPTER 01　 /　 MONDAY 8:30 AM</small><h2>First shift</h2><p>You moved in last night. This morning there’s a note under your door. <b>$175 rent due Sunday.</b> You’ve got $23 and a charged scooter.</p><p><b>RIOS</b>　“Remember that delivery app I showed you? I got you on the list. First pickup’s around the corner. Meet me at your place after the drop.”</p><p>Follow the orange arrow. Stop at the restaurant, then stop at the green marker to deliver.</p><button id="begin">Take the first order →</button><button id="back">Back</button>';
     slots.querySelector('#begin').onclick=()=>launch(n,true);
     slots.querySelector('#back').onclick=menu;
   }

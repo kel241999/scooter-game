@@ -35,7 +35,7 @@ G.runnr = (function () {
   }
   function decline() { st.offer = null; st.nextOffer = 6 + R() * 10; }
   function target() {
-    if (!st.order) return G.shift.target() || G.living?.target() || null;
+    if (!st.order) return G.shift.target() || G.living?.target() || G.story?.target() || null;
     const o = st.order, p = o.stage === 'pickup' ? o.rest : o.house;
     return { x: p.x, z: p.z, label: o.stage === 'pickup' ? 'Pick up · ' + o.rest.name : 'Drop off · ' + o.house.addr, col: o.stage === 'pickup' ? [1, .55, .15] : [.15, 1, .55] };
   }
@@ -74,7 +74,7 @@ G.runnr = (function () {
     const o = st.order, late = (st.t - o.t0) - o.eta;    // game seconds late
     let k = late <= 0 ? 1.15 : late < 600 ? 1 : late < 1500 ? .6 : .25;
     if (o.temp < 35) k *= .5; if (o.spill) k *= o.spill > 1 ? .1 : .5;
-    const tip = Math.round(o.tip * k * 4) / 4, pay = o.base + tip;
+    const tip = Math.round(o.tip * k * 4) / 4, pay = o.base + tip + (G.story?.bonus('coop')||0);
     let stars = 5; if (late > 600) stars--; if (late > 1500) stars--; if (o.temp < 35) stars--; if (o.spill) stars -= o.spill > 1 ? 3 : 1;
     if (stars === 5 && R() < .08) stars = 4;
     const recognized = G.combat && G.combat.st.heat > 40 && R() < .6;
@@ -85,7 +85,7 @@ G.runnr = (function () {
     const note = scout(o.house);
     if(st.story===1){
       st.story=2; st.online=false;
-      setTimeout(()=>G.hud.toast('Rios · First one down. Keep delivering or try Harbor sprint in Jobs.','good'),3200);
+      setTimeout(()=>G.hud.toast('Rios · Check under your door. Head to your apartment.','good'),3200);
     }
     st.order = null; st.nextOffer = 5 + R() * 8;
     G.audio && G.audio.cash();

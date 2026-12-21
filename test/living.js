@@ -39,3 +39,26 @@ let saved;g.save=()=>saved=JSON.stringify(l.state);g.load=()=>l.load(JSON.parse(
       l.state.stash=0;l.state.shirt=0;g.load();
       if(l.state.shirt!==1||l.state.stash!==10||l.state.meals!==2||s.cash!==103)throw Error(JSON.stringify(l.state)+' '+s.cash);
 console.log("Parcel, shops, garage, apartment and state restore passed")
+
+vm.runInContext(fs.readFileSync(__dirname+'/../src/story.js','utf8'),ctx);
+s.story=1;assert.equal(g.story.target(),null);
+s.story=2;g.slot=0;assert.equal(g.story.target(),null);g.slot=1;
+for(let mask=0;mask<16;mask++){
+  delete l.state.campaign;
+  s.earned=0;
+  g.story.toggle();assert.equal(g.story.target(),null);g.story.toggle();
+  let n=0;
+  for(let beat=0;beat<8;beat++){
+    visit(g.story.target());
+    assert.equal(elements.service.textContent,'Story • Talk');
+    const option=d.buttons.length===4?(mask>>n++)&1:0;
+    const click=d.buttons[option].onclick;
+    click();click();leave();g.load();
+    assert.equal(l.state.campaign.beat,beat+1);
+  }
+  assert.equal(n,4);assert.equal(g.story.target(),null);
+  assert.equal(g.story.bonus('solo'),mask&8?10:0);
+  assert.equal(g.story.bonus('coop'),mask&8?0:3);
+  assert.equal(s.earned,(mask&1?40:20)+(mask&2?55:30)+(mask&4?55:35)+(mask&8?110:40+15*l.state.campaign.choices.slice(0,3).filter(x=>!x).length));
+}
+console.log('All 16 story paths, rewards, pause, reload and test isolation passed');

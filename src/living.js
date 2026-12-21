@@ -102,5 +102,5 @@ G.living=(()=>{
     }
     panel(r.name,msg,buttons);
   }
-  return {state,load,nearby,chat,target,counter,get paused(){return dialog().open;}};
+  return {panel,state,load,nearby,chat,target,counter,get paused(){return dialog().open;}};
 })();
