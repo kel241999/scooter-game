@@ -2,40 +2,10 @@
 G.events = {};
 G.on = (e, f) => (G.events[e] = G.events[e] || []).push(f);
 G.emit = (e, d) => (G.events[e] || []).forEach(f => f(d));
-G.settings = { q: matchMedia('(pointer:coarse)').matches ? 1 : 2, vol: .7 };
+G.settings = { gfx: matchMedia('(pointer:coarse)').matches ? 1 : 2, vol: .7 };
 try { Object.assign(G.settings, JSON.parse(localStorage.getItem('scoot.settings') || '{}')); } catch (e) { }
 G.saveSettings = () => { try { localStorage.setItem('scoot.settings', JSON.stringify(G.settings)); } catch (e) { } };
 G.simT = 0; G.clockMs = 0;
-
-/* ---------- time of day ---------- */
-const SKY_KEYS = [
-  // hour, sun/moon light, sky ambient, ground ambient, horizon, zenith, fog
-  [0, '#4a5a80', '#1a2440', '#0a0c12', '#141c30', '#03050c', '#0e1422'],
-  [5.2, '#4a5a80', '#1a2440', '#0a0c12', '#1a2034', '#05070f', '#121828'],
-  [6.4, '#ff9a5a', '#4a5a7a', '#2a2018', '#f09060', '#2a3a6a', '#a07a6a'],
-  [8, '#ffe4c0', '#7a9ac8', '#4a4232', '#b8cce0', '#4a7ac0', '#a8b8cc'],
-  [12, '#fff6e8', '#8eb0e0', '#5a5040', '#c8d8ec', '#3a6ab8', '#b8c8dc'],
-  [16.5, '#ffe2b4', '#7a98c8', '#4a4030', '#c4ccd8', '#3a64b0', '#b0b8c8'],
-  [18.4, '#ff8040', '#5a5a80', '#2a2018', '#ff9a5a', '#3a3a70', '#b07a6a'],
-  [19.4, '#a04a5a', '#2e2e50', '#100c10', '#6a3a5a', '#141838', '#3a2a40'],
-  [20.6, '#4a5a80', '#1a2440', '#0a0c12', '#141c30', '#03050c', '#0e1422'],
-  [24, '#4a5a80', '#1a2440', '#0a0c12', '#141c30', '#03050c', '#0e1422']
-];
-function environment(hour) {
-  let i = 0; while (i < SKY_KEYS.length - 2 && SKY_KEYS[i + 1][0] <= hour) i++;
-  const a = SKY_KEYS[i], b = SKY_KEYS[i + 1], t = G.smooth(0, 1, (hour - a[0]) / (b[0] - a[0]));
-  const c = k => G.mixc(G.col(a[k]), G.col(b[k]), t);
-  const th = (hour - 6) / 12 * Math.PI, sv = [Math.cos(th) * .8, Math.sin(th), .45], l = Math.hypot(...sv); sv.forEach((v, k) => sv[k] = v / l);
-  const night = 1 - G.smooth(-.06, .14, sv[1]);
-  const moon = [-sv[0], Math.abs(sv[1]) * .7 + .3, -sv[2]], ml = Math.hypot(...moon); moon.forEach((v, k) => moon[k] = v / ml);
-  const sun = sv[1] > .02 ? sv : moon;
-  const dayK = G.lerp(2.7, .35, night);
-  return {
-    sunVis: sv, sun, night, sunC: c(1).map(v => v * dayK), sky: c(2).map(v => v * G.lerp(.85, 1.0, night)), gnd: c(3).map(v => v * .8),
-    hor: c(4), zen: c(5), fog: c(6).map(v => v * .9), fogD: G.lerp(.0042, .0056, night),
-    bloom: G.lerp(.06, .13, night), bloomThr: 1.0, exposure: G.lerp(1.0, 1.3, night)
-  };
-}
 
 /* ---------- camera: follows behind, drag to look around ---------- */
 const cam = { eye: [0, 3, -5], at: [0, 1, 0], fov: 1.05, yaw: 0, pitch: 0, focus: [0, 0, 0], dist: 4, lookT: 9, side: 0 };
@@ -52,7 +22,7 @@ function updateCamera(dt) {
   }
   G.camYaw = cam.yaw;
   const sp = Math.max(0, P.v);
-  let dist = walk ? (P.aiming ? 3.0 : 3.7) : 5.0 + sp * .16, hgt = walk ? 1.95 : 2.35 + sp * .05;
+  let dist = walk ? (P.aiming ? 2.6 : 3.3) : 4.0 + sp * .13 + (P.air ? .5 : 0), hgt = walk ? 1.85 : 1.98 + sp * .04;
   const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
   cam.side += ((walk && P.aiming ? .55 : 0) - cam.side) * Math.min(1, dt * 6);
   for (let k = .3; k <= 1.001; k += .1) {
@@ -111,80 +81,74 @@ function refreshDriveways() {
   for (const h of G.city.houses) if (h.car && G.runnr.isHome(h)) { const c = h.car; drivewayCache.push({ x0: c.x - .95, x1: c.x + .95, z0: c.z - 2.3, z1: c.z + 2.3, h: 1.6, k: 'car' }); }
 }
 
-/* ---------- draw lists ---------- */
-let worldMeshes = [], groundMesh;
+/* ---------- what is on screen ---------- */
+const scene = { chunks: [], items: [], chars: [], fx: [], parts: null, hurt: 0, gray: 0, fade: 0 };
 const colorCache = {};
 const tint = hex => colorCache[hex] || (colorCache[hex] = G.col(hex));
-const NO_SHADOW = new Set(['win', 'winL', 'awin', 'awinL', 'sig', 'hydrant']);
 function gather(t, env) {
-  const items = [{ mesh: groundMesh }], shadow = [], fx = [], P = G.player.S;
-  const fwd = [Math.sin(cam.yaw), Math.cos(cam.yaw)];
-  for (const ch of worldMeshes) {
-    const dx = ch.cx - cam.eye[0], dz = ch.cz - cam.eye[2], d = Math.hypot(dx, dz);
-    if (d > 240) continue;
-    if (d > 75 && (dx * fwd[0] + dz * fwd[1]) / d < -.35) continue;
-    items.push({ mesh: ch.mesh });
-    const near = Math.hypot(ch.cx - P.x, ch.cz - P.z) < 95;
-    if (near) shadow.push({ mesh: ch.mesh });
-    for (const p of ch.props) { items.push({ mesh: p.mesh }); if (near && !NO_SHADOW.has(p.k)) shadow.push({ mesh: p.mesh }); }
-  }
-  for (const c of G.city.parked) { const dx = c.x - P.x, dz = c.z - P.z; if (dx * dx + dz * dz < 140 * 140) G.models.drawCar(items, dx * dx + dz * dz < 55 * 55 ? shadow : null, { x: c.x, z: c.z, ry: c.ry, type: c.type, mul: tint(c.color) }, false); }
-  for (const h of G.city.houses) if (h.car && G.runnr.isHome(h)) { const c = h.car, dx = c.x - P.x, dz = c.z - P.z; if (dx * dx + dz * dz < 120 * 120) G.models.drawCar(items, dx * dx + dz * dz < 55 * 55 ? shadow : null, { x: c.x, z: c.z, y: .15, ry: c.ry, type: c.type, mul: tint(c.color) }, false); }
+  const items = scene.items = [], chars = scene.chars = [], fx = scene.fx = [], P = G.player.S;
+  const out = { items, chars, fx, cam };
+  for (const c of G.city.parked) { const dx = c.x - P.x, dz = c.z - P.z; if (dx * dx + dz * dz < 150 * 150) G.CARS.draw(items, { x: c.x, z: c.z, y: c.y || 0, ry: c.ry, type: c.type, mul: tint(c.color), id: c }, false, cam, env.night); }
+  for (const h of G.city.houses) if (h.car && G.runnr.isHome(h)) { const c = h.car, dx = c.x - P.x, dz = c.z - P.z; if (dx * dx + dz * dz < 130 * 130) G.CARS.draw(items, { x: c.x, z: c.z, y: .15, ry: c.ry, type: c.type, mul: tint(c.color), id: c }, false, cam, env.night); }
   // traffic light bulbs
-  const S = G.models.signal, k = G.flashK * 1.6;
+  const S = G.models.signal;
   for (const sig of G.city.signals) {
-    if (Math.abs(sig.x - P.x) > 130 || Math.abs(sig.z - P.z) > 130) continue;
+    if (Math.abs(sig.x - P.x) > 160 || Math.abs(sig.z - P.z) > 160) continue;
     for (const hd of sig.heads) {
-      const s = G.city.signalState(sig, hd.axis, G.simT), y = s === 'r' ? .82 : s === 'y' ? .5 : .18;
-      items.push({ mesh: s === 'r' ? S.red : s === 'y' ? S.yellow : S.green, m: G.M4.mul(G.M4.trs(hd.x, hd.y, hd.z, hd.ry), G.M4.T(0, y, .14)), emi: k });
+      const st = G.city.signalState(sig, hd.axis, G.simT), y = st === 'r' ? .82 : st === 'y' ? .5 : .18;
+      items.push({ mesh: st === 'r' ? S.red : st === 'y' ? S.yellow : S.green, m: G.M4.mul(G.M4.trs(hd.x, hd.y, hd.z, hd.ry), G.M4.T(0, y, .14)), emi: G.lerp(1, .55, env.night), ns: true });
     }
   }
-  G.traffic.draw(items, shadow, cam);
-  G.peds.draw(items, shadow, cam);
-  G.combat.draw(items, shadow, cam, fx);
-  G.player.draw(items, shadow);
-  // glows over police lights
+  G.traffic.draw(items, null, cam, env, out);
+  G.peds.draw(items, null, cam, out);
+  G.combat.draw(items, null, cam, fx, out);
+  G.player.draw(items, null, out);
+  // glow around police lights
   const ph = (G.clockMs / 110 | 0) % 3;
   for (const c of G.traffic.cars) if (c.lights && Math.hypot(c.x - P.x, c.z - P.z) < 120) {
-    const km = G.models.cars[c.type], y = (km.lightY || 1.6), lz = km.lightZ || 0, sx = Math.cos(c.h) * .32, sz = -Math.sin(c.h) * .32, bx = c.x + Math.sin(c.h) * lz, bz = c.z + Math.cos(c.h) * lz;
-    if (ph === 0) fx.push({ mesh: G.models.fx.glow, m: billboardM([bx - sx, y, bz - sz], 1.1), col: [4, .3, .2], a: 1 });
-    if (ph === 1) fx.push({ mesh: G.models.fx.glow, m: billboardM([bx + sx, y, bz + sz], 1.1), col: [.3, .7, 4], a: 1 });
+    const km = G.models.cars[c.type], y = (km.lightY || 1.6), lz = km.lightZ || 0, sx = Math.cos(c.h) * .32, sz = -Math.sin(c.h) * .32, bx = c.x + Math.sin(c.h) * lz, bz = c.z + Math.cos(c.h) * lz, k = G.lerp(1.2, .5, env.night);
+    if (ph === 0) fx.push({ mesh: G.models.fx.glow, m: billboardM([bx - sx, y, bz - sz], 1.1), col: [3 * k, .2 * k, .12 * k], a: 1 });
+    if (ph === 1) fx.push({ mesh: G.models.fx.glow, m: billboardM([bx + sx, y, bz + sz], 1.1), col: [.2 * k, .5 * k, 3 * k], a: 1 });
   }
-  const tg = G.runnr.target();
-  if (tg) { const m = G.M4.T(tg.x, .16, tg.z); fx.push({ mesh: G.models.beam, m, col: tg.col.map(v => v * .5), beam: true }, { mesh: G.models.ring, m, col: tg.col }); }
-  if (P.batt < .3 || P.charging) for (const c of G.city.chargers) fx.push({ mesh: G.models.ring, m: G.M4.T(c.x, .16, c.z), col: [.1, .5, 1] });
-  if (P.mode === 'walk') { const SC = G.player.SC; fx.push({ mesh: G.models.ring, m: G.M4.mul(G.M4.T(SC.x, .02, SC.z), new Float32Array([.35, 0, 0, 0, 0, 1, 0, 0, 0, 0, .35, 0, 0, 0, 0, 1])), col: [1, .8, .1], a: .6 }); }
-  const pl = G.city.places.plug; if (pl && Math.hypot(pl.x - P.x, pl.z - P.z) < 60) fx.push({ mesh: G.models.ring, m: G.M4.mul(G.M4.T(pl.x, .02, pl.z), new Float32Array([.4, 0, 0, 0, 0, 1, 0, 0, 0, 0, .4, 0, 0, 0, 0, 1])), col: [1, .85, .2], a: .5 });
-  return { items, shadow, fx };
+  const tg = G.runnr.target(), fk = G.lerp(1.2, .16, env.night);
+  if (tg) { const m = G.M4.T(tg.x, .16, tg.z); fx.push({ mesh: G.models.beam, m, col: tg.col.map(v => v * .5 * fk), beam: true }, { mesh: G.models.ring, m, col: tg.col.map(v => v * 1.4 * fk) }); }
+  if (P.batt < .3 || P.charging) for (const c of G.city.chargers) fx.push({ mesh: G.models.ring, m: G.M4.T(c.x, .16, c.z), col: [.1 * fk, .5 * fk, fk] });
+  if (P.mode === 'walk') { const SC = G.player.SC; fx.push({ mesh: G.models.ring, m: G.M4.mul(G.M4.T(SC.x, .02, SC.z), scaleM(.35)), col: [fk, .8 * fk, .1 * fk], a: .6 }); }
+  const pl = G.city.places.plug; if (pl && Math.hypot(pl.x - P.x, pl.z - P.z) < 60) fx.push({ mesh: G.models.ring, m: G.M4.mul(G.M4.T(pl.x, .02, pl.z), scaleM(.4)), col: [fk, .85 * fk, .2 * fk], a: .5 });
+  return scene;
 }
+const scaleM = (s, y = 1) => new Float32Array([s, 0, 0, 0, 0, y, 0, 0, 0, 0, s, 0, 0, 0, 0, 1]);
 function billboardM(p, s) {
   const f0 = [cam.at[0] - cam.eye[0], cam.at[1] - cam.eye[1], cam.at[2] - cam.eye[2]], l = Math.hypot(...f0), f = f0.map(v => v / l);
   let r = [f[2], 0, -f[0]]; const rl = Math.hypot(...r) || 1; r = r.map(v => v / rl);
   const u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]];
   return new Float32Array([r[0] * s, r[1] * s, r[2] * s, 0, u[0] * s, u[1] * s, u[2] * s, 0, -f[0], -f[1], -f[2], 0, p[0], p[1], p[2], 1]);
 }
-/* 16 nearest lights: street lamps at night, headlights, police lights and muzzle flashes */
-const lampBuf = new Float32Array(64), lampCol = new Float32Array(48);
+/* the lights nearest you: street lamps, signs, headlights, police lights and muzzle flashes. Farther lamps are in the city light map. */
 function lights(env) {
-  const P = G.player.S, list = [];
-  if (env.night > .02) for (const l of G.city.lamps) list.push([l[0], l[1], l[2], env.night, 1, .66, .36]);
-  G.traffic.lights(list, env.night); G.combat.lights(list);
-  for (const l of list) { const dx = l[0] - P.x, dz = l[2] - P.z; l[7] = dx * dx + dz * dz - (l[3] > 2 ? 900 : 0); }
-  list.sort((a, b) => a[7] - b[7]);
-  lampBuf.fill(0); lampCol.fill(0);
-  for (let i = 0; i < 16 && i < list.length; i++) { const l = list[i]; lampBuf.set([l[0], l[1], l[2], l[3]], i * 4); lampCol.set([l[4], l[5], l[6]], i * 3); }
-  env.lamps = lampBuf; env.lampC = lampCol;
+  const P = G.player.S, L = [];
+  if (env.night > .02) for (const l of G.city.lamps) {
+    const dx = l[0] - P.x, dz = l[2] - P.z, d = Math.hypot(dx, dz); if (d > 44) continue; const c = l[3] || [1, .66, .34], k = env.night * (l[4] || 1) * (1 - G.smooth(28, 42, d));
+    L.push({ x: l[0], y: l[1], z: l[2], r: 17, cr: c[0] * k * 26, cg: c[1] * k * 26, cb: c[2] * k * 26, dx: 0, dy: -1, dz: 0, cone: l[5] ? null : .12, d: d - (l[5] ? 0 : 2), lamp: !l[5] && l[1] > 5 });
+  }
+  G.traffic.lights(L, env.night); G.combat.lights(L); if (G.player.lights) G.player.lights(L, env);
+  for (const l of L) if (l.d == null) l.d = Math.hypot(l.x - P.x, l.z - P.z) - (l.pri || 0);
+  L.sort((a, b) => a.d - b.d);
+  // the two closest street lamps cast shadows, and have to be first in the list
+  const sl = L.filter(l => l.lamp && l.d < 13).slice(0, 2); for (const l of sl) l.shadow = 1 - G.smooth(7, 12.5, l.d);
+  env.lights = sl.concat(L.filter(l => !sl.includes(l)));
 }
 
 /* ---------- loop ---------- */
 let last = 0, acc = 0, running = false, saveT = 0;
 const DT = 1 / 60;
+const REST = { gas: 0, brake: 0, steer: 0, mx: 0, my: 0 };
 function step() {
   const hour = G.runnr.hour();
   if (!G.combat.st.outcome) {
     G.player.update(DT, G.input);
     actions(DT);
-  }
+  } else if (G.combat.st.outcome === 'wasted') G.player.update(DT, REST);
   G.traffic.update(DT);
   G.peds.update(DT, hour);
   G.combat.update(DT);
@@ -193,15 +157,17 @@ function step() {
   updateCamera(DT);
   G.simT += DT;
 }
+let envNow = null, fadeIn = 0;
 function render(dt) {
-  const P = G.player.S, env = environment(G.runnr.hour());
-  G.clockMs += dt * 1000; G.flashK = 2.2 / G.lerp(.12, 2.4, env.night);
-  lights(env);
-  env.hp = [P.x + Math.sin(P.h) * .7, P.y + 1.05, P.z + Math.cos(P.h) * .7];
-  env.hd = (() => { const v = [Math.sin(P.h), -.2, Math.cos(P.h)], l = Math.hypot(...v); return v.map(x => x / l); })();
-  env.hl = P.fall > 0 || P.mode === 'walk' ? 0 : G.smooth(.15, .6, env.night);
-  const { items, shadow, fx } = gather(G.simT, env);
-  G.R.frame(env, cam, items, shadow, fx, G.simT);
+  const P = G.player.S, h = G.runnr.hour(); G.SKY.weather(G.runnr.day(), h, Math.max(dt, .0001));
+  const env = envNow = G.SKY.env(h);
+  G.frameN = (G.frameN || 0) + 1; G.frameDt = dt; G.clockMs += dt * 1000; G.flashK = G.lerp(6, 1, env.night); G.night = env.night;
+  lights(env); gather(G.simT, env);
+  if (G.fx) scene.parts = G.fx.update(dt, env, cam);
+  scene.hurt = P.fall > 0 ? .22 : Math.max(G.combat.st.hurtFlash * 1.5, Math.min(.55, Math.max(0, P.inj - 25) / 130));
+  { const o = G.combat.st, t = o.outT || 0; if (o.outcome) { scene.gray = G.smooth(0, .8, t) * (o.outcome === 'wasted' ? .95 : .55); scene.fade = G.smooth(3.4, 4.05, t); fadeIn = 1; } else { fadeIn = Math.max(0, (fadeIn || 0) - dt * 1.7); scene.gray = 0; scene.fade = fadeIn; } }
+  if (G.camJump) { G.camJump = false; cam.yaw = P.h; updateCamera(1); updateCamera(1); cam.cut = true; }
+  G.R.frame(env, cam, scene, Math.max(dt, .001), G.simT);
   G.hud.update(dt, cam);
   G.audio.ride(P.mode === 'ride' ? P.v : 0, P.mode === 'ride' ? G.input.gas : 0, P.surf);
   let sd = Infinity; for (const c of G.traffic.cars) if (c.lights) sd = Math.min(sd, Math.hypot(c.x - P.x, c.z - P.z)); G.audio.siren(sd < 220 ? sd : Infinity);
@@ -209,53 +175,56 @@ function render(dt) {
 function loop(now) {
   if (!running) return;
   const dt = Math.min(.1, (now - last) / 1000 || DT); last = now;
-  acc += dt; let n = 0;
+  const oc = G.combat.st.outcome; if (oc) G.combat.overStep(dt); acc += dt * (oc ? .3 : 1); let n = 0;
   while (acc >= DT && n < 6) { step(); acc -= DT; n++; }
   if (n === 6) acc = 0;
   if ((saveT += dt) > 20) { saveT = 0; G.save(); }
+  G.R.adapt(dt * 1000);
   render(dt);
   requestAnimationFrame(loop);
 }
 
-function boot() {
-  const cv = document.getElementById('cv');
+async function boot() {
+  const cv = document.getElementById('cv'), $ = id => document.getElementById(id), bar = $('lbar'), msg = $('lmsg');
   let ok = false; try { ok = G.R.init(cv); } catch (e) { console.error(e); }
-  if (!ok) { document.getElementById('nogl').classList.remove('hide'); return; }
-  G.R.setQuality(G.settings.q); G.audio.setVol(G.settings.vol);
-  const tb = performance.now();
-  G.models.init();
-  G.city.build();
-  const propMesh = k => k === 'sig' ? G.models.signal.head : G.models.props[k];
-  worldMeshes = G.city.chunks().map(c => { const o = { mesh: G.R.mesh(c.mb), cx: c.cx, cz: c.cz, props: Object.keys(c.props).map(k => ({ k, mesh: G.R.instanced(propMesh(k), new Float32Array(c.props[k])) })) }; c.mb = null; return o; });
-  groundMesh = G.R.mesh(G.city.ground());
-  const buildMs = performance.now() - tb;
-  G.traffic.spawn(42, 5);
-  G.peds.spawn(90);
-  G.combat.init();
-  const H = G.city.home;
-  G.player.place(H.x + 3.2, H.z + 1.2, 0);
+  if (!ok) { $('nogl').classList.remove('hide'); return; }
+  const tb = performance.now(), marks = []; let n = 0; const N = 9;
+  const step1 = async t => { marks.push([t, Math.round(performance.now() - tb)]); if (msg) msg.textContent = t; if (bar) bar.style.width = Math.min(96, ++n / N * 100) + '%'; await new Promise(r => setTimeout(r, 16)); };
+  try { await Promise.race([Promise.all(['SG Anton', 'SG Archivo', 'SG Bitter', 'SG Comic'].map(f => document.fonts.load('40px "' + f + '"'))), new Promise(r => setTimeout(r, 2500))]); } catch (e) { }
+  G.R.setQuality(G.settings.gfx); G.audio.setVol(G.settings.vol);
+  try { for (const t of G.R.load()) await step1(t); } catch (e) { console.error(e); $('nogl').classList.remove('hide'); $('nogl').textContent = 'The graphics could not start on this device. ' + e.message.slice(0, 160); return; }
+  await step1('Parking the cars'); G.models.init();
+  await step1('Building the block'); G.city.build();
+  await step1('Planting trees');
+  scene.chunks = G.city.chunks().map(c => { const o = { cx: c.cx, cz: c.cz, bb: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const [k, mb] of [['big', c.mb], ['det', c.det], ['dec', c.dec], ['cut', c.cut]]) if (mb && mb.nv) { o[k] = G.R.mesh(mb); for (let i = 0; i < 3; i++) { o.bb[i] = Math.min(o.bb[i], mb.bb[i]); o.bb[i + 3] = Math.max(o.bb[i + 3], mb.bb[i + 3]); } } c.mb = c.det = c.dec = c.cut = null; return o; });
+  G.R.setProps(G.city.props()); G.R.bakeCity(scene.chunks, G.city.bounds(), G.city.lampMap(), G.city.grassMap());
+  await step1('Waking everybody up');
+  G.traffic.spawn(42, 5); G.peds.spawn(90); G.combat.init();
+  const H = G.city.home; G.player.place(H.x + 3.2, H.z + 1.2, 0);
   const had = G.load();
-  if (had) { document.getElementById('play').textContent = 'CONTINUE'; document.getElementById('fresh').classList.remove('hide'); }
-  refreshDriveways();
-  cam.yaw = G.player.S.h; updateCamera(1);
-  G.hud.buildMap(); G.hud.initControls();
-  render(0);
+  refreshDriveways(); cam.yaw = G.player.S.h; updateCamera(1); updateCamera(1); cam.cut = true;
+  G.hud.buildMap(); G.hud.initControls(); G.SKY.weather(G.runnr.day(), G.runnr.hour(), 99);
+  render(0); const buildMs = performance.now() - tb; marks.push(['ready', Math.round(buildMs)]);
+  $('loading').classList.add('hide'); $('play').classList.remove('hide');
+  if (had) { $('play').textContent = 'Continue'; $('fresh').classList.remove('hide'); }
   const go = () => {
     G.audio.start();
-    document.getElementById('title').classList.add('hide'); document.getElementById('hud').classList.remove('hide');
-    if (!had) setTimeout(() => G.hud.toast('Open your phone 📱 and go online to get orders.', 'info'), 600);
+    $('title').classList.add('hide'); $('hud').classList.remove('hide');
+    if (!had) setTimeout(() => G.hud.toast('Open your phone and go online to get orders.', 'info'), 600);
     running = true; last = performance.now(); requestAnimationFrame(loop);
   };
-  document.getElementById('play').onclick = go;
-  document.getElementById('fresh').onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to wipe your save'; return; } try { localStorage.removeItem('scoot.save1'); } catch (er) { } location.reload(); };
+  $('keys').textContent = matchMedia('(pointer:coarse)').matches ? 'Left thumb steers and walks. Right thumb: gas, brake and the trick pad. Drag anywhere else to look. Every trick is listed in your phone.' : 'WASD to ride and walk, Shift runs, Space hops (tricks are listed in your phone, P). F hops off, E does things, J or click fires, Q switches weapon, R reloads.';
+  $('play').onclick = go;
+  $('fresh').onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to wipe your save'; return; } try { localStorage.removeItem('scoot.save1'); } catch (er) { } location.reload(); };
   // test hooks
   window.GAME = {
-    G, cam,
+    G, cam, scene, marks,
     run(seconds, inp) { Object.assign(G.input, inp || {}); const n = Math.round(seconds / DT); for (let i = 0; i < n; i++) step(); render(DT); return G.player.S; },
-    frame() { render(DT); },
+    sim(seconds, inp) { Object.assign(G.input, inp || {}); const n = Math.round(seconds / DT); for (let i = 0; i < n; i++) step(); return G.player.S; },
+    frame() { render(DT); }, still(n = 16) { fadeIn = 0; for (let i = 0; i < n; i++) render(.0001); },
     setHour(h) { const s = G.runnr.st; s.t = Math.floor(s.t / 86400) * 86400 + h * 3600; s.lastDay = G.runnr.day(); },
-    start: go, pause() { running = false; },
-    stats() { let v = 0, i = 0, inst = 0; for (const w of worldMeshes) { v += w.mesh.verts; i += w.mesh.n; for (const p of w.props) inst += p.mesh.count; } return { buildMs: Math.round(buildMs), chunkVerts: v, chunkTris: i / 3, propInstances: inst }; }
+    start: go, pause() { running = false; }, env: () => envNow,
+    stats() { let v = 0, i = 0; for (const c of scene.chunks) for (const k of ['big', 'det', 'dec', 'cut']) if (c[k]) { v += c[k].verts; i += c[k].n; } return { buildMs: Math.round(buildMs), chunkVerts: v, chunkTris: i / 3, frame: { ...G.R.stat }, marks }; }
   };
 }
 boot();

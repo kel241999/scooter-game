@@ -119,7 +119,7 @@ G.save = function () {
   try {
     const P = G.player.S, s = G.runnr.st;
     localStorage.setItem('scoot.save1', JSON.stringify({ v: 1, t: s.t, cash: s.cash, ratings: s.ratings, done: s.done, earned: s.earned, notes: s.notes, log: s.log.slice(0, 40), bills: s.bills, lastDay: s.lastDay, strikes: s.strikes,
-      deactivated: s.deactivated, combat: G.combat ? G.combat.save() : null,
+      deactivated: s.deactivated, combat: G.combat ? G.combat.save() : null, tricks: G.tricks ? G.tricks.save() : null,
       p: { x: P.x, z: P.z, h: P.h, batt: P.batt, inj: P.inj, up: P.up, odo: P.odo, mode: P.mode, sc: G.player.SC } }));
   } catch (e) { }
 };
@@ -131,7 +131,7 @@ G.load = function () {
     Object.assign(P, { x: d.p.x, z: d.p.z, h: d.p.h, batt: d.p.batt, inj: Math.min(d.p.inj, 90), up: d.p.up, odo: d.p.odo || 0 });
     if (d.p.mode === 'walk' && d.p.sc) { P.mode = 'walk'; Object.assign(G.player.SC, d.p.sc); }
     s.deactivated = d.deactivated || 0;
-    if (G.combat) G.combat.load(d.combat);
+    if (G.combat) G.combat.load(d.combat); if (G.tricks) G.tricks.load(d.tricks);
     // a save from the old, smaller map: start at home
     if (d.v === 1 && !d.combat) { const H = G.city.home; Object.assign(P, { x: H.x + 3.2, z: H.z + 1.2, h: 0, mode: 'ride' }); }
     return true;

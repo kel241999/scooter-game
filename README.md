@@ -5,8 +5,8 @@ Markel's game, built by Claude. The full design is in [DESIGN.md](DESIGN.md).
 
 ## Play
 Open `index.html` in a browser. Phone (sideways) or computer. No install, no server.
-- Phone (sideways): left thumb steers when riding and walks you when on foot. Right thumb: GAS and BRAKE on the scooter, RUN and FIRE on foot. Drag anywhere else to look around. The weapon button switches weapons. 📱 opens the phone.
-- Keyboard: WASD or arrows, Shift run, F hop off/on, J fire, Q switch weapon, R reload, E action (charge, sleep, talk), P phone, Enter accepts an order.
+- Phone (sideways): left thumb steers when riding and walks you when on foot. Right thumb: gas, brake and the trick pad on the scooter, run and fire on foot. Drag anywhere else to look around. The phone button opens your phone (orders, notes, bank, tricks, settings).
+- Keyboard: WASD or arrows, Shift run, F hop off/on, J fire, Q switch weapon, R reload, E action (charge, sleep, talk), P phone, Enter accepts an order. Tricks: Space hop (hold for height), A/D spin in the air, J/L barspin, U/O tailwhip, K grab or manual, I superman or nose manual.
 
 ## What's in slice 1: The Ride (2026-12-20)
 - 3D neighborhood, 6 x 6 blocks: houses with alleys and back fences, strip malls with 24 restaurants, your apartment, a gas station with EV chargers, two parks, empty lots, potholes, street lamps, a skyline.
@@ -36,12 +36,20 @@ Open `index.html` in a browser. Phone (sideways) or computer. No install, no ser
 - **Weapons:** knife, pistol, mini AR (full auto) and shotgun, with auto-aim, tracers, muzzle flash, magazines and reloads. Carry limit: one long gun at a time. Buy from the plug (the empty lot on 9th Ave by the hospital: walk up and tap TALK), or pick weapons up from people who go down. Settings has a **Test mode** that gives you everything.
 - **Crews:** Northside (green) and Southside (purple) hang out at the projects, corner stores, parks, lots and the motel. Some carry pistols, knives or a shotgun. They talk to you, warn you, and fight back if you shoot near them, hit one, or point a gun at one too long.
 - **Heat and police:** crimes only count if someone sees them (people, crews, police, doorbell cameras). Witnesses call 911. Police cars run lights and sirens, take the streets toward you without stopping, then officers get out and chase on foot. With high heat, or with your gun out, they shoot. Lose them and the heat cools off. Escaping through alleys and parks on the scooter works.
-- **Consequences:** arrested = fine, guns taken, 12 hours lost. A murder charge ends the save unless you have $100,000 for a lawyer (in Test mode the save is kept). Going down = hospital, $250 bill, 8 hours lost. High heat makes customers recognize you (lost stars). Rating under 4.0 = Runnr deactivates you (3-day appeal).
+- **Consequences:** changed on 2026-12-22, see below. High heat makes customers recognize you (lost stars). Rating under 4.0 = Runnr deactivates you (3-day appeal).
+
+## Update 2026-12-22: new look, tricks, respawning
+- **New look.** The renderer and every model were remade. Physically based surfaces, real shadows from the sun and street lamps, reflections on paint, glass and wet roads, drifting clouds, rain and puddles, soft night light, film-style color, and the picture stays smooth when the phone gets busy. Houses with porches, siding and rooms behind the windows, shops you can see into, leafy trees, grass that moves.
+- **People** are sculpted characters with faces, hair, clothes and hands. They walk, run, talk, use their phones, aim, fall and sit behind the wheel. Cars have real bodies, interiors, spinning wheels and lights. New scooter, dogs and weapons.
+- **Tricks.** Hop, 180 to 720 spins, barspin, tailwhip, deck grab, superman, manual, nose manual, and grinds on rails, ledges, benches and curbs. Combos with a multiplier, close calls with traffic, gaps, car hops. Four skills that level up with use and change how the scooter rides. Four skate spots (orange on the map) with their own records. Everything is listed in the phone's Tricks tab.
+- **No murder charge.** Going down is WASTED, getting caught is BUSTED. A few slow seconds, then you are outside the hospital (10% of your cash, at least $50) or the police station (20%, at least $75), never below $0. No time is lost, you keep your guns, and your scooter is next to you. Saves are never wiped.
+- Old saves keep working.
 
 ## How it's built
-- `src/*.js` are the modules (core, gl, city, models, player, traffic, peds, combat, runnr, audio, hud, main), `src/page.html` and `src/style.css` the page.
-- `python3 build.py` joins them into `index.html`.
-- `test/shots.py` (Python Playwright) loads the game on a phone-size screen, rides, walks, fires every weapon, starts a fight with a crew, gets chased, arrested and hospitalized, buys from the plug, runs a delivery, and saves screenshots.
+- `src/*.js` are the modules, joined in the order listed in `build.py`: core (math, mesh builder), tex (surfaces baked on the graphics chip), art (signs, faces, leaves painted at start-up), shaders, sky, gl (the renderer), kit (house and street parts), city, cars, people, dogs, scooter, models, tricks, player, traffic, peds, combat, runnr, audio, fx, hud, main. `src/page.html`, `src/style.css` and `src/fonts.css` are the page.
+- `src/assets_*.js` hold the sculpted cars, people and dogs. They are made by the programs in `tools/sculpt` (C++, no libraries): `g++ -std=c++17 -O3 -march=native -ffast-math -pthread people.cpp -o people && ./people`.
+- `python3 build.py` joins everything into `index.html`. No other files are needed to play.
+- `test/shots.py` (Python Playwright) plays the game on a phone-size screen: rides, hops, does tricks, grinds, walks, fires every weapon, gets wasted and busted, buys from the plug, runs a delivery, loads an old save, and saves screenshots. `python3 test/shots.py out 1` runs it on Medium.
 
 ## Next (see DESIGN.md milestones)
 The Lick (casing houses from your notes, entry, quiet vs loud, the fence, a lookout), The Life (scooter shop, upgrades, locks and theft, clothes), Story (the debt, the job, Rios, the gang, RICO).

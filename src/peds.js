@@ -57,7 +57,7 @@ G.peds = (function () {
         }
       }
       // collision with the scooter
-      if (d < .72 && P.fall <= 0) {
+      if (d < .72 && P.fall <= 0 && P.y < 1.3) {
         if (Math.abs(P.v) > 2.2 && P.mode === 'ride') { G.player.crash(Math.abs(P.v) * .7, 'ped'); p.state = 'down'; p.t = 3.2; p.down = 0; G.emit && G.emit('pedhit', p); continue; }
         const k = (.72 - d) / (d || 1); p.x += dx * k; p.z += dz * k;
       }
@@ -120,28 +120,24 @@ G.peds = (function () {
       d.mul = d.mul || G.col(DOGCOL[d.breed] || '#8a6a4a');
     }
   }
-  function draw(out, shadow, cam) {
-    const f = cam.focus;
+  function draw(out, shadow, cam, sc) { shadow = [];
+    const f = cam.focus, P = G.player.S;
     for (const p of list) {
       if (!p.active) continue;
       const dx = p.x - f[0], dz = p.z - f[2]; if (dx * dx + dz * dz > 95 * 95) continue;
-      const sw = p.moving ? Math.sin(p.phase) * .55 : 0;
-      const pose = p.state === 'down' || p.state === 'out' ? { down: p.down, armL: -2.8, armR: -.3 }
-        : p.state === 'flee' ? { legL: sw * 1.4, legR: -sw * 1.4, armL: -1.2 - sw, armR: -1.2 + sw, lean: .25 }
-        : p.state === 'dodge' ? { armL: -2.4, armR: -2.4, legL: .5, legR: -.5, lean: -.25 }
-        : p.state === 'idle' && p.phone ? { armR: -1.6, armL: 0, legL: 0, legR: 0, lean: .08 }
-        : { legL: sw, legR: -sw, armL: -sw * .8, armR: sw * .8 };
-      const n0 = out.length;
-      G.models.drawPerson(out, p.x, .16, p.z, p.h, p.look, pose);
-      if (dx * dx + dz * dz < 40 * 40) for (let i = n0; i < out.length; i++) shadow.push({ mesh: out[i].mesh, m: out[i].m });
+      const near = Math.hypot(p.x - P.x, p.z - P.z), w = p.look.sty, act = p.state === 'down' || p.state === 'out' ? { down: p.down, prone: w > .5 } : p.state === 'flee' ? { flee: true } : p.state === 'dodge' ? { dodge: true }
+        : p.state === 'idle' && p.phone ? { phone: w < .5 ? 1 : 2 } : p.state === 'idle' || p.state === 'wait' ? (w < .3 ? { pocket: true } : w < .55 ? { cross: true } : {}) : w > .9 ? { phone: 2 } : w < .12 ? { pocket: true } : {};
+      if (near < 9 && p.state !== 'flee' && !act.down && (p.say > 2 || w > .35)) act.look = [P.x, P.y + 1.5, P.z];
+      G.PEOPLE.draw(sc, p, p.x, .16, p.z, p.h, p.look, act);
     }
     for (const d of G.city.dogs) {
       const dx = d.x - f[0], dz = d.z - f[2]; if (dx * dx + dz * dz > 80 * 80) continue;
-      const hop = d.run ? Math.abs(Math.sin(performance.now() / 70)) * .08 : 0;
-      const m = G.M4.mul(G.M4.trs(d.x, .16 + hop, d.z, d.h || 0), new Float32Array([d.size, 0, 0, 0, 0, d.size, 0, 0, 0, 0, d.size, 0, 0, 0, 0, 1]));
-      out.push({ mesh: G.models.dog, m, mul: d.mul }); shadow.push({ mesh: G.models.dog, m });
+      G.DOGS.draw(sc, d, .16);
     }
   }
+  /* a good combo gets a word out of whoever saw it */
+  const CHEER = ['Ayyye!', 'Sheesh!', 'Do that again!', 'He nice with it!', 'No way.', 'On a scooter?!', 'Okayyy!'];
+  function cheer(x, z, pts) { let n = 0; for (const p of list) { if (!p.active || p.state === 'down' || p.state === 'out' || p.state === 'flee' || Math.hypot(p.x - x, p.z - z) > 22) continue; if (n < (pts > 3000 ? 3 : 1)) { G.hud.bubble([p.x, 2.05, p.z], G.pick(Math.random, CHEER), 2); n++; } if (p.state === 'walk' && pts > 1200) { p.state = 'idle'; p.t = 2.5; p.phone = Math.random() < .4; } } }
   /* gunfire and fights: people nearby run away from the spot, some yell */
   const SCREAM = ['AAAH!', 'They shooting!', 'RUN!', 'Oh my God!', 'Get down!', 'Call 911!'];
   function panic(x, z, r) {
@@ -160,5 +156,5 @@ G.peds = (function () {
   }
   /* how many people could see something happen here */
   function witnesses(x, z, r) { let n = 0; for (const p of list) if (p.active && p.state !== 'out' && p.state !== 'down' && Math.hypot(p.x - x, p.z - z) < r) n++; return n; }
-  return { list, spawn, update, draw, panic, hurt, witnesses };
+  return { cheer, list, spawn, update, draw, panic, hurt, witnesses };
 })();

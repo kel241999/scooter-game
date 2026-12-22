@@ -6,8 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b0d12">
 <title>Scooter Game</title>
-<meta name="claude:search" content="A 3D open-world scooter game played in the browser. You ride an electric scooter or walk through a neighborhood, take food delivery orders, watch your battery, dodge potholes and traffic, and pay rent on a clock. Guns, police chases with a heat meter, neighborhood crews, a hospital and a police station. Day and night cycle with bloom lighting. Like a small GTA-style game for phones.">
+<meta name="claude:search" content="A 3D open-world scooter game played in the browser, with realistic lighting, weather, cars and people. You ride an electric scooter or walk through a neighborhood, take food delivery orders, watch your battery, dodge potholes and traffic, and pay rent on a clock. Flick a trick pad to hop, barspin, tailwhip, grab, manual and grind, link tricks into combos for score, and level up Pop, Spin, Balance and Grit. Skate spots with ramps and rails. Guns, police chases with a heat meter, neighborhood crews; if you go down or get caught you respawn and lose some money. Day and night cycle. Like a small GTA-style game with skating for phones.">
 <style>
+/*FONTS*/
 /*CSS*/
 </style>
 </head>
@@ -16,24 +17,28 @@
 <div id="hud" class="hide">
   <div id="look"></div>
   <div id="tl">
-    <div id="clock">Mon 8:30 AM</div>
     <div id="cash">$23.00</div>
-    <div id="rate">★ 4.80</div>
+    <div id="sub"><span id="clock">Mon 8:30 AM</span><span id="rate">★ 4.80</span></div>
     <div id="hp"><i></i></div>
-    <div id="heat" class="hide"><span>HEAT</span><b><i></i></b></div>
+    <div id="heat" class="hide"><span>Heat</span><b><i></i></b></div>
+    <div id="rep" class="hide"></div>
   </div>
-  <div id="task" class="hide"><div id="arrow">▲</div><div><div id="tlabel"></div><div id="tinfo"></div><div id="temp"><i></i></div></div></div>
-  <div id="tr"><canvas id="map" width="300" height="300"></canvas><button id="phoneBtn" aria-label="Phone">📱</button></div>
+  <div id="task" class="hide"><div id="arrow"><svg viewBox="0 0 24 24"><path d="M12 1.5 20.5 22 12 17.2 3.5 22z"/></svg></div><div><div id="tlabel"></div><div id="tinfo"></div><div id="temp"><i></i></div></div></div>
+  <div id="tr"><canvas id="map" width="300" height="300"></canvas><button id="phoneBtn" class="rb" aria-label="Phone"><svg viewBox="0 0 24 24"><rect x="6.5" y="2" width="11" height="20" rx="2.8"/><path d="M11 18.6h2"/></svg></button></div>
   <div id="stick"><div id="knob"></div></div>
-  <div id="speedo"><div id="mph">0</div><div class="unit">MPH</div>
+  <div id="speedo"><div id="mph">0</div><span class="unit">MPH</span>
     <div id="batt"><i></i><span>100%</span></div><div id="inj" class="hide">Hurt</div></div>
   <div id="ret" class="hide"></div>
-  <button id="act" class="hide">CHARGE</button>
-  <button id="mount" class="hide">HOP OFF</button>
-  <button id="wpn"><b id="wpnIcon">✊</b><span id="wpnName">Fists</span><small id="wpnAmmo"></small></button>
-  <button id="fire" class="hide">PUNCH</button>
-  <button id="brake">BRAKE</button>
-  <button id="gas">GAS</button>
+  <button id="act" class="pill hide">Charge</button>
+  <button id="mount" class="pill hide">Hop off</button>
+  <button id="wpn" class="rb"><b id="wpnName">Fists</b><small id="wpnAmmo"></small></button>
+  <button id="fire" class="rb hide">Punch</button>
+  <button id="brake" class="rb"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.4" fill="currentColor"/></svg>Brake</button>
+  <button id="gas" class="rb"><svg viewBox="0 0 24 24"><path d="M13.2 2 5 13.6h5.8L9.6 22 18.6 9.8h-6z" fill="currentColor" stroke="none"/></svg><span id="gasT">Gas</span></button>
+  <div id="pad"><span class="u">Hop</span><span class="d">Manual</span><span class="l"></span><span class="r"></span><span class="dl"></span><span class="dr"></span><i></i></div>
+  <div id="bal" class="hide"><i></i></div>
+  <div id="combo" class="hide"><div id="cnames"></div><div id="cpts"></div><div id="ctime"><i></i></div></div>
+  <div id="lvl"><b></b><span></span></div>
   <div id="toasts"></div>
   <div id="bubbles"></div>
   <div id="offer" class="hide"></div>
@@ -41,22 +46,22 @@
 </div>
 <div id="phone" class="hide">
   <div class="ph-head"><span id="phTime"></span><button id="phClose">✕</button></div>
-  <div class="tabs"><button data-t="runnr" class="on">Runnr</button><button data-t="notes">Notes</button><button data-t="bank">Bank</button><button data-t="settings">⚙︎</button></div>
+  <div class="tabs"><button data-t="runnr" class="on">Runnr</button><button data-t="notes">Notes</button><button data-t="bank">Bank</button><button data-t="tricks">Tricks</button><button data-t="settings">Settings</button></div>
   <div id="phBody"></div>
 </div>
 <div id="shop" class="hide"><div class="shop-box"><div class="ph-head"><span>The Plug</span><button id="shopClose">✕</button></div><div id="shopBody"></div></div></div>
-<div id="outcome" class="hide"><div class="oc-box"><h1 id="ocTitle"></h1><div id="ocLines"></div><button id="ocBtn">OK</button></div></div>
+<div id="outcome" class="hide"><h1 id="ocTitle"></h1><div id="ocLines"></div></div>
 <div id="title">
   <div class="tbox">
-    <div class="logo">SCOOTER<span>GAME</span></div>
-    <div class="sub">working title · slice 2: the block</div>
-    <p>Broke, one scooter, rent due Sunday. Run Runnr orders by day. Watch your battery, the potholes, the block, and the police.</p>
-    <button id="play">RIDE</button>
+    <div class="logo">Scooter<span>Game</span></div>
+    <p>Broke, one scooter, rent due Sunday. Run orders by day, hit the spots in between, and watch your battery, the potholes, the block and the police.</p>
+    <div id="loading"><div class="lb"><i id="lbar"></i></div><div id="lmsg">Loading</div></div>
+    <button id="play" class="hide">Ride</button>
     <button id="fresh" class="ghost hide">New game</button>
-    <div class="keys">Phone: left thumb moves and steers, right thumb GAS/BRAKE (riding) or RUN/FIRE (on foot), drag the screen to look around. Keyboard: WASD or arrows, Shift run, F hop off/on, J or click fire, Q switch weapon, R reload, E action, P phone.</div>
+    <div class="keys" id="keys"></div>
   </div>
 </div>
-<div id="turn"><b>📱</b>Turn your phone sideways to ride.</div>
+<div id="turn"><b></b>Turn your phone sideways to ride.</div>
 <div id="nogl" class="hide">This game needs WebGL2. Try Safari 15+, Chrome or Firefox.</div>
 <script>
 /*JS*/

@@ -151,7 +151,7 @@ G.traffic = (function () {
   function park(c) { c.mode = 'parked'; c.lights = true; }
   function release(c) { c.mode = 'patrol'; c.goal = null; c.lights = false; c.hold = 0; }
   function hitPlayer(c) {
-    const P = G.player.S; if (P.fall > 0) return;
+    const P = G.player.S; if (P.fall > 0 || P.y > 1.25) return;
     const [f, l] = local(c, P.x, P.z), hl = c.L / 2 + .42, hw = c.W / 2 + .42;
     if (Math.abs(f) > hl || Math.abs(l) > hw) return;
     const cvx = Math.sin(c.h) * c.v, cvz = Math.cos(c.h) * c.v, pvx = Math.sin(P.h) * P.v, pvz = Math.cos(P.h) * P.v;
@@ -165,19 +165,19 @@ G.traffic = (function () {
       G.emit && G.emit('carhit', { car: c, rel });
     } else P.v *= .5;
   }
-  function draw(out, shadow, cam) {
+  function draw(out, shadow, cam, env, sc) {
     for (const c of cars) {
       const dx = c.x - cam.focus[0], dz = c.z - cam.focus[2];
       if (dx * dx + dz * dz > 150 * 150) continue;
-      G.models.drawCar(out, dx * dx + dz * dz < 60 * 60 ? shadow : null, c, c.braking);
+      G.CARS.draw(out, c, c.braking, cam, env.night, sc);
     }
   }
   /* headlights at night, flashing red and blue on police cars running lights: [x, y, z, power, r, g, b] */
   function lights(list, night) {
     for (const c of cars) {
-      if (night > .05) list.push([c.x + Math.sin(c.h) * 5, 1.0, c.z + Math.cos(c.h) * 5, .55 * night, 1, .95, .85]);
+      if (night > .05) { const s = Math.sin(c.h), k = Math.cos(c.h), I = 34 * night; list.push({ x: c.x + s * (c.L / 2 - .1), y: .72, z: c.z + k * (c.L / 2 - .1), r: 24, cr: I, cg: I * .93, cb: I * .8, dx: s * .985, dy: -.17, dz: k * .985, cone: .68 }); }
       if (c.lights) { const k = G.models.cars[c.type], ph = (G.clockMs / 110 | 0) % 3, y = (k.lightY || 1.6) + .3, sx = Math.cos(c.h) * .5, sz = -Math.sin(c.h) * .5;
-        list.push([c.x - sx, y, c.z - sz, ph === 0 ? 2.4 : .1, 1, .1, .05], [c.x + sx, y, c.z + sz, ph === 1 ? 2.4 : .1, .1, .25, 1]); }
+        const K = G.lerp(60, 26, night); if (ph === 0) list.push({ x: c.x - sx, y, z: c.z - sz, r: 20, cr: K, cg: K * .06, cb: K * .03, pri: 12 }); else if (ph === 1) list.push({ x: c.x + sx, y, z: c.z + sz, r: 20, cr: K * .05, cg: K * .2, cb: K, pri: 12 }); }
     }
   }
   return { cars, spawn, update, draw, lights, local, chase, park, release, respawn };

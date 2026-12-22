@@ -5,7 +5,7 @@
 - Story mode: you eventually get a job. You decide whether to keep it, and whether to keep dating a character named Rios.
 - Nights are licks: big payouts, big heat.
 - Rent, food and phone bills hit on a clock, so you always need money.
-- At some point you can join a gang. Risk: a RICO sentence or a murder charge ends your save. Only the RICO charge can be paid off to continue the save.
+- At some point you can join a gang. Risk: a RICO sentence ends your save, unless you pay it off. (There is no murder charge any more. Changed 2026-12-22.)
 
 ## The scooter is your whole game
 - Battery is your fuel: range anxiety, charging spots, a dead battery in the middle of a run.
@@ -26,7 +26,7 @@
 - Quiet play (sneak, grab, go) pays less than loud play (fast, chaotic).
 - A fence buys your loot at a discount; a crew member can be your lookout.
 - Being stealthy is rewarded.
-- Jail for murder or robbery ends your save, unless you have $100,000 for a lawyer.
+- Going down or getting caught never wipes your save: you respawn at the hospital or the police station with less money, like GTA. (Changed 2026-12-22. It used to be a murder charge with a $100,000 lawyer.)
 
 ## Heat instead of wanted stars
 - Cops, witnesses and doorbell cameras build a heat level.
@@ -36,6 +36,12 @@
 ## Story spine
 - Broke at the start, with a goal like clearing a debt or getting your own place.
 - Endings: go legit, go deep in the streets, or try to ride both until it catches up.
+
+## Tricks (added 2026-12-22)
+- Like Skate: a flick pad works as the right stick. Pull down to load, flick up to hop, flick in the air for barspins and tailwhips, hold for grabs, ride one wheel, grind edges.
+- Tricks link into combos. Combos pay score. Score is street rep, not money.
+- Doing something makes you better at it: Pop (height), Spin (speed), Balance (manuals and grinds), Grit (saves rough landings, less injury).
+- Skate spots are on the map: ramps, rails and ledges on the empty lots and in the parks.
 
 ## Gameplay priorities
 1. Graphics and scooter driving (the main focus).
@@ -51,5 +57,6 @@
 4. **The Lick**: casing, entry choice, quiet vs loud, escape route, fence, lookout.
 5. **Heat** (built, slice 2): cops, witnesses, doorbell cams; heat feeds back into ratings and deactivation.
 6. **The Life**: shop (scooters, upgrades, clothes, jewelry, tech), backpack limits, locks and theft.
-7. **Story**: debt or own-place goal, the job, Rios, the gang, RICO and murder charges, the three endings.
+7. **Story**: debt or own-place goal, the job, Rios, the gang, the RICO charge, the three endings.
 8. **Combat** (built, slice 2): knife, pistol, mini AR, shotgun; armed crews; police on foot.
+9. **Tricks** (built 2026-12-22): hop, spins, barspin, tailwhip, grab, superman, manual, nose manual, grinds, gaps; combos, score, four skills, spot records.

@@ -1,6 +1,6 @@
 /* hud: controls (touch and keyboard), on-screen readouts, minimap, the phone, the plug's shop,
    arrest and hospital screens, toasts and speech bubbles. */
-G.input = { gas: 0, brake: 0, steer: 0, mx: 0, my: 0, run: false, fire: false, act: false, mount: false };
+G.input = { gas: 0, brake: 0, steer: 0, mx: 0, my: 0, run: false, fire: false, act: false, mount: false, hopHeld: false, hopRel: false, grab: false, nofoot: false, man: false, nman: false, lean: 0 };
 G.look = { dx: 0, dy: 0, active: false, t: 0 };
 G.hud = (function () {
   const $ = id => document.getElementById(id);
@@ -26,6 +26,13 @@ G.hud = (function () {
     look.addEventListener('pointermove', e => { if (e.pointerId !== lookId) return; G.look.dx += e.clientX - lookX; G.look.dy += e.clientY - lookY; lookX = e.clientX; lookY = e.clientY; });
     const lend = e => { if (e.pointerId !== lookId) return; lookId = null; G.look.active = false; G.look.t = 0; };
     look.addEventListener('pointerup', lend); look.addEventListener('pointercancel', lend);
+    // trick pad: pull down to load, flick up to hop; in the air flick sideways for bars, down and to a side for whips
+    const pad = $('pad'), pk = pad.querySelector('i'), T = G.tricks; let pid = null, px0 = 0, py0 = 0, last = '';
+    const DIR = ['r', 'ur', 'u', 'ul', 'l', 'dl', 'd', 'dr'], home = () => { pk.style.transform = ''; pad.classList.remove('on'); T.pad.on = false; T.pad.x = T.pad.y = 0; last = ''; };
+    pad.addEventListener('pointerdown', e => { pid = e.pointerId; px0 = e.clientX; py0 = e.clientY; pad.setPointerCapture(pid); pad.classList.add('on'); T.pad.on = true; T.pad.x = T.pad.y = 0; last = ''; G.audio.start(); e.preventDefault(); });
+    pad.addEventListener('pointermove', e => { if (e.pointerId !== pid) return; const R = 40; let x = (e.clientX - px0) / R, y = -(e.clientY - py0) / R; const m = Math.hypot(x, y); if (m > 1.25) { px0 += (x - x / m * 1.25) * R; py0 -= (y - y / m * 1.25) * R; x *= 1.25 / m; y *= 1.25 / m; }
+      T.pad.x = G.clamp(x, -1, 1); T.pad.y = G.clamp(y, -1, 1); pk.style.transform = `translate(${T.pad.x * 34}px,${-T.pad.y * 34}px)`; if (m < .42) last = ''; else if (m > .72) { const d = DIR[(Math.round(Math.atan2(y, x) / (Math.PI / 4)) + 8) % 8]; if (d !== last && !(last && last !== 'd' && last !== 'u' && d.length > 1 && d.includes(last))) { last = d; T.flicks.push(d); } } });
+    const pend = e => { if (e.pointerId === pid) { pid = null; home(); } }; pad.addEventListener('pointerup', pend); pad.addEventListener('pointercancel', pend);
     const hold = (id, on, off) => { const b = $(id);
       b.addEventListener('pointerdown', e => { on(); b.classList.add('on'); b.setPointerCapture(e.pointerId); G.audio.start(); e.preventDefault(); });
       const up = () => { off(); b.classList.remove('on'); }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); };
@@ -43,11 +50,12 @@ G.hud = (function () {
     document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); renderPhone(); }));
     addEventListener('keydown', e => {
       keys[e.code] = true; G.audio.start();
-      if (e.code === 'KeyP') togglePhone(); if (e.code === 'KeyE') inp.act = true; if (e.code === 'KeyF') inp.mount = true;
+      if (!e.repeat && G.player.S.mode === 'ride') { const F = { KeyJ: 'l', KeyL: 'r', KeyU: 'dl', KeyO: 'dr' }[e.code]; if (F && G.player.S.air) G.tricks.flicks.push(F); }
+      if (e.code === 'Space') e.preventDefault(); if (e.code === 'KeyP') togglePhone(); if (e.code === 'KeyE') inp.act = true; if (e.code === 'KeyF') inp.mount = true;
       if (e.code === 'KeyQ') G.combat.cycle(); if (e.code === 'KeyR') G.combat.startReload();
       if (e.code === 'Enter' && G.runnr.st.offer) G.runnr.accept();
     });
-    addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyE') inp.act = false; if (e.code === 'KeyF') inp.mount = false; });
+    addEventListener('keyup', e => { if (e.code === 'Space' && keys.Space && G.player.S.mode === 'ride') inp.hopRel = true; keys[e.code] = false; if (e.code === 'KeyE') inp.act = false; if (e.code === 'KeyF') inp.mount = false; });
     document.addEventListener('gesturestart', e => e.preventDefault());
     addEventListener('contextmenu', e => e.preventDefault());
   }
@@ -60,7 +68,7 @@ G.hud = (function () {
       inp.run = gasHeld || !!k.ShiftLeft || !!k.ShiftRight; inp.gas = 0; inp.brake = 0;
       inp.fire = fireHeld || !!k.KeyJ;
     } else {
-      inp.gas = gasHeld || kU ? 1 : 0; inp.brake = brakeHeld || kD || k.Space ? 1 : 0; inp.run = false; inp.fire = false;
+      inp.gas = gasHeld || kU ? 1 : 0; inp.brake = brakeHeld || (kD && !k.KeyK && !k.KeyI) ? 1 : 0; inp.run = false; inp.fire = false; const air = G.player.S.air; inp.hopHeld = !!k.Space; inp.grab = air && !!k.KeyK; inp.nofoot = air && !!k.KeyI; inp.man = !air && !!k.KeyK; inp.nman = !air && !!k.KeyI; inp.lean = (kD ? 1 : 0) - (kU ? 1 : 0); if (inp.man || inp.nman) inp.gas = gasHeld ? 1 : 0;
       if (stickId === null) inp.steer = (kR ? 1 : 0) - (kL ? 1 : 0);
     }
   }
@@ -70,6 +78,19 @@ G.hud = (function () {
     setTimeout(() => el.remove(), kind === 'scout' ? 5200 : 3200);
   }
   function bubble(pos, text, dur) { const el = document.createElement('div'); el.className = 'bub'; el.textContent = text; $('bubbles').appendChild(el); bubbles.push({ pos, el, t: dur }); }
+  /* tricks on screen: what you just did, the running combo, the total when it lands, levels gained */
+  let comboT = 0;
+  function trick() { comboT = 0; }
+  function combo(total, m, tag) { const el = $('combo'); el.classList.remove('hide', 'done', 'bail'); void el.offsetWidth; el.classList.add(total < 0 ? 'bail' : 'done'); $('cpts').innerHTML = total < 0 ? 'Bail' : '+' + total.toLocaleString('en-US') + (tag ? `<b>${tag[0] + tag.slice(1).toLowerCase()}</b>` : ''); $('ctime').style.visibility = 'hidden'; comboT = total < 0 ? 1.1 : 1.9; }
+  function level(name, l, what) { const el = $('lvl'); el.querySelector('b').textContent = name + ' ' + l; el.querySelector('span').textContent = what; el.classList.add('on'); clearTimeout(level.t); level.t = setTimeout(() => el.classList.remove('on'), 2400); }
+  function drawTricks(dt, P) {
+    const T = G.tricks, c = T.combo, ride = P.mode === 'ride', el = $('combo');
+    if (c.on && c.pts > 0) { el.classList.remove('hide', 'done', 'bail'); $('cnames').textContent = c.list.slice(-5).map(x => x.name).join(' + '); $('cpts').innerHTML = Math.round(c.pts).toLocaleString('en-US') + `<b>× ${T.mult()}</b>`; $('ctime').style.visibility = ''; $('ctime').firstChild.style.width = G.clamp(c.t / 1.25, 0, 1) * 100 + '%'; comboT = .01; }
+    else if (comboT > 0 && (comboT -= dt) <= 0) { el.classList.add('hide'); $('cnames').textContent = ''; }
+    const b = T.bal, be = $('bal'); be.classList.toggle('hide', !b); if (b) { const v = b.kind !== 'grind'; be.classList.toggle('v', v); const q = G.clamp(b.v, -1, 1) * 48; be.firstChild.style.transform = v ? `translateY(${q * 1.3}px)` : `translateX(${q * 1.5}px)`; }
+    const pad = $('pad'); pad.classList.toggle('hide', !ride); if (ride) { const air = P.air; pad.classList.toggle('air', air); pad.style.setProperty('--l', T.loaded.toFixed(2)); if (pad.dataset.a !== String(air)) { pad.dataset.a = air; const t = air ? ['Superman', 'Grab', 'Bar', 'Bar', 'Whip', 'Whip'] : ['Hop', 'Manual', '', '', '', '']; ['u', 'd', 'l', 'r', 'dl', 'dr'].forEach((k, i) => pad.querySelector('.' + k).textContent = t[i]); } }
+    const rp = $('rep'); rp.classList.toggle('hide', T.st.score <= 0); if (T.st.score > 0) { const t = Math.round(T.st.score).toLocaleString('en-US'); if (rp.dataset.v !== t) { rp.dataset.v = t; rp.innerHTML = t + `<small>${T.rank()}</small>`; } }
+  }
   function togglePhone(v) { phoneOpen = v == null ? !phoneOpen : v; $('phone').classList.toggle('hide', !phoneOpen); if (phoneOpen) renderPhone(); }
   function renderPhone() {
     const s = G.runnr.st, r = G.runnr, P = G.player.S, b = $('phBody');
@@ -95,13 +116,20 @@ G.hud = (function () {
       h += `<div class="line"><span>Food (daily)</span><span>$9.00</span></div><h3>Recent</h3>`;
       for (const [t, what, amt] of s.log.slice(0, 15)) h += `<div class="line"><span>${what}<br><span class="dim">${t}</span></span><span class="${amt < 0 ? 'neg' : 'pos'}">${r.money(amt)}</span></div>`;
       b.innerHTML = h;
+    } else if (tab === 'tricks') {
+      const T = G.tricks, st = T.st, nx = T.nextRank(), touch = matchMedia('(pointer:coarse)').matches; let h = `<h3>${T.rank()}</h3><div class="big">${Math.round(st.score).toLocaleString('en-US')}</div><div class="dim">${nx ? Math.round(nx[0] - st.score).toLocaleString('en-US') + ' more to ' + nx[1] : 'Top rank'}</div>`;
+      if (st.best > 0) h += `<div class="card"><div class="k">Best combo</div><b>${Math.round(st.best).toLocaleString('en-US')}</b><div class="dim">${st.bestName}</div></div>`;
+      h += `<h3>Skills</h3>`; for (const k in T.SK) { const l = T.lv(k); h += `<div class="sk"><div><span>${T.SK[k][0]}</span><span>${l.l === 10 ? 'Max' : 'Level ' + l.l}</span></div><p>${T.SK[k][1]}</p><u><i style="width:${l.l === 10 ? 100 : l.x / l.n * 100}%"></i></u></div>`; }
+      const M = touch ? [['Hop', 'flick up. Pull down first to load it, then flick up for height'], ['180, 360…', 'in the air, left thumb left or right'], ['Barspin', 'in the air, flick left or right'], ['Tailwhip', 'in the air, flick down and to a side'], ['Deck grab', 'in the air, hold down'], ['Superman', 'in the air, hold up'], ['Manual', 'hold down while rolling, slide your thumb to balance'], ['Grind', 'hop onto a rail, ledge, bench or curb, lined up with it. Balance with your left thumb']] : [['Hop', 'Space. Hold it longer to go higher'], ['180, 360…', 'in the air, A or D'], ['Barspin', 'in the air, J or L'], ['Tailwhip', 'in the air, U or O'], ['Deck grab', 'in the air, hold K'], ['Superman', 'in the air, hold I'], ['Manual', 'hold K while rolling, balance with W and S'], ['Nose manual', 'hold I while rolling'], ['Grind', 'hop onto a rail, ledge, bench or curb, lined up with it. Balance with A and D']];
+      h += `<h3>How to</h3>`; for (const [n, t] of M) h += `<div class="line" style="display:block"><b>${n}</b> <span class="dim">${t}</span></div>`; const sp = Object.entries(st.spots); if (sp.length) { h += `<h3>Spot records</h3>`; for (const [n, v] of sp) h += `<div class="line"><span>${n}</span><span>${v.toLocaleString('en-US')}</span></div>`; }
+      h += `<div class="dim" style="margin-top:10px">Link tricks before the bar runs out. Different tricks raise the multiplier. Bailing loses the combo.</div>`; b.innerHTML = h;
     } else {
-      const q = G.settings.q, cs = G.combat.st;
+      const q = G.settings.gfx, cs = G.combat.st;
       b.innerHTML = `<h3>Settings</h3><div class="card"><div class="k">Graphics</div>${['Low', 'Medium', 'High'].map((n, i) => `<button class="toggle ${q === i ? '' : 'off'}" data-q="${i}" style="padding:8px;font-size:13px">${n}</button>`).join('')}</div>
       <div class="card"><div class="k">Sound</div><button class="toggle ${G.settings.vol ? '' : 'off'}" id="snd">${G.settings.vol ? 'On' : 'Off'}</button></div>
-      <div class="card"><div class="k">Test mode</div><div class="dim">Gives you every weapon with ammo, to try them out. Getting arrested takes them away.</div><button class="toggle ${cs.testMode ? '' : 'off'}" id="tst">${cs.testMode ? 'On' : 'Off'}</button></div>
+      <div class="card"><div class="k">Test mode</div><div class="dim">Gives you every weapon with ammo, to try them out.</div><button class="toggle ${cs.testMode ? '' : 'off'}" id="tst">${cs.testMode ? 'On' : 'Off'}</button></div>
       <div class="card dim">Odometer ${(P.odo / 1609).toFixed(1)} mi · crashes ${P.crashes}</div>`;
-      b.querySelectorAll('[data-q]').forEach(x => x.onclick = () => { G.settings.q = +x.dataset.q; G.R.setQuality(G.settings.q); G.saveSettings(); renderPhone(); });
+      b.querySelectorAll('[data-q]').forEach(x => x.onclick = () => { G.settings.gfx = +x.dataset.q; G.R.setQuality(G.settings.gfx); G.saveSettings(); renderPhone(); });
       $('snd').onclick = () => { G.settings.vol = G.settings.vol ? 0 : .7; G.audio.setVol(G.settings.vol); G.saveSettings(); renderPhone(); };
       $('tst').onclick = () => { G.combat.setTest(!cs.testMode); renderPhone(); };
     }
@@ -113,7 +141,7 @@ G.hud = (function () {
       let h = `<div class="dim" style="margin:6px 0">${msg || 'One long gun at a time. That\'s all the bag holds.'} · You have ${G.runnr.money(s.cash)}</div>`;
       for (const k of ['knife', 'pistol', 'shotgun', 'ar']) {
         const w = W[k], own = inv.owned[k];
-        h += `<div class="item"><div><b>${w.icon} ${w.name}</b><div class="dim">${w.melee ? 'Close range' : (w.pellets > 1 ? 'Spread, close range' : w.rate > 6 ? 'Full auto' : 'Semi-auto') + ' · ' + w.mag + '-round mag'}</div></div><button data-b="${k}" ${own ? 'disabled' : ''}>${own ? 'Owned' : '$' + w.price}</button></div>`;
+        h += `<div class="item"><div><b>${w.name}</b><div class="dim">${w.melee ? 'Close range' : (w.pellets > 1 ? 'Spread, close range' : w.rate > 6 ? 'Full auto' : 'Semi-auto') + ' · ' + w.mag + '-round mag'}</div></div><button data-b="${k}" ${own ? 'disabled' : ''}>${own ? 'Owned' : '$' + w.price}</button></div>`;
         if (w.mag) h += `<div class="item"><div><b>${w.name} ammo</b><div class="dim">${w.ammoPack} rounds · you carry ${inv.ammo[k] + inv.mag[k]}</div></div><button data-b="ammo:${k}" ${own ? '' : 'disabled'}>$${w.ammoPrice}</button></div>`;
       }
       body.innerHTML = h;
@@ -121,10 +149,10 @@ G.hud = (function () {
     };
     render(); $('shop').classList.remove('hide');
   }
-  function outcome(title, lines, btn, cb) {
-    $('ocTitle').textContent = title; $('ocLines').innerHTML = lines.map(l => `<div>${l}</div>`).join(''); $('ocBtn').textContent = btn;
-    $('outcome').classList.remove('hide');
-    $('ocBtn').onclick = () => { $('outcome').classList.add('hide'); cb(); };
+  /* the big word when you go down or get caught. null takes it away */
+  function outcome(kind, line) {
+    comboT = 0; $('combo').classList.add('hide'); const el = $('outcome'); if (!kind) { el.classList.add('hide'); return; }
+    el.className = kind; $('ocTitle').textContent = kind === 'busted' ? 'BUSTED' : 'WASTED'; $('ocLines').textContent = line; $('ocTitle').style.animation = 'none'; void el.offsetWidth; $('ocTitle').style.animation = '';
   }
   /* minimap: heading up, 170 m across */
   let mapBase = null;
@@ -140,7 +168,7 @@ G.hud = (function () {
     for (const r of C.restaurants) { g.fillStyle = r.color; g.fillRect((r.x - 2 + o) * S, (r.z - 4 + o) * S, 4 * S, 3 * S); }
     g.font = 'bold ' + (14 * S) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const label = (p, t, c) => { if (!p) return; g.fillStyle = c; g.fillText(t, (p.x + o) * S, (p.z - 6 + o) * S); };
-    label(C.places.police, 'POLICE', '#5a8aff'); label(C.places.hospital, '✚', '#ff4a4a'); label(C.places.plug, '$', '#ffd75a');
+    label(C.places.police, 'POLICE', '#5a8aff'); label(C.places.hospital, '✚', '#ff4a4a'); label(C.places.plug, '$', '#ffd75a'); for (const q of C.places.skate) { g.save(); g.translate((q.x + o) * S, (q.z + o) * S); g.rotate(Math.PI / 4); g.fillStyle = '#ff6b2c'; g.fillRect(-9, -9, 18, 18); g.fillStyle = '#fff'; g.fillRect(-3.5, -3.5, 7, 7); g.restore(); }
     mapBase = { cv, S, o };
   }
   function drawMap(heading) {
@@ -166,19 +194,19 @@ G.hud = (function () {
     const s = G.runnr.st, r = G.runnr, P = G.player.S, CB = G.combat, walk = P.mode === 'walk';
     $('clock').textContent = r.clock(); $('cash').textContent = r.money(s.cash); $('rate').textContent = '★ ' + r.rating().toFixed(2);
     $('mph').textContent = Math.round(G.player.mph());
-    const bp = Math.round(P.batt * 100); $('batt').querySelector('i').style.width = bp + '%'; $('batt').querySelector('span').textContent = bp <= 0 ? 'DEAD · push it' : bp + '%';
+    const bp = Math.round(P.batt * 100); $('batt').querySelector('i').style.width = bp + '%'; $('batt').querySelector('span').textContent = bp <= 0 ? 'Dead. Push it' : bp + '%';
     $('batt').className = bp < 15 ? 'low' : bp < 35 ? 'mid' : '';
     $('hp').querySelector('i').style.width = Math.max(0, 100 - P.inj) + '%';
     $('inj').classList.toggle('hide', P.inj < 8); $('inj').textContent = P.inj > 50 ? 'Badly hurt · slower' : 'Hurt · healing';
-    $('hurtfx').style.opacity = P.fall > 0 ? .45 : Math.max(CB.st.hurtFlash * 1.6, Math.min(.5, P.inj / 120));
-    const heat = CB.st.heat; $('heat').classList.toggle('hide', heat <= 0 && !CB.st.wanted); $('heat').classList.toggle('wanted', CB.st.wanted);
-    $('heat').querySelector('i').style.width = heat + '%';
-    $('gas').textContent = walk ? 'RUN' : 'GAS'; $('brake').classList.toggle('hide', walk);
+    $('hurtfx').style.opacity = P.fall > 0 ? .22 : Math.max(CB.st.hurtFlash * 1.6, Math.min(.5, P.inj / 120));
+    $('hp').classList.toggle('low', P.inj > 60);
+    const heat = CB.st.heat; $('heat').classList.toggle('hide', heat <= 0 && !CB.st.wanted); $('heat').classList.toggle('wanted', CB.st.wanted); $('heat').querySelector('i').style.width = heat + '%';
+    if ($('gasT').textContent !== (walk ? 'Run' : 'Gas')) $('gasT').textContent = walk ? 'Run' : 'Gas'; $('brake').classList.toggle('hide', walk); $('wpn').classList.toggle('hide', !walk); drawTricks(dt, P);
     const w = CB.W[CB.inv.cur];
-    $('fire').classList.toggle('hide', !walk); $('fire').textContent = w.melee ? (CB.inv.cur === 'knife' ? 'STAB' : 'PUNCH') : CB.st.reload > 0 ? 'RELOAD…' : 'FIRE';
-    $('wpnIcon').textContent = w.icon; $('wpnName').textContent = w.name; $('wpnAmmo').textContent = w.mag ? CB.inv.mag[CB.inv.cur] + ' | ' + CB.inv.ammo[CB.inv.cur] : '';
-    const ride = !walk, mo = (ride && Math.abs(P.v) < 1.6 && P.fall <= 0) || G.player.nearScooter();
-    $('mount').classList.toggle('hide', !mo); if (mo) $('mount').textContent = ride ? 'HOP OFF' : 'HOP ON';
+    $('fire').classList.toggle('hide', !walk); $('fire').textContent = w.melee ? (CB.inv.cur === 'knife' ? 'Stab' : 'Punch') : CB.st.reload > 0 ? 'Reload…' : 'Fire';
+    $('wpnName').textContent = w.name; $('wpnAmmo').textContent = w.mag ? CB.inv.mag[CB.inv.cur] + ' | ' + CB.inv.ammo[CB.inv.cur] : '';
+    const ride = !walk, mo = (ride && Math.abs(P.v) < 1.6 && P.fall <= 0 && !P.air && !P.rail) || G.player.nearScooter();
+    $('mount').classList.toggle('hide', !mo); if (mo) $('mount').textContent = ride ? 'Hop off' : 'Hop on';
     const t = CB.st.target, ret = $('ret');
     if (t && walk) { const p = G.R.project(cam, [t.x, (t.y || .16) + 1.25, t.z]); if (p) { ret.classList.remove('hide'); ret.style.left = p[0] + 'px'; ret.style.top = p[1] + 'px'; ret.classList.toggle('friendly', !(t.state === 'hostile' || t.kind === 'cop')); } else ret.classList.add('hide'); }
     else ret.classList.add('hide');
@@ -217,5 +245,5 @@ G.hud = (function () {
     drawMap(cam.yaw + Math.PI);
     if (phoneOpen && (lastPhone += dt) > 1) { lastPhone = 0; if (tab !== 'settings') renderPhone(); }
   }
-  return { initControls, toast, bubble, update, buildMap, togglePhone, renderPhone, openShop, outcome };
+  return { initControls, toast, bubble, update, buildMap, togglePhone, renderPhone, openShop, outcome, trick, combo, level };
 })();
