@@ -198,10 +198,17 @@ G.PEOPLE = (function () {
         if (act.hurt) { p[K.s1] = -16; p[K.s2] = -12; p[K.hd] = -14; set(p, { Lf: 40, La: 34, Le: 50, Rf: 30, Ra: 40, Re: 60 }); }
         if (act.hands) { ik = { L: { local: true, b: 4, p: [.20, 1.78, .06], pole: [1, -.2, 0], palm: [0, 1, .2], curl: .1 }, R: { local: true, b: 4, p: [-.20, 1.78, .06], pole: [-1, -.2, 0], palm: [0, 1, .2], curl: .1 } }; }
         if (act.lean && a.v < .3) { p[K.pit] = -9; p[K.s1] = 3; p[K.hd] = 9; p[K.rol] = 0; p[K.lf] = 11; p[K.lk] = 4; p[K.rf] = 46; p[K.rk] = 84; p[K.rh] = 26; p[K.la] = p[K.ra] = 3; ik = { L: { local: true, p: [-.085, 1.205, .165], pole: [.8, -.7, .1], palm: [0, 1, 0], curl: .5 }, R: { local: true, p: [.075, 1.235, .195], pole: [-.8, -.7, .1], palm: [0, 1, 0], curl: .4 } }; }
-        if (act.dance && a.v < .3) { const q = T * 7.2, b = sin(q), c2 = cos(q), hh = sin(q * .5), st = Math.floor((L.sty || 0) * 2.99); p[K.y] = -.035 - Math.abs(b) * .035; p[K.lk] = 26 + b * 13; p[K.rk] = 26 - b * 13; p[K.lf] = 14 + b * 7; p[K.rf] = 14 - b * 7; p[K.la] = p[K.ra] = 8; p[K.yaw] = hh * 16; p[K.s1y] = -hh * 12; p[K.s2y] = -hh * 12; p[K.rol] = hh * 5; p[K.s1r] = -hh * 7; p[K.hd] = 4 + Math.abs(b) * 7; p[K.lh] = 12; p[K.rh] = 12;
+        if (act.dance && a.v < .3) { const q = T * (act.pose==='shuffle'?10:7.2), b = sin(q), c2 = cos(q), hh = sin(q * .5), st = act.pose ? (act.pose==="shuffle"?2:0) : Math.floor((L.sty || 0) * 2.99); p[K.y] = -.035 - Math.abs(b) * .035; p[K.lk] = 26 + b * 13; p[K.rk] = 26 - b * 13; p[K.lf] = 14 + b * 7; p[K.rf] = 14 - b * 7; p[K.la] = p[K.ra] = 8; p[K.yaw] = hh * 16; p[K.s1y] = -hh * 12; p[K.s2y] = -hh * 12; p[K.rol] = hh * 5; p[K.s1r] = -hh * 7; p[K.hd] = 4 + Math.abs(b) * 7; p[K.lh] = 12; p[K.rh] = 12;
           ik = st === 0 ? { L: { local: true, p: [.22 + c2 * .05, 1.24 + b * .08, .26], pole: [.9, -.6, -.1], palm: [-.2, 1, .1], curl: .9 }, R: { local: true, p: [-.22 + c2 * .05, 1.24 - b * .08, .26], pole: [-.9, -.6, -.1], palm: [.2, 1, .1], curl: .9 } }
             : st === 1 ? { L: { local: true, b: 4, p: [.26 + c2 * .06, 1.86 + b * .05, .02], pole: [1, 0, 0], palm: [0, .6, .8], curl: .3 }, R: { local: true, p: [-.2, 1.12 + b * .06, .24], pole: [-.8, -.7, 0], palm: [.2, 1, 0], curl: 1 } }
             : { L: { local: true, p: [.38 + Math.abs(c2) * .08, 1.2 + b * .1, .12], pole: [.8, -.6, -.4], palm: [0, 1, .2], curl: .5 }, R: { local: true, p: [-.38 - Math.abs(c2) * .08, 1.2 - b * .1, .12], pole: [-.8, -.6, -.4], palm: [0, 1, .2], curl: .5 } }; }
+        if(act.pose){
+          const beat=sin(T*7), hand=(side,x,y,z,curl)=>({local:true,p:[side*x,y,z],pole:[side,-.3,-.25],palm:[0,.15,1],curl});
+          if(act.pose==='wave'){ik={R:hand(-1,.38+.16*beat,1.91+.035*cos(T*14),.14,.08)};p[K.s1r]=6;p[K.hdr]=-7;}
+          if(act.pose==='flex'){ik={L:hand(1,.42,1.75+.04*beat,.07,1.6),R:hand(-1,.42,1.75+.04*beat,.07,1.6)};p[K.s1]=-9;p[K.s2y]=12*sin(T*3);}
+          if(act.pose==='shuffle'){p[K.lf]+=28*Math.max(0,beat);p[K.rf]+=28*Math.max(0,-beat);p[K.s1r]=10*beat;}
+          if(act.pose==='freeze'){p[K.hd]=12;p[K.s2y]=21;p[K.hdy]=-18;}
+        }
         if (act.film && a.v < .3) { ik = { R: { local: true, p: [-.055, 1.41 + sin(T * 1.3) * .008, .345], pole: [-.7, -.8, -.1], hd: [.10, .93, .34], hz: [-.93, .13, .10], curl: .75 }, L: { local: true, p: [.075, 1.37 + sin(T * 1.3) * .008, .325], pole: [.7, -.8, -.1], palm: [-.6, .5, .5], curl: .9 } }; p[K.hd] = 1; p[K.hdy] = -4; p[K.nky] = 0; p[K.s2y] = 0; }
         if (act.cheer && a.v < .3) { const j = Math.abs(sin(T * 6)), w = sin(T * 9) * .05; p[K.y] = j * .05; p[K.lk] = p[K.rk] = 16 * (1 - j); p[K.lf] = p[K.rf] = 9 * (1 - j); p[K.lh] = p[K.rh] = 7; p[K.s1] = -3; p[K.hd] = -7; ik = { L: { local: true, b: 4, p: [.27 + w, 1.95, .05], pole: [1, -.1, 0], palm: [0, .3, 1], curl: .2 }, R: { local: true, b: 4, p: [-.27 + w, 1.93, .05], pole: [-1, -.1, 0], palm: [0, .3, 1], curl: (L.sty || 0) > .5 ? 1.7 : .2 } }; }
         if (act.smoke && a.v < .3) { const q = sm(.25, .8, sin(T * .75)); (ik = ik || {}).R = { local: true, b: q > .5 ? 4 : 2, p: q > .5 ? [-.055, 1.60 - (1 - q) * .30, .155 + (1 - q) * .16] : [-.17 + q * .1, 1.10 + q * .35, .26], pole: [-.75, -.7, -.05], palm: [.7, .5, -.3], curl: .55 }; p[K.hd] += q > .5 ? -5 : 2; }
@@ -241,7 +248,7 @@ G.PEOPLE = (function () {
   /* weapon in the hands: the gun is placed first, then the arms reach for it */
   const RX90 = rx(m9(), PI / 2), RX90T = rx(m9(), -PI / 2);
   function hold(sk, p, x, y, z, h, s, act, o, a, dt) {
-    const k = act.weapon, long = k === 'ar' || k === 'shotgun' || k === 'scout', aim = act.aim ? 1 : 0; a.aim = (a.aim || 0) + (aim - (a.aim || 0)) * Math.min(1, dt * 11); const w = a.aim, kick = act.kick || 0, rl = act.reload || 0;
+    const k = act.weapon, long = !!G.combat.W[k]?.long, aim = act.aim ? 1 : 0; a.aim = (a.aim || 0) + (aim - (a.aim || 0)) * Math.min(1, dt * 11); const w = a.aim, kick = act.kick || 0, rl = act.reload || 0;
     if (w > .5) { p[K.nk] += 2; p[K.hd] += long ? 7 : 3; if (long) p[K.hdr] -= 7; p[K.s2y] += long ? 22 * w : 0; p[K.nky] -= long ? 14 : 0; p[K.hdy] -= long ? 8 : 0; }
     o.ik = null; solve(sk, p, x, y, z, h, s, { ik: { L: null, R: null } });
     const f = [sin(h), 0, cos(h)], lt = [cos(h), 0, -sin(h)], sh = add(P[2], [0, .23 * s, 0]), pit = act.pitch || 0, WG = m9(), pos = (r, u, d) => [sh[0] + lt[0] * r * s + f[0] * d * s, sh[1] + u * s, sh[2] + lt[2] * r * s + f[2] * d * s];

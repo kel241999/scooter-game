@@ -60,6 +60,25 @@ G.models = (function () {
     q.m(MT.gloss, () => { q.xform(R.mul(R.T(0, .094, 0), R.Rx(Math.PI / 2)), () => q.lathe([[.0150, -.120], [.0185, -.118], [.0185, -.080], [.0130, -.068], [.0130, .060], [.0175, .082], [.0235, .110], [.0235, .165], [.0195, .166]], blk, 18)); for (const z of [-.040, .045]) q.bbox(0, .055, z, .022, .032, .018, gun, .004); q.rod([0, .094, 0], [0, .116, 0], .0085, blk, 10, .0085, 0, true); q.rod([0, .094, 0], [.021, .094, 0], .0085, blk, 10, .0085, 0, true); });
     q.m(MT.lens, () => { for (const [z, r, n] of [[.160, .0205, 1], [-.1185, .0150, -1]]) q.xform(R.mul(R.T(0, .094, z), R.Rx(n * Math.PI / 2)), () => q.cyl(0, 0, 0, r, .001, 16, C('#1c2f4a'))); });
     grip(q, -.045, .72, .028, .060, .036, tan); guard(q, .000, .052, -.024); W.scout = G.R.mesh(q);
+    for(const [id,len,tint] of [['spark',.21,'#ff674c'],['comet',.62,'#21cdca'],['twin',.47,'#f3a72c']]){
+      const b=new MB(),small=id==='spark',double=id==='twin',trim=C(tint);
+      b.m(MT.steel,()=>{
+        b.bbox(0,.012,.045,.052,.069,.207,gun,.006);
+        for(const side of double?[-1,1]:[0])b.rod([side*.016,.05,.11],[side*.016,.05,len],double?.015:.012,blk,10);
+        if(!small)b.bbox(0,.006,-.155,.045,.085,.21,poly,.009);
+        if(!double)b.bbox(0,-.118,.102,.034,small?.134:.165,.044,blk,.004);
+        if(id==='comet'){
+          b.rod([0,.123,-.04],[0,.123,.14],.029,gun,10);
+          b.box(0,.075,.04,.025,.049,.056,blk);
+        }
+      });
+      b.m(MT.plastic,()=>{
+        b.bbox(0,small?.06:.013,small?.06:.24,.055,small?.024:.045,small?.19:.22,trim,.004);
+        for(let j=0;j<3;j++)b.box(0,.025,-.035+j*.025,.055,.029,.009,trim);
+      });
+      grip(b,-.02,.24,.03,.105,.042,poly);guard(b,.005,.064,-.025);
+      W[id]=G.R.mesh(b);
+    }
     return W;
   }
   /* repeated props, drawn instanced: origin at the base, facing +z */

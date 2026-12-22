@@ -17,7 +17,7 @@ G.city = (function () {
   const EWN = ['Maple St', 'Cedar St', 'Pine St', 'Harbor Blvd', 'Oak St', 'Birch St', 'Elm St', 'Ash St'];
   /* H/h houses, S strip mall, C corner stores, A your apartments, B apartments, J the projects, G gas, P park,
      L empty lot, X police, M hospital, T motel, R church, W warehouses, K auto shop and junkyard, F fast food */
-  const LAYOUT = ['HHCHHRHW', 'HShBGhHW', 'PHCASCHK', 'FGCXMTCL', 'HHhJJhHP', 'LHCHShHW', 'HHhHHCLW'];
+  const LAYOUT = ['HHCHHRHW', 'HShBGhHW', 'PHCASCHK', 'FGCXMTCL', 'HHhJJhHP', 'LHCHShHW', 'HHhHHCLU'];
   const asph = [.44, .44, .455], line = C('#e2ddd0'), yel = C('#d8a020'), walkC = C('#a9a59b'), curbC = C('#b2ada2'), drive = C('#b0aba0');
   const blockIdx = (arr, v) => { for (let i = 0; i < arr.length - 2; i++) if (v < arr[i + 1]) return i; return arr.length - 2; };
   const nearIdx = (arr, v) => { let b = 0, bd = 1e9; for (let i = 0; i < arr.length; i++) { const d = Math.abs(v - arr[i]); if (d < bd) { bd = d; b = i; } } return b; };
@@ -648,6 +648,68 @@ G.city = (function () {
     for (const s of [-1, 1]) { const hx = cx + s * 2.5; mb.m(MT.steel, () => { mb.tube([[hx, 1.12, cz + 16.3], [hx, 1.12, cz + 16.9], [hx, .66, cz + 18.9], [hx, .66, cz + 19.4]], .03, KC.black, 8); for (const [y, q] of [[1.12, 16.6], [.89, 17.9], [.66, 19.2]]) mb.rod([hx, .15, cz + q], [hx, y, cz + q], .022, KC.black, 7); }); rail(hx, cz + 16.8, hx, cz + 19.2, 1.14, 'rail', .68); solid(hx - .04, cz + 16.3, hx + .04, cz + 17.4, .9, 'handrail'); }
     lampPost(x1 - 8, cz + 22, -1, 0);
   }
+  function college(bi,bj,x0,z0,x1,z1,own){
+    const c=chunk(x0+1,z0+1),mb=c.mb,x=x0+32,z=z0+32,navy=C('#143560'),gold=C('#ffbb35'),stone=C('#efe2ca');
+    const lawn=(a,b,w,d)=>mb.m(MT.grass,()=>mb.flat(x+a-w/2,z+b-d/2,x+a+w/2,z+b+d/2,.166,[.49,.68,.37]));
+    lotFloor(c,x0+SW,z0+SW,x1-SW,z1-SW,MT.concrete,C('#c0bcb1'));
+    pave(x0+SW,z0+SW,x1-SW,z1-SW);
+    // Dorm wings face the quad. The clock rises over the main arcade.
+    function hall(X,Z,W,D,H,ry){
+      solidC(x+X,z+Z,ry?D:W,ry?W:D,H,'building');
+      c.at(x+X,.15,z+Z,ry,()=>{
+        mb.m(MT.brick,()=>mb.box(0,0,0,W,H,D,C('#af5843')));
+        mb.m(MT.concrete,()=>{
+          mb.box(0,H,0,W+.6,.45,D+.6,stone);
+          mb.box(0,H-.36,0,W+.24,.36,D+.24,navy);
+          for(let y=0;y<H;y+=3.6)mb.box(0,y,0,W+.2,.32,D+.2,stone);
+        });
+        for(const side of [-1,1])c.at(0,0,side*D/2,side<0?Math.PI:0,()=>{
+          for(let u=-W/2+2;u<W/2-1;u+=3.6)for(let y=1;y<H-1;y+=3.6){
+            if(side>0&&Math.abs(u)<3.4)continue;
+            c.prop('cwin',u,y,.025,0,1,[V(),V(),V()<.5?1:0]);
+          }
+          if(side>0){
+            K.glassRoom(mb,-2.5,2.5,.15,3.3,.06,-2.5,2.5,11,true);
+            mb.m(MT.concrete,()=>{mb.box(0,3.3,1,7,.42,2.4,navy);mb.box(0,3.7,1,7,.1,2.4,gold);});
+          }
+        });
+      });
+    }
+    hall(0,-20,45,12,11,0);
+    for(const sign of [-1,1]){
+      hall(sign*22,2,20,10,7.4,-sign*Math.PI/2);
+      lawn(sign*9,0,10,13);lawn(sign*17,20,15,7);
+      for(const offset of [-3,3])tree(x+sign*10,z+offset,.17,1.03);
+      tree(x+sign*21,z+20,.17,1.1);
+      prop('bench',x+sign*6,.17,z,sign*Math.PI/2);
+      solidC(x+sign*6,z,1,2,.7,'bench');
+      lampPost(x+sign*14,z+16,-sign,0);
+      for(const u of [-10,10]){prop('bench',x+sign*11,.16,z+u,0);solidC(x+sign*11,z+u,2,1,.7,'bench');}
+      ledge(c,x+sign*6,z+16,Math.PI/2,7,1,.48,stone);
+      railBar(c,x+sign*3,z+13,x+sign*3,z+20,.72,navy);
+      kicker(c,x+sign*6,z+23,Math.PI,2.7,3,.68,MT.concrete,navy);
+      for(let k=0;k<4;k++)c.paint(x+sign*3.7-.12,z+11+k*3,x+sign*3.7+.12,z+12.4+k*3,gold,.174);
+    }
+    c.at(x,.15,z-16,0,()=>{
+      mb.m(MT.brick,()=>mb.box(0,0,0,7,17,6,C('#a95c46')));
+      mb.m(MT.concrete,()=>{
+        mb.box(0,17,0,7.7,.5,6.7,stone);mb.box(0,17.5,0,6,1,5,navy);
+        mb.box(0,18.5,0,4,.42,3,gold);mb.box(0,4,4,12,.46,4,stone);
+        for(const a of [-5,-3,3,5])mb.box(a,0,5,.52,4,.52,stone);
+      });
+      K.glassRoom(mb,-2.5,2.5,.15,3.5,3.05,-2.5,2.5,11,true);
+      K.board(mb,'college',0,5,3.1,6.8,1.64,{e:.32});
+      K.board(mb,'clock',0,12,3.12,3.8,3.8,{bare:true});
+    });
+    solidC(x,z-16,7,6,17,'building');
+    for(const a of [-5,-3,3,5])solidC(x+a,z-11,.52,.52,4,'pole');
+    flagpole(c,x+15,z+20);solidC(x+15,z+20,.25,.25,9,'pole');
+    c.at(x-16,.17,z+22,0,()=>{mb.m(MT.brick,()=>mb.box(0,0,0,7,2,1,C('#af5843')));K.board(mb,'college',0,.22,.55,6.7,1.62,{e:.4});});
+    solidC(x-16,z+22,7,1,2,'building');
+    places.campus={x,z:z+24,name:'East Bay College'};
+    places.skate.push({x,z:z+16,r:11,name:'Campus quad',crowd:[['film',x+9,z+15,-1.57],['cheer',x-9,z+16,1.57],['talk',x+2,z-7,0],['talk',x+2,z-5.8,3.14],['phone',x-14,z+7,0]]});
+    own.push({side:1,a:23,b:41});
+  }
   /* ---------- warehouses ---------- */
   function warehouseBlock(bi, bj, x0, z0, x1, z1, own) {
     const c = chunk(x0 + 1, z0 + 1), mb = c.mb, h = z1 - z0;
@@ -751,6 +813,7 @@ G.city = (function () {
       else if (t === 'M') hospitalBlock(bi, bj, x0, z0, x1, z1, own);
       else if (t === 'T') motelBlock(bi, bj, x0, z0, x1, z1, own);
       else if (t === 'R') churchBlock(bi, bj, x0, z0, x1, z1, own);
+      else if (t === 'U') college(bi,bj,x0,z0,x1,z1,own);
       else if (t === 'W') warehouseBlock(bi, bj, x0, z0, x1, z1, own);
       else if (t === 'K') autoBlock(bi, bj, x0, z0, x1, z1, own);
       else if (t === 'F') fastFoodBlock(bi, bj, x0, z0, x1, z1, own);

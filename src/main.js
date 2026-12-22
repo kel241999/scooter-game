@@ -21,12 +21,24 @@ function atmosphere(dt, hour) {
 G.atmos = atmosphere;
 
 /* ---------- camera: follows behind, drag to look around ---------- */
-const cam = { eye: [0, 3, -5], at: [0, 1, 0], fov: 1.0, yaw: 0, pitch: 0, focus: [0, 0, 0], dist: 4, lookT: 9, side: 0, up: [0, 1, 0], roll: 0, base: 0 };
+const cam = G.viewCam = { eye: [0, 3, -5], at: [0, 1, 0], fov: 1.0, yaw: 0, pitch: 0, focus: [0, 0, 0], dist: 4, lookT: 9, side: 0, up: [0, 1, 0], roll: 0, base: 0 };
 function updateCamera(dt) {
   const P = G.player.S, walk = P.mode === 'walk', tall = innerHeight > innerWidth;
-  if (G.look.dx || G.look.dy) { cam.yaw -= G.look.dx * .0065; cam.pitch = G.clamp(cam.pitch + G.look.dy * .004, -.34, .62); G.look.dx = G.look.dy = 0; cam.lookT = 0; }
+  const gun=walk&&G.combat.armed()&&!G.combat.st.pose, ads=gun&&G.combat.st.ads, sensitivity=ads?(G.combat.inv.cur==='scout'?.32:.62):1;
+  const lock=gun&&G.combat.st.lock;
+  if(lock&&!G.look.dx&&!G.look.dy){
+    // The shoulder camera is offset to the right of the avatar.
+    const a=lock.o,d=Math.max(.8,lock.d),to=Math.atan2(a.x-P.x,a.z-P.z)+Math.asin(Math.min(.85,cam.side/d));
+    const height=1.86*(tall?1.12:1),base=(height-1.32)/(cam.dist+12);
+    const slope=(height+cam.base-(lock.y+1.15))/(cam.dist+d);
+    const pitch=(slope-base)*(cam.dist+4.4)/(1.474*cam.dist);
+    cam.yaw+=G.angDiff(cam.yaw,to)*Math.min(1,dt*8);
+    cam.pitch+=(G.clamp(pitch,-.34,.62)-cam.pitch)*Math.min(1,dt*7);
+    cam.lookT=0;
+  }
+  if (G.look.dx || G.look.dy) { cam.yaw -= G.look.dx * .0065*sensitivity; cam.pitch = G.clamp(cam.pitch + G.look.dy * .004*sensitivity, -.34, .62); G.look.dx = G.look.dy = 0; cam.lookT = 0; }
   cam.lookT += dt; if (G.photo) cam.lookT = 0; const air = !walk && P.air, fell = P.fall > 0 && P.rag;
-  if (!G.look.active && cam.lookT > (walk ? 1.0 : .5)) {
+  if (!(gun&&P.aiming) && !G.look.active && cam.lookT > (walk ? 1.0 : .5)) {
     let target = null;
     if (walk) { if (P.aiming) target = P.aimH; else if (Math.abs(P.v) > .6) target = P.h; }
     else target = P.v < -.2 ? null : P.drift ? P.th - P.slip * .35 : P.h;
@@ -35,9 +47,9 @@ function updateCamera(dt) {
   }
   G.camYaw = cam.yaw;
   const sp = Math.max(0, P.v), k = Math.min(1, sp / 16);
-  let dist = walk ? (P.aiming ? 2.7 : 3.4) : 4.25 + k * 1.15 + (air ? .8 : 0) + (P.boosting ? .5 : 0), hgt = walk ? 1.86 : 2.02 - k * .30 + (air ? .4 : 0); if (tall) { dist *= 1.22; hgt *= 1.12; }
+  let dist = walk ? (ads ? 1.95 : gun ? 2.85 : P.aiming ? 2.7 : 3.4) : 4.25 + k * 1.15 + (air ? .8 : 0) + (P.boosting ? .5 : 0), hgt = walk ? 1.86 : 2.02 - k * .30 + (air ? .4 : 0); if(walk&&G.combat.st.pose) dist=4.55; if (tall) { dist *= 1.22; hgt *= 1.12; }
   const c = fell ? P.rag : P, px = fell ? G.lerp(P.x, c.x, .7) : P.x, pz = fell ? G.lerp(P.z, c.z, .7) : P.z, fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
-  cam.side += ((walk && P.aiming ? .62 : walk ? .12 : -P.steer * .32 * k) - cam.side) * Math.min(1, dt * 5);
+  cam.side += ((gun ? (ads?.53:.65) : walk && P.aiming ? .62 : walk ? .12 : -P.steer * .32 * k) - cam.side) * Math.min(1, dt * 5);
   for (let q = .2; q <= 1.001; q += .08) {
     const x = px - fx * dist * q + rx * cam.side, z = pz - fz * dist * q + rz * cam.side;
     let hit = false; for (const bx of G.city.query(x, z, .5)) if (bx.h > 2.2 && bx.k !== 'pole' && bx.k !== 'tree' && x > bx.x0 - .28 && x < bx.x1 + .28 && z > bx.z0 - .28 && z < bx.z1 + .28) { hit = true; break; }
@@ -48,8 +60,8 @@ function updateCamera(dt) {
   const sh = P.shake * .10, rnd = () => (Math.random() - .5) * sh, py = cam.pitch * cam.dist * 1.1;
   const ey = [px - fx * cam.dist + rx * cam.side + rnd(), Math.max(cam.base + hgt + py + rnd(), .45), pz - fz * cam.dist + rz * cam.side + rnd()];
   for (let q = 0; q < 3; q++) cam.eye[q] += (ey[q] - cam.eye[q]) * Math.min(1, dt * (q === 1 ? 9 : 14));
-  cam.at = [px + fx * 4.4 + rx * cam.side, cam.base + (walk ? 1.22 : 1.04) - py * .34, pz + fz * 4.4 + rz * cam.side];
-  let f = walk ? (P.aiming ? (G.combat.inv.cur === 'scout' ? 30 : 46) : 54 + sp * .6) : 54 + k * 13 + (P.boosting ? 9 : 0); if (tall) f = Math.min(86, 2 * Math.atan(Math.tan(f * Math.PI / 360) * 1.36) * 180 / Math.PI);
+  cam.at = [px + fx * 4.4 + rx * cam.side, cam.base + (gun ? hgt-(hgt-1.32)*(cam.dist+4.4)/(cam.dist+12) : walk ? 1.22 : 1.04) - py * .34, pz + fz * 4.4 + rz * cam.side];
+  let f = walk ? (ads ? (G.combat.inv.cur === 'scout' ? 25 : 39) : P.aiming ? 50 : 54 + sp * .6) : 54 + k * 13 + (P.boosting ? 9 : 0); if (tall) f = Math.min(86, 2 * Math.atan(Math.tan(f * Math.PI / 360) * 1.36) * 180 / Math.PI);
   cam.fov += (f * Math.PI / 180 - cam.fov) * Math.min(1, dt * 3.4);
   const roll = walk || fell ? 0 : P.lean * .16; cam.roll += (roll - cam.roll) * Math.min(1, dt * 5); cam.up = [rx * cam.roll, 1, rz * cam.roll];
   cam.focus = [P.x, cam.base, P.z];

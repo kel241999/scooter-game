@@ -299,7 +299,7 @@ float airl(vec3 ro,vec3 rd,vec3 lp,float tm){vec3 q=ro-lp;float b=dot(rd,q),c=do
 void main(){
  float d=textureLod(uD,vU,0.).r;vec3 rd=normalize(vR);float nse=ign(gl_FragCoord.xy,uFr);
  vec3 c;float tm;
- if(d>=1.){c=sky(rd);tm=400.;}
+ if(d>=1.){c=sky(rd); c*=mix(vec3(1.),vec3(.56,1.09,1.48),smoothstep(.025,.46,rd.y)*(1.-uNight));tm=400.;}
  else{
  float z=lz(d);vec3 P=uCam+vR*z;tm=length(P-uCam);vec4 a0=textureLod(uG0,vU,0.),a1=textureLod(uG1,vU,0.),a2=textureLod(uG2,vU,0.);
  vec3 N=octD(a1.xy),V=-rd,alb=a0.rgb*a0.rgb;float r=a1.z,metal=a2.r,ao=a2.b,f0=a2.a*.08;int sm=int(a1.w*3.+.5);float em=a2.g*a2.g*32.;
@@ -333,10 +333,18 @@ void main(){
   vec3 b=sm==1?dfc*(sat(dot(N,l)*.6+.4)):brdf(N,V,l,dfc,sm==3?vec3(.05):F0,max(r,.12));lm+=uLc[i].rgb*b*k*ls;}
  // far lamps come from a map of the whole city's street lighting
  lm+=dfc*cm.rgb*cm.rgb*uNight*UCITY*(.6+.4*N.y)*smoothstep(9.,1.,P.y)*smoothstep(20.,36.,length(P.xz-uFoc));
- c=am+L+sp+lm*mix(1.,occ,.6)+alb*em;
+ // Soft two-tone sunlight, sky fill and a cool contour on nearby silhouettes.
+ float day=1.-uNight;
+ float band=smoothstep(.04,.25,nl);
+ float edge=sq(1.-sat(nv))*(1.-smoothstep(8.,34.,tm))*occ;
+ vec3 bounce=am*mix(vec3(1.03,1.06,1.22),vec3(1.12,1.18,1.34),day);
+ L*=mix(vec3(.94,.96,1.08),vec3(1.14,1.055,.94),band);
+ if(sm==1) L*=vec3(.99,1.24,.86);
+ c=bounce+L+sp+lm*mix(1.,occ,.6)+alb*em;
+ c+=edge*(.24+.76*day)*vec3(.34,.64,1.)*(.16+alb)*(.25+.75*sat(N.y+.5));
  }
  // haze: colour of the sky low in that direction, thicker near the ground
- {float y=max(rd.y,-.2);vec3 fc=skyL(normalize(vec3(rd.x,.06+max(rd.y,0.)*.5,rd.z)));fc=mix(fc,vec3(lum(fc)),.15)*uFogT;float hf=exp(-max(uCam.y-1.,0.)*.02);float f=d>=1.?0.:1.-exp(-uFogD*hf*max(tm-12.,0.)*(abs(rd.y)>.001?(1.-exp(-rd.y*tm*.016))/(rd.y*tm*.016+1e-5):1.));c=mix(c,fc,sat(f));}
+ {float y=max(rd.y,-.2);vec3 fc=skyL(normalize(vec3(rd.x,.06+max(rd.y,0.)*.5,rd.z)));fc=mix(fc,vec3(lum(fc)),.15)*uFogT;float hf=exp(-max(uCam.y-1.,0.)*.02);float f=d>=1.?0.:1.-exp(-uFogD*hf*max(tm-12.,0.)*(abs(rd.y)>.001?(1.-exp(-rd.y*tm*.016))/(rd.y*tm*.016+1e-5):1.));fc*=mix(vec3(1.),vec3(.74,.98,1.28),1.-uNight);c=mix(c,fc,sat(f*1.22));}
  // glow of lamps in damp air
  if(uNight>.02&&uVol>0.){vec3 g=vec3(0.);for(int i=0;i<uNL;i++){if(uLd[i].w>.55)continue;float t=min(tm,60.);vec3 q=uLp[i].xyz-uCam;if(dot(q,q)>3000.)continue;float ag=airl(uCam,rd,uLp[i].xyz,t);g+=uLc[i].rgb*ag*ag/(ag+.9);}c+=g*uVol*uNight;}
  o=vec4(min(c,vec3(200.)),1.);
@@ -385,11 +393,14 @@ vec3 aces(vec3 c){c=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566
 void main(){float ex=texelFetch(uE,ivec2(0),0).r;vec2 cq=vU-.5;vec2 ca=cq*dot(cq,cq)*.0045;vec3 c;c.r=textureLod(uC,vU+ca,0.).r;c.g=textureLod(uC,vU,0.).g;c.b=textureLod(uC,vU-ca,0.).b;
  if(uShp>0.){vec3 a=textureLod(uC,vU+vec2(uPx.x,0.),0.).rgb,b=textureLod(uC,vU-vec2(uPx.x,0.),0.).rgb,d=textureLod(uC,vU+vec2(0.,uPx.y),0.).rgb,e=textureLod(uC,vU-vec2(0.,uPx.y),0.).rgb;float l=lum(c),mn=min(l,min(min(lum(a),lum(b)),min(lum(d),lum(e)))),mx=max(l,max(max(lum(a),lum(b)),max(lum(d),lum(e))));float k=sqrt(sat(min(mn,1./ex*2.-mx)/max(mx,1e-3)))*uShp;c=max((c*(1.+4.*k)-(a+b+d+e)*k),vec3(mn)*.7);}
  vec3 bl=textureLod(uB,vU,0.).rgb;c=mix(c,bl,uBl);c*=ex;
- c=aces(c*1.05*uTint);float l=lum(c);c=mix(vec3(l),c,uSat);c+=uShad*sq(1.-l)*.06;c=pow(c,vec3(1./2.2));c=mix(c,c*c*(3.-2.*c),.12);
- vec2 q=vU-.5;c*=1.-dot(q,q)*uVig;
+ c=aces(c*1.16*uTint);float l=lum(c);
+ float chroma=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
+ c=mix(vec3(l),c,uSat+.32*(1.-chroma));c+=(uShad*.05+vec3(.004,.006,.017))*sq(1.-l);
+ c=pow(sat3(c),vec3(1./2.2));c=mix(c,c*c*(3.-2.*c),.12);
+ vec2 q=vU-.5;c*=1.-dot(q,q)*uVig*.58;
  if(uHurt>0.){float e=smoothstep(.2,.75,length(q*vec2(1.,.9)));c=mix(c,vec3(.45,.02,.01),e*uHurt);}
  c=mix(c,vec3(lum(c))*vec3(1.02,1.,.97),uGray);c*=1.-uFade;
- c+=(h1(gl_FragCoord.xy+fract(uT)*61.)-.5)*.016;o=vec4(c,1.);}`;
+ c+=(h1(gl_FragCoord.xy+fract(uT)*61.)-.5)*.004;o=vec4(c,1.);}`;
   /* city map: how much sky each spot on the ground can see, worked out once from a top view of the buildings */
   const VIS = `in vec2 vU;uniform sampler2D uD,uLm;uniform vec2 uSz;uniform float uTop;out vec4 o;float ht(vec2 u){return (1.-textureLod(uD,u,0.).r)*uTop;}void main(){float s=0.;for(int i=0;i<16;i++){float a=float(i)*.3927+h1(gl_FragCoord.xy)*.39;vec2 d=vec2(cos(a),sin(a));float mx=0.;for(int j=1;j<=14;j++){float r=float(j*j)*.17+.25;float h=ht(vU+d*r/uSz)-.6;mx=max(mx,h/r);}s+=1.-mx/sqrt(1.+mx*mx);}s/=16.;o=vec4(textureLod(uLm,vU,0.).rgb,s);}`;
   const CPY = `in vec2 vU;uniform sampler2D uC;out vec4 o;void main(){o=textureLod(uC,vU,0.);}`;

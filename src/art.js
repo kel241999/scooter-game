@@ -294,6 +294,11 @@ G.ART = (function () {
     put('parts', 9, 320, 882, 318, 64, (c, w, h) => { c.fillStyle = '#1a1b1e'; c.fillRect(0, 0, w, h); for (let x = -20; x < w; x += 34) { c.fillStyle = '#e8b01a'; for (const y of [0, h - 9]) { c.beginPath(); c.moveTo(x, y + 9); c.lineTo(x + 9, y); c.lineTo(x + 26, y); c.lineTo(x + 17, y + 9); c.fill(); } } c.fillStyle = '#f4f1e6'; mid(c); c.font = '30px ' + F.anton; c.fillText('PARTS · SERVICE · TIRES', w / 2, h * .53, w - 24); });
     put('clock', 9, 768, 834, 90, 90, (c, w, h) => { circ(c, 45, 45, 45, '#16181c'); circ(c, 45, 45, 40, '#fbfbf6'); c.fillStyle = '#111'; mid(c); c.font = 'bold 11px Arial'; for (let k = 1; k < 13; k++) { const a = k / 6 * Math.PI; c.fillText(k, 45 + Math.sin(a) * 31, 45 - Math.cos(a) * 31); } });
     put('sale', 9, 860, 834, 164, 90, (c, w, h) => { c.fillStyle = '#ffe01a'; c.fillRect(0, 0, w, h); c.fillStyle = '#d8140c'; mid(c); c.font = '44px ' + F.anton; c.fillText('2 FOR $3', w / 2, h * .44, w - 14); c.fillStyle = '#111'; c.font = '13px ' + F.arch; c.fillText('THIS WEEK ONLY', w / 2, h * .82); });
+    put('college',9,644,930,376,90,(c,w,h)=>{
+      c.fillStyle='#122f54';c.fillRect(0,0,w,h);c.fillStyle='#ffc44b';c.fillRect(0,0,w,5);c.fillRect(0,h-5,w,5);
+      mid(c);c.font='900 39px Arial';c.fillText('EAST BAY',w/2,32);
+      c.fillStyle='#fff';c.font='bold 23px Arial';c.fillText('C O L L E G E',w/2,66);
+    });
     put('fur', 9, 0, 914, 140, 108, (c, w, h) => { c.fillStyle = '#24324a'; c.fillRect(0, 0, w, h); for (let y = 0; y < 6; y++) for (let x = 0; x < 8; x++) { c.fillStyle = ['#2f4a72', '#c8b48a', '#7a2a30', '#e8e2d2'][(x * 3 + y * 5) % 4]; c.fillRect(x * 18 + 1, y * 18 + 1, 16, 16); c.fillStyle = '#0003'; c.fillRect(x * 18 + 1, y * 18 + 9, 16, 1); } });
   }
   /* clear pixels keep the colour of what is next to them, so leaves and paint do not get dark edges far away */

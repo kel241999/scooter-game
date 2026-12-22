@@ -22,6 +22,13 @@ G.peds = (function () {
       const li = Math.floor(R() * loops.length), L = loops[li], u = R() * perim(L), [x, z] = at(L, u);
       list.push({ id:i, li, u, x, z, h: 0, dir: R() < .5 ? 1 : -1, spd: 1.05 + R() * .55, state: 'walk', t: 0, phase: R() * 6, seed: R() * 6, look: G.models.randomLook(R), active: true, say: 0, cross: null, down: 0, night: R() < .45, hp: 60 });
     }
+    for(let i=0;i<36;i++){
+      const li=i<3?loops.length-1:i<6?19:((i-6)*13+1)%loops.length,L=loops[li];
+      const u=((i*.382+.09)%1)*perim(L),[x,z]=at(L,u),[tx,tz]=at(L,u+1);
+      list.push({id:list.length,li,u,x,z,h:Math.atan2(tx-x,tz-z),dir:1,spd:1.45,state:'walk',t:0,phase:R()*6,seed:R()*6,
+        look:G.models.randomLook(R),active:true,say:0,cross:null,down:0,night:i%3!==1,hp:65,rider:true,speed:3.8+R()*2.3,spin:0,
+        paint:[[.45,1.5,2],[2,.7,.32],[.65,2,.65],[1.6,.55,2]][i%4]});
+    }
     if (G.city.spots) settle();
   }
   /* people who have somewhere to be: benches, bus stops, shop fronts, corners */
@@ -98,10 +105,10 @@ G.peds = (function () {
       } else if (p.state === 'cross') {
         const ddx = p.cross.x - p.x, ddz = p.cross.z - p.z, dd = Math.hypot(ddx, ddz);
         if (dd < .3) { p.li = p.cross.li; p.u = p.cross.u; p.state = 'walk'; p.cross = null; }
-        else { p.x += ddx / dd * p.spd * 1.25 * dt; p.z += ddz / dd * p.spd * 1.25 * dt; }
+        else { p.x += ddx / dd * (p.rider?p.speed:p.spd * 1.25) * dt; p.z += ddz / dd * (p.rider?p.speed:p.spd * 1.25) * dt; }
       } else {
-        const L = loops[p.li], u0 = p.u; p.u += p.dir * p.spd * (wet?1.5:rush?1.23:1) * dt;
-        if(!wet && hour>=11 && hour<14 && p.lunch!==G.runnr.day() && G.city.restaurants.some(r=>Math.hypot(r.x-p.x,r.z-p.z)<9)){
+        const L = loops[p.li], u0 = p.u; p.u += p.dir * (p.rider?p.speed*(wet?.76:1):p.spd*(wet?1.5:rush?1.23:1)) * dt;
+        if(!p.rider && !wet && hour>=11 && hour<14 && p.lunch!==G.runnr.day() && G.city.restaurants.some(r=>Math.hypot(r.x-p.x,r.z-p.z)<9)){
           p.lunch=G.runnr.day();p.state='idle';p.t=6;p.phone=true;
         }
         const pr = perim(L);
@@ -111,10 +118,14 @@ G.peds = (function () {
         }
         p.u = ((p.u % pr) + pr) % pr;
         [p.x, p.z] = at(L, p.u);
-        if (R() < dt * .03) { p.state = 'idle'; p.t = 2 + R() * 5; p.phone = R() < .6; }
+        if (!p.rider && R() < dt * .03) { p.state = 'idle'; p.t = 2 + R() * 5; p.phone = R() < .6; }
       }
       const mx = p.x - ox, mz = p.z - oz, mv = Math.hypot(mx, mz);
       if (mv > .001 && p.state !== 'act' && p.state !== 'gawk') { p.h += G.angDiff(p.h, Math.atan2(mx, mz)) * Math.min(1, dt * 10); p.phase += mv * rate(mv / dt); }
+      if(p.rider){
+        p.spin+=mv/.105;
+        p.turn=mv>.001?G.clamp(G.angDiff(p.h,Math.atan2(mx,mz)),-1,1):0;
+      }
       p.moving = mv / dt > .3; p.vel = mv / dt;
     }
     updateDogs(dt);
@@ -153,6 +164,12 @@ G.peds = (function () {
     for (const p of list) {
       if (!p.active) continue;
       const dx = p.x - f[0], dz = p.z - f[2], d2 = dx * dx + dz * dz; if (d2 > far * far || (d2 > 700 && !G.R.inView(p.x, 1, p.z, 2.6))) continue;
+      if(p.rider&&(p.state==='walk'||p.state==='cross'||p.state==='wait')){
+        const M=G.M4,flat=M.trs(p.x,p.state==='cross'?.035:.16,p.z,p.h),turn=p.turn||0,stop=p.state==='wait';
+        const sco=G.SCOOT.draw(out,M.mul(flat,M.Rz(-turn*.19)),{spin:p.spin,steer:turn*.22,brake:stop,mul:p.paint},p);
+        const pose=G.SCOOT.rider(sco,{turn,foot:stop?1:0,lean:stop?0:.48,crouch:.06,flat,body:sco.base},p.look.s);
+        G.PEOPLE.draw(sc,p,p.x,.16,p.z,p.h,p.look,pose);continue;
+      }
       const near = Math.hypot(p.x - P.x, p.z - P.z), w = p.look.sty, down = p.state === 'down' || p.state === 'out'; let act;
       if (down) act = { down: p.down, prone: w > .5 };
       else if (p.state === 'flee') act = { flee: true }; else if (p.state === 'dodge') act = { dodge: true };

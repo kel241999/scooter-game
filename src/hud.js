@@ -40,6 +40,27 @@ G.hud = (function () {
     hold('gas', () => gasHeld = true, () => gasHeld = false); hold('brake', () => brakeHeld = true, () => brakeHeld = false); hold('boost', () => boostHeld = true, () => boostHeld = false);
     $('jump').addEventListener('pointerdown', e => { inp.jump = true; G.audio.start(); e.preventDefault(); });
     hold('guard', () => { inp.guardTouch = true; }, () => { inp.guardTouch = false; }); hold('fire', () => { fireHeld = true; inp.tapFire = true; }, () => fireHeld = false);
+    const wheel=$('moveWheel');
+    $('moves').onclick=()=>{
+      G.combat.st.pose=null;
+      wheel.classList.toggle('hide');
+    };
+    wheel.onclick=e=>{
+      const pose=e.target.closest('button')?.dataset.pose, st=G.combat.st;
+      wheel.classList.add('hide');
+      if(!pose)return;
+      if(Math.abs(G.player.S.v)>.3||st.reload>0||st.swing>0){toast('Stand still to emote.','info');return;}
+      st.pose=pose;st.poseEnd=st.now+6;st.aimT=0;
+    };
+    // Keep tracking under the firing thumb even with pointer capture.
+    for(const id of ['fire','guard']){
+      const el=$(id);let last;
+      el.addEventListener('pointerdown',e=>{last=e;});
+      el.addEventListener('pointermove',e=>{
+        if(!last||!el.hasPointerCapture(e.pointerId)||!G.combat.armed())return;
+        G.look.dx+=e.clientX-last.clientX;G.look.dy+=e.clientY-last.clientY;last=e;
+      });
+    }
     $('wpn').addEventListener('click', () => G.combat.cycle());
     $('act').addEventListener('pointerdown', e => { inp.act = true; inp.enterTap = true; e.preventDefault(); }); for (const k of ['pointerup', 'pointercancel']) $('act').addEventListener(k, () => { inp.act = false; });
     $('mount').addEventListener('pointerdown', e => { inp.mount = inp.mountTap = true; e.preventDefault(); }); for (const k of ['pointerup', 'pointercancel']) $('mount').addEventListener(k, () => { inp.mount = false; });
@@ -50,6 +71,8 @@ G.hud = (function () {
       if (G.living.paused) return; keys[e.code] = true; G.audio.start(); if (e.repeat) return;
       if (ride && G.player.S.air) { const F = { KeyJ: 'l', KeyL: 'r', KeyX: 'r', KeyU: 'dl', KeyO: 'dr' }[e.code]; if (F) G.tricks.flicks.push(F); }
       if (e.code === 'KeyP') togglePhone(); if (e.code === 'KeyE') { inp.act = true; inp.enterTap = true; } if (e.code === 'KeyF') inp.mount = inp.mountTap = true;
+      if(e.code==='KeyB'&&!ride&&!phoneOpen)$('moves').click();
+      if(e.code==='Escape')wheel.classList.add('hide');
       if (e.code === 'KeyQ') G.combat.cycle(); if (e.code === 'KeyR') G.combat.startReload(); if (e.code === 'Enter' && G.runnr.st.offer) G.runnr.accept();
     });
     addEventListener('keyup', e => { if (e.code === 'Space' && keys.Space && G.player.S.mode === 'ride') inp.hopRel = true; keys[e.code] = false; if (e.code === 'KeyE') inp.act = false; if (e.code === 'KeyF') inp.mount = false; });
@@ -191,7 +214,7 @@ G.hud = (function () {
     // the big map gets names on it
     const big = make(), q = big.getContext('2d'); q.drawImage(cv, 0, 0); q.textAlign = 'center'; q.textBaseline = 'middle'; q.lineJoin = 'round'; const name = (t, x, z, size, col, a = 0) => { q.save(); q.translate((x + o) * S, (z + o) * S); q.rotate(a); q.font = `800 ${size}px "Avenir Next Condensed","Arial Narrow",Arial,sans-serif`; q.lineWidth = size * .28; q.strokeStyle = '#10141c'; q.strokeText(t, 0, 0); q.fillStyle = col; q.fillText(t, 0, 0); q.restore(); };
     (C.NSN || []).forEach((n, i) => { name(n, C.xs[i], C.WZ * (i % 2 ? .335 : .785), 31, '#ffffff', -Math.PI / 2); }); (C.EWN || []).forEach((n, j) => { name(n, C.WX * (j % 2 ? .19 : .69), C.zs[j], 31, '#ffffff'); });
-    const lab = (p, t, c) => p && name(t, G.clamp(p.x, 62, C.WX - 62), p.z - 12, 40, c); lab(C.places.police, 'POLICE', '#8ab0ff'); lab(C.places.hospital, 'HOSPITAL', '#ff8a8a'); for (const q of C.places.skate) lab(q, q.name.toUpperCase(), '#ffd98a');
+    const lab = (p, t, c) => p && name(t, G.clamp(p.x, 62, C.WX - 62), p.z - 12, 40, c); lab(C.places.campus,'COLLEGE','#ffc44b'); lab(C.places.police, 'POLICE', '#8ab0ff'); lab(C.places.hospital, 'HOSPITAL', '#ff8a8a'); for (const q of C.places.skate) lab(q, q.name.toUpperCase(), '#ffd98a');
     mapBase = { cv: big, mini: cv, S, o };
   }
   /* small upright signs on the map */
@@ -211,16 +234,17 @@ G.hud = (function () {
     const put = (x, z, kind, col, r, edge) => { let [mx, my] = pt(x, z); const pad = r + 5; if (mx < pad || mx > W - pad || my < pad || my > H - pad) { if (!edge) return; const dx = mx - cx, dy = my - cy, q = Math.min(dx > 0 ? (W - pad - cx) / dx : dx < 0 ? (pad - cx) / dx : 1e9, dy > 0 ? (H - pad - cy) / dy : dy < 0 ? (pad - cy) / dy : 1e9); mx = cx + dx * q; my = cy + dy * q; } blip(g, mx, my, kind, col, r); };
     const dot = (x, z, col, r) => { const [mx, my] = pt(x, z); if (mx < 0 || mx > W || my < 0 || my > H) return; g.beginPath(); g.arc(mx, my, r, 0, 7); g.fillStyle = col; g.fill(); };
     const L = G.city.places, blink = (G.clockMs / 250 | 0) % 2; for (const c of G.traffic.cars) if (!c.lights) dot(c.x, c.z, c.police ? '#7da2ff' : '#ffffff66', c.police ? 6 : 4.5);
+    put(L.campus.x,L.campus.z,'U','#ffc44b',12);
     if (P.batt < .5 || P.mode === 'walk') for (const c of G.city.chargers) put(c.x, c.z, 'bolt', '#58c8ff', 10); put(L.police && L.police.x, L.police && L.police.z, 'P', '#8ab0ff', 11); if (L.hospital) put(L.hospital.x, L.hospital.z, 'plus', '#ff8a8a', 11, P.inj > 60); if (L.plug) put(L.plug.x, L.plug.z, '?', '#d8a0ff', 11); for (const q of L.skate) put(q.x, q.z, 'trick', '#ffb04a', 10);
     if (G.race) for (const q of G.race.blips()) put(q.x, q.z, q.kind, q.col, q.r || 11, q.edge); const Hm = G.city.home; if (Hm) put(Hm.x, Hm.z, 'home', '#7dffa8', 12, true);
-    for (const c of G.traffic.cars) if (c.lights) put(c.x, c.z, '', blink ? '#ff3a3a' : '#3a7dff', 9, true); for (const f of G.combat.fighters) if (!f.out && !f.gone && (f.state === 'hostile' || f.kind === 'cop')) dot(f.x, f.z, f.kind === 'cop' ? '#3a7dff' : '#ff3a3a', 7);
+    for (const c of G.traffic.cars) if (c.lights) put(c.x, c.z, '', blink ? '#ff3a3a' : '#3a7dff', 9, true); for (const f of G.combat.fighters) if (!f.out && !f.gone && (f.state === 'hostile' || f.kind === 'cop')) dot(f.x, f.z, f.swat?'#ef94ff':f.kind === 'cop' ? '#3a7dff' : '#ff3a3a', f.swat?10:7);
     if (P.mode === 'walk' && !G.player.SC.gone) put(G.player.SC.x, G.player.SC.z, 'S', '#ffd24a', 12, true); const tg = G.runnr.target(); if (tg) put(tg.x, tg.z, '', tg.col[1] > .9 ? '#5dff8a' : '#ff8a3c', 11 + Math.sin(G.clockMs / 160) * 2, true);
     g.save(); g.translate(cx, cy); g.rotate(heading - P.h + Math.PI); g.beginPath(); g.moveTo(0, -17); g.lineTo(12, 13); g.lineTo(0, 7); g.lineTo(-12, 13); g.closePath(); g.lineWidth = 5; g.strokeStyle = '#0a0d14'; g.stroke(); g.fillStyle = '#fff'; g.fill(); g.restore();
   }
 
   /* ---------- every frame ---------- */
   let lastPhone = 0, offerKey = null, lastCash = null, road = '', roadT = 0, hint = false, fpsN = 0, fpsT = 0;
-  const ZONE = (x, z) => { const C = G.city, b = C.blocks.find(q => x > q.x0 - 12 && x < q.x1 + 12 && z > q.z0 - 12 && z < q.z1 + 12), n = b && { J: 'The Projects', M: 'Hospital Row', X: 'Precinct 9', W: 'The Yards', K: 'The Yards', T: 'Motel Strip', F: 'Krown Corner' }[b.t]; return n || (z < C.zs[4] ? 'Northside' : 'Southside'); };
+  const ZONE = (x, z) => { const C = G.city, b = C.blocks.find(q => x > q.x0 - 12 && x < q.x1 + 12 && z > q.z0 - 12 && z < q.z1 + 12), n = b && { U:'East Bay College', J: 'The Projects', M: 'Hospital Row', X: 'Precinct 9', W: 'The Yards', K: 'The Yards', T: 'Motel Strip', F: 'Krown Corner' }[b.t]; return n || (z < C.zs[4] ? 'Northside' : 'Southside'); };
   function update(dt, cam) {
     poll(); if (G.photo) { G.photo.t += dt; return; } cls('hud', 'ride', G.player.S.mode === 'ride'); if (phoneOpen && (G.player.S.mode === 'ride' || G.places.room)) togglePhone(false); G.places.refresh();
     const s = G.runnr.st, r = G.runnr, P = G.player.S, CB = G.combat, walk = P.mode === 'walk', air = !walk && P.air;
@@ -229,12 +253,34 @@ G.hud = (function () {
     cls('speedo', 'hide', walk && !P.charging); txt('mph', Math.round(G.player.mph())); cls('speedo', 'boost', P.boosting); const bp = Math.round(P.batt * 100); if (seen.bp !== bp) { seen.bp = bp; $('batt').querySelector('i').style.width = bp + '%'; $('batt').querySelector('span').textContent = bp <= 0 ? 'DEAD · push it' : bp + '%'; $('batt').className = bp < 15 ? 'low' : bp < 35 ? 'mid' : ''; }
     wide('hp', Math.max(0, 100 - P.inj)); cls('hp', 'low', P.inj > 65); wide('armor', CB.st.armor); wide('juice', P.juice * 100); cls('inj', 'hide', P.inj < 8); txt('inj', P.inj > 50 ? 'Badly hurt · slower' : 'Hurt · healing');
     const hf = P.fall > 0 ? .25 : Math.min(.6, CB.st.hurtFlash), hq = Math.round(hf * 20) / 20; if (seen.hf !== hq) { seen.hf = hq; $('hurtfx').style.opacity = hq; } cls('ret', 'hit', CB.st.hitUntil > CB.st.now);
-    const heat = CB.st.heat, hot = heat <= 0 && !CB.st.wanted ? 0 : Math.max(1, Math.ceil(heat / 20)); cls('heat', 'hide', !hot); cls('heat', 'wanted', CB.st.wanted); if (seen.hot !== hot) { seen.hot = hot; [...$('heat').children].forEach((q, i) => q.classList.toggle('on', i >= 5 - hot)); }
+    const heat=CB.st.heat,hot=heat<=0&&!CB.st.wanted?0:Math.max(1,Math.ceil(heat/20));
+    cls('heat','hide',!hot);cls('heat','wanted',CB.st.wanted);cls('heat','high',hot>=4);
+    if(seen.hot!==hot){seen.hot=hot;[...$('heat').querySelectorAll('b')].forEach((q,i)=>q.classList.toggle('on',i<hot));}
+    if(hot){
+      const n=CB.response(),title=CB.st.seenT>2?'SEARCH':['','PATROL','CHASE','BACKUP','HEAVY','SWAT'][hot];
+      txt('response',CB.st.wanted?title+' · '+n+(n===1?' COP':' COPS'):CB.st.callT>0?'REPORTED':'HEAT');
+    }
     label('gas', walk ? 'RUN' : 'GAS'); icon('gas', walk ? 'run' : 'gas'); cls('brake', 'hide', walk); cls('boost', 'hide', walk); const j = Math.round(P.juice * 60) / 60; if (seen.j !== j) { seen.j = j; $('boost').style.setProperty('--j', j); } cls('boost', 'empty', P.juice < .03); cls('boost', 'full', P.juice > .995);
     cls('jump', 'hide', !walk); const w = CB.W[CB.inv.cur], vault = walk && !P.flight && G.player.vaultPath(P.h); if (walk) label('jump', vault ? 'VAULT' : 'JUMP'); const jd = (walk && !!P.flight) || P.fall > 0 || !!P.charging; if (seen.jd !== jd) { seen.jd = jd; $('jump').disabled = jd; }
-    cls('guard', 'hide', !walk || !w.melee); cls('fire', 'hide', !walk); label('fire', w.melee ? (CB.inv.cur === 'knife' ? 'STAB' : 'PUNCH') : CB.st.reload > 0 ? 'WAIT' : 'FIRE'); icon('fire', CB.inv.cur); icon('wpnIcon', CB.inv.cur); txt('wpnAmmo', w.mag ? CB.inv.mag[CB.inv.cur] + ' | ' + CB.inv.ammo[CB.inv.cur] : '');
+    cls('moves','hide',!walk);
+    if(!walk||phoneOpen||CB.st.outcome||P.flight||P.fall>0||G.input.fire||G.input.guard)cls('moveWheel','hide',true);
+    cls('guard','hide',!walk);label('guard',w.melee?'GUARD':CB.st.lock?'LOCK':'AIM');icon('guard',w.melee?'guard':'aim');
+    const showGun=walk&&!w.melee&&!CB.st.pose&&!CB.st.outcome;
+    cls('sight','hide',!showGun);
+    if(showGun){
+      const sight=$('sight'),st=CB.st,score=sight.querySelector('strong'),age=st.scoreUntil-st.now;
+      sight.style.setProperty('--gap',Math.round(4+CB.spreadPx(P,CB.inv.cur))+'px');
+      sight.style.transform=st.lock?'translate('+Math.round(st.lock.xAim??st.lock.x)+'px,'+Math.round(st.lock.yAim??st.lock.center)+'px)':'';
+      sight.classList.toggle('locked',!!st.lock);
+      sight.style.color=st.lock?'#ffe957':st.target?'#ff795a':'white';
+      sight.classList.toggle('hit',st.hitUntil>st.now);
+      score.textContent=age>0?st.score:'';
+      score.style.color=st.crit?'#ffdf48':'white';
+      if(age>0)score.style.transform='translateY('+Math.round((age-.56)*46)+'px)';
+    }
+     cls('fire', 'hide', !walk); label('fire', w.melee ? (CB.inv.cur === 'knife' ? 'STAB' : 'PUNCH') : CB.st.reload > 0 ? 'WAIT' : 'FIRE'); icon('fire', CB.inv.cur); icon('wpnIcon', CB.inv.cur); txt('wpnAmmo', w.mag ? CB.inv.mag[CB.inv.cur] + ' | ' + CB.inv.ammo[CB.inv.cur] : '');
     const mo = !P.flight && !P.rail && !P.air && ((!walk && Math.abs(P.v) < 1.6 && P.fall <= 0) || G.player.nearScooter()); cls('mount', 'hide', !mo); if (mo) txt('mount', walk ? 'HOP ON' : 'HOP OFF');
-    const t = CB.st.target, ret = $('ret'); let vis = false; if (t && walk) { const p = G.R.project(cam, [t.x, (t.y || .16) + 1.25, t.z]); if (p) { vis = true; ret.style.left = p[0] + 'px'; ret.style.top = p[1] + 'px'; ret.classList.toggle('friendly', !(t.state === 'hostile' || t.kind === 'cop')); } } cls('ret', 'hide', !vis);
+    const t = CB.st.target, ret = $('ret'); let vis = false; if (t && walk && w.melee) { const p = G.R.project(cam, [t.x, (t.y || .16) + 1.25, t.z]); if (p) { vis = true; ret.style.left = p[0] + 'px'; ret.style.top = p[1] + 'px'; ret.classList.toggle('friendly', !(t.state === 'hostile' || t.kind === 'cop')); } } cls('ret', 'hide', !vis);
     // where to go next
     const tg = r.target(); let show = !!tg;
     if (tg) {

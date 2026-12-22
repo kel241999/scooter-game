@@ -27,10 +27,12 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
 @keyframes pop{40%{transform:scale(1.16)}}
 #sub{font:700 12.5px/1.5 var(--fat);letter-spacing:.3px;display:flex;gap:9px;justify-content:flex-end}
 #rate{color:#ffd35a}#clock{color:#f2efe4}
-#heat{display:flex;gap:4px;justify-content:flex-end;margin:2px 2px 0}
-#heat b{width:17px;height:9px;transform:skewX(-22deg);background:#ffffff2e;border-radius:1px;box-shadow:0 1px 2px #0008}
-#heat b.on{background:#ffb02e}
-#heat.wanted b.on{animation:cop .5s infinite}#heat.wanted b.on:nth-child(even){animation-delay:.25s}
+#heat{display:flex;gap:3px;align-items:center;justify-content:flex-end;margin:3px 0 0 auto;width:max-content;padding:3px 6px;border-radius:8px;background:#0b142ce6}
+#heat b{width:13px;height:15px;clip-path:polygon(50% 0,98% 17%,91% 65%,74% 85%,50% 100%,26% 85%,9% 65%,2% 17%);background:#55637d}
+#heat b.on{background:#ffcb52}
+#heat.wanted b.on{background:#62ccff}
+#heat.wanted.high b.on{background:#ff664c}
+#heat span{font:900 10px var(--fat);color:white;letter-spacing:.3px;margin-left:4px}
 @keyframes cop{0%,49%{background:#ff3a30;box-shadow:0 0 8px #ff3a30}50%,100%{background:#3a7dff;box-shadow:0 0 8px #3a7dff}}
 #trb{display:flex;gap:8px;justify-content:flex-end;margin-top:7px}
 #trb button{position:relative;width:46px;height:42px;border-radius:12px;background:#0d1119c8;box-shadow:inset 0 0 0 1px #ffffff30;display:flex;align-items:center;justify-content:center;flex-direction:column}

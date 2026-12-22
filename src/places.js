@@ -52,7 +52,7 @@ G.places=(()=>{
   }
   function maps(b,mb){
     const c=G.city,p=G.player.S;
-    const list=[...doors(),{...G.player.SC,name:'Parked scooter'},{...c.places.plug,name:'The Plug'},...c.chargers.filter(r=>r.price)];
+    const list=[c.places.campus,...doors(),{...G.player.SC,name:'Parked scooter'},{...c.places.plug,name:'The Plug'},...c.chargers.filter(r=>r.price)];
     const target=G.runnr.target();
     if(target)list.unshift({...target,name:target.label});
     b.innerHTML='<canvas id="atlas"></canvas><div id="dest"><b id="trip"></b><p>Tap a street or choose a stop. Blue is you. Yellow is your scooter.</p><button id="drive">Start route</button><button id="clear">Clear pin</button></div>';
