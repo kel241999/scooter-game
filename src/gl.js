@@ -4,9 +4,35 @@
    temporal anti-aliasing that also scales the picture up, bloom, eye adaptation and the final colour grade.
    The picture is drawn smaller than the screen and rebuilt sharp from several frames; how much smaller adapts to the
    phone's speed (see adapt()). */
+/* How big a picture the phone keeps up with. Frame times are averaged about once a second, without the odd hiccup.
+   Too slow: the picture gets smaller. If two steps down gain nothing, its size was never the problem: either a battery
+   saver holds the phone at 30 frames a second (the full picture comes back and stays), or there is simply too much to
+   draw (the answer is 'low': turn the graphics setting down). */
+G.pacer = function () {
+  const MIN = .62, FAST = 20; let ft = [], sum = 0, skip = 30, lim = FAST, tries = 0, k0 = 1, ms0 = 0, good = 0, wait = 9, since = 99;
+  const o = { k: 1, reset() { o.k = 1; ft = []; sum = 0; skip = 30; lim = FAST; tries = good = 0; wait = 9; since = 99; },
+    step(ms) {
+      if (ms > 700) return ''; if (skip > 0) { skip--; return ''; }
+      ft.push(ms); sum += ms; if (ft.length < 20 || sum < 900) return '';
+      ft.sort((a, b) => a - b); const n = Math.ceil(ft.length * .9); let avg = 0; for (let i = 0; i < n; i++) avg += ft[i] / n; ft = []; sum = 0; since++;
+      const size = k => { o.k = k; skip = 6; return 'size'; };
+      if (tries) {
+        if (avg < ms0 * .92) tries = 0;
+        else if (tries > 1 || o.k <= MIN) { tries = 0; lim = Math.max(lim, avg * 1.15); if (avg > 37) { size(k0); return 'low'; } return size(k0); }
+      }
+      if (avg > lim) {
+        good = 0; if (since < 12 && !tries) wait = Math.min(120, wait * 2);
+        if (o.k <= MIN) return avg > 37 ? 'low' : '';
+        if (!tries) { k0 = o.k; ms0 = avg; } tries++; return size(Math.max(MIN, o.k * (avg > 30 ? .82 : .9)));
+      }
+      if (o.k < 1 && !tries && avg < lim * .9) { if (++good >= wait) { good = 0; since = 0; return size(Math.min(1, o.k * 1.08)); } } else good = 0;
+      return '';
+    } };
+  return o;
+};
 G.R = (function () {
   const SH = G.SH, M4 = G.M4, NONE = null;
-  let gl, cv, ok = false, hf = false, q = 2, cfg = null, fno = 0, rst = 2, TX = null, TC = null, scaleK = 1, needT = true;
+  let gl, cv, ok = false, hf = false, q = 2, cfg = null, fno = 0, rst = 2, TX = null, TC = null, needT = true; const pace = G.pacer();
   const PR = {};
   /* picture settings: Low, Medium, High */
   const CFG = [
@@ -99,6 +125,9 @@ G.R = (function () {
     return out;
   }
   function boxIn(P, b) { for (const p of P) if (p[0] * (p[0] > 0 ? b[3] : b[0]) + p[1] * (p[1] > 0 ? b[4] : b[1]) + p[2] * (p[2] > 0 ? b[5] : b[2]) + p[3] < 0) return false; return true; }
+  /* could the last picture see a ball here? Things drawn from code ask this before they bother */
+  let LPV = null;
+  const inView = (x, y, z, r) => !LPV || sphIn(LPV, x, y, z, r);
   function sphIn(P, x, y, z, r) { for (let i = 0; i < P.length; i++) { const p = P[i]; if (p[0] * x + p[1] * y + p[2] * z + p[3] < -r) return false; } return true; }
 
   /* ---------- repeated props: trees, windows, poles... sorted into cells and culled every frame ---------- */
@@ -155,7 +184,7 @@ G.R = (function () {
     if (!gl) return false;
     hf = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); gl.getExtension('OES_texture_float_linear');
     vao0 = gl.createVertexArray(); ST = [0, 1, 2, 3, 4].map(() => new Stream());
-    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); ok = false; try { G.save(); } catch (er) { } setTimeout(() => location.reload(), 400); });
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); ok = false; try { G.save(); } catch (er) { } G.emit('gfxlost'); setTimeout(() => location.reload(), 400); });
     ok = true; return true;
   }
   /* slow start-up work, one step at a time so the page can show progress */
@@ -206,7 +235,7 @@ G.R = (function () {
     fixed.envF = [0, 1, 2, 3, 4, 5].map(i => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); return f; }); fixed.envI = -1;
     grassMesh(); needT = true; rst = 3; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
-  function setQuality(n) { n = G.clamp(n | 0, 0, 2); if (q === n && cfg) return; q = n; scaleK = 1; if (PR.gs) { perQuality(); } }
+  function setQuality(n) { n = G.clamp(n | 0, 0, 2); if (q === n && cfg) return; q = n; pace.reset(); if (PR.gs) { perQuality(); } }
 
   /* ---------- pictures the size of the screen ---------- */
   const TG = {};
@@ -224,14 +253,8 @@ G.R = (function () {
       let w = ow, h = oh; for (let i = 0; i < 6; i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); const a = hdrTex(w, h), b = hdrTex(w, h); TG.dn.push({ t: a, f: fbo([a]), w, h }); TG.up.push({ t: b, f: fbo([b]), w, h }); } TG.ow = ow; TG.oh = oh; rst = 2;
     }
   }
-  /* slower phone: draw a smaller picture. Called with the time between frames in ms */
-  let slow = 0, fast = 0, avg = 16.7, hold = 0;
-  function adapt(ms) {
-    if (ms > 90 || !cfg) return; avg += (ms - avg) * .06; hold -= ms; if (hold > 0) return;
-    if (avg > 21.5) { slow += ms; fast = 0; } else { slow = 0; if (avg < 17.6) fast += ms; }
-    if (slow > 700 && scaleK > .62) { scaleK = Math.max(.6, scaleK * (avg > 30 ? .8 : .9)); needT = true; slow = 0; hold = 1200; }
-    else if (fast > 9000 && scaleK < 1) { scaleK = Math.min(1, scaleK * 1.08); needT = true; fast = 0; hold = 1500; }
-  }
+  /* called every frame with the time since the last one, in ms. True means the phone needs a lower graphics setting */
+  function adapt(ms) { if (!cfg) return false; const r = pace.step(ms); if (r) needT = true; return r === 'low'; }
 
   /* ---------- the city seen from above: how open the sky is, and street lighting ---------- */
   function bakeCity(chunks, o, lamp, grass) {
@@ -266,10 +289,10 @@ G.R = (function () {
   function shadowRing(i, env, cam, sc) {
     const n = cfg.sm[i], c = [cam.focus[0], cam.focus[1], cam.focus[2]], off = i === 0 ? 2.5 : i === 1 ? 14 : 40; c[0] += cam.fwd[0] * off; c[2] += cam.fwd[2] * off;
     const L = fixed.smL[i] = sunMatrix(env.sun, c, HALF[i], n), P = planes(L, false), S = ST[1 + i]; S.begin();
-    const pr = cullProps(S, P, c, i, HALF[i] * 1.8), r2 = sq(HALF[i] * 1.5), rg = groupRigid(S, sc.items, P, it => !it.ns && !it.mesh.glass && sq(it.m[12] - c[0]) + sq(it.m[14] - c[2]) < r2), sk = i < 2 ? groupSkin(S, sc.chars, P, i, c, HALF[i] * 1.5) : []; S.end();
+    const pr = sc.indoor ? [] : cullProps(S, P, c, i, HALF[i] * 1.8), r2 = sq(HALF[i] * 1.5), rg = groupRigid(S, sc.items, P, it => !it.ns && !it.mesh.glass && sq(it.m[12] - c[0]) + sq(it.m[14] - c[2]) < r2), sk = i < 2 ? groupSkin(S, sc.chars, P, i, c, HALF[i] * 1.5) : []; S.end();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fixed.smF[i]); gl.viewport(0, 0, n, n); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.6, i === 0 ? 2 : 3);
     gl.disable(gl.CULL_FACE);
-    use(PR.ss); um('uVP', L); for (const ch of sc.chunks) { if (!boxIn(P, ch.bb)) continue; if (ch.big) drawS(ch.big); if (i < 2 && ch.det) drawS(ch.det); }
+    use(PR.ss); um('uVP', L); for (const ch of sc.chunks) { if (!boxIn(P, ch.bb)) continue; if (ch.big) drawS(ch.big); if (i < 2 && ch.det) drawS(ch.det); if (ch.sh) drawS(ch.sh); }
     if (i < 2) { use(PR.ssc); um('uVP', L); tex('uTC', TC, gl.TEXTURE_2D_ARRAY); tex('uTA', TX.TA, gl.TEXTURE_2D_ARRAY); u4('uMT', matTab); for (const ch of sc.chunks) if (ch.cut && boxIn(P, ch.bb)) drawS(ch.cut); }
     casters(L, S, pr, rg, sk, sc);
     gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -310,9 +333,9 @@ G.R = (function () {
     // sizes
     const dpr = window.FORCEDPR || Math.min(window.devicePixelRatio || 1, cfg.dpr), ow = Math.max(8, Math.round(cv.clientWidth * dpr)), oh = Math.max(8, Math.round(cv.clientHeight * dpr));
     if (cv.width !== ow || cv.height !== oh) { cv.width = ow; cv.height = oh; needT = true; }
-    if (needT) { needT = false; const k = window.FORCESCALE || cfg.scale * scaleK, iw = Math.max(8, Math.round(ow * k / 2) * 2), ih = Math.max(8, Math.round(oh * k / 2) * 2); targets(ow, oh, iw, ih); }
+    if (needT) { needT = false; const k = window.FORCESCALE || cfg.scale * pace.k, iw = Math.max(8, Math.round(ow * k / 2) * 2), ih = Math.max(8, Math.round(oh * k / 2) * 2); targets(ow, oh, iw, ih); }
     const { iw, ih } = TG; stat.iw = iw; stat.ih = ih; stat.ow = ow; stat.oh = oh; fno++;
-    if (cam.cut) { rst = 2; cam.cut = false; fixed.smAge = [99, 99, 99]; }
+    if (cam.cut) { rst = 2; cam.cut = false; LPV = null; fixed.smAge = [99, 99, 99]; }
     // camera
     const near = .1, farZ = 700, asp = ow / oh, ty = Math.tan(cam.fov / 2), tx = ty * asp, P = M4.persp(cam.fov, asp, near, farZ), up = cam.up || [0, 1, 0], V = M4.look(cam.eye, cam.at, up), VN = M4.mul(P, V);
     const ns = Math.max(8, Math.ceil(8 * sq(ow / iw))), jx = hal(fno % ns + 1, 2) - .5, jy = hal(fno % ns + 1, 3) - .5, PJ = P.slice(); PJ[8] -= 2 * jx / iw; PJ[9] -= 2 * jy / ih; const VP = M4.mul(PJ, V), IV = M4.inv(VN);
@@ -337,11 +360,11 @@ G.R = (function () {
     if (nls) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, fixed.lsF); gl.viewport(0, 0, 1024, 512); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4); lsi[0] = 1;
       for (let i = 0; i < nls; i++) { const l = L[i]; if (!(l.shadow > .02)) continue; const LV = M4.look([l.x, l.y, l.z], [l.x + (l.dx || 0) * .999, l.y + (l.dy || -1), l.z + (l.dz || 0) + .001], [0, 0, 1]), LM = M4.mul(M4.persp(2.25, 1, .35, 16), LV); lsm.set(LM, i * 16); lsi[1 + i] = l.shadow;
-        const c = [l.x, 0, l.z], S = ST[4]; S.begin(); const Q = planes(LM), pr = cullProps(S, Q, c, 0, 13).filter(d => true), rg = groupRigid(S, sc.items, Q, it => !it.ns && !it.mesh.glass && sq(it.m[12] - l.x) + sq(it.m[14] - l.z) < 200), sk = groupSkin(S, sc.chars, Q, 0, c, 13); S.end(); gl.viewport(i * 512, 0, 512, 512); casters(LM, S, pr, rg, sk, sc); }
+        const c = [l.x, 0, l.z], S = ST[4]; S.begin(); const Q = planes(LM), pr = sc.indoor ? [] : cullProps(S, Q, c, 0, 13), rg = groupRigid(S, sc.items, Q, it => !it.ns && !it.mesh.glass && sq(it.m[12] - l.x) + sq(it.m[14] - l.z) < 200), sk = groupSkin(S, sc.chars, Q, 0, c, 13); S.end(); gl.viewport(i * 512, 0, 512, 512); if (sc.indoor) { use(PR.ss); um('uVP', LM); for (const ch of sc.chunks) if (ch.det) drawS(ch.det); } casters(LM, S, pr, rg, sk, sc); }
       gl.disable(gl.POLYGON_OFFSET_FILL);
     }
     // surfaces
-    const Pl = planes(VP), S0 = ST[0]; S0.begin(); const pr = cullProps(S0, Pl, cam.eye, -1, 330), rg = groupRigid(S0, sc.items, Pl, it => !it.mesh.glass && !it.so), gls = groupRigid(S0, sc.items, Pl, it => it.mesh.glass), sk = groupSkin(S0, sc.chars, Pl, -1); S0.end();
+    const Pl = LPV = planes(VP), S0 = ST[0]; S0.begin(); const pr = sc.indoor ? [] : cullProps(S0, Pl, cam.eye, -1, 330), rg = groupRigid(S0, sc.items, Pl, it => !it.mesh.glass && !it.so), gls = groupRigid(S0, sc.items, Pl, it => it.mesh.glass), sk = groupSkin(S0, sc.chars, Pl, -1); S0.end();
     gl.bindFramebuffer(gl.FRAMEBUFFER, TG.gF); gl.viewport(0, 0, iw, ih); gl.depthMask(true); gl.clearDepth(1); gl.clearBufferfv(gl.DEPTH, 0, [1]); for (let i = 0; i < 3; i++) gl.clearBufferfv(gl.COLOR, i, [0, 0, 0, 0]); if (hf) gl.clearBufferfv(gl.COLOR, 3, [9, 9, 0, 1]);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     const G0 = p => { use(p); um('uVP', VP); um('uVN', VN); um('uPV', PVP); u3('uCam', cam.eye); u1('uT', t); u1('uNight', env.night); u1('uWet', env.wet || 0); u1('uRain', env.rain || 0); u1('uFr', fr); u3('uDayC', env.dayC); u4('uMT', matTab); tex('uTA', TX.TA, gl.TEXTURE_2D_ARRAY); tex('uTB', TX.TB, gl.TEXTURE_2D_ARRAY); tex('uTC', TC, gl.TEXTURE_2D_ARRAY); tex('uNz', fixed.nz); };
@@ -354,7 +377,7 @@ G.R = (function () {
     G0(PR.gsc); for (const v of vis) if (v.c.cut && v.d < 120) drawS(v.c.cut);
     G0(PR.gic); for (const d of pr) if (d.cut && !d.wind) drawI(d.m, 1, d.off, d.n, S0.cur);
     G0(PR.giw); for (const d of pr) if (d.cut && d.wind) drawI(d.m, 1, d.off, d.n, S0.cur);
-    if (cfg.grass && fixed.grass) {
+    if (cfg.grass && fixed.grass && !sc.indoor) {
       const n = cfg.grass, cell = cfg.gr * 2 / n * .82, fw = Math.hypot(F[0], F[2]) || 1, gc = [cam.eye[0] + F[0] / fw * cfg.gr * .62, 0, cam.eye[2] + F[2] / fw * cfg.gr * .62];
       use(PR.gg); um('uVP', VP); u3('uCam', [cam.eye[0], cam.eye[1], cam.eye[2]]); if (cur.u.uGc) gl.uniform2f(cur.u.uGc, gc[0], gc[2]); u1('uT', t); u1('uCell', cell); u1('uN', n); u1('uR', cfg.gr); u4('uGM', fixed.cm); u4('uPl', [cam.focus[0], cam.focus[1], cam.focus[2], 0]); tex('uGrass', fixed.grass); tex('uNz', fixed.nz);
       gl.bindVertexArray(GM.vao); gl.drawElementsInstanced(gl.TRIANGLES, GM.n, gl.UNSIGNED_SHORT, 0, n * n); stat.draws++; stat.tris += GM.n / 3 * n * n;
@@ -372,7 +395,7 @@ G.R = (function () {
     const hp = TG.hist[(fno + 1) & 1], hn = TG.hist[fno & 1];
     use(PR.lit); tex('uNz', fixed.nz); tex('uSky', fixed.sky); tex('uCld', fixed.cld); tex('uS0', fixed.sm[0]); tex('uS1', fixed.sm[1]); tex('uS2', fixed.sm[2]); tex('uG0', TG.g[0]); tex('uG1', TG.g[1]); tex('uG2', TG.g[2]); tex('uD', TG.d); tex('uA', TG.ao[1].t); tex('uCity', fixed.city); tex('uHist', hp.t); tex('uEnv', fixed.env, gl.TEXTURE_CUBE_MAP); tex('uLS', fixed.ls);
     u3('uF0', [0, 1, 2].map(i => F[i] - jn[0] * tx * R[i] - jn[1] * ty * U[i])); u3('uFx', R.map(v => v * tx)); u3('uFy', U.map(v => v * ty)); u4('uPr', uPr); u3('uCam', cam.eye); u3('uSun', env.sun); u3('uSunC', env.sunC); u3('uSv', env.sunVis); u3('uSdC', env.disc); u3('uGndC', env.gndC); u3('uFogT', env.fogT);
-    u1('uNight', env.night); u1('uFr', fr); u1('uT', t); u1('uFogD', env.fogD); u1('uEnvL', fixed.envL); u1('uAoOn', cfg.ao); u1('uSsr', cfg.ssr && (env.wet || 0) > .05 && rst < 1 ? 1 : 0); u1('uWet', env.wet || 0); u1('uStar', env.star); u1('uVol', cfg.vol * env.air); u4('uCM', fixed.cm); um('uPVP', PVP); um('uVN', VN); u2('uPx', 1 / iw, 1 / ih); u2('uFoc', cam.focus[0], cam.focus[2]);
+    u1('uNight', env.night); u1('uFr', fr); u1('uT', t); u1('uFogD', env.fogD); u1('uEnvL', fixed.envL); u1('uAoOn', cfg.ao); u1('uSsr', cfg.ssr && ((env.wet || 0) > .05 || sc.indoor) && rst < 1 ? 1 : 0); u1('uWet', env.wet || 0); u1('uStar', env.star); u1('uVol', cfg.vol * env.air); u4('uCM', fixed.cm); um('uPVP', PVP); um('uVN', VN); u2('uPx', 1 / iw, 1 / ih); u2('uFoc', cam.focus[0], cam.focus[2]);
     if (cur.u.uSh) gl.uniform3fv(cur.u.uSh, env.sh); um('uL0', fixed.smL[0]); um('uL1', fixed.smL[1]); um('uL2', fixed.smL[2]); u4('uSt', [HALF[0] * 2 / cfg.sm[0], HALF[1] * 2 / cfg.sm[1], HALF[2] * 2 / cfg.sm[2], shOn ? 1 : 0]); u4('uSb', [.012 / RANGE, .035 / RANGE, .12 / RANGE, 1]);
     ui('uNL', L.length); if (cur.u.uLp) { gl.uniform4fv(cur.u.uLp, lp.subarray(0, cfg.nl * 4)); gl.uniform4fv(cur.u.uLc, lc.subarray(0, cfg.nl * 4)); gl.uniform4fv(cur.u.uLd, ld.subarray(0, cfg.nl * 4)); } if (cur.u.uLSM) gl.uniformMatrix4fv(cur.u.uLSM, false, lsm); u4('uLSi', lsi);
     full(TG.hF, iw, ih);
@@ -401,5 +424,5 @@ G.R = (function () {
   }
   /* world point to screen pixels (CSS), or null when behind the camera */
   function project(cam, p) { if (!cam.VP) return null; const r = M4.xf(cam.VP, p); if (r[3] <= 0.1) return null; return [(r[0] * .5 + .5) * cam.w, (1 - (r[1] * .5 + .5)) * cam.h]; }
-  return { init, load, mesh, kind, setProps, bakeCity, frame, project, setQuality, adapt, stat, BW, get gl() { return gl; }, get q() { return q; }, get cfg() { return cfg; }, get scaleK() { return scaleK; }, reset() { rst = 2; }, get tex() { return TX; } };
+  return { init, load, mesh, kind, setProps, bakeCity, frame, project, inView, setQuality, adapt, stat, BW, get gl() { return gl; }, get q() { return q; }, get cfg() { return cfg; }, get scaleK() { return pace.k; }, reset() { rst = 2; }, get tex() { return TX; } };
 })();

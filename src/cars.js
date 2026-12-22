@@ -82,14 +82,14 @@ G.CARS = (function () {
   };
   const W = {};
   function make(type, o = {}) {
-    const D = G.CARDATA[type], sp = SPEC[type], L0 = unpack(D.lod[0]), L1 = unpack(D.lod[1]), pol = o.police, amb = o.amb, out = { L: D.L, W: D.W, wr: D.wr, zf: D.zf, zr: D.zr, fixed: !!(pol || amb) };
-    const white = C('#eef0f2'), black = C('#0b0c0f'), pc = pol ? black : amb ? white : WHITE, pp = pol || amb ? 2 : 0;
+    const D = G.CARDATA[type], sp = Object.assign({}, SPEC[type], o.rim ? { rim: o.rim } : null), L0 = unpack(D.lod[0]), L1 = unpack(D.lod[1]), pol = o.police, amb = o.amb, cab = o.cab, out = { L: D.L, W: D.W, wr: D.wr, zf: D.zf, zr: D.zr, fixed: !!(pol || amb || cab) };
+    const white = C('#eef0f2'), black = C('#0b0c0f'), pc = pol ? black : amb ? white : cab ? C('#e0a010') : WHITE, pp = pol || amb || cab ? 2 : 0;
     const main = new MB(), glass = new MB(), brake = new MB(), far = new MB();
     const how = (mb, lo) => k => {
       switch (k) {
         case PAINT: return { mb, mat: MT.paint, c: pc, p3: pp };
         case DOOR: return pol ? { mb, mat: MT.paint, c: white, p3: 2 } : amb ? { mb, mat: MT.paint, c: C('#c4160e'), p3: 2 } : lo ? { mb, mat: MT.paint, c: pc, p3: pp } : null;
-        case TEXT: return pol || amb ? { mb, mat: MT.atlas, c: WHITE, p3: 2, art: art(pol ? 'doorP' : 'doorA'), zy: true, rough: 60 } : null;
+        case TEXT: return pol || amb || cab ? { mb, mat: MT.atlas, c: WHITE, p3: 2, art: art(pol ? 'doorP' : amb ? 'doorA' : 'doorT'), zy: true, rough: 60 } : null;
         case TRIM: return { mb, mat: MT.plastic, c: C('#1a1b1d'), p3: 2 };
         case PLAST: return { mb, mat: MT.plastic, c: C('#232427'), p3: 2 };
         case DARK: return { mb, mat: MT.gloss, c: blk, p3: 2 };
@@ -107,7 +107,7 @@ G.CARS = (function () {
     body(L0, how(main)); body(L1, how(far, true));
     cabin(main, sp);
     // plates, badges, exhaust, wipers, aerial
-    const [py, pz, pn] = D.pr, [fy, fz, fn] = D.pf, id = { sedan: 0, hatch: 3, suv: 6, pickup: 9, van: 12 }[type] + (pol ? 1 : 0);
+    const [py, pz, pn] = D.pr, [fy, fz, fn] = D.pf, id = { sedan: 0, hatch: 3, suv: 6, pickup: 9, van: 12 }[type] + (pol ? 1 : cab ? 2 : 0);
     fix(main, MT.plastic, () => { main.xform(G.M4.mul(G.M4.trs(0, py, pz - .004, Math.PI), G.M4.Rx(-pn)), () => main.bbox(0, -.088, 0, .33, .176, .012, C('#101113'), .004)); main.xform(G.M4.mul(G.M4.trs(0, fy, fz + .004, 0), G.M4.Rx(-fn)), () => main.bbox(0, -.088, 0, .33, .176, .012, C('#101113'), .004)); });
     pic(main, 'plate' + id, 0, py, pz - .014, .305, .152, pn, -1); if (pol || type !== 'hatch') pic(main, 'plate' + id, 0, fy, fz + .014, .305, .152, fn, 1);
     fix(main, MT.chrome, () => {
@@ -115,6 +115,18 @@ G.CARS = (function () {
       if (sp.rails) for (const s of [-1, 1]) { main.tube([[s * .6, 1.735, .1], [s * .63, 1.8, -.02], [s * .65, 1.815, -.9], [s * .63, 1.79, -1.62], [s * .6, 1.72, -1.76]], .016, C('#9a9ea4'), 6); }
     });
     out.lodY = 1;
+    if (cab) { // lit sign on the roof
+      for (const m of [main, far]) fix(m, MT.plastic, () => { m.bbox(0, 1.435, -.12, .72, .035, .2, C('#141516'), .01); m.bbox(0, 1.47, -.12, .62, .155, .13, C('#d8c890'), .03); });
+      for (const m of [main, far]) for (const d of [1, -1]) pic(m, 'taxi', 0, 1.55, -.12 + d * .069, .52, .13, 0, d, .42);
+    }
+    if (o.coupe) for (const m of [main, far]) { m.m(MT.paint, () => { m.bbox(0, 1.155, -2.12, 1.38, .035, .22, WHITE, .012); for (const s of [-1, 1]) m.bbox(s * .52, 1.0, -2.1, .05, .17, .13, WHITE, .01); }); fix(m, MT.plastic, () => { for (const s of [-1, 1]) m.bbox(s * .93, .17, -.05, .05, .09, 2.2, blk, .015); m.bbox(0, .15, D.L / 2 - .1, 1.5, .03, .2, blk, .01); }); }
+    if (o.box) { // cargo box over the bed
+      const wh = C('#e2e2dc'), al = C('#a9adb1'), z0 = -D.L / 2 + .06, z1 = -.62, zc = (z0 + z1) / 2, len = z1 - z0, y = .86, h = 1.62; out.L = D.L + .1;
+      for (const m of [main, far]) fix(m, MT.gloss, () => { m.bbox(0, y, zc, 2.06, h, len, wh, .02); m.bbox(0, y - .1, zc, 1.98, .11, len, C('#1a1b1d'), .01); });
+      fix(main, MT.steel, () => { for (const s of [-1, 1]) { for (const yy of [y, y + h - .05]) main.box(s * 1.035, yy, zc, .03, .06, len + .03, al, 0, 0, true); for (const zz of [z0, z1]) main.box(s * 1.02, y, zz, .06, h, .05, al); } main.box(0, y, z0 - .012, .03, h, .02, al); for (const s of [-1, 1]) { main.rod([s * .18, y + .05, z0 - .03], [s * .18, y + h - .05, z0 - .03], .014, al, 6); main.bbox(s * .18, y + .62, z0 - .05, .14, .05, .03, al, .008); } main.box(0, .5, z0 - .1, 1.8, .06, .16, C('#2a2c2e')); });
+      fix(main, MT.lens, () => { for (const s of [-1, 1]) { main.box(s * .9, y - .02, z0 - .015, .16, .05, .02, C('#7a100a'), .12); main.box(s * .9, y + h - .09, z0 - .015, .1, .04, .02, C('#7a100a'), .12); } });
+      for (const s of [-1, 1]) { const name = ['Quick Stop', 'Corner Mart'][s < 0 ? 0 : 1], r = art(name), T = G.TILE[MT.atlas] || 1, u = r.uv, X = s * 1.032, yb = y + .58, hh = .48, a = zc + s * .96, b = zc - s * .96; main.m(MT.atlas, () => { main.p1 = r.p; main.p2 = 90; main.p3 = 2; main.uvs = 1; const q = (z, Y, U, V) => main.vert([X, Y, z], [s, 0, 0], WHITE, 0, U * T, V * T), i = q(a, yb, u[0], u[3]), j = q(b, yb, u[2], u[3]), k = q(b, yb + hh, u[2], u[1]), l = q(a, yb + hh, u[0], u[1]); main.faceN(i, j, k); main.faceN(i, k, l); main.p1 = main.p2 = main.p3 = 0; }); }
+    }
     if (pol || amb) {
       const top = amb ? 2.45 : 1.44, lz = amb ? .55 : -.05, lr = new MB(), lb = new MB(), red = C('#ff2a1a'), blu = amb ? red : C('#2a5aff');
       for (const m of [main, far]) { fix(m, MT.plastic, () => { m.bbox(0, top, lz, 1.24, .035, .3, C('#0c0d0f'), .012); m.bbox(0, top + .035, lz, .2, .085, .27, C('#0c0d0f'), .02); m.bbox(0, top + .13, lz, 1.2, .012, .28, C('#0c0d0f'), .005); }); fix(m, MT.gloss, () => { m.bbox(-.36, top + .035, lz, .5, .095, .26, C('#5a0a08'), .03); m.bbox(.36, top + .035, lz, .5, .095, .26, amb ? C('#5a0a08') : C('#0a1450'), .03); }); }
@@ -128,7 +140,7 @@ G.CARS = (function () {
     out.seat = { x: .38, y: sp.h, z: sp.s }; out.wheelZ = sp.d - .16;
     return out;
   }
-  function build() { const o = {}; for (const t of ['sedan', 'suv', 'pickup', 'hatch', 'van']) o[t] = make(t); o.police = make('sedan', { police: true }); o.amb = make('van', { amb: true }); G.CARDATA = null; return o; }
+  function build() { const o = {}; for (const t of ['sedan', 'suv', 'pickup', 'hatch', 'van']) o[t] = make(t); o.police = make('sedan', { police: true }); o.amb = make('van', { amb: true }); o.cab = make('sedan', { cab: true, rim: 'steel' }); o.coupe = make('sedan', { coupe: true, rim: 'dark' }); o.box = make('pickup', { box: true, rim: 'steel' }); G.CARDATA = null; return o; }
   /* one car into the draw list. c.id keeps what it needs between frames */
   const T = G.M4;
   function draw(out, c, braking, cam, night, sc) {

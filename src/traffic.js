@@ -5,7 +5,7 @@
    toward you without stopping, then pull up and let officers out (see combat.js). */
 G.traffic = (function () {
   const cars = [], R = G.rng(99);
-  const TYPES = ['sedan', 'sedan', 'suv', 'suv', 'pickup', 'hatch', 'sedan', 'van'];
+  const TYPES = ['sedan', 'coupe', 'suv', 'suv', 'pickup', 'hatch', 'sedan', 'van', 'sedan', 'cab', 'box', 'hatch'];
   const COLORS = ['#e9e9e6', '#151619', '#9ea3a8', '#5a5e63', '#6e1b1b', '#1b2a4a', '#4b1e26', '#2f4a3a', '#2c5a8a', '#8c3a1a', '#c8b02a'];
   const key = (i, j) => i * 100 + j;
   const C = () => G.city;
@@ -40,8 +40,9 @@ G.traffic = (function () {
   }
   function place(c, a, b, t, lane) {
     const g = geo(a, b, lane);
+    t = Math.min(t, Math.hypot(g.B[0]-g.A[0],g.B[1]-g.A[1])-g.stop-2);
     const x = g.A[0] + g.d[0] * t + g.r[0] * g.lo, z = g.A[1] + g.d[1] * t + g.r[1] * g.lo;
-    Object.assign(c, { x, z, h: Math.atan2(g.d[0], g.d[1]), a, b, lane, pts: [{ x, z }], k: 0, s: 0, wait: 0, passed: new Set(), stuck: 0, ghost: 0, hold: 0 });
+    Object.assign(c, { x, z, h: Math.atan2(g.d[0], g.d[1]), a, b, lane, pts: [{ x, z }], k: 0, s: 0, wait: 0, passed: new Set(), claim: null, queued: null, hold: 0 });
     edgePts(c); extend(c); extend(c);
   }
   /* drop the planned route after the current street and plan again (used when a goal changes) */
@@ -84,15 +85,47 @@ G.traffic = (function () {
   }
   let recycleT = 0;
   function local(c, x, z) { const dx = x - c.x, dz = z - c.z, s = Math.sin(c.h), co = Math.cos(c.h); return [dx * s + dz * co, -(dx * co - dz * s)]; }
-  function occupied(nodeKey, self) {
-    const i = Math.floor(nodeKey / 100), j = nodeKey % 100, [nx, nz] = C().node(i, j), r = C().nodeHW(i, j) + 2.5;
-    for (const o of cars) if (o !== self && Math.abs(o.x - nx) < r && Math.abs(o.z - nz) < r && o.v > .3) return true;
-    return false;
+  // A reservation follows the actual turn curve. Non-conflicting lanes can
+  // advance together, but the second driver cannot race into the same gap.
+  let ticket = 0;
+  function canEnter(c, i) {
+    const path = c.pts, stop = path[i], end = path[i+7];
+    if (!end) return false;
+    const next = path[i+8], yaw = Math.atan2(next.x-end.x,next.z-end.z);
+    const dx=Math.sin(yaw), dz=Math.cos(yaw);
+    for (const o of cars) {
+      if (o===c || Math.abs(o.x-stop.x)>40 || Math.abs(o.z-stop.z)>40) continue;
+      if (o.pts[o.k+1]?.stop===stop.stop) {
+        const [f,l]=local(c,o.x,o.z);
+        if(f>0 && Math.abs(l)<2.15) return false;
+      }
+      const ahead = (o.x-end.x)*dx+(o.z-end.z)*dz;
+      const side = (o.x-end.x)*dz-(o.z-end.z)*dx;
+      if (Math.abs(side)<2.25 && ahead>=0 && ahead<6.6 && o.v<2) return false;
+      if (o.pts[o.k+1]?.stop===stop.stop && o.pts[o.k+1].axis===stop.axis && o.wait>c.wait+.5 && o.wait>1.5 && !o.claim) return false;
+      if (!C().signalFor(stop.stop) && o.queued===stop.stop && o.ticket<c.ticket && o.wait>.38 && !o.yielding) return false;
+      if (o.claim && o.claim.node===stop.stop) {
+        const first = Math.max(0, o.k - o.pts.indexOf(o.claim.path[0]));
+        for (let k=i+1;k<=i+7;k++) for(let j=first;j<7;j++){
+          const q=o.claim.path[j];
+          if ((q.x-path[k].x)**2+(q.z-path[k].z)**2<11) return false;
+        }
+      }
+      if (o.v<.4) for(let k=i+1;k<=i+7;k++) {
+        if ((o.x-path[k].x)**2+(o.z-path[k].z)**2<10) return false;
+      }
+    }
+    return true;
+  }
+  function enter(c,i) {
+    c.passed.add(i); c.wait=0; c.queued=null;
+    c.claim={node:c.pts[i].stop,path:c.pts.slice(i+1,i+8)};
   }
   function update(dt) {
     const P = G.player.S, T = G.simT || 0;
-    if ((recycleT -= dt) <= 0) { recycleT = .5; for (const c of cars) if (c.mode === 'patrol' && Math.hypot(c.x - P.x, c.z - P.z) > 230) { respawn(c); break; } }
+    if ((recycleT -= dt) <= 0) { recycleT = .5; for (const c of cars) if (c.mode === 'patrol' && Math.hypot(c.x - P.x, c.z - P.z) > 200) { respawn(c); break; } }
     for (const c of cars) {
+      if(c.claim && c.k>=c.pts.indexOf(c.claim.path[6])) c.claim=null;
       if (c.pts.length - c.k < 12) extend(c);
       const rushing = c.mode === 'pursue' || c.flee > 0;
       const lim = (c.pts[c.k + 1] && c.pts[c.k + 1].limit) || 10.5;
@@ -100,12 +133,21 @@ G.traffic = (function () {
       for (let i = c.k + 1; i < c.pts.length && dist < 45; i++) {
         const p = c.pts[i]; dist += Math.hypot(p.x - px, p.z - pz); px = p.x; pz = p.z;
         if (p.turn && dist < 18) vDes = Math.min(vDes, (rushing ? 7.5 : 4.8) + dist * .3);
-        if (p.stop && !c.passed.has(i)) {
-          if (rushing) { if (dist < 12) c.passed.add(i); continue; }
+        if (p.stop != null && !c.passed.has(i)) {
           const sig = C().signalFor(p.stop);
-          if (sig) { const st = C().signalState(sig, p.axis, T); if (st === 'g' || (st === 'y' && dist < 9)) { if (dist < 6) c.passed.add(i); continue; } }
-          vDes = Math.min(vDes, dist < .8 ? 0 : Math.sqrt(2 * 4.2 * (dist - .8)));
-          if (dist < 1.4 && c.v < .4 && !sig) { c.wait += dt; if (c.wait > .7 && !occupied(p.stop, c)) { c.passed.add(i); c.wait = 0; } }
+          const light = sig && C().signalState(sig,p.axis,T);
+          if(sig && dist<1.5 && c.v<.5) c.wait+=dt;
+          const go = rushing || light==='g' || (light==='y' && dist<9);
+          if (go && dist>Math.max(3,c.v*c.v/18+1.5)) continue;
+          if (!sig && !rushing && dist<1.6 && c.v<.55) {
+            if (c.queued!==p.stop) { c.queued=p.stop; c.ticket=++ticket; }
+            c.wait+=dt;
+          }
+          if (go || (!sig && c.wait>.38)) {
+            c.yielding=!canEnter(c,i);
+            if (!c.yielding) { enter(c,i); continue; }
+          }
+          vDes=Math.min(vDes,Math.sqrt(10*Math.max(0,dist-.65)));
           break;
         }
       }
@@ -115,19 +157,26 @@ G.traffic = (function () {
       let blockedByPlayer = false;
       const look = (x, z, lat, gapOff) => {
         const [f, l] = local(c, x, z);
-        if (f > 0 && f < 24 && Math.abs(l) < lat) { const v = Math.sqrt(2 * 5 * Math.max(0, f - gapOff - .6)); if (v < vDes) { vDes = v; return true; } }
+        if (f > 0 && f < 30 && Math.abs(l) < lat) { const v = Math.sqrt(2 * 5 * Math.max(0, f - gapOff - .6)); if (v < vDes) { vDes = v; return true; } }
         return false;
       };
-      if (c.ghost <= 0) for (const o of cars) if (o !== c && Math.abs(o.x - c.x) < 26 && Math.abs(o.z - c.z) < 26) look(o.x, o.z, 2.1, (c.L + o.L) / 2 + 1.4);
+      for (const o of cars) if (o !== c && Math.abs(o.x-c.x)<31 && Math.abs(o.z-c.z)<31) {
+        // A turning car's tangent can point straight at an unrelated queue.
+        if (c.claim && c.pts[c.k+1].stop==null && !o.claim && !c.claim.path.some(q=>(q.x-o.x)**2+(q.z-o.z)**2<13)) {
+          const end=c.claim.path[6];
+          if (Math.hypot(end.x-c.x,end.z-c.z)>5) continue;
+        }
+        const gap=(c.L+o.L)*.5+.95;
+        look(o.x,o.z,2.05,gap);
+      }
       if (!rushing) {
-        for (const p of G.peds.list) if (p.active && p.state !== 'down' && Math.abs(p.x - c.x) < 24 && Math.abs(p.z - c.z) < 24) look(p.x, p.z, 1.7, c.L / 2 + 1.6);
-        if (G.combat) for (const f of G.combat.fighters) if (!f.gone && Math.abs(f.x - c.x) < 24 && Math.abs(f.z - c.z) < 24) look(f.x, f.z, 1.7, c.L / 2 + 1.6);
+        for (const p of G.peds.list) if (p.active && p.state !== 'down' && p.state !== 'out' && Math.abs(p.x - c.x) < 24 && Math.abs(p.z - c.z) < 24) look(p.x, p.z, 1.7, c.L / 2 + 1.6);
+        if (G.combat) for (const f of G.combat.fighters) if (!f.gone && !f.out && Math.abs(f.x - c.x) < 24 && Math.abs(f.z - c.z) < 24) look(f.x, f.z, 1.7, c.L / 2 + 1.6);
       }
       if (Math.abs(P.x - c.x) < 24 && Math.abs(P.z - c.z) < 24) blockedByPlayer = look(P.x, P.z, 1.8, c.L / 2 + (c.police ? 4 : 1.5));
-      if (c.v < vDes) c.v = Math.min(vDes, c.v + (rushing ? 4.5 : 2.8) * dt); else { c.v = Math.max(vDes, c.v - 8 * dt); braking = c.v > .05 || vDes < .1; }
+      if (c.v < vDes) c.v = Math.min(vDes, c.v + (rushing ? 4.5 : 2.8) * dt); else { c.v = Math.max(vDes, c.v - 10 * dt); braking = c.v > .05 || vDes < .1; }
       c.braking = braking || c.v < .2;
-      if (c.v < .1 && vDes < .1 && c.mode !== 'parked' && c.hold <= 0) { c.stuck += dt; if (c.stuck > 7 && !blockedByPlayer) { c.ghost = 2.5; c.stuck = 0; } } else c.stuck = 0;
-      c.ghost -= dt; c.flee = Math.max(0, c.flee - dt);
+      c.flee = Math.max(0, c.flee - dt);
       if (blockedByPlayer && c.v < .3 && !c.police) { c.blockT += dt; if (c.blockT > 2.8 && c.honk <= 0) { c.honk = 5; G.audio && G.audio.honk(Math.hypot(P.x - c.x, P.z - c.z)); G.hud && G.hud.bubble([c.x, 2.2, c.z], G.pick(Math.random, ['MOVE!', 'Come on, man!', 'Get out the road!', '*HONK*']), 1.6); } } else c.blockT = 0;
       c.honk -= dt;
       let step = c.v * dt;
@@ -167,12 +216,13 @@ G.traffic = (function () {
   }
   function draw(out, shadow, cam, env, sc) {
     for (const c of cars) {
-      const dx = c.x - cam.focus[0], dz = c.z - cam.focus[2];
-      if (dx * dx + dz * dz > 150 * 150) continue;
+      const dx = c.x - cam.focus[0], dz = c.z - cam.focus[2], d2 = dx * dx + dz * dz; if (d2 > 160 * 160 || (d2 > 3000 && !G.R.inView(c.x, 1, c.z, 4))) continue;
+      // the body leans back under power, dips under the brakes and rolls in a turn
+      const acc = c.v - (c.v0 == null ? c.v : c.v0); c.v0 = c.v; c.pitch = G.lerp(c.pitch || 0, G.clamp(-acc * .10, -.022, .03), .12); const dh = G.angDiff(c.h0 == null ? c.h : c.h0, c.h); c.h0 = c.h; c.roll = G.lerp(c.roll || 0, G.clamp(dh * c.v * .12, -.03, .03), .12);
       G.CARS.draw(out, c, c.braking, cam, env.night, sc);
     }
   }
-  /* headlights at night, flashing red and blue on police cars running lights: [x, y, z, power, r, g, b] */
+  /* headlights at night, flashing red and blue on police cars running lights */
   function lights(list, night) {
     for (const c of cars) {
       if (night > .05) { const s = Math.sin(c.h), k = Math.cos(c.h), I = 34 * night; list.push({ x: c.x + s * (c.L / 2 - .1), y: .72, z: c.z + k * (c.L / 2 - .1), r: 24, cr: I, cg: I * .93, cb: I * .8, dx: s * .985, dy: -.17, dz: k * .985, cone: .68 }); }

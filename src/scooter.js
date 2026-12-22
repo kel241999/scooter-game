@@ -58,17 +58,18 @@ G.SCOOT = (function () {
   function draw(out, base, o = {}, id = S) {
     const whip = o.whip ? T.mul(T.mul(toSteer, T.Ry(o.whip)), fromSteer) : null, D = whip ? T.mul(base, whip) : base, B = T.mul(T.mul(base, toSteer), T.Ry((o.steer || 0) + (o.bar || 0))), H = L(HUB), M = [D, B, T.mul(D, T.mul(T.T(...REAR), T.Rx(o.spin || 0))), T.mul(B, T.mul(T.T(H[0], H[1], H[2]), T.Rx((o.spin || 0) + TILT)))];
     const F = G.frameN || 0, st = id._sc || (id._sc = {}), pm = st.f === F - 1 ? st.M : M; st.f = F; st.M = M;
-    out.push({ mesh: S.deck, m: M[0], pm: pm[0] }, { mesh: S.bars, m: M[1], pm: pm[1], emi: o.off ? 0 : 1 }, { mesh: S.wheel, m: M[2], pm: pm[2] }, { mesh: S.wheel, m: M[3], pm: pm[3] }); if (o.brake) out.push({ mesh: S.brake, m: M[0], pm: pm[0], ns: true });
+    out.push({ mesh: S.deck, m: M[0], pm: pm[0], mul: o.mul }, { mesh: S.bars, m: M[1], pm: pm[1], emi: o.off ? 0 : 1, mul: o.mul }, { mesh: S.wheel, m: M[2], pm: pm[2] }, { mesh: S.wheel, m: M[3], pm: pm[3] }); if (o.brake) out.push({ mesh: S.brake, m: M[0], pm: pm[0], ns: true });
     return { deck: D, bars: B, base };
   }
   const xf = (m, p) => { const q = T.xf(m, p); return [q[0], q[1], q[2]]; }, dir = (m, v) => [m[0] * v[0] + m[4] * v[1] + m[8] * v[2], m[1] * v[0] + m[5] * v[1] + m[9] * v[2], m[2] * v[0] + m[6] * v[1] + m[10] * v[2]], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   /* how the rider stands. r: crouch 0..1, back (weight over the back wheel -1..1), tuck (feet off the deck), hands (0 on the bars .. 1 let go), grab, turn (upper body), lean, push */
   function rider(sc, r, s) {
     const P = G.PEOPLE, k = r.crouch || 0, bk = r.back || 0, tk = r.tuck || 0, hf = r.hands || 0, base = r.body || sc.base, D = sc.deck, B = sc.bars, th = .795;
-    const hip = xf(base, [r.side || 0, DECK + .892 - .36 * k + tk * .02 + (r.lift || 0), -.075 - .13 * k - bk * .20 - (r.lean || 0) * .06]);
+    const hip = xf(base, [(r.side || 0) + (r.foot || 0) * .05, DECK + .892 - .36 * k + tk * .02 + (r.lift || 0), -.075 - .13 * k - bk * .20 - (r.lean || 0) * .06]);
     const rot = P.of4(base), pose = { yaw: -11 + (r.turn || 0) * 10, pit: 9 + 26 * k + bk * 4 + (r.lean || 0) * 9, rol: 0, s1: 6 + 16 * k + (r.lean || 0) * 6, s1y: 5 + (r.turn || 0) * 8, s2: 5 + 7 * k, s2y: 6 + (r.turn || 0) * 12, nk: -8 - 14 * k, nky: (r.turn || 0) * 14, hd: -8 - 24 * k - (r.lean || 0) * 10, hdy: (r.turn || 0) * 22, hdr: 0 };
     const feet = [0, 1].map(i => { // 0 left foot in front, 1 right foot behind and turned out
       const kx = i ? -.034 : .034, kz = i ? -.262 : .045, yw = i ? -.62 : .16, on = xf(D, [kx, DECK + .090, kz]), F0 = P.mul3(P.m9(), P.of4(D), P.yxz3(P.m9(), yw, 0, 0));
+      if (r.foot > .02 && !i && tk < .01) { const g = xf(base, [.27, .090 + (r.sink || 0), .16]); return { p: mix(on, g, sm(0, 1, r.foot)).map((v, q) => q === 1 ? v + Math.sin(Math.PI * cl(r.foot, 0, 1)) * .05 : v), F: P.mul3(P.m9(), P.of4(r.flat || base), P.yxz3(P.m9(), G.lerp(yw, .30, r.foot), 0, 0)), pole: dir(base, [G.lerp(.28, .55, r.foot), .15, 1]) }; }
       if (tk < .01 && !(r.push && i)) return { p: on, F: F0, pole: dir(base, [i ? -.42 : .28, .15, 1]) };
       const a = r.push && i ? r.push : 0, up = xf(base, [i ? -.13 : .13, DECK + .27 + .10 * tk, i ? -.18 : .06]), ps = a ? xf(base, [-.17, .09 + .05 * Math.max(0, Math.sin(a)), .02 - .34 * Math.cos(a)]) : null, F1 = P.mul3(P.m9(), P.of4(base), P.yxz3(P.m9(), i ? -.25 : .12, a ? .1 : .35, 0));
       return { p: a ? ps : mix(on, up, sm(0, 1, tk)), F: tk > .5 || a ? F1 : F0, pole: dir(base, [i ? -.4 : .4, .3, 1]) }; });

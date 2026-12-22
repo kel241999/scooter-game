@@ -104,6 +104,16 @@ G.PEOPLE = (function () {
     N.push((L.bot || 'jean') + g); if (L.bot === 'shor') N.push('legs' + g); N.push(L.boots ? 'boot' : 'snkr');
     if (L.bag) N.push('bag'); if (L.chain && top !== 'puff') N.push('chain'); if (L.glasses) N.push('glasses'); if (extra) N.push(...extra); return N;
   }
+  const SITS = [{ pit: -4, s1: 14, s2: 10, nk: -4, hd: 6 }, { pit: -14, s1: -4, s2: 4, nk: 4, hd: 6 }, { pit: 2, s1: 24, s2: 12, nk: -10, hd: -2 }];
+  /* on a bench: y is the ground, the seat is 48 cm up */
+  function seated(x, y, z, h, s, k, t) {
+    const S0 = Math.sin(h), C0 = Math.cos(h), at = (r, u, f) => [x + C0 * r + S0 * f, y + u, z - S0 * r + C0 * f], rot = ry(m9(), h), up = v3(rot, 0, .2, 1), P0 = SITS[k], b = sin(t * 1.5) * .8;
+    const foot = (r, f, yw, tp) => ({ p: at(r, .09 * s, f), F: mul(m9(), ry(m9(), h + yw), rx(m9(), tp)), pole: add(up, v3(rot, r * 1.6, 0, 0)) });
+    const feet = k === 1 ? [foot(.12, .62, .12, 0), foot(-.02, .58, -.2, 0)] : [foot(.15, .40, .2, 0), foot(-.15, .40 - k * .05, -.2, 0)];
+    const ik = k === 0 ? { L: { p: at(.15, .66, .34), pole: at(.8, -.4, -.6).map((v, i) => v - [x, y, z][i]), palm: [0, -1, 0], curl: .4 }, R: { p: at(-.15, .66, .34), pole: at(-.8, -.4, -.6).map((v, i) => v - [x, y, z][i]), palm: [0, -1, 0], curl: .4 } }
+      : k === 1 ? { L: { p: at(.52, .93, -.16), pole: at(.4, -.6, -1).map((v, i) => v - [x, y, z][i]), palm: [0, 1, 0], curl: .3 }, R: { p: at(-.13, .66, .26), pole: at(-.8, -.4, -.6).map((v, i) => v - [x, y, z][i]), palm: [0, -1, 0], curl: .4 } } : null;
+    return { ride: { rot, hip: at(0, .565 * s, -.05 - (k === 1 ? 0 : .03)), feet, pose: { ...P0, s2: P0.s2 + b, Lc: 30, Rc: 30, hdy: sin(t * .33) * 24, nky: sin(t * .33) * 12 } }, ik };
+  }
   const lodOf = new Map();
   function setOf(L, l, phone) { const k = (phone ? 8 : 0) + l, c = L._p || (L._p = []); if (c[k]) return c[k]; const N = parts(L, phone ? ['phone'] : null); return c[k] = N.filter(n => l < 2 || !/^(chain|glasses|phone|pr\d|H?_never)/.test(n)).map(n => { if (!mesh[n]) throw new Error('no piece ' + n); return mesh[n][l]; }); }
   function palette(L) { if (L._c) return L._c; const w = [1, 1, 1], dye = c => { const l = c[0] * .25 + c[1] * .65 + c[2] * .1; return c.map(v => (v * .66 + l * .34) * .86 + .004); }, P = [L.skin, dye(L.shirt), dye(L.pants), dye(L.shoes || w), L.hair || w, dye(L.cap || L.accent || w), dye(L.sole || C('#dcdcd8')), w], a = new Float32Array(32); P.forEach((c, i) => { a[i * 4] = c[0]; a[i * 4 + 1] = c[1]; a[i * 4 + 2] = c[2]; a[i * 4 + 3] = 1; }); return L._c = a; }
@@ -164,16 +174,19 @@ G.PEOPLE = (function () {
   }
   const LODD = [[8, 20], [11, 28], [16, 40]];
   /* put a person into the frame. who: an object that lives as long as they do (animation memory is kept on it).
-     act: { v, down, prone, phone, cross, talk, flee, dodge, weapon, aim, low, swing 0..1, punch, reload 0..1, kick, look:[x,y,z], ride:{...} } */
+     act: { v, down, prone, phone, cross, talk, flee, dodge, sit, lean, smoke, dance, film, cheer, weapon, aim, swing 0..1 (stab), punch, boot, guard, block,
+     reload 0..1, kick, hop 0..1 (vault), squat 0..1, look:[x,y,z], ride:{...} } */
   function draw(sc, who, x, y, z, h, L, act) {
     const F = G.frameN || 0, dt = Math.min(.1, G.frameDt || 1 / 60), a = who._a || (who._a = { f: -9, ph: (L.sty || Math.random()) * 7 % 1, x, z, v: 0, h, k: '', t: 1, from: new Float32Array(NP), cur: new Float32Array(NP), m: new Float32Array(NB * 12), pm: new Float32Array(NB * 12), hy: 0, hp: 0, seed: Math.random() * 40 }), fresh = a.f !== F - 1;
     if (a.f !== F) {
       const ds = Math.hypot(x - a.x, z - a.z); if (fresh || ds > 2) { a.v = act.v || 0; a.h = h; } else { a.v += (cl(ds / Math.max(dt, .001), 0, 8) - a.v) * Math.min(1, dt * 12); const run = sm(2.6, 4.4, a.v); a.ph = (a.ph + ds / (L.s || 1) / G.lerp(1.42, 2.75, run)) % 1; } a.x = x; a.z = z;
       const T = G.simT + a.seed, sk = L.fem ? BODY.F : BODY.M, s = L.s || 1, p = cur; let key;
+      if (act.sit) { const k = Math.floor((L.sty || 0) * 2.99), q = seated(x, y, z, h, s, k, T); act = Object.assign({}, act, { ride: q.ride, ik: q.ik }); if (k === 2) { act.phone = 1; act.ik = { R: { local: true, p: [-.09, 1.13, .27], pole: [-.55, -.85, -.1], hd: [.22, .70, .66], hz: [-.93, .23, .10], curl: .75 }, L: { local: true, p: [.05, 1.07, .27], pole: [.6, -.8, -.1], palm: [-.4, .8, .3], curl: .8 } }; act.ride.pose.hd = 22; act.ride.pose.hdy = act.ride.pose.nky = 0; } }
       if (act.down > 0) { key = 'down'; lie(p, act.prone); }
       else if (act.ride) { key = 'ride'; p.fill(0); set(p, { Lc: 80, Rc: 80 }); set(p, act.ride.pose || {}); }
+      else if (act.hop != null) { key = act.vault ? 'vault' : 'hop'; stand(p, T, L); }
       else if (a.v > .22) { key = act.weapon && act.aim ? 'aimw' : 'move'; gait(p, a.ph, a.v, L, act.phone ? { arms: .4 } : {}); }
-      else { key = act.cross ? 'cross' : act.pocket ? 'pock' : act.phone ? 'phone' : act.talk ? 'talk' : act.dodge ? 'dodge' : act.weapon ? 'arm' : 'stand'; stand(p, T, L); }
+      else { key = act.lean ? 'lean' : act.dance ? 'dance' : act.film ? 'film' : act.cheer ? 'cheer' : act.smoke ? 'smoke' : act.boot != null ? 'boot' : act.block ? 'block' : act.cross ? 'cross' : act.pocket ? 'pock' : act.phone ? 'phone' : act.talk ? 'talk' : act.dodge ? 'dodge' : act.weapon ? 'arm' : 'stand'; stand(p, T, L); }
       const local = {}; let ik = null;
       if (key !== 'down' && !act.ride) {
         if (act.cross && a.v < .3) { ik = { L: { local: true, p: [-.085, 1.205, .165], pole: [.8, -.7, .1], palm: [0, 1, 0], curl: .5 }, R: { local: true, p: [.075, 1.235, .195], pole: [-.8, -.7, .1], palm: [0, 1, 0], curl: .4 } }; p[K.s2] += 3; p[K.hd] -= 2; }
@@ -184,12 +197,31 @@ G.PEOPLE = (function () {
         if (act.dodge) { p[K.s1] = -12; p[K.s2] = -8; p[K.lf] = 22; p[K.lk] = 34; ik = { L: { local: true, p: [.26, 1.44, .34], pole: [.9, -.5, 0], palm: [-.2, 1, 0], curl: .15 }, R: { local: true, p: [-.26, 1.40, .36], pole: [-.9, -.5, 0], palm: [.2, 1, 0], curl: .15 } }; }
         if (act.hurt) { p[K.s1] = -16; p[K.s2] = -12; p[K.hd] = -14; set(p, { Lf: 40, La: 34, Le: 50, Rf: 30, Ra: 40, Re: 60 }); }
         if (act.hands) { ik = { L: { local: true, b: 4, p: [.20, 1.78, .06], pole: [1, -.2, 0], palm: [0, 1, .2], curl: .1 }, R: { local: true, b: 4, p: [-.20, 1.78, .06], pole: [-1, -.2, 0], palm: [0, 1, .2], curl: .1 } }; }
+        if (act.lean && a.v < .3) { p[K.pit] = -9; p[K.s1] = 3; p[K.hd] = 9; p[K.rol] = 0; p[K.lf] = 11; p[K.lk] = 4; p[K.rf] = 46; p[K.rk] = 84; p[K.rh] = 26; p[K.la] = p[K.ra] = 3; ik = { L: { local: true, p: [-.085, 1.205, .165], pole: [.8, -.7, .1], palm: [0, 1, 0], curl: .5 }, R: { local: true, p: [.075, 1.235, .195], pole: [-.8, -.7, .1], palm: [0, 1, 0], curl: .4 } }; }
+        if (act.dance && a.v < .3) { const q = T * 7.2, b = sin(q), c2 = cos(q), hh = sin(q * .5), st = Math.floor((L.sty || 0) * 2.99); p[K.y] = -.035 - Math.abs(b) * .035; p[K.lk] = 26 + b * 13; p[K.rk] = 26 - b * 13; p[K.lf] = 14 + b * 7; p[K.rf] = 14 - b * 7; p[K.la] = p[K.ra] = 8; p[K.yaw] = hh * 16; p[K.s1y] = -hh * 12; p[K.s2y] = -hh * 12; p[K.rol] = hh * 5; p[K.s1r] = -hh * 7; p[K.hd] = 4 + Math.abs(b) * 7; p[K.lh] = 12; p[K.rh] = 12;
+          ik = st === 0 ? { L: { local: true, p: [.22 + c2 * .05, 1.24 + b * .08, .26], pole: [.9, -.6, -.1], palm: [-.2, 1, .1], curl: .9 }, R: { local: true, p: [-.22 + c2 * .05, 1.24 - b * .08, .26], pole: [-.9, -.6, -.1], palm: [.2, 1, .1], curl: .9 } }
+            : st === 1 ? { L: { local: true, b: 4, p: [.26 + c2 * .06, 1.86 + b * .05, .02], pole: [1, 0, 0], palm: [0, .6, .8], curl: .3 }, R: { local: true, p: [-.2, 1.12 + b * .06, .24], pole: [-.8, -.7, 0], palm: [.2, 1, 0], curl: 1 } }
+            : { L: { local: true, p: [.38 + Math.abs(c2) * .08, 1.2 + b * .1, .12], pole: [.8, -.6, -.4], palm: [0, 1, .2], curl: .5 }, R: { local: true, p: [-.38 - Math.abs(c2) * .08, 1.2 - b * .1, .12], pole: [-.8, -.6, -.4], palm: [0, 1, .2], curl: .5 } }; }
+        if (act.film && a.v < .3) { ik = { R: { local: true, p: [-.055, 1.41 + sin(T * 1.3) * .008, .345], pole: [-.7, -.8, -.1], hd: [.10, .93, .34], hz: [-.93, .13, .10], curl: .75 }, L: { local: true, p: [.075, 1.37 + sin(T * 1.3) * .008, .325], pole: [.7, -.8, -.1], palm: [-.6, .5, .5], curl: .9 } }; p[K.hd] = 1; p[K.hdy] = -4; p[K.nky] = 0; p[K.s2y] = 0; }
+        if (act.cheer && a.v < .3) { const j = Math.abs(sin(T * 6)), w = sin(T * 9) * .05; p[K.y] = j * .05; p[K.lk] = p[K.rk] = 16 * (1 - j); p[K.lf] = p[K.rf] = 9 * (1 - j); p[K.lh] = p[K.rh] = 7; p[K.s1] = -3; p[K.hd] = -7; ik = { L: { local: true, b: 4, p: [.27 + w, 1.95, .05], pole: [1, -.1, 0], palm: [0, .3, 1], curl: .2 }, R: { local: true, b: 4, p: [-.27 + w, 1.93, .05], pole: [-1, -.1, 0], palm: [0, .3, 1], curl: (L.sty || 0) > .5 ? 1.7 : .2 } }; }
+        if (act.smoke && a.v < .3) { const q = sm(.25, .8, sin(T * .75)); (ik = ik || {}).R = { local: true, b: q > .5 ? 4 : 2, p: q > .5 ? [-.055, 1.60 - (1 - q) * .30, .155 + (1 - q) * .16] : [-.17 + q * .1, 1.10 + q * .35, .26], pole: [-.75, -.7, -.05], palm: [.7, .5, -.3], curl: .55 }; p[K.hd] += q > .5 ? -5 : 2; }
+        if (act.boot != null) { const t = act.boot, up = sm(0, .28, t), ex = sm(.24, .44, t) * (1 - sm(.52, .72, t)), dn = 1 - sm(.7, 1, t), g = up * dn; p[K.pit] = -13 * g; p[K.yaw] = 14 * g; p[K.rf] = 74 * g + 12 * ex; p[K.rk] = 96 * g * (1 - ex) + 8 * ex; p[K.rh] = 20 * ex; p[K.lk] = 14 * g; p[K.lf] = 2; p[K.s1] = 2 - 6 * ex; ik = { L: { local: true, p: [.20, 1.30, .25], pole: [.8, -.7, 0], palm: [0, 1, 0], curl: 1.7 }, R: { local: true, p: [-.24, 1.22, .10], pole: [-.8, -.6, -.3], palm: [0, 1, 0], curl: 1.7 } }; }
+        if (act.block) { ik = { L: { local: true, p: [.075, 1.50, .235], pole: [.75, -.7, .1], palm: [0, .1, -1], curl: 1.7 }, R: { local: true, p: [-.075, 1.49, .215], pole: [-.75, -.7, .1], palm: [0, .1, -1], curl: 1.7 } }; p[K.s1] += 9; p[K.nk] += 5; p[K.hd] += 5; p[K.lk] = p[K.rk] = 20; p[K.lf] = 18; p[K.rf] = 4; }
         if (act.punch != null) { const t = act.punch, e = t < .35 ? sm(0, .35, t) : 1 - sm(.45, 1, t), R = act.fist !== 'L', g = R ? -1 : 1, G1 = { local: true, p: [g * .13, 1.36, .24], pole: [g * .7, -.8, 0], palm: [0, 1, 0], curl: 1.7 }, H1 = { local: true, p: [G.lerp(g * .15, g * .02, e), G.lerp(1.34, 1.44, e), G.lerp(.2, .60, e)], pole: [g * .8, -.6, 0], palm: [g * -.8 * e, 1, 0], curl: 1.7 }; ik = R ? { R: H1, L: Object.assign(G1, { p: [.13, 1.36, .24], pole: [.7, -.8, 0] }) } : { L: H1, R: Object.assign(G1, { p: [-.13, 1.36, .24], pole: [-.7, -.8, 0] }) }; p[K.s2y] += g * -28 * e + g * 12; p[K.s1y] += g * -12 * e; p[K.s1] += 6 * e; }
         else if (act.guard) { ik = { L: { local: true, p: [.12, 1.38, .27], pole: [.7, -.8, 0], palm: [0, 1, 0], curl: 1.7 }, R: { local: true, p: [-.13, 1.35, .20], pole: [-.7, -.8, 0], palm: [0, 1, 0], curl: 1.7 } }; p[K.s2y] -= 14; p[K.s1] += 5; }
       }
+      if (act.squat && key !== 'down' && !act.ride) { const q = cl(act.squat, 0, 1); p[K.lf] += 34 * q; p[K.rf] += 30 * q; p[K.lk] += 58 * q; p[K.rk] += 54 * q; p[K.lh] += 22 * q; p[K.rh] += 22 * q; p[K.s1] += 20 * q; p[K.hd] -= 12 * q; p[K.La] += 14 * q; p[K.Ra] += 14 * q; }
+      if (key === 'hop') { // push off, knees up, reach for the ground
+        const t = act.hop, up = sm(0, .16, t), tk = sm(.10, .42, t) * (1 - sm(.55, .9, t)), dn = sm(.6, .95, t);
+        set(p, { y: 0, pit: 6 - 8 * dn, rol: 0, yaw: 0, s1: 6 + 10 * tk, s1y: 0, s1r: 0, s2: 3, s2y: 0, s2r: 0, nk: -3, nky: 0, hd: -4 - 4 * tk, hdy: 0, hdr: 0, Lf: 40 * up + 24 * tk - 30 * dn, La: 26 + 24 * tk, Lt: 14, Le: 52, Lp: 8, Lw: 4, Lc: 40, Rf: -10 * up + 50 * tk, Ra: 26 + 24 * tk, Rt: 14, Re: 48, Rp: 8, Rw: 4, Rc: 40, lf: 6 + 56 * tk + 16 * dn, la: 5, lt: 6, lk: 8 + 82 * tk + 16 * dn, lh: -24 * tk + 6 * dn, lo: 0, rf: -14 * up + 40 * tk + 22 * dn, ra: 5, rt: 6, rk: 16 + 78 * tk + 8 * dn, rh: -26 * tk + 4 * dn, ro: 0, gnd: 0 });
+      } else if (key === 'vault') { // left hand on the fence, both legs swing past on the right
+        const t = act.hop, on = sm(.06, .26, t) * (1 - sm(.6, .82, t)), g = sm(.12, .4, t) * (1 - sm(.62, .92, t)), dn = sm(.66, .96, t);
+        set(p, { y: 0, pit: 16 * on - 6 * dn, rol: 20 * g, yaw: -14 * g, s1: 14 * on + 6, s1y: 8 * g, s1r: -10 * g, s2: 6, s2y: 8 * g, s2r: -8 * g, nk: -4, nky: 0, hd: -10 * on, hdy: 0, hdr: 0, Lf: 30 * on, La: 24, Lt: 0, Le: 22, Lp: 0, Lw: 0, Lc: 12, Rf: 34 * g, Ra: 40 * g + 10, Rt: 20, Re: 58, Rp: 6, Rw: 4, Rc: 40, lf: 10 + 72 * g + 14 * dn, la: -14 * g, lt: 4, lk: 14 + 66 * g + 12 * dn, lh: -20 * g, lo: 0, rf: 60 * g + 20 * dn - 8, ra: 22 * g, rt: 8, rk: 20 + 46 * g + 6 * dn, rh: -24 * g, ro: 0, gnd: 0 });
+        if (on > .5) ik = { L: { local: true, b: 0, p: [.28, .70, .20], pole: [.9, .1, -.5], palm: [0, -.4, 1], curl: .3 } };
+      }
       // ease from the last pose when what they are doing changes
       if (fresh) { a.k = key; a.t = 1; a.from.set(p); a.dn = act.down > 0 ? act.down : 0; } else if (key !== a.k) { a.from.set(a.cur); a.k = key; a.t = 0; }
-      const spd = key === 'down' ? 3.2 : 4.2; a.t = Math.min(1, a.t + dt * spd); const w = key === 'down' ? Math.min(a.t, 1) : sm(0, 1, a.t); if (w < 1) for (let i = 0; i < NP; i++) p[i] = a.from[i] + (p[i] - a.from[i]) * w;
+      const spd = key === 'down' ? 3.2 : key === 'hop' || key === 'vault' ? 11 : 4.2; a.t = Math.min(1, a.t + dt * spd); const w = key === 'down' ? Math.min(a.t, 1) : sm(0, 1, a.t); if (w < 1) for (let i = 0; i < NP; i++) p[i] = a.from[i] + (p[i] - a.from[i]) * w;
       if (key === 'down' && w < 1) { p[K.lk] += 50 * sin(w * PI); p[K.rk] += 60 * sin(w * PI); p[K.lf] += 34 * sin(w * PI); p[K.rf] += 30 * sin(w * PI); }
       // glance at something
       let hy = 0, hp = 0; if (act.look && key !== 'down') { const dx = act.look[0] - x, dz = act.look[2] - z, yw = G.angDiff(h, Math.atan2(dx, dz)); if (Math.abs(yw) < 1.5) { hy = cl(yw / D2R, -62, 62); hp = cl(-Math.atan2(act.look[1] - (y + 1.6), Math.hypot(dx, dz)) / D2R, -25, 30); } } const q = Math.min(1, dt * 5); a.hy += (hy - a.hy) * q; a.hp += (hp - a.hp) * q; p[K.nky] += a.hy * .4; p[K.hdy] += a.hy * .6; p[K.hd] += a.hp;
@@ -201,7 +233,7 @@ G.PEOPLE = (function () {
       const M = a.pm; a.pm = a.m; a.m = M; for (let b = 0; b < NB; b++) { const w = W[b], j = sk.J[b], q = P[b], k = b * 12; for (let r = 0; r < 3; r++) { const m0 = w[r * 3] * s, m1 = w[r * 3 + 1] * s, m2 = w[r * 3 + 2] * s; M[k + r * 4] = m0; M[k + r * 4 + 1] = m1; M[k + r * 4 + 2] = m2; M[k + r * 4 + 3] = q[r] - (m0 * j[0] + m1 * j[1] + m2 * j[2]); } } if (fresh) a.pm.set(a.m);
       a.f = F; a.head = P[4].slice(); a.hand = P[11].slice(); a.w0 = P[0].slice(); if (wm) { a.wm = wm; }
     }
-    const e = sc.cam.eye, d = Math.hypot(x - e[0], z - e[2]), q = LODD[G.settings.gfx] || LODD[1], l = d < q[0] ? 0 : d < q[1] ? 1 : 2, ph = act.phone && d < 30;
+    const e = sc.cam.eye, d = Math.hypot(x - e[0], z - e[2]), q = LODD[G.settings.gfx] || LODD[1], l = d < q[0] ? 0 : d < q[1] ? 1 : 2, ph = (act.phone || act.film) && d < 30;
     const pal = palette(L), A = a; sc.chars.push({ x, y, z, parts: setOf(L, l, ph), sparts: setOf(L, Math.min(2, l + 1), false), write(arr, c, pv) { arr.set(A.m, c); arr.set(A.pm, pv); arr.set(pal, c + 288); arr.set(pal, pv + 288); } });
     if (act.weapon && a.wm && !act.ride && !(act.down > 0) && G.models.weapons[act.weapon]) { sc.items.push({ mesh: G.models.weapons[act.weapon], m: a.wm, pm: fresh ? a.wm : a.wpm || a.wm }); a.wpm = a.wm; }
     return a;
@@ -209,17 +241,17 @@ G.PEOPLE = (function () {
   /* weapon in the hands: the gun is placed first, then the arms reach for it */
   const RX90 = rx(m9(), PI / 2), RX90T = rx(m9(), -PI / 2);
   function hold(sk, p, x, y, z, h, s, act, o, a, dt) {
-    const k = act.weapon, long = k === 'ar' || k === 'shotgun', aim = act.aim ? 1 : 0; a.aim = (a.aim || 0) + (aim - (a.aim || 0)) * Math.min(1, dt * 11); const w = a.aim, kick = act.kick || 0, rl = act.reload || 0;
+    const k = act.weapon, long = k === 'ar' || k === 'shotgun' || k === 'scout', aim = act.aim ? 1 : 0; a.aim = (a.aim || 0) + (aim - (a.aim || 0)) * Math.min(1, dt * 11); const w = a.aim, kick = act.kick || 0, rl = act.reload || 0;
     if (w > .5) { p[K.nk] += 2; p[K.hd] += long ? 7 : 3; if (long) p[K.hdr] -= 7; p[K.s2y] += long ? 22 * w : 0; p[K.nky] -= long ? 14 : 0; p[K.hdy] -= long ? 8 : 0; }
     o.ik = null; solve(sk, p, x, y, z, h, s, { ik: { L: null, R: null } });
     const f = [sin(h), 0, cos(h)], lt = [cos(h), 0, -sin(h)], sh = add(P[2], [0, .23 * s, 0]), pit = act.pitch || 0, WG = m9(), pos = (r, u, d) => [sh[0] + lt[0] * r * s + f[0] * d * s, sh[1] + u * s, sh[2] + lt[2] * r * s + f[2] * d * s];
-    if (k === 'knife') { const t = act.swing, e = t != null ? sin(cl(t, 0, 1) * PI) : 0, pr = t != null; const q = pr ? pos(G.lerp(-.34, .06, cl(t * 1.5, 0, 1)), G.lerp(.12, -.12, t), .26 + .26 * e) : pos(-.27, -.36, .16); const H = frame(m9(), nrm(add(f.map(v => v * (pr ? 1 : .55)), [0, 1, 0], pr ? -.1 : -.75)), [0, 1, 0]); o.ik = { R: { p: q, H, pole: v3(W[2], -.7, -.6, -.5), curl: 1.55 } }; if (pr) o.ik.L = { p: pos(.16, -.06, .24), pole: v3(W[2], .7, -.7, 0), palm: [0, 1, 0], curl: 1.4 }; solve(sk, p, x, y, z, h, s, o); return attach(sk, s); }
+    if (k === 'knife') { const t = act.swing, e = t != null ? sin(cl(t, 0, 1) * PI) : 0, pr = t != null; const q = pr ? (act.stab ? pos(-.10, -.10 + .05 * e, .14 + .44 * e) : pos(G.lerp(-.34, .06, cl(t * 1.5, 0, 1)), G.lerp(.12, -.12, t), .26 + .26 * e)) : pos(-.27, -.36, .16); const H = frame(m9(), nrm(add(f.map(v => v * (pr ? 1 : .55)), [0, 1, 0], pr ? -.1 : -.75)), [0, 1, 0]); o.ik = { R: { p: q, H, pole: v3(W[2], -.7, -.6, -.5), curl: 1.55 } }; if (pr) o.ik.L = { p: pos(.16, -.06, .24), pole: v3(W[2], .7, -.7, 0), palm: [0, 1, 0], curl: 1.4 }; solve(sk, p, x, y, z, h, s, o); return attach(sk, s); }
     // where the gun is: up at the eyes when aiming, low and ready when not
     const lo = long ? [-.02, -.33, .20] : [-.24, -.42, .17], hi = long ? [-.105, .015, .16] : [-.035, .085, .50]; const at = [0, 1, 2].map(i => G.lerp(lo[i], hi[i], w)); at[2] -= kick * (long ? .035 : .055); at[1] += kick * (long ? .01 : .03) - rl * .12;
     const pt = G.lerp(long ? .62 : .95, -pit, w) - kick * (long ? .05 : .22) + rl * .35, yw = h + G.lerp(long ? .75 : .1, 0, w) + rl * .3; mul(WG, ry(t1, yw), rx(t2, pt)); const Gp = pos(at[0], at[1], at[2]);
     const H = mul(m9(), WG, RX90T), wrist = add(Gp, v3(H, 0, .078 * s, -.018 * s)); // the palm sits behind the grip
     o.ik = { R: { p: wrist, H, pole: v3(W[2], long && w > .5 ? -.95 : -.5, long && w > .5 ? -.45 : -.8, -.25), curl: 1.35 } };
-    if (long) { const g = add(Gp, v3(WG, .012, .0 - rl * .1, (k === 'shotgun' ? .40 : .27) - rl * .2)), d = v3(WG, -.55, .55, .62), HL = frame(m9(), nrm(d), v3(WG, .3, -.2, 1)); o.ik.L = { p: add(g, d, -.082), H: HL, pole: v3(W[2], .5, -.9, 0), curl: .95 }; }
+    if (long) { const g = add(Gp, v3(WG, .012, .0 - rl * .1, (k === 'shotgun' ? .40 : k === 'scout' ? .33 : .27) - rl * .2)), d = v3(WG, -.55, .55, .62), HL = frame(m9(), nrm(d), v3(WG, .3, -.2, 1)); o.ik.L = { p: add(g, d, -.082), H: HL, pole: v3(W[2], .5, -.9, 0), curl: .95 }; }
     else if (w > .3) { const HL = mul(m9(), H, ry(t3, -.45)); o.ik.L = { p: add(add(Gp, v3(H, .035 * s, .070 * s, -.012 * s)), [0, -.02 - rl * .12, 0]), H: HL, pole: v3(W[2], .5, -.85, -.1), curl: 1.2 }; }
     solve(sk, p, x, y, z, h, s, o); return attach(sk, s);
   }

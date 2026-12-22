@@ -39,7 +39,7 @@
 
 ## Tricks (added 2026-12-22)
 - Like Skate: a flick pad works as the right stick. Pull down to load, flick up to hop, flick in the air for barspins and tailwhips, hold for grabs, ride one wheel, grind edges.
-- Tricks link into combos. Combos pay score. Score is street rep, not money.
+- Tricks link into combos. Combos pay score and fill Juice, which is what boost burns. Score is street rep. People who see it film you, follow you and tip a little (at most $25 a day), so tricks never replace work.
 - Doing something makes you better at it: Pop (height), Spin (speed), Balance (manuals and grinds), Grit (saves rough landings, less injury).
 - Skate spots are on the map: ramps, rails and ledges on the empty lots and in the parks.
 
@@ -56,7 +56,7 @@
 3. **The Scout** (started: drop-offs log cameras, dogs, cars and who is home): deliveries log houses, cameras, dogs, schedules and driveways into a notebook.
 4. **The Lick**: casing, entry choice, quiet vs loud, escape route, fence, lookout.
 5. **Heat** (built, slice 2): cops, witnesses, doorbell cams; heat feeds back into ratings and deactivation.
-6. **The Life**: shop (scooters, upgrades, clothes, jewelry, tech), backpack limits, locks and theft.
-7. **Story**: debt or own-place goal, the job, Rios, the gang, the RICO charge, the three endings.
-8. **Combat** (built, slice 2): knife, pistol, mini AR, shotgun; armed crews; police on foot.
-9. **Tricks** (built 2026-12-22): hop, spins, barspin, tailwhip, grab, superman, manual, nose manual, grinds, gaps; combos, score, four skills, spot records.
+6. **The Life** (started in V2 to V4: garage upgrades, armor, jackets, food, a stash and a bed at home, residents and favors): scooters to buy, jewelry, tech, backpack limits, locks and theft.
+7. **Story** (started in V3 and V4: five chapters with Rios and Mina, choices, two endings): the job, the gang, the RICO charge, the three endings.
+8. **Combat** (built, slice 2; revolver, micro SMG, scout, armor, combos and guard since V2): armed crews; police on foot.
+9. **Tricks** (built in V4, moved to a flick pad with skills on 2026-12-22): hop, spins, flips, barspin, tailwhip, grab, superman, manual, nose manual, grinds, drift, gaps; combos, score, four skills, spot records.

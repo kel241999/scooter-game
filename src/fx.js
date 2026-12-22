@@ -1,24 +1,46 @@
-/* fx: dust, sparks, smoke, rain, splashes and the glare of headlights. One list of soft sprites, rebuilt every frame. */
+/* fx: dust, sparks, smoke, steam, rain, splashes, tyre marks and the glare of headlights. One list of soft sprites, rebuilt every frame. */
 G.fx = (function () {
-  const MAX = 900, A = new Float32Array(MAX * 12), P = [], R = Math.random, drops = []; let n = 0, sparkT = 0;
-  /* x y z size, r g b a, turn stretchX stretchY kind (0 light, 1 smoke, 2 streak) */
+  const MAX = 1300, A = new Float32Array(MAX * 12), P = [], R = Math.random, drops = [], marks = new Array(220).fill(null); let n = 0, sparkT = 0, slideT = 0, spinT = 0, steamT = 0, mk = 0, tail = null;
+  /* x y z size, r g b a, turn stretchX stretchY kind (0 light, 1 smoke, 2 streak, 3 flat on the ground) */
   const put = (x, y, z, s, r, g, b, a, t = 0, sx = 1, sy = 1, k = 0) => { if (n >= MAX) return; const o = n++ * 12; A[o] = x; A[o + 1] = y; A[o + 2] = z; A[o + 3] = s; A[o + 4] = r; A[o + 5] = g; A[o + 6] = b; A[o + 7] = a; A[o + 8] = t; A[o + 9] = sx; A[o + 10] = sy; A[o + 11] = k; };
-  const add = o => { if (P.length < 360) P.push(o); };
+  const add = o => { if (P.length < 420) P.push(o); };
   function dust(x, y, z, c, k) { for (let i = 0; i < c; i++) { const a = R() * 6.28, v = (.4 + R() * .9) * k; add({ k: 1, x: x + Math.cos(a) * .12, y: y + .04, z: z + Math.sin(a) * .12, vx: Math.cos(a) * v, vy: .15 + R() * .4 * k, vz: Math.sin(a) * v, s: .09 + R() * .1, g: .55, t: 0, l: .5 + R() * .4, c: [.62, .56, .48], a: .30, r: R() * 6.28 }); } }
-  function spark(x, y, z, dt) { sparkT += dt; while (sparkT > .009) { sparkT -= .009; const a = R() * 6.28, v = .6 + R() * 2.2; add({ k: 0, x, y, z, vx: Math.cos(a) * v, vy: .6 + R() * 1.9, vz: Math.sin(a) * v, s: .016 + R() * .014, gv: 9, t: 0, l: .18 + R() * .28, c: [9, 4.6, 1.3], a: 1, st: 1 }); } }
+  const HOT = [9, 4.6, 1.3];
+  function spark(x, y, z, dt, c = HOT) { sparkT += dt; while (sparkT > .009) { sparkT -= .009; const a = R() * 6.28, v = .6 + R() * 2.2; add({ k: 0, x, y, z, vx: Math.cos(a) * v, vy: .6 + R() * 1.9, vz: Math.sin(a) * v, s: .016 + R() * .014, gv: 9, t: 0, l: .18 + R() * .28, c, a: 1, st: 1 }); } }
   function hit(p, c = 8) { for (let i = 0; i < c; i++) { const a = R() * 6.28, v = 1 + R() * 3; add({ k: 0, x: p[0], y: p[1], z: p[2], vx: Math.cos(a) * v, vy: R() * 3, vz: Math.sin(a) * v, s: .016, gv: 9, t: 0, l: .15 + R() * .2, c: [8, 5, 2], a: 1, st: 1 }); } smoke(p, 2, .5); }
   function smoke(p, c = 3, k = 1) { for (let i = 0; i < c; i++) add({ k: 1, x: p[0], y: p[1], z: p[2], vx: (R() - .5) * .5, vy: .25 + R() * .4, vz: (R() - .5) * .5, s: .05 + R() * .04, g: .8 * k, t: 0, l: .5 + R() * .5, c: [.7, .7, .72], a: .22, r: R() * 6.28 }); }
+  const drop = (x, y, z, vx, vy, vz, s = .02) => add({ k: 1, w: 1, x, y, z, vx, vy, vz, s: s * (.7 + R() * .7), g: .05, gv: 9, t: 0, l: .22 + R() * .22, c: [.8, .86, .95], a: .5, r: 0 });
+  /* the back wheel sliding in a drift: smoke on dry road, spray on wet, and sparks once the slide has been held a while */
+  function slide(x, y, z, wet, t, dt) {
+    slideT += dt; while (slideT > .022) { slideT -= .022; const a = R() * 6.28; if (wet > .35) for (let i = 0; i < 2; i++) drop(x, y + .03, z, Math.cos(a) * 1.6, 1.1 + R() * 1.3, Math.sin(a) * 1.6, .03); else for (let i = 0; i < 2; i++) { const b = a + i * 2.4; add({ k: 1, x: x + (R() - .5) * .2, y: y + .06, z: z + (R() - .5) * .2, vx: Math.cos(b) * .7, vy: .25 + R() * .5, vz: Math.sin(b) * .7, s: .10 + R() * .08, g: 1.45, t: 0, l: .6 + R() * .7, c: [.9, .9, .92], a: .30, r: R() * 6.28 }); } }
+    if (t > .95) spark(x, y + .04, z, dt * .45, t > 1.7 ? HOT : [1.6, 4.4, 9.5]);
+  }
+  /* what the wheels throw up while rolling: water on a wet street, dust and clippings on dirt and grass */
+  function spray(x, y, z, v, wet, grass, dt) {
+    if (wet < .25 && !grass) return; spinT += dt * Math.min(v, 14); while (spinT > .55) { spinT -= .55; const a = R() * 6.28; if (grass) { if (R() < .7) add({ k: 1, x, y: y + .04, z, vx: Math.cos(a) * .4, vy: .3 + R() * .3, vz: Math.sin(a) * .4, s: .06, g: .5, t: 0, l: .4 + R() * .3, c: [.55, .48, .36], a: .22, r: a }); } else drop(x + (R() - .5) * .1, y + .03, z + (R() - .5) * .1, Math.cos(a) * .7, .8 + R() * 1.0, Math.sin(a) * .7, .022); }
+  }
+  /* tyre marks: short dark strips laid flat on the road, joined up while the wheel keeps sliding */
+  function mark(x, y, z, h, len, a) {
+    if (tail && G.simT - tail.f < .06 && Math.abs(G.angDiff(tail.h, h)) < .12 && tail.len < .8) { const d = Math.hypot(x - tail.x0, z - tail.z0); tail.f = G.simT; tail.len = Math.max(tail.len, d); tail.x = (tail.x0 + x) / 2; tail.z = (tail.z0 + z) / 2; return; }
+    let x0 = x, z0 = z; if (tail && G.simT - tail.f < .06) { x0 = tail.x * 2 - tail.x0; z0 = tail.z * 2 - tail.z0; }   // carry on from where the last strip ended
+    tail = marks[mk] = { x, y, z, x0, z0, h, len: Math.max(len, .12) * 1.5, a, t: 0, f: G.simT }; mk = (mk + 1) % marks.length;
+  }
+  function steam(x, y, z) { add({ k: 1, x: x + (R() - .5) * .3, y, z: z + (R() - .5) * .3, vx: .18 + R() * .25, vy: .75 + R() * .5, vz: .06 + R() * .14, s: .2, g: .55, t: 0, l: 1.8 + R() * 1.4, c: [.8, .81, .85], a: .10, r: R() * 6.28, dr: .3 }); }
   function update(dt, env, cam) {
     n = 0; const e = cam.eye, f = [cam.at[0] - e[0], cam.at[1] - e[1], cam.at[2] - e[2]], fl = Math.hypot(...f); f.forEach((v, i) => f[i] = v / fl); dt = Math.min(dt, .05);
-    for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.t += dt; if (p.t >= p.l) { P[i] = P[P.length - 1]; P.pop(); continue; } const u = p.t / p.l; p.vy -= (p.gv || 0) * dt; if (p.k) { p.vx *= 1 - dt * 2.4; p.vz *= 1 - dt * 2.4; p.s += p.g * dt; } p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    for (let i = 0; i < marks.length; i++) { const m = marks[i]; if (!m) continue; if ((m.t += dt) > 24) { marks[i] = null; if (tail === m) tail = null; continue; } if (Math.abs(m.x - e[0]) < 55 && Math.abs(m.z - e[2]) < 55) put(m.x, m.y + .012, m.z, 1, .02, .02, .022, m.a * Math.min(1, (24 - m.t) / 8), m.h, .042, m.len * .5 + .05, 3); }
+    // steam from a manhole or two when it is cool out
+    if (env.night > .35 && G.city.vents.length && (steamT -= dt) < 0) { steamT = .11; for (const v of G.city.vents) if (Math.abs(v[0] - e[0]) < 60 && Math.abs(v[1] - e[2]) < 60) steam(v[0], .06, v[1]); }
+    for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.t += dt; if (p.t >= p.l || (p.w && p.y < .02)) { P[i] = P[P.length - 1]; P.pop(); continue; } const u = p.t / p.l; p.vy -= (p.gv || 0) * dt; if (p.k && !p.w) { const q = 1 - dt * (p.dr == null ? 2.4 : p.dr); p.vx *= q; p.vz *= q; } if (p.g) p.s += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       if (p.k === 1) put(p.x, p.y, p.z, p.s, p.c[0], p.c[1], p.c[2], p.a * (1 - u) * Math.min(1, u * 8), p.r + u, 1, 1, 1); else { const sp = Math.hypot(p.vx, p.vy, p.vz), rx = -f[2], rz = f[0], h = p.vx * rx + p.vz * rz; put(p.x, p.y, p.z, p.s, p.c[0], p.c[1], p.c[2], p.a * (1 - u), Math.atan2(-h, p.vy), 1, 1 + sp * .9, 0); } }
     // glare from lamps that point at you
-    if (env.night > .05) for (const c of G.traffic.cars) { const dx = e[0] - c.x, dz = e[2] - c.z, d = Math.hypot(dx, dz); if (d > 90 || d < 3) continue; const s = Math.sin(c.h), k = Math.cos(c.h), fc = (dx * s + dz * k) / d, w = c.W * .36, N = env.night * Math.min(1, d / 8);
+    if (env.night > .05 && !cam.indoor) for (const c of G.traffic.cars) { const dx = e[0] - c.x, dz = e[2] - c.z, d = Math.hypot(dx, dz); if (d > 90 || d < 3) continue; const s = Math.sin(c.h), k = Math.cos(c.h), fc = (dx * s + dz * k) / d, w = c.W * .36, N = env.night * Math.min(1, d / 8);
       if (fc > .15) for (const g of [-1, 1]) put(c.x + s * c.L * .49 + k * w * g, .74, c.z + k * c.L * .49 - s * w * g, .34 + d * .012, 1.9, 1.75, 1.45, N * fc * fc * 1.1); else if (fc < -.15) for (const g of [-1, 1]) put(c.x - s * c.L * .49 + k * w * g, .86, c.z - k * c.L * .49 - s * w * g, .2 + d * .004, 1.5, .10, .05, N * (c.braking ? 1.3 : .45)); }
     // rain falls in a box that follows the camera
     if (env.rain > .02) { const want = Math.round(260 * env.rain * (G.settings.gfx ? 1 : .5)), B = 9; while (drops.length < want) drops.push([(R() - .5) * 2 * B, R() * 8, (R() - .5) * 2 * B, 8.5 + R() * 3]); drops.length = Math.min(drops.length, want);
       for (const d of drops) { d[1] -= d[3] * dt; let x = e[0] + f[0] * 5 + ((d[0] - e[0] - f[0] * 5 + 9000) % (2 * B)) - B, z = e[2] + f[2] * 5 + ((d[2] - e[2] - f[2] * 5 + 9000) % (2 * B)) - B; if (d[1] < .05) { put(x, .06, z, .035, .75, .8, .85, .5, 0, 1.6, .5, 1); d[1] = 7 + R() * 1.5; d[0] = (R() - .5) * 2 * B; d[2] = (R() - .5) * 2 * B; } put(x, d[1], z, .24, .8, .86, .95, .34, .06, .035, 1.25, 2); } } else drops.length = 0;
     return { a: A, n };
   }
-  return { update, dust, spark, hit, smoke };
+  function clear() { P.length = 0; marks.fill(null); tail = null; }
+  return { update, dust, spark, hit, smoke, slide, spray, mark, steam, clear };
 })();
