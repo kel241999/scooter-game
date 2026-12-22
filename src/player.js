@@ -249,7 +249,7 @@ G.player = (function () {
     const M = G.M4, SCO = G.SCOOT;
     if (!riding()) {
       drawParked(out); let act = S.fall > 0 ? { down: clamp((2 - S.fall) * 3, 0, 1), prone: S.fallDir > 0 } : Object.assign({ v: S.v }, G.combat ? G.combat.playerAct() : {});
-      if (S.phoneUp && !act.weapon) act.phone = 1; if (S.cuffed) act = { hands: true }; if (S.aiming && act.weapon) act.pitch = S.aimP || 0;
+      { const q = G.lick && G.lick.pose(); if (q) act = q; } if (S.phoneUp && !act.weapon) act.phone = 1; if (S.cuffed) act = { hands: true }; if (S.aiming && act.weapon) act.pitch = S.aimP || 0;
       if (S.flight) act = { hop: S.flight.t / S.flight.duration, vault: !!S.flight.vault }; else if (S.land > 0) act.squat = S.land / .16;
       if (G.aim && G.aim.hidden && S.fall <= 0) { S._a = null; return; }   // looking down a scope, or backed right up against a wall
       const a = G.PEOPLE.draw(sc, S, S.x, S.y + S.lift, S.z, S.h, G.combat && G.combat.armed() ? bagless() : look, act); S.handPos = a.hand; return;

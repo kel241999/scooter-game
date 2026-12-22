@@ -12,6 +12,13 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **Drift:** hold BRAKE and steer hard at speed, let go to shoot out.
 - **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, C duck, Q switch, R reload, P phone, Enter accept an order. Mouse: hold the right button to aim, left button to fire.
 
+## Update 2026-12-22, night: The Lick
+- **Hit a house.** Every delivery fills the Notes app: cameras, dogs, cars, who is home and when. Pick a house you know, choose the back door (quiet, work the lock), the back window (quick, noisy) or the front door (three kicks, everybody hears), and whether Rios keeps watch for 20%.
+- **Inside** you see the house from above, dark, with your torch on it. Furnished rooms, up to eleven kinds of things to take, and a bag that holds 8: a TV takes 5, a safe 6, a watch 1. Hold the button to take something. Sneak by pushing the stick a little; running, breaking glass and heavy things make noise.
+- **Noise is what gets you caught.** If somebody is asleep in there they wake up, put the lights on and call it in. Then a clock runs until the police are at the door. Get out before that and lose them on the scooter; get caught or go down and the bag is gone.
+- **Leave without being heard** and you are a Ghost: 15% more and no heat. Sell at Cash Express for half of what it is worth, more the better they know you. A house that was hit is left alone for 4 days, and may have a camera afterwards. New skill: Sneak.
+- Days, people are at work but the street sees you. Nights, they are asleep in there. Some work nights.
+
 ## Update 2026-12-22, later: real shooting
 - **You aim, you decide when to shoot.** An over-the-shoulder view with a crosshair in the exact middle of the screen, a lock that holds on to somebody while they move, health over their head, and a separate trigger. Bullets fly where the crosshair points and stop at walls, cars and whoever is in the way: 2.4 times the damage to the head, less to the legs (but it slows them down). Every gun spreads, kicks and reloads its own way, the Scout has a scope. A new skill, Aim, steadies your hands.
 - **People who shoot back think.** They run for cover, duck, lean out for a few rounds, reload, drop to a knee, come around corners after you, limp when hit in the leg, and some run when it goes badly. Two of them shoot at a time. Their bullets are real too, so a car between you and them works for you as well.
@@ -31,19 +38,21 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **Work:** Runnr orders with pay, tips, timers, food that cools and star ratings. Street jobs with rep. Parcels for residents. A five-chapter story with choices and two endings. Rent, phone and food on a clock.
 - **Scouting:** every drop notes cameras, dogs, cars and who is home.
 - **Trouble:** knife, pistol, revolver, micro SMG, mini AR, shotgun and scout from the plug; punch, kick and guard; crews that shoot back; witnesses, heat, one to five police cars and officers on foot. Heat costs you stars.
+- **Licks:** 188 houses to case, break into and empty, sold off at Cash Express.
 - **Scooter:** battery and chargers, potholes, motor, battery, tire and brake upgrades at the garage, body armor.
 - Three career slots and a Test Mode that saves nothing.
 
 ## Not built yet
-The Lick (casing houses from your notes, entry, quiet or loud, the fence, a lookout), buying scooters at Volt Cycles, locks and theft, jewelry and tech, the gang and RICO, races, music.
+Buying scooters at Volt Cycles, locks and theft, jewelry and tech, the gang and RICO, races, music.
 
 ## How it's built
-- `src/*.js` are the modules, joined in the order listed in `build.py`: core (math, mesh builder), tex (surfaces baked on the graphics chip), art (signs, faces, leaves and labels painted at start-up), shaders, sky, gl (the renderer), kit (house and street parts), city, nav (ways around things on foot), cars, people, dogs, scooter, models, rooms (the seven interiors), tricks, player, traffic, peds, aim (pointing a gun, the lock, bullets), combat, runnr, audio, fx, hud, shift (street jobs), places (doors, routes, the map, being inside), living (residents, shops, home), story, main. `src/page.html`, `src/style.css` and `src/fonts.css` are the page.
+- `src/*.js` are the modules, joined in the order listed in `build.py`: core (math, mesh builder), tex (surfaces baked on the graphics chip), art (signs, faces, leaves and labels painted at start-up), shaders, sky, gl (the renderer), kit (house and street parts), city, nav (ways around things on foot), cars, people, dogs, scooter, models, rooms (the seven interiors), tricks, player, traffic, peds, aim (pointing a gun, the lock, bullets), combat, runnr, lick (house licks), audio, fx, hud, shift (street jobs), places (doors, routes, the map, being inside), living (residents, shops, home), story, main. `src/page.html`, `src/style.css` and `src/fonts.css` are the page.
 - `src/assets_*.js` hold the sculpted cars, people and dogs. They are made by the programs in `tools/sculpt` (C++, no libraries): `g++ -std=c++17 -O3 -march=native -ffast-math -pthread people.cpp -o people && ./people`.
 - `python3 build.py` joins `src/` and `art/` into `index.html`. No other files are needed to play.
 
 ## Tests
 - `node test/v2.js`, `node test/streets.js`, `node test/places.js` and `node test/living.js` check jobs, saves, traffic, jumping, fighting, routes, rooms, shops and all 16 story paths without a screen.
+- `node test/lick.js` plays a lick from the notebook to the pawn shop, quiet and loud.
 - `node test/aim.js` checks aiming, the lock, bullets, cover and path finding.
 - `node test/pacer.js` plays the slow-phone rules against made-up phones.
 - `python3 test/shots.py out 1` (Python Playwright) plays the whole game on a phone-size screen and saves screenshots. The last number is the graphics setting.

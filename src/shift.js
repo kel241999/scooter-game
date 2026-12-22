@@ -87,6 +87,7 @@ G.shift = (() => {
     else if (G.living?.state.favor) html += '<div class="item">Parcel in progress<button id="dropFavor">Cancel parcel</button></div>';
     else if (s.order) html += '<p>Finish your Runnr order first.</p>';
     else html += offers.map(([name,desc,pay],i)=>`<div class="item"><div><b>${name}</b><div class="dim">${desc}</div></div><button data-job="${i}">${pay?'$'+(pay+Math.min(rep,10)*5+(G.story?.bonus('solo')||0)):'GPS'}</button></div>`).join('');
+    html += '<div class="item"><div><b>House licks</b><div class="dim">Hit a house you have delivered to. Plan it from your notes, sell what you get at Cash Express.</div></div><button data-notes="1">Notes</button></div>';
     html += '<h3>Garage & gear</h3>';
     for (const [key,[name,desc]] of Object.entries(upgrades)) {
       const cost = price(key), level = key === 'armor' ? Math.ceil(c.st.armor)+'%' : G.player.S.up[key]+'/3';
@@ -99,7 +100,8 @@ G.shift = (() => {
     }
     b.innerHTML = html;
     b.onclick = e => {
-      const {job:id,up,equip} = e.target.dataset;
+      const {job:id,up,equip,notes} = e.target.dataset;
+      if(notes){G.hud.openApp('notes');return;}
       if(e.target.id==='trackStory'){G.story.toggle();phone(b);return;}
       if(e.target.id==="dropFavor"){G.living.state.favor=null;G.save();phone(b);return;}
       if (id != null) start(+id);

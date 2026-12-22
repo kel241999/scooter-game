@@ -61,7 +61,9 @@ function snapCamera() { cam.yaw = G.player.S.h; cam.base = G.player.S.y; for (le
 /* ---------- things in the world you can do ---------- */
 G.actionHere = function () {
   const P = G.player.S, r = G.runnr, sc = G.player.scooterPos();
+  if (G.lick.inside) return G.lick.action();
   if (P.flight || P.air || P.fall > 0 || G.places.room || G.combat.st.outcome) return null;
+  const lk = G.lick.here(); if (lk) return lk;
   const door = G.places.near(); if (door) return { label: 'ENTER', door };
   if (G.combat.plugNear()) return { label: 'TALK', plug: true };
   const person = G.living.nearby(); if (person) return { label: 'CHAT', person };
@@ -79,7 +81,8 @@ function actions(dt) {
   if (!inp.mount) mountLatch = false;
   if (inp.enterTap || (inp.act && !actLatch)) {
     inp.enterTap = false; actLatch = true;
-    if (a && a.person) G.living.chat(a.person);
+    if (a && a.lick) G.lick.tap();
+    else if (a && a.person) G.living.chat(a.person);
     else if (a && a.door) G.places.enter(a.door);
     else if (a && a.plug) G.hud.openShop();
     else if (a && a.sleep) { if (G.combat.st.wanted) G.hud.toast('Not with the police looking for you.', 'bad'); else G.runnr.sleep(); }
@@ -174,10 +177,11 @@ const REST = { gas: 0, brake: 0, steer: 0, mx: 0, my: 0 };
 function step() {
   if (G.living.paused) return;
   if (G.places.room) { G.places.step(DT); return; }
+  if (G.lick.inside) { G.lick.step(DT); G.simT += DT; return; }
   if (G.hud.phoneOpen) { G.input.jump = G.input.tapFire = false; return; }
   if (G.photo) { cam.lookT = 0; updateCamera(DT); return; }
   const hour = G.runnr.hour(), out = G.combat.st.outcome;
-  if (!out) { G.player.update(DT, G.input); actions(DT); } else if (out === 'wasted') G.player.update(DT, REST);
+  if (!out) { const o = G.lick.open, P = G.player.S; if (o) { P.v = 0; P.shake = Math.max(0, P.shake - .03); P.y += (o.h.ways[o.way].y - P.y) * .2; } else G.player.update(DT, G.input); actions(DT); G.lick.outside(DT); } else if (out === 'wasted') G.player.update(DT, REST);
   G.traffic.update(DT);
   G.peds.update(DT, hour);
   G.combat.update(DT);
@@ -189,6 +193,7 @@ function step() {
 function render(dt, view) {
   const P = G.player.S, C = view || cam; G.frameN = (G.frameN || 0) + 1; G.frameDt = dt; G.clockMs += dt * 1000;
   if (G.places.room && !view) { G.places.draw(dt); G.hud.update(dt, G.places.cam); G.audio.ride(0, 0, 'walk'); return; }
+  if (G.lick.inside && !view) { G.lick.draw(dt); G.hud.update(dt, G.lick.cam); G.audio.ride(0, 0, 'walk'); return; }
   const env = envNow = atmosphere(dt, view && view.hour != null ? view.hour : G.runnr.hour()); G.flashK = G.lerp(6, 1, env.night); G.night = env.night; if (view && view.look) view.look(env);
   lights(env, C); if (view && view.light) env.lights = view.light.concat(env.lights); gather(G.simT, env, C);
   scene.parts = G.fx.update(dt, env, C);
@@ -268,7 +273,7 @@ async function boot() {
     G.slot = n;
     if (n && !fresh && !G.load()) { G.slot = 0; slots.innerHTML = '<h2>That save did not load</h2><p>It has been left untouched. Try another slot.</p><button id="back">Back</button>'; slots.querySelector('#back').onclick = menu; return; }
     if (slots.open) slots.close();
-    if (!n) G.combat.setTest(true);
+    if (!n) { G.combat.setTest(true); G.lick.sample(); }
     if (fresh) G.runnr.firstDrop(); else if (n && !G.runnr.st.story && !G.runnr.st.done && !G.runnr.st.order) G.hud.toast('First shift · Open Runnr and tap Go Online to start delivering.', 'info');
     refreshDriveways(); go();
   }

@@ -113,7 +113,7 @@ G.places=(()=>{
       r.h=Math.atan2(-i.mx,i.my);
     }
     const b=el('service');b.hidden=r.z<0;
-    b.textContent=G.story?.here(r)?'Story • Talk':{garage:'Parts',style:'Clothing',market:'Shop',home:'Apartment',desk:'Records',clinic:'Treatment $35',cafe:'Counter'}[r.type];
+    b.textContent=G.story?.here(r)?'Story • Talk':{garage:'Parts',style:'Clothing',market:'Shop',home:'Apartment',desk:'Records',clinic:'Treatment $35',cafe:'Counter',pawn:'Sell'}[r.type];
   }
   /* what you see inside: rooms.js builds the place, this lights it and puts the people in */
   const SITTER=new Map(),view={eye:[0,0,0],at:[0,0,0],focus:[0,0,0],fov:1,yaw:0,up:[0,1,0],indoor:true};

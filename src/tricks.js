@@ -4,8 +4,8 @@
    things makes you better at them. Crash and the combo is gone. */
 G.tricks = (function () {
   const cl = G.clamp, sm = G.smooth, PI = Math.PI, G0 = 11.5;
-  const SK = { pop: ['Pop', 'Hop higher'], spin: ['Spin', 'Spins, whips and bars turn faster'], bal: ['Balance', 'Manuals and grinds stay up longer'], grit: ['Grit', 'Save rough landings, get hurt less'], aim: ['Aim', 'Steadier gun, faster reload'] };
-  const st = { score: 0, best: 0, bestName: '', tricks: 0, bails: 0, sk: { pop: 0, spin: 0, bal: 0, grit: 0, aim: 0 }, spots: {}, followers: 0, tips: 0, tipDay: -1 };       // saved
+  const SK = { pop: ['Pop', 'Hop higher'], spin: ['Spin', 'Spins, whips and bars turn faster'], bal: ['Balance', 'Manuals and grinds stay up longer'], grit: ['Grit', 'Save rough landings, get hurt less'], aim: ['Aim', 'Steadier gun, faster reload'], sneak: ['Sneak', 'Quieter steps, faster hands'] };
+  const st = { score: 0, best: 0, bestName: '', tricks: 0, bails: 0, sk: { pop: 0, spin: 0, bal: 0, grit: 0, aim: 0, sneak: 0 }, spots: {}, followers: 0, tips: 0, tipDay: -1 };       // saved
   const need = l => Math.round(140 * Math.pow(l + 1, 1.45)), MAXL = 10;
   const lv = k => { let x = st.sk[k], l = 0; while (l < MAXL && x >= need(l)) { x -= need(l); l++; } return { l, x, n: need(l) }; };
   const L = k => lv(k).l;

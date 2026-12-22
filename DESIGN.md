@@ -54,7 +54,7 @@
 1. **The Ride** (built, slice 1): 3D neighborhood, scooter handling, battery and charging, potholes, falls and injuries, traffic and pedestrian AI, phone controls, day/night.
 2. **The Grind** (built, slice 1): delivery runs with timers, food temperature, tips, ratings; rent/food/phone bills on a clock. (A first version ships with milestone 1.)
 3. **The Scout** (started: drop-offs log cameras, dogs, cars and who is home): deliveries log houses, cameras, dogs, schedules and driveways into a notebook.
-4. **The Lick**: casing, entry choice, quiet vs loud, escape route, fence, lookout.
+4. **The Lick** (built 2026-12-22): cased from delivery notes, three ways in, quiet vs loud, a bag with limits, sleeping owners, police on a clock, the fence (Cash Express), Rios as lookout. Ideas for later: bigger bags, a mask, treats for dogs, cars in driveways, bigger scores (stores, warehouses), a crew.
 5. **Heat** (built, slice 2): cops, witnesses, doorbell cams; heat feeds back into ratings and deactivation.
 6. **The Life** (started in V2 to V4: garage upgrades, armor, jackets, food, a stash and a bed at home, residents and favors): scooters to buy, jewelry, tech, backpack limits, locks and theft.
 7. **Story** (started in V3 and V4: five chapters with Rios and Mina, choices, two endings): the job, the gang, the RICO charge, the three endings.

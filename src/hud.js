@@ -49,7 +49,7 @@ G.hud = (function () {
     $('reload').addEventListener('pointerdown', e => { G.combat.startReload(); e.preventDefault(); });
     hold('guard', () => { if (gun()) inp.aimTap = true; else inp.guardTouch = true; }, () => { inp.guardTouch = false; }, true); hold('fire', () => { fireHeld = true; inp.tapFire = true; }, () => fireHeld = false, true);
     $('wpn').addEventListener('click', () => G.combat.cycle());
-    $('act').addEventListener('pointerdown', e => { inp.act = true; inp.enterTap = true; e.preventDefault(); }); for (const k of ['pointerup', 'pointercancel']) $('act').addEventListener(k, () => { inp.act = false; });
+    let actId = null; $('act').addEventListener('pointerdown', e => { inp.act = true; inp.enterTap = true; actId = e.pointerId; G.audio.start(); e.preventDefault(); }); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (e.pointerId === actId) { actId = null; inp.act = false; } });   // on the window: the button can disappear under your thumb
     $('mount').addEventListener('pointerdown', e => { inp.mount = inp.mountTap = true; e.preventDefault(); }); for (const k of ['pointerup', 'pointercancel']) $('mount').addEventListener(k, () => { inp.mount = false; });
     $('phoneBtn').addEventListener('click', () => togglePhone()); $('phClose').addEventListener('click', () => togglePhone(false)); $('phBack').addEventListener('click', () => openApp('home')); $('shopClose').addEventListener('click', () => $('shop').classList.add('hide'));
     addEventListener('keydown', e => {
@@ -269,7 +269,7 @@ G.hud = (function () {
     const of = G.places.room ? null : s.offer; cls('phoneBtn', 'ping', of);
     if (of) { const k = of.rest.id + '-' + of.house.id; if (offerKey !== k) { offerKey = k; const el = $('offer'); el.classList.remove('hide'); el.innerHTML = `<div class="pay">${r.money(of.base + of.tip)}<small>${of.miles.toFixed(1)} mi total</small></div><div class="row"><b>${esc(of.rest.name)}</b> → ${esc(of.house.addr)}</div><div class="row dim">includes ${r.money(of.tip)} tip</div><div class="btns"><button id="dec">Decline</button><button class="ok" id="acc">Accept</button></div><div class="bar" id="obar"></div>`; $('acc').onclick = () => { r.accept(); }; $('dec').onclick = () => { r.decline(); }; } $('obar').style.width = (of.ttl / 18 * 100) + '%'; }
     else if (offerKey) { offerKey = null; $('offer').classList.add('hide'); }
-    const a = up ? null : G.actionHere(); cls('act', 'hide', !a); if (a) txt('act', a.label);
+    const a = up ? null : G.actionHere(); cls('act', 'hide', !a); if (a) txt('act', a.label); const ap = a && a.p ? Math.round(a.p * 50) * 2 : 0; if (seen.ap !== ap) { seen.ap = ap; $('act').style.setProperty('--p', ap + '%'); } G.lick.overlay();
     drawTricks(dt, P);
     // street names come up as you turn onto them
     if ((roadT -= dt) <= 0) { roadT = .4; const nm = G.city.streetAt(P.x, P.z); if (nm && nm !== road) { road = nm; $('street').innerHTML = `${esc(nm)}<small>${esc(ZONE(P.x, P.z))}</small>`; $('street').classList.add('on'); clearTimeout(update.t); update.t = setTimeout(() => $('street').classList.remove('on'), 3800); } }

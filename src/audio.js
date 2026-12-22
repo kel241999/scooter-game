@@ -71,6 +71,8 @@ G.audio = (function () {
     dry() { tone(1900, 1500, .025, 'square', .06); burst(.03, 3800, .05, 'bandpass'); },
     reload(t) { const n = (at, f, g) => { if (!ac) return; setTimeout(() => { burst(.05, f, g, 'bandpass'); tone(f * .5, f * .32, .04, 'square', g * .35); }, at * 1000); }; n(.10, 2300, .13); n(t * .55, 1700, .16); n(t * .86, 3000, .17); },
     zip() { if (!ac) return; burst(.09, 4200 + Math.random() * 2200, .10, 'bandpass'); tone(2600, 700, .10, 'sine', .035); },
+    glass() { burst(.05, 7000, .32, 'highpass'); burst(.30, 5200, .16, 'highpass'); for (let k = 0; k < 6; k++) tone(2600 + Math.random() * 3600, 2200 + Math.random() * 2600, .10 + Math.random() * .12, 'sine', .035, .03 + k * .045); },
+    door() { burst(.05, 1500, .10, 'bandpass'); tone(130, 70, .14, 'sine', .20, .03); burst(.10, 420, .16); },
     swing() { burst(.16, 900, .12, 'bandpass'); },
     /* riding and tricks */
     land(k) { tone(120, 48, .16, 'sine', .24 * k); burst(.10, 700, .22 * k); },

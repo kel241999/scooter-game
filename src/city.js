@@ -336,7 +336,9 @@ G.city = (function () {
       dogs.push({ breed: dog, yard, x: (yard[0] + yard[2]) / 2, z: (yard[1] + yard[3]) / 2, h: 0, tx: 0, tz: 0, t: 0, bark: 0, size: { chihuahua: .45, lab: .9, husky: .9, boxer: .85, rottweiler: 1.05, 'German shepherd': 1, 'pit bull': .85 }[dog] });
       prop('s_dog', gate - 1.2, .25, zb + s * .03, s > 0 ? 0 : Math.PI);
     }
-    houses.push({ id: houses.length, addr: num + ' ' + street, x: doorX, z: front - s * 2.4, cam, dog, car: carInfo, sched, lit, tier: carInfo && carInfo.type === 'suv' ? 2 : 1 });
+    houses.push({ id: houses.length, addr: num + ' ' + street, x: doorX, z: front - s * 2.4, cam, dog, car: carInfo, sched, lit, tier: carInfo && carInfo.type === 'suv' ? 2 : 1, night: houses.length % 6 === 4,
+      // where you stand at the front door, the back door and the back window
+      ways: { front: { x: doorX, z: hz + dir * 4.72, h: dir > 0 ? Math.PI : 0, y: .57 }, back: { x: hx + dir * hw * .38, z: hz - dir * 4.72, h: dir > 0 ? 0 : Math.PI, y: .15 }, window: { x: hx - dir * hw * .25, z: hz - dir * 4.66, h: dir > 0 ? 0 : Math.PI, y: .15 } } });
     // back yard life, and the wire from the pole to the house
     if (V() < .35) c.at((lx0 + lx1) / 2, .15, (zbk + zb) / 2 + s * 1.2, V() * .4, () => clothesline(c)); else if (V() < .4) { const gx = lx0 + 2.2, gz = (zbk + zb) / 2; c.at(gx, .15, gz, V() < .5 ? 0 : Math.PI / 2, () => shed(c)); solidC(gx, gz, 1.9, 1.9, 2.2, 'shed'); }
     if (V() < .28 && !carInfo) c.at(dx + (driveLeft ? -1.9 : 1.9), .15, zf + s * 11, outRy, () => hoop(c.det, 3.05));
@@ -361,7 +363,7 @@ G.city = (function () {
   function storefront(c, cx, fz, sw, H, name, hex, pickup = true, o = {}) {
     c.at(cx, .15, fz, 0, () => K.store(c, sw, H, name, BAND[name] || hex, V, Object.assign({ glow: glowList }, o)));
     if (pickup) restaurants.push({ id: restaurants.length, name, color: hex, x: cx, z: fz + 2.6 });
-    else if (name === 'Dollar Deals') places.shops.push({ x: cx, z: fz + 2.6, name, type: 'market' }); else if (name === 'Fresh Cutz' || name === 'Beauty Supply') places.shops.push({ x: cx, z: fz + 2.6, name, type: 'style' });
+    else if (name === 'Cash Express') places.shops.push({ x: cx, z: fz + 2.6, name, type: 'pawn' }); else if (name === 'Dollar Deals') places.shops.push({ x: cx, z: fz + 2.6, name, type: 'market' }); else if (name === 'Fresh Cutz' || name === 'Beauty Supply') places.shops.push({ x: cx, z: fz + 2.6, name, type: 'style' });
   }
   function shopBlock(bi, bj, x0, z0, x1, z1, own) {
     const c = chunk(x0 + 1, z0 + 1), mb = c.mb, bz0 = z0 + SW + 1, bz1 = bz0 + 14, bx0 = x0 + SW + 2, bx1 = x1 - SW - 2, H = 5.6;

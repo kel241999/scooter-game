@@ -216,6 +216,17 @@ svg .f,symbol .f{fill:currentColor;stroke:none}
 #venue{position:absolute;left:50%;transform:translateX(-50%);top:calc(12px + var(--st));padding:7px 16px;border-radius:4px 12px 12px 4px;border-left:4px solid var(--lime);background:#0b0e15e0;font:800 14px/1.2 var(--fat);max-width:60vw}
 body:not(.inside) #leave,body:not(.inside) #service,body:not(.inside) #venue,.inside #hud>:not(#venue,#leave,#service,#stick,#tr,#toasts,#banner){display:none!important}
 .inside #trb{display:none}
+/* inside a house at night */
+body:not(.inlick) #lickbar{display:none}.inlick #hud>:not(#lickbar,#stick,#tr,#toasts,#banner,#act,#gas,#look,#bubbles){display:none!important}.inlick #trb,.inlick #heat{display:none}
+#lickbar{position:absolute;left:calc(12px + var(--sl));top:calc(10px + var(--st));display:flex;align-items:center;gap:9px;padding:7px 14px 7px 10px;border-radius:4px 14px 14px 4px;border-left:4px solid #b86bff;background:#0b0e15d8;font:800 13.5px/1 var(--fat);letter-spacing:.4px;box-shadow:0 4px 16px #0007;white-space:nowrap}
+#lickbar svg{width:20px;height:20px;color:#cfd6e4}#lkNoise{width:104px;height:9px;border-radius:5px;background:#ffffff26;overflow:hidden}#lkNoise i{display:block;height:100%;width:0;background:linear-gradient(90deg,#57d06a,#ffc53a 60px,#ff4a3a 98px);background-size:104px 100%;transition:width .12s linear}
+#lkTime{color:#93f7a6;min-width:52px}#lickbar.warn #lkTime{color:#ffc53a}#lickbar.bad{border-color:#ff4a3a}#lickbar.bad #lkTime{color:#ff6a5a;animation:blink .8s infinite}#lickbar.bad svg{color:#ff6a5a}#lkBag{color:#cfd6e4}#lkVal{font-style:normal;color:#93f7a6}
+.inlick #toasts{top:calc(58px + var(--st))}.inlick #act{right:calc(28px + var(--sr));bottom:calc(126px + var(--sb));font-size:16px;padding:16px 20px;background:linear-gradient(90deg,#fffdf4 var(--p,0%),var(--lime) var(--p,0%))}
+/* working on a lock */
+#pick{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:min(300px,70vw);text-align:center;font:800 13px/1.2 var(--fat);color:var(--cream);text-shadow:0 1px 3px #000}#pick span{display:block;font-size:20px;letter-spacing:7px;color:var(--lime);margin-bottom:6px}
+#pick u{position:relative;display:block;height:20px;border-radius:7px;background:#0b0e15e0;box-shadow:0 0 0 2px #ffffff30,0 4px 14px #0008}#pick u i{position:absolute;top:2px;bottom:2px;left:var(--lo);width:var(--w);border-radius:5px;background:#57d06a}#pick u b{position:absolute;top:-5px;bottom:-5px;left:var(--x);width:5px;margin-left:-2px;border-radius:3px;background:#fff;box-shadow:0 0 7px #000}
+#pick em{display:block;font-style:normal;font-weight:700;margin-top:8px;opacity:.85}#pick.miss u{box-shadow:0 0 0 2px #ff4a3a,0 0 16px #ff4a3a}
+.lk{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:9px;padding-top:9px;border-top:1px solid #ffffff18;font:700 13px/1.25 var(--fat)}.lk button{background:var(--lime);color:#101522;border-radius:9px;padding:9px 13px;font:900 13px/1 var(--fat);flex:none}
 /* ---------- overlays ---------- */
 #shop,#outcome,#panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000a;z-index:6}
 .shop-box{width:min(390px,94vw);max-height:92vh;overflow:auto;touch-action:pan-y;background:#0f131b;border-radius:20px;padding-bottom:12px;box-shadow:0 14px 50px #000c,inset 0 0 0 1px #ffffff22}
@@ -277,6 +288,7 @@ body:not(.inside) #leave,body:not(.inside) #service,body:not(.inside) #venue,.in
   #phone{right:50%;transform:translate(50%,-50%);height:min(680px,88vh)}@keyframes rise{from{transform:translate(50%,-20%);opacity:0}}
   .atlasOpen #phBody{flex-direction:column}#atlas{max-width:100%;height:auto;width:100%}#dest{width:100%;flex:1}
   #title{align-items:flex-end;background:linear-gradient(0deg,#080b1af2 4%,#090c1ea0 34%,transparent 62%)}.tbox{margin:0 0 calc(9vh + var(--sb)) max(7vw,18px)}.tbox h1{font-size:min(25vw,15vh);margin:2.4vh 0 3.4vh -.055em}
+  .inlick #act{right:calc(16px + var(--sr));bottom:calc(168px + var(--sb))}#lickbar{top:calc(62px + var(--st))}.inlick #toasts{top:calc(108px + var(--st))}
   #ldart{background-position:var(--at,60% 50%)}
 }
 @media (max-height:350px){#pad{width:104px;height:104px;bottom:calc(108px + var(--sb))}#gas{width:84px;height:84px}#boost{right:calc(126px + var(--sr));bottom:calc(88px + var(--sb));width:56px;height:56px}#mapbox{width:112px}#toasts{top:calc(128px + var(--st))}}
@@ -330,6 +342,8 @@ body:not(.inside) #leave,body:not(.inside) #service,body:not(.inside) #venue,.in
   <div id="lock" class="hide"><b></b><b></b><b></b><b></b><u><i></i></u></div>
   <div id="aim" class="hide"><b></b><b></b><b></b><b></b><i></i><s></s><em></em></div>
   <div id="dmg"><svg viewBox="0 0 200 200"><path d="M66 22a86 86 0 0 1 68 0l-7 15a70 70 0 0 0-54 0z"/></svg></div>
+  <div id="lickbar"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15 9a4 4 0 0 1 0 6M17.500 6.500a7.500 7.500 0 0 1 0 11"/></svg><div id="lkNoise"><i></i></div><b id="lkTime">QUIET</b><span id="lkBag">BAG</span><em id="lkVal">$0</em></div>
+  <div id="pick" class="hide"><span>○○○</span><u><i></i><b></b></u><em>Tap NOW when the pin is in the green</em></div>
   <button id="act" class="pill hide">CHARGE</button>
   <button id="mount" class="pill hide">HOP OFF</button>
   <div id="pad"><span class="u">HOP</span><span class="d">MANUAL</span><span class="l"></span><span class="r"></span><span class="dl"></span><span class="dr"></span><i></i></div>
@@ -375,6 +389,7 @@ body:not(.inside) #leave,body:not(.inside) #service,body:not(.inside) #venue,.in
     <p><b>Locked on</b> · drag up for the head, down for the legs. Pull to the side for the next person, or to break the lock. Tap anybody on the screen to lock onto them.</p>
     <p><b>DUCK</b> hides you behind cars and walls and steadies the gun. <b>RUN</b> puts the gun down and gets you out of there.</p>
     <p>Hop off to open the phone: jobs, map, notes on houses, bank, tricks, camera and settings.</p>
+    <h3>Hitting a house</h3><p>Every delivery goes in the Notes app. Pick a house you know, choose a way in, and go there on foot for the last bit. Push the stick a little to sneak. Hold the button to take something. Your bag only holds so much, so choose. Noise brings the police. Sell what you got at Cash Express.</p>
     <h3>If it goes wrong</h3><p>Go down and you wake up outside the hospital. Get caught and you walk out of the station. Either way it costs you some money, never your scooter or your things.</p>
     <p class="dim">Keyboard · WASD ride and walk, Space hop (hold it to go higher), in the air W and S flip, A and D spin, J and L bars, U and O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim or guard, J fire, C duck, Q switch, R reload, P phone. Mouse: hold the right button to aim, left button to fire.</p><button onclick="this.parentNode.close()">Back</button></dialog>
 </div>
@@ -2653,7 +2668,9 @@ G.city = (function () {
       dogs.push({ breed: dog, yard, x: (yard[0] + yard[2]) / 2, z: (yard[1] + yard[3]) / 2, h: 0, tx: 0, tz: 0, t: 0, bark: 0, size: { chihuahua: .45, lab: .9, husky: .9, boxer: .85, rottweiler: 1.05, 'German shepherd': 1, 'pit bull': .85 }[dog] });
       prop('s_dog', gate - 1.2, .25, zb + s * .03, s > 0 ? 0 : Math.PI);
     }
-    houses.push({ id: houses.length, addr: num + ' ' + street, x: doorX, z: front - s * 2.4, cam, dog, car: carInfo, sched, lit, tier: carInfo && carInfo.type === 'suv' ? 2 : 1 });
+    houses.push({ id: houses.length, addr: num + ' ' + street, x: doorX, z: front - s * 2.4, cam, dog, car: carInfo, sched, lit, tier: carInfo && carInfo.type === 'suv' ? 2 : 1, night: houses.length % 6 === 4,
+      // where you stand at the front door, the back door and the back window
+      ways: { front: { x: doorX, z: hz + dir * 4.72, h: dir > 0 ? Math.PI : 0, y: .57 }, back: { x: hx + dir * hw * .38, z: hz - dir * 4.72, h: dir > 0 ? 0 : Math.PI, y: .15 }, window: { x: hx - dir * hw * .25, z: hz - dir * 4.66, h: dir > 0 ? 0 : Math.PI, y: .15 } } });
     // back yard life, and the wire from the pole to the house
     if (V() < .35) c.at((lx0 + lx1) / 2, .15, (zbk + zb) / 2 + s * 1.2, V() * .4, () => clothesline(c)); else if (V() < .4) { const gx = lx0 + 2.2, gz = (zbk + zb) / 2; c.at(gx, .15, gz, V() < .5 ? 0 : Math.PI / 2, () => shed(c)); solidC(gx, gz, 1.9, 1.9, 2.2, 'shed'); }
     if (V() < .28 && !carInfo) c.at(dx + (driveLeft ? -1.9 : 1.9), .15, zf + s * 11, outRy, () => hoop(c.det, 3.05));
@@ -2678,7 +2695,7 @@ G.city = (function () {
   function storefront(c, cx, fz, sw, H, name, hex, pickup = true, o = {}) {
     c.at(cx, .15, fz, 0, () => K.store(c, sw, H, name, BAND[name] || hex, V, Object.assign({ glow: glowList }, o)));
     if (pickup) restaurants.push({ id: restaurants.length, name, color: hex, x: cx, z: fz + 2.6 });
-    else if (name === 'Dollar Deals') places.shops.push({ x: cx, z: fz + 2.6, name, type: 'market' }); else if (name === 'Fresh Cutz' || name === 'Beauty Supply') places.shops.push({ x: cx, z: fz + 2.6, name, type: 'style' });
+    else if (name === 'Cash Express') places.shops.push({ x: cx, z: fz + 2.6, name, type: 'pawn' }); else if (name === 'Dollar Deals') places.shops.push({ x: cx, z: fz + 2.6, name, type: 'market' }); else if (name === 'Fresh Cutz' || name === 'Beauty Supply') places.shops.push({ x: cx, z: fz + 2.6, name, type: 'style' });
   }
   function shopBlock(bi, bj, x0, z0, x1, z1, own) {
     const c = chunk(x0 + 1, z0 + 1), mb = c.mb, bz0 = z0 + SW + 1, bz1 = bz0 + 14, bx0 = x0 + SW + 2, bx1 = x1 - SW - 2, H = 5.6;
@@ -4146,11 +4163,37 @@ G.ROOMS = (function () {
     }
   };
 
+  /* somebody's house, seen from above like a doll's house (from outside a wall or the ceiling you look straight through it).
+     Living room and kitchen in front, bedroom behind a low wall. What can be carried off is drawn by lick.js. BOXES is what you bump into */
+  const BOXES = [[-3.6, -3.05, -3.45, -1.35], [-.05, .95, -3.5, -1.3], [-1.6, -.8, -2.95, -1.85], [2.95, 3.6, -3.98, -.02], [-3.6, -.75, .06, .24], [1.0, 3.6, .06, .24], [-2.95, -1.75, 2.2, 4.4], [-1.62, -1.08, 3.8, 4.4], [3.08, 3.6, 1.3, 2.9], [.65, 2.05, 3.85, 4.4], [-3.45, -2.95, -4.45, -3.95]];
+  function crib() {
+    const wd = C(vp(['#7a5638', '#5a4030', '#8a6a48', '#4a3a30'])), wh = C(vp(['#ddd8cc', '#c8d0cc', '#e4dfd2', '#8a9a94'])), wc = C(vp(['#b9b3a4', '#a4b0b4', '#b8a48e', '#9fa996', '#c4b8a8'])), cc = C(vp(['#4c5a4a', '#3a4658', '#6a4a3a', '#5a5a60', '#7a3a34'])), q = C(vp(['#2c3e5c', '#6a2a34', '#3a5a4a', '#8a6a3a', '#54486a']));
+    shell({ wc, cc: L(.5), base: L(.55), win: [{ s: 1, z0: -3.3, z1: -2.1, y0: 1.15, y1: 2.25, n: 2, mid: .5 }, { s: -1, z0: .7, z1: 2.0, y0: .95, y1: 2.3, n: 2, mid: .5, blind: .3 }] }); b.m(MT.wood, () => { b.uvs = .75; b.flat(-W, Z0, W, .15, 0, C('#9a6c42')); b.uvs = 1; }); b.m(MT.fabric, () => b.flat(-W, .15, W, Z1, 0, q.map(v => v * .35 + .16)));
+    for (const [x0, x1] of [[-W, -.75], [1.0, W]]) { b.m(MT.stucco, () => b.box((x0 + x1) / 2, 0, .15, x1 - x0, 1.05, .13, wc)); t.m(MT.gloss, () => t.bbox((x0 + x1) / 2, 1.05, .15, x1 - x0 + .04, .045, .2, L(.6), .01)); }
+    // front: television corner, couch, low table
+    right(-2.4, 0, () => { t.m(MT.wood, () => t.bbox(0, .14, .27, 2.0, .34, .44, wd, .012)); t.m(MT.gloss, () => { for (const s of [-1, 1]) t.box(s * .8, 0, .27, .05, .14, .3, KC.black); t.box(0, .2, .492, .7, .22, .006, L(.02)); t.bbox(.78, .48, .27, .14, .3, .2, KC.black, .012); }); });
+    c.gnd('rug', -1.2, -2.4, 3.1, 2.4, HP, { y: .008, rough: .98 }); c.at(.45, 0, -2.4, -HP, () => { t.m(MT.cloth, () => { t.bbox(0, .1, 0, 2.1, .26, .86, cc, .05); for (const s of [-1, 1]) { t.bbox(s * .44, .34, .06, .86, .16, .68, cc.map(v => v * 1.12), .055); t.bbox(s * .44, .46, -.3, .84, .42, .2, cc.map(v => v * 1.05), .07); t.bbox(s * 1.0, .1, 0, .2, .52, .86, cc, .06); } t.bbox(-.62, .5, -.14, .4, .34, .14, q, .06, 0, .3); }); t.m(MT.wood, () => { for (const x of [-.95, .95]) for (const z of [-.34, .34]) t.box(x, 0, z, .06, .1, .06, wd); }); });
+    t.m(MT.wood, () => { t.bbox(-1.2, .36, -2.4, .74, .05, 1.1, wd.map(v => v * 1.15), .012); for (const x of [-1.5, -.9]) for (const z of [-2.88, -1.92]) t.box(x, 0, z, .05, .36, .05, wd); }); cup(-1.05, .41, -2.05, .1, .04, L(.7)); t.m(MT.gloss, () => { for (let k = 0; k < 3; k++) t.bbox(-1.3, .41 + k * .012, -2.0, .2, .01, .27, C(vp(['#c8443a', '#3a78b0', '#e8e2d0'])), .003, 0, rnd(-.4, .4)); }); plant(-3.2, -4.2, 1.2);
+    // kitchen down the left wall
+    left(-2.72, 0, () => { cab(2.5, .88, .58, wh, { n: 5 }); t.m(MT.gloss, () => t.bbox(0, .88, .01, 2.54, .04, .62, L(.09), .008)); t.m(MT.steel, () => { t.box(.02, .905, .02, .5, .018, .38, KC.steel, 0, 0, true); t.tube([[.02, .92, -.18], [.02, 1.16, -.18], [.02, 1.2, -.1], [.02, 1.12, .0]], .012, KC.steel, 7); }); for (let k = 0; k < 3; k++) bottle(.75 + k * .1, .92, -.16, rnd(.2, .28), .03, C(vp(['#c8443a', '#3a6a2a', '#e0a030'])), KC.dark); }, .3);
+    left(-1.1, 0, () => { t.m(MT.gloss, () => { t.bbox(0, 0, 0, .66, .92, .6, L(.72), .012); t.bbox(0, .92, -.27, .66, .2, .06, L(.72), .01); t.box(0, .3, .302, .52, .36, .01, L(.02)); for (const x of [-.16, .16]) for (const z of [-.14, .14]) t.at(x, .921, z, 0, () => t.lathe([[.085, 0], [.085, .008], [.0, .008]], L(.03), 16)); }); lit(t, () => t.box(.2, 1.03, -.238, .1, .04, .003, C('#5affa0'), .35)); }, .31);
+    left(-.4, 0, () => { t.m(MT.gloss, () => { t.bbox(0, 0, 0, .7, 1.72, .68, L(.74), .025); t.box(0, 1.14, .342, .7, .012, .008, L(.1)); }); t.m(MT.steel, () => { t.rod([-.28, .7, .38], [-.28, 1.06, .38], .011, KC.steel, 6); t.rod([-.28, 1.2, .38], [-.28, 1.46, .38], .011, KC.steel, 6); }); front(t, 'cal', .1, 1.2, .352, .2, .27); front(t, 'post6', -.05, .78, .352, .1, .13); }, .36);
+    b.m(MT.plain, () => b.flat(-34, -34, 34, 34, -.04, L(.002)));   // black all around, so the sky does not show past the walls
+    c.gnd('rug', 1.55, -4.05, 1.0, .6, 0, { y: .007, rough: .98 });
+    // bedroom
+    c.at(-2.35, 0, 3.3, PI, () => { t.m(MT.wood, () => { t.bbox(0, .1, 0, 1.12, .2, 2.05, wd, .015); t.bbox(0, .1, -1.02, 1.16, .92, .06, wd, .015); }); t.m(MT.fabric, () => { t.bbox(0, .3, .0, 1.06, .2, 1.98, L(.7), .05); for (const s of [-1, 1]) t.bbox(s * .26, .49, -.75, .46, .13, .32, L(.78), .055); t.bbox(0, .47, .28, 1.12, .07, 1.44, q, .03); }); });
+    c.at(-1.35, 0, 4.12, PI, () => { t.m(MT.wood, () => t.bbox(0, 0, 0, .44, .5, .4, wd, .012)); t.m(MT.gloss, () => { t.box(0, .24, .202, .36, .006, .004, L(.02)); t.at(-.1, .5, -.04, 0, () => t.lathe([[.07, 0], [.075, .02], [.03, .06], [.02, .2]], C('#c8a878'), 16)); t.at(-.1, .66, -.04, 0, () => t.lathe([[.13, 0], [.085, .18]], L(.7), 20)); }); });
+    left(2.1, 0, () => { cab(1.55, .9, .46, wd.map(v => v * 1.2), { n: 3, m: MT.wood }); t.m(MT.wood, () => t.bbox(0, .9, .01, 1.6, .035, .5, wd, .008)); t.m(MT.chrome, () => t.box(0, 1.12, -.2, .95, .8, .012, L(.8))); t.m(MT.wood, () => { for (const s of [-1, 1]) t.box(s * .5, 1.08, -.2, .06, .88, .04, wd); for (const y of [1.06, 1.92]) t.box(0, y, -.2, 1.06, .06, .04, wd, 0, 0, true); }); }, .25);
+    back(1.35, 0, () => { t.m(MT.wood, () => { for (const s of [-1, 1]) t.box(s * .69, 0, .27, .03, 2.0, .52, wd); t.box(0, 2.0, .27, 1.41, .03, .52, wd, 0, 0, true); t.box(0, .1, .27, 1.36, .03, .5, wd, 0, 0, true); t.box(0, 0, .02, 1.36, 2.0, .02, wd.map(v => v * .8)); }); t.m(MT.steel, () => t.rod([-.68, 1.78, .27], [.68, 1.78, .27], .013, KC.steel, 7)); t.m(MT.cloth, () => { for (let k = 0; k < 10; k++) t.bbox(-.58 + k * .128, .92 + rnd(0, .16), .27, .055, .82 - rnd(0, .16), .4, C(vp(['#26282c', '#cb442e', '#30869c', '#6a418c', '#eadca7', '#8a9a94', '#24406a'])), .02, 0, rnd(-.1, .1)); }); });
+    back(3.05, 0, () => door(.92, 2.06, C('#c8c0ae'))); back(-2.35, 1.35, () => framed('art0', 1.15, .72)); right(-.75, 1.4, () => framed('post4', .62, .81, { rim: .012 })); left(3.6, 1.35, () => framed('post1', .5, .66, { rim: .012 })); right(3.3, 1.45, () => framed('poster1', .5, .68, { rim: .012 }));
+    lamp(-.6, H - .25, -2.3, 5.4, [1, .82, .60], { sh: 1, dy: -1, cone: -.3 }); lamp(.4, H - .25, 2.4, 4.8, [1, .84, .64], { dy: -1, cone: -.3 });
+  }
+
   /* ---------- build once, keep ---------- */
-  const cache = {}; let day = null, night = null, glass = null;
+  const cache = {}; ROOM.crib = crib; let day = null, night = null, glass = null;
   function get(type, name, hex) {
-    if (type === 'cafe' && /Mart|Quick/.test(name)) type = 'market';   // corner stores that sell hot food
-    const key = type === 'cafe' || type === 'style' || type === 'market' ? type + name : type; if (cache[key]) return cache[key];
+    if (type === 'pawn') type = 'market'; if (type === 'cafe' && /Mart|Quick/.test(name)) type = 'market';   // corner stores that sell hot food
+    const key = type === 'cafe' || type === 'style' || type === 'market' || type === 'crib' ? type + name : type; if (cache[key]) return cache[key];
     R = G.rng([...key].reduce((a, q) => a * 31 + q.charCodeAt(0) | 0, 7) >>> 0); c = new K.Chunk(X0, 0); b = c.mb; t = c.det; lamps = []; panes = []; fans = [];
     c.at(X0, 0, 0, 0, () => ROOM[type](name, hex));
     const o = { cx: X0, cz: 0, bb: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const [k, mb] of [['big', c.mb], ['det', c.det], ['dec', c.dec]]) if (mb.nv) { o[k] = G.R.mesh(mb); for (let i = 0; i < 3; i++) { o.bb[i] = Math.min(o.bb[i], mb.bb[i]); o.bb[i + 3] = Math.max(o.bb[i + 3], mb.bb[i + 3]); } }
@@ -4159,7 +4202,7 @@ G.ROOMS = (function () {
     if (!day) { const mk = n => { const m = new G.MB(16); m.p3 = 1; front(m, n, 0, 0, 0, 1, 1, { e: .8, rough: 1 }); return G.R.mesh(m); }; day = mk('outDay'); night = mk('outNight'); const g = new G.MB(16); g.ao = .10; g.m(MT.glass, () => { g.quad([-.5, 0, 0], [.5, 0, 0], [.5, 1, 0], [-.5, 1, 0], [0, 0, 1], C('#0d1512')); g.quad([.5, 0, 0], [-.5, 0, 0], [-.5, 1, 0], [.5, 1, 0], [0, 0, -1], C('#0d1512')); }); glass = G.R.mesh(g, { glass: true }); }
     return cache[key] = { chunk: o, lamps, panes, fans };
   }
-  return { get, X0, W, H, get day() { return day; }, get night() { return night; }, get glass() { return glass; } };
+  return { get, X0, W, H, Z0, Z1, BOXES, get day() { return day; }, get night() { return night; }, get glass() { return glass; } };
 })();
 
 /* tricks: what you can do on the scooter besides riding it. Flick the trick pad (or keys) to hop, whip the deck, spin the
@@ -4168,8 +4211,8 @@ G.ROOMS = (function () {
    things makes you better at them. Crash and the combo is gone. */
 G.tricks = (function () {
   const cl = G.clamp, sm = G.smooth, PI = Math.PI, G0 = 11.5;
-  const SK = { pop: ['Pop', 'Hop higher'], spin: ['Spin', 'Spins, whips and bars turn faster'], bal: ['Balance', 'Manuals and grinds stay up longer'], grit: ['Grit', 'Save rough landings, get hurt less'], aim: ['Aim', 'Steadier gun, faster reload'] };
-  const st = { score: 0, best: 0, bestName: '', tricks: 0, bails: 0, sk: { pop: 0, spin: 0, bal: 0, grit: 0, aim: 0 }, spots: {}, followers: 0, tips: 0, tipDay: -1 };       // saved
+  const SK = { pop: ['Pop', 'Hop higher'], spin: ['Spin', 'Spins, whips and bars turn faster'], bal: ['Balance', 'Manuals and grinds stay up longer'], grit: ['Grit', 'Save rough landings, get hurt less'], aim: ['Aim', 'Steadier gun, faster reload'], sneak: ['Sneak', 'Quieter steps, faster hands'] };
+  const st = { score: 0, best: 0, bestName: '', tricks: 0, bails: 0, sk: { pop: 0, spin: 0, bal: 0, grit: 0, aim: 0, sneak: 0 }, spots: {}, followers: 0, tips: 0, tipDay: -1 };       // saved
   const need = l => Math.round(140 * Math.pow(l + 1, 1.45)), MAXL = 10;
   const lv = k => { let x = st.sk[k], l = 0; while (l < MAXL && x >= need(l)) { x -= need(l); l++; } return { l, x, n: need(l) }; };
   const L = k => lv(k).l;
@@ -4544,7 +4587,7 @@ G.player = (function () {
     const M = G.M4, SCO = G.SCOOT;
     if (!riding()) {
       drawParked(out); let act = S.fall > 0 ? { down: clamp((2 - S.fall) * 3, 0, 1), prone: S.fallDir > 0 } : Object.assign({ v: S.v }, G.combat ? G.combat.playerAct() : {});
-      if (S.phoneUp && !act.weapon) act.phone = 1; if (S.cuffed) act = { hands: true }; if (S.aiming && act.weapon) act.pitch = S.aimP || 0;
+      { const q = G.lick && G.lick.pose(); if (q) act = q; } if (S.phoneUp && !act.weapon) act.phone = 1; if (S.cuffed) act = { hands: true }; if (S.aiming && act.weapon) act.pitch = S.aimP || 0;
       if (S.flight) act = { hop: S.flight.t / S.flight.duration, vault: !!S.flight.vault }; else if (S.land > 0) act.squat = S.land / .16;
       if (G.aim && G.aim.hidden && S.fall <= 0) { S._a = null; return; }   // looking down a scope, or backed right up against a wall
       const a = G.PEOPLE.draw(sc, S, S.x, S.y + S.lift, S.z, S.h, G.combat && G.combat.armed() ? bagless() : look, act); S.handPos = a.hand; return;
@@ -5245,6 +5288,10 @@ G.combat = (function () {
     else if (st.callT < 0 && !st.wanted) { st.callT = 7 + R() * 7; st.callX = x; st.callZ = z; }
     return true;
   }
+  /* somebody told the police exactly where you are */
+  function report(amt, x, z) { st.heat = Math.min(100, Math.max(st.heat, amt)); st.wanted = true; st.seenT = 0; st.callX = x; st.callZ = z; st.callT = -1; st.unitT = 0; dispatch(); }
+  /* officers already on foot around a spot */
+  function cops(x, z, n) { for (let k = 0, t = 0; k < n && t < 40; t++) { const a = R() * 6.28, d = 6 + R() * 4, X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d; if (!G.nav.at(X, Z)) continue; k++; const f = fighter({ kind: 'cop', team: 'cop', x: X, z: Z, h: a + Math.PI, home: { x: X, z: Z, h: a }, look: lookFor('cop'), weapon: 'pistol', mag: 15, hp: 110, maxHp: 110, state: 'chase' }); fighters.push(f); say(f, G.pick(R, COPS), 2); } }
   function units() { return G.traffic.cars.filter(c => c.unit); }
   function dispatch() {
     const want = Math.max(1, Math.ceil(st.heat / 20)), p = P();
@@ -5287,7 +5334,7 @@ G.combat = (function () {
   /* ---------- going down or getting caught: a slow few seconds, then you are back outside, a bit poorer ---------- */
   function over(kind) {
     if (st.outcome) return; const p = P(), s = G.runnr.st, bad = kind === 'busted', cash = Math.max(0, s.cash), cost = Math.round(Math.min(cash, bad ? Math.max(75, cash * .2) : Math.max(50, cash * .1)));
-    st.outcome = kind; st.outT = 0; st.outCost = cost; st.aimT = 0; G.aim.reset(); p.v *= .4; p.charging = false;
+    st.outcome = kind; st.outT = 0; st.outCost = cost; st.aimT = 0; G.aim.reset(); G.lick && G.lick.lost(); p.v *= .4; p.charging = false;
     if (bad) { p.v = 0; if (p.mode === 'walk') p.cuffed = true; } else if (p.fall <= 0) { p.fall = p.mode === 'walk' ? 2 : 2.4; p.fallDir = 1; p.fallSpeed = p.v; if (G.tricks) G.tricks.lose(); }
     G.hud.outcome(kind, cost > 0 ? (bad ? 'Bail' : 'Hospital bill') + ': −$' + cost : 'Nothing on you to take.'); G.audio && G.audio.over && G.audio.over(bad);
   }
@@ -5719,7 +5766,7 @@ G.combat = (function () {
   function save() { return { inv, armor: st.armor, heat: st.heat, wanted: false, test: st.testMode }; }
   function load(d) { if (!d) return; if (d.inv) Object.assign(inv, d.inv, { ammo: {...empty(), ...d.inv.ammo}, mag: {...empty(), ...d.inv.mag} }); st.armor = d.armor || 0; st.testMode = !!d.test; }
   function init() { spawnCrews(); G.on('pedhit', q => crime('hitrun', 6, q.x, q.z)); }
-  return { W, ORDER, PART, inv, st, fighters, cover, damage, init, update, draw, lights, playerAct, cycle, startReload, armed, plugNear, buy, give, setTest, knockedOut, arrested, overStep, save, load, crime, CREWS };
+  return { W, ORDER, PART, inv, st, fighters, cover, damage, init, update, draw, lights, playerAct, cycle, startReload, armed, plugNear, buy, give, setTest, knockedOut, arrested, overStep, save, load, crime, report, cops, CREWS };
 })();
 
 /* runnr: the delivery app (a made-up brand), money, bills on a clock, ratings and the scouting notebook.
@@ -5759,7 +5806,7 @@ G.runnr = (function () {
   }
   function decline() { st.offer = null; st.nextOffer = 6 + R() * 10; }
   function target() {
-    if (!st.order) return G.shift.target() || G.living?.target() || G.story?.target() || null;
+    if (!st.order) return G.shift.target() || G.lick?.target() || G.living?.target() || G.story?.target() || null;
     const o = st.order, p = o.stage === 'pickup' ? o.rest : o.house;
     return { x: p.x, z: p.z, label: o.stage === 'pickup' ? 'Pick up · ' + o.rest.name : 'Drop off · ' + o.house.addr, col: o.stage === 'pickup' ? [1, .55, .15] : [.15, 1, .55] };
   }
@@ -5832,7 +5879,7 @@ G.runnr = (function () {
     bits.push(homeNow ? 'lights on' : 'nobody home');
     return h.addr + ' · ' + bits.join(', ');
   }
-  function isHome(h) { if (!h.sched) return true; const hr = hour(); return !(hr > h.sched.out && hr < h.sched.back); }
+  function isHome(h) { const hr = hour(); if (h.night) return hr > 5.5 && hr < 20.5; if (!h.sched) return true; return !(hr > h.sched.out && hr < h.sched.back); }
   function sleep() {
     const P = G.player.S, now = st.t, next = (day() + (hour() >= 7 ? 1 : 0)) * 86400 + 7 * 3600;
     const slept = (next - now) / 3600;
@@ -5855,7 +5902,7 @@ G.save = function () {
   try {
     const P = G.player.S, s = G.runnr.st;
     localStorage.setItem(G.slotKey(G.slot), JSON.stringify({ v: 1, living:G.living?.state, story: s.story, order: s.order, rep: G.shift.rep, t: s.t, cash: s.cash, ratings: s.ratings, done: s.done, earned: s.earned, notes: s.notes, log: s.log.slice(0, 40), bills: s.bills, lastDay: s.lastDay, strikes: s.strikes,
-      deactivated: s.deactivated, combat: G.combat ? G.combat.save() : null, tricks: G.tricks ? G.tricks.save() : null,
+      deactivated: s.deactivated, combat: G.combat ? G.combat.save() : null, tricks: G.tricks ? G.tricks.save() : null, lick: G.lick ? G.lick.save() : null,
       p: { x: P.flight?.vault ? P.flight.x : P.x, z: P.flight?.vault ? P.flight.z : P.z, h: P.h, batt: P.batt, inj: P.inj, up: P.up, odo: P.odo, mode: P.mode, sc: G.player.SC } }));
     return true;
   } catch (e) { return false; }
@@ -5870,7 +5917,7 @@ G.load = function () {
     Object.assign(P, { x: d.p.x, z: d.p.z, h: d.p.h, batt: d.p.batt, inj: Math.min(d.p.inj, 90), up: d.p.up, odo: d.p.odo || 0 });
     if (d.p.mode === 'walk' && d.p.sc) { P.mode = 'walk'; Object.assign(G.player.SC, d.p.sc); }
     G.shift.rep = d.rep || 0; s.deactivated = d.deactivated || 0;
-    G.living?.load(d.living); G.tricks?.load(d.tricks);
+    G.living?.load(d.living); G.tricks?.load(d.tricks); G.lick?.load(d.lick);
     s.story=d.story || 0;
     if(d.order){s.order=d.order;s.online=true;}
     if (G.combat) G.combat.load(d.combat?.test ? {armor:d.combat.armor} : d.combat);
@@ -5880,6 +5927,208 @@ G.load = function () {
     return true;
   } catch (e) { return false; }
 };
+
+/* lick: hitting a house. Every delivery fills the notebook; a house you know can be planned (which way in, somebody to keep
+   watch). Then you go there, get in quietly or loudly, take what fits in the bag, get away on the scooter and sell it at
+   Cash Express. Noise is what gives you away: quiet hands get a bonus and no police, loud ones get everything fast and a chase. */
+G.lick = (function () {
+  const cl = G.clamp, sm = G.smooth, R = Math.random, P = () => G.player.S, $ = id => document.getElementById(id), CAP = 8, REST = 4;   // REST: days a house is left alone after a hit
+  const st = { done: {}, cams: {}, bag: [], deals: 0, jobs: 0, ghosts: 0, best: 0, seen: {}, told: 0, hint: 0 };   // saved
+  let plan = null, open = null, job = null;   // where you are going, the way in you are working on, the house you are inside
+  const toast = (m, k) => G.hud && G.hud.toast(m, k), snd = (k, ...a) => G.audio && G.audio[k] && G.audio[k](...a), H = id => G.city.houses[id], day = () => G.runnr.day(), money = v => '$' + Math.round(v).toLocaleString('en-US');
+  const skill = () => G.tricks && G.tricks.st.sk.sneak != null ? G.tricks.L('sneak') : 0, used = () => st.bag.reduce((a, q) => a + q.s, 0), worth = () => st.bag.reduce((a, q) => a + q.v, 0);
+
+  /* ---------- what is worth taking: price range on the street, room it needs in the bag, seconds, noise, where it stands ---------- */
+  const LOOT = {
+    tv: { n: 'TV', v: [190, 340], s: 5, t: 2.6, noise: 30, at: [-3.33, .48, -2.4, Math.PI / 2] },
+    console: { n: 'Game console', v: [110, 190], s: 2, t: 1.3, noise: 13, at: [-3.3, .48, -1.68, Math.PI / 2] },
+    laptop: { n: 'Laptop', v: [140, 280], s: 2, t: .8, noise: 6, at: [-1.2, .41, -2.5, 1.9] },
+    tablet: { n: 'Tablet', v: [80, 160], s: 1, t: .7, noise: 4, at: [.5, .5, -1.9, -1.3] },
+    jar: { n: 'Cookie jar cash', v: [40, 150], s: 0, t: .9, noise: 9, at: [3.28, .92, -3.55, -1.6] },
+    purse: { n: 'Wallet', v: [30, 120], s: 0, t: .6, noise: 3, at: [3.2, .92, -1.72, -1.2] },
+    jewels: { n: 'Jewelry box', v: [150, 380], s: 1, t: 1.2, noise: 9, at: [3.3, .935, 1.62, -1.57] },
+    watch: { n: 'Watch', v: [70, 210], s: 1, t: .6, noise: 3, at: [3.25, .935, 2.45, -1.4] },
+    camera: { n: 'Camera', v: [120, 240], s: 1, t: .7, noise: 4, at: [-1.24, .5, 4.02, 2.7] },
+    shoes: { n: 'Fresh sneakers', v: [70, 180], s: 2, t: .7, noise: 4, at: [1.5, .13, 4.08, 3.14] },
+    safe: { n: 'Small safe', v: [420, 950], s: 6, t: 4.2, noise: 46, at: [.3, 0, 4.08, 3.14] }
+  };
+  /* the same house holds the same things until it has been hit; richer houses hold more */
+  function stock(h) {
+    const r = G.rng(h.id * 977 + (st.done[h.id] != null ? st.done[h.id] * 31 + 7 : 0) + 5), k = h.tier > 1 ? 1.4 : 1, out = [], want = { tv: .85, console: .55, laptop: .7, tablet: .45, jar: .7, purse: .8, jewels: h.tier > 1 ? .85 : .45, watch: .5, camera: .4, shoes: .55, safe: h.tier > 1 ? .55 : .16 };
+    for (const id in LOOT) if (r() < want[id]) out.push({ id, v: Math.round(G.lerp(...LOOT[id].v, r()) * k / 5) * 5 }); return out;
+  }
+  /* the most a bag can hold from there */
+  function haul(h, room = CAP) { const best = new Array(room + 1).fill(0); for (const q of stock(h)) for (let s = room; s >= LOOT[q.id].s; s--) best[s] = Math.max(best[s], best[s - LOOT[q.id].s] + q.v); return best[room]; }
+
+  /* ---------- who is in ---------- */
+  const inside_ = h => G.runnr.isHome(h), asleep = h => { const t = G.runnr.hour(); return h.night ? t > 7.5 && t < 15 : t >= 23 || t < 6; };
+  const awake = h => inside_(h) && !asleep(h);
+  function whoText(h, known) {
+    const t = v => { const q = Math.round(v) % 24; return ((q + 11) % 12 + 1) + (q < 12 ? ' AM' : ' PM'); }; if (!known) return 'You have not seen enough to know when they are out. One more drop would tell you.';
+    if (h.night) return 'Works nights. Out from about 8 PM to 6 AM.'; if (!h.sched) return 'Somebody is always home. Asleep from 11 PM to 6 AM.'; return `Out from about ${t(h.sched.out)} to ${t(h.sched.back)}. Asleep from 11 PM.`;
+  }
+  const looks = id => { const n = G.runnr.st.notes[id]; return (n ? n.seen.length : 0) + (st.seen[id] || 0); };
+  const cam = h => h.cam || !!st.cams[h.id], rest = h => st.done[h.id] == null ? 0 : Math.max(0, st.done[h.id] + REST - day());
+
+  /* ---------- planning, on the phone ---------- */
+  const WAYS = { back: ['Back door', 'Quiet. Work the lock without slipping.'], window: ['Back window', 'Quick, but the glass makes noise.'], front: ['Front door', 'Three kicks and you are in. Everybody hears it.'] };
+  function note(id) {
+    const h = H(id); if (!h) return ''; if (rest(h)) return `<div class="lk"><span class="dim">You hit this one. Let it cool down for ${rest(h)} more day${rest(h) > 1 ? 's' : ''}.</span></div>`; if (plan && plan.id === id) return '<div class="lk"><span>This is the one.</span><button data-lk="' + id + '">Change plan</button></div>';
+    const top = haul(h); return `<div class="lk"><span>${looks(id) > 1 ? 'Looks like ' + money(Math.round(top * .45 / 10) * 10) + ' to ' + money(top) : 'Worth another look'}</span><button data-lk="${id}">Plan a lick</button></div>`;
+  }
+  function bind(b) { b.querySelectorAll('[data-lk]').forEach(x => x.onclick = () => draft(b, +x.dataset.lk)); }
+  let pick = null;
+  function draft(b, id) {
+    const h = H(id), known = looks(id) > 1, eyes = G.runnr.st.story >= 2 || !G.slot, seg = (key, list, cur) => `<div class="seg">${list.map(([v, n]) => `<button data-p="${key}:${v}" class="${cur === v ? 'on' : ''}">${n}</button>`).join('')}</div>`; if (!pick || pick.id !== id) pick = { id, way: 'back', eyes: false };
+    b.innerHTML = `<h3>${h.addr}</h3><div class="card"><div class="k">Who is home</div>${whoText(h, known)}<div class="dim">Right now: ${!known ? 'you cannot tell' : awake(h) ? 'somebody is up' : inside_(h) ? 'asleep' : 'nobody home'}</div></div>
+      <div class="card"><div class="k">What to look out for</div>${cam(h) ? 'A doorbell camera at the front' : 'No camera'}${h.dog ? '. ' + h.dog[0].toUpperCase() + h.dog.slice(1) + ' in the back yard, and it barks' : ''}.</div>
+      <div class="card"><div class="k">Way in</div>${seg('way', Object.entries(WAYS).map(([k, w]) => [k, w[0]]), pick.way)}<div class="dim" style="margin-top:6px">${WAYS[pick.way][1]}</div></div>
+      <div class="card"><div class="k">Lookout</div>${eyes ? seg('eyes', [['0', 'Nobody'], ['1', 'Rios · takes 20%']], pick.eyes ? '1' : '0') + `<div class="dim" style="margin-top:6px">${pick.eyes ? 'Rios talks to the neighbors. You have longer before anybody gets suspicious, and longer before the police show up.' : 'Nobody to split with, nobody to warn you.'}</div>` : '<span class="dim">You do not know anybody you would trust with this yet.</span>'}</div>
+      <div class="card dim">Your bag holds ${CAP}${used() ? ', and ' + used() + ' of it is full. Sell that first at Cash Express.' : '. Big things take most of it.'} Park the scooter close and pointed the right way.</div>
+      <button class="toggle" id="lkGo">Go to the house</button><button class="toggle off" id="lkNo">${plan && plan.id === id ? 'Drop the plan' : 'Back'}</button>`;
+    b.querySelectorAll('[data-p]').forEach(x => x.onclick = () => { const [k, v] = x.dataset.p.split(':'); pick[k] = k === 'eyes' ? v === '1' : v; draft(b, id); });
+    $('lkGo').onclick = () => { const s = G.runnr.st; if (s.order || G.shift.target()) { toast('Finish or cancel your job first.', 'info'); return; } start(pick); G.hud.togglePhone(false); }; $('lkNo').onclick = () => { if (plan && plan.id === id) plan = null; pick = null; G.hud.openApp('notes'); };
+  }
+  function start(q) { plan = { ...q }; pick = null; const s = G.runnr.st; s.online = false; s.offer = null; G.places.clearPin && G.places.clearPin(); toast(WAYS[plan.way][0] + ' · ' + H(plan.id).addr + '. Go on foot for the last bit.', 'info'); }
+  /* the marker: the house while there is a plan, the pawn shop while the bag has something in it */
+  function target() {
+    if (plan) { const h = H(plan.id), w = h.ways[plan.way]; return { x: w.x, z: w.z, label: h.addr + ' · ' + WAYS[plan.way][0], info: awake(h) ? 'Somebody is up' : inside_(h) ? 'Asleep' : 'Nobody home', col: [.72, .35, 1] }; }
+    if (st.bag.length && !G.living?.state.favor) { const p = P(), q = G.city.places.shops.filter(s => s.type === 'pawn').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (q) return { x: q.x, z: q.z, label: 'Sell it · ' + q.name, info: 'Bag ' + used() + ' / ' + CAP + ' · about ' + money(worth() * rate()), col: [.72, .35, 1] }; } return null;
+  }
+
+  /* ---------- getting in ---------- */
+  function here() {   // out on the street
+    const p = P(); if (open) return open.way === 'window' ? null : { lick: true, label: open.way === 'back' ? 'NOW' : 'KICK' }; if (!plan || p.mode !== 'walk' || p.flight || p.fall > 0) return null; const w = H(plan.id).ways[plan.way]; if (Math.hypot(p.x - w.x, p.z - w.z) > (plan.way === 'front' ? 3.1 : 1.7)) return null;
+    return { lick: true, label: { back: 'PICK THE LOCK', window: 'BREAK THE WINDOW', front: 'KICK IT IN' }[plan.way] };
+  }
+  const zone = n => { const w = Math.max(.13, .25 - n * .035 + skill() * .012); return { lo: .12 + R() * (.76 - w), w }; };
+  function tap() {
+    const p = P(), c = G.combat.st; if (!open) {
+      const h = H(plan.id), w = h.ways[plan.way]; if (c.wanted || c.heat > 25) return toast('Not with the police looking for you.', 'bad'); if (awake(h)) return toast('Somebody is up in there. Come back when they are out or asleep.', 'bad');
+      Object.assign(p, { x: w.x, z: w.z, h: w.h, v: 0 }); open = { way: plan.way, h, n: 0, need: plan.way === 'window' ? 1 : 3, noise: 0, x: 0, v: .85, bad: 0, z: zone(0), t: 0, act: 0, out: 0 }; if (plan.way === 'back') { snd('click'); return; }
+    }
+    if (open.act > 0) return;
+    if (open.way === 'back') { const z = open.z; if (open.x > z.lo && open.x < z.lo + z.w) { open.n++; open.v += .2; open.z = zone(open.n); snd('tick', open.n * 3); } else { open.bad++; open.noise += 11; open.miss = .3; snd('clank'); if (open.bad === 3) G.combat.crime('prowl', 6, p.x, p.z); } }
+    else { open.act = open.way === 'front' ? .62 : .5; open.n++; }
+    if (open.way === 'back' && open.n >= open.need) enter();
+  }
+  /* working on the door: runs every step while you are outside */
+  function outside(dt) {
+    const p = P(); if (plan && plan.t == null && Math.hypot(p.x - H(plan.id).x, p.z - H(plan.id).z) < 16) { plan.t = 0; const h = H(plan.id); if (!st.seen[h.id]) { st.seen[h.id] = 1; toast('Cased it: ' + (awake(h) ? 'somebody is up' : inside_(h) ? 'they are asleep' : 'nobody home') + (cam(h) ? ', camera at the front' : '') + (h.dog ? ', ' + h.dog + ' in the back' : '') + '.', 'scout'); } }
+    if (!st.hint && !st.jobs && !plan && G.slot && G.runnr.st.story >= 2 && !G.runnr.st.order && !G.combat.st.wanted && Object.keys(G.runnr.st.notes).length > 1) { st.hint = 1; toast('Rios · You see a lot of houses on this job. Look through the Notes on your phone.', 'scout'); }
+    if (!open) return; const i = G.input; open.t += dt; open.miss = Math.max(0, (open.miss || 0) - dt); if (G.combat.st.wanted || p.fall > 0 || p.mode !== 'walk') { open = null; return; }
+    if (Math.hypot(i.mx || 0, i.my || 0) > .6 && open.act <= 0) { if ((open.out += dt) > .3) { open = null; return; } } else open.out = 0;   // walk away from it
+    if (open.way === 'back') { const q = open.t * open.v; open.x = 1 - Math.abs((q % 2) - 1); }
+    if (open.act > 0) { const a0 = open.act; open.act -= dt; if (a0 > .28 && open.act <= .28) { p.shake = open.way === 'front' ? .9 : .4; snd(open.way === 'front' ? 'thud' : 'glass', 1.4); if (open.way === 'front') snd('crash', .5); G.combat.crime(open.way === 'front' ? 'break' : 'prowl', open.way === 'front' ? 11 : 5, p.x, p.z, { loud: open.way === 'front' }); G.peds.panic && open.way === 'front' && G.peds.panic(p.x, p.z, 14); } if (open.act <= 0 && open.n >= open.need) enter(); }
+  }
+
+  /* ---------- inside ---------- */
+  const DOOR = { front: [1.55, -4.05, 0], back: [3.0, 3.85, Math.PI], window: [2.5, 3.7, Math.PI] };
+  function enter() {
+    const h = open.h, d = DOOR[open.way], who = inside_(h), n = open.way === 'front' ? 100 : (open.way === 'window' ? 42 : 6) + open.noise * .6 + (h.dog && open.way !== 'front' ? 14 : 0);
+    job = { h, way: open.way, eyes: plan.eyes, x: d[0], z: d[1], a: d[2], v: 0, ox: d[0], oz: d[1], loot: stock(h).map(q => ({ ...LOOT[q.id], id: q.id, v: q.v, gone: 0 })), took: [], noise: Math.min(n, 100), floor: 0, top: 0, who, wake: 0, alarm: false, eta: 0, t: 0, hold: 0, near: null, flash: 0, bed: who ? { look: G.PEOPLE.randomLook(G.rng(h.id * 13 + 1)), x: -2.35, z: 3.05, up: 0 } : null };
+    open = null; G.aim && G.aim.reset(); P().v = 0; view.cut = true; fade = 1; seen = {}; camX = job.x; camZ = job.z; document.body.classList.add('inlick'); snd('door'); if (job.way === 'front') alarm();
+    if (st.told < 3) { st.told++; toast(who ? 'They are asleep. Push the stick a little to sneak. Hold the button to take something.' : 'Nobody home. Hold the button to take something. RUN is loud.', 'info'); }
+  }
+  function alarm() {
+    if (job.alarm) return; job.alarm = true; job.eta = (job.way === 'front' ? 46 : 32) + (job.eyes ? 16 : 0) + skill(); snd('chime', 0); if (job.bed) { job.bed.awake = true; toast('WHO IS THERE?! They are calling the police.', 'bad'); } else toast(job.way === 'front' ? 'The whole street heard that. Grab and go.' : 'A neighbor heard you. The police are on the way.', 'bad');
+  }
+  const blocked = (x, z) => { if (x < -3.32 || x > 3.32 || z < -4.32 || z > 4.12) return true; for (const b of G.ROOMS.BOXES) if (x > b[0] - .24 && x < b[1] + .24 && z > b[2] - .24 && z < b[3] + .24) return true; return false; };
+  function step(dt) {
+    const j = job, i = G.input, p = P(), m = Math.min(1, Math.hypot(i.mx || 0, i.my || 0)), run = !!i.run && m > .15, load = used() / CAP, tapped = !!i.enterTap; G.runnr.st.t += dt * G.TIME_SCALE; j.t += dt; i.jump = i.tapFire = i.mountTap = i.enterTap = false;
+    const want = m < .12 || j.hold > 0 ? 0 : (run ? 4.1 : m < .62 ? 1.05 : 2.1) * (1 - .22 * load); j.v += cl(want - j.v, -14 * dt, 9 * dt);
+    if (m > .12 && j.hold <= 0) { j.dx = -i.mx / Math.hypot(i.mx, i.my); j.dz = i.my / Math.hypot(i.mx, i.my); j.a += G.angDiff(j.a, Math.atan2(j.dx, j.dz)) * Math.min(1, dt * 12); }
+    if (j.v > .02) { const nx = j.x + (j.dx || 0) * j.v * dt, nz = j.z + (j.dz || 0) * j.v * dt; if (!blocked(nx, j.z)) j.x = nx; if (!blocked(j.x, nz)) j.z = nz; j.step = (j.step || 0) + j.v * dt; if (j.step > (run ? 1.1 : .75)) { j.step = 0; if (j.v > 1.4) snd('step', j.v); } }
+    // how much of a racket you are making. Standing still lets it settle, but the longer you stay the less it takes
+    const hush = (1 - skill() * .055) * (j.eyes && !j.who ? .8 : 1), n0 = j.noise; j.floor = Math.min(62, j.floor + dt * (j.eyes ? .28 : .5)); j.noise += (j.v > 3 ? 30 : j.v > 1.4 ? 7.5 : 0) * hush * dt; if (j.v < 1.4 && j.hold <= 0) j.noise -= 11 * dt; j.noise = Math.max(j.floor, j.noise);
+    // the closest thing you can take, or the way out
+    let near = null, bd = 1.12; for (const q of j.loot) if (!q.gone) { const d = Math.hypot(q.at[0] - j.x, q.at[2] - j.z); if (d < bd) { bd = d; near = q; } } if (near !== j.near) { j.near = near; j.hold = 0; } j.exit = Math.hypot(j.x - j.ox, j.z - j.oz) < .95 && (!near || j.t < 1.2 || bd > .8);
+    if (near && !j.exit && i.act) { if (near.s + used() > CAP) { if (!j.full) { j.full = true; toast('No room for the ' + near.n.toLowerCase() + '. The bag holds ' + CAP + '.', 'bad'); snd('dry'); } j.hold = 0; } else { j.hold += dt * (1 + skill() * .05) * (j.alarm ? 1.35 : 1); j.noise += near.noise / near.t * hush * dt; if (j.hold >= near.t) take(near); } } else { j.hold = 0; j.full = false; }
+    if (j.exit && (tapped || (i.act && !j.latch)) && j.t > .8) { leave(); return; }   // a tap shorter than a frame counts too j.latch = !!i.act;
+    j.top = Math.max(j.top, j.noise); if (!j.alarm) { if (j.noise >= 100) alarm(); else if (j.who && j.noise > 66 && n0 <= 66) toast('They are stirring. Stop moving.', 'bad'); else if (!j.who && j.noise > 80 && n0 <= 80) toast('Too loud. Slow down.', 'bad'); }
+    else { j.noise = 100; j.eta -= dt; if (j.bed) j.bed.up = Math.min(1, j.bed.up + dt * 1.4); if (j.eta < 10 && !j.siren) { j.siren = true; toast('Sirens. Get out!', 'bad'); } if (j.eta <= 0) { leave(); return; } }
+    snd('siren', j.alarm ? Math.max(6, j.eta * 9) : Infinity); p.v = 0;
+  }
+  function take(q) { q.gone = 1; job.hold = 0; job.near = null; const e = { id: q.id, n: q.n, v: q.v, s: q.s }; st.bag.push(e); job.took.push(e); snd('cash'); G.audio && G.audio.pop && G.audio.pop(.5); if (G.tricks && G.tricks.gain) G.tricks.gain('sneak', 4 + q.s); }
+  function leave() {
+    const j = job, h = j.h, w = h.ways[j.way], p = P(), c = G.combat.st, late = j.alarm && j.eta <= 0, got = j.took.reduce((a, q) => a + q.v, 0), out = j.way === 'front' ? { x: h.x, z: h.z } : w; job = null; plan = null; document.body.classList.remove('inlick'); snd('siren', Infinity); snd('door');
+    Object.assign(p, { mode: 'walk', x: out.x, z: out.z, h: w.h + Math.PI, v: 0, fall: 0, y: G.city.groundY(out.x, out.z) }); G.camJump = true; G.look.dx = G.look.dy = 0; G.input.act = G.input.jump = G.input.tapFire = G.input.enterTap = false; st.jobs++; if (got) st.done[h.id] = day(); if (got > st.best) st.best = got;
+    if (j.eyes && got) { let cut = got * .2; toast('Rios takes 20% when you sell.', 'info'); st.cut = (st.cut || 0) + cut; }
+    if (j.alarm) { if (!cam(h)) st.cams[h.id] = 1; G.combat.report(late ? 72 : j.way === 'front' ? 58 : 46, out.x, out.z); if (late) { G.combat.cops(out.x, out.z, 2); toast('They are already outside!', 'bad'); } else toast('Get to the scooter and lose them. ' + (got ? 'You are carrying ' + money(got) + '.' : ''), 'bad'); }
+    else if (got) { const ghost = j.top < 60; if (ghost) st.ghosts++; const x = ghost ? Math.round(got * .15) : 0; if (x) st.bag[st.bag.length - 1].v += x; if (G.tricks && G.tricks.gain) G.tricks.gain('sneak', ghost ? 45 : 18); if (G.hud.banner) G.hud.banner(ghost ? 'GHOST' : 'CLEAN', ghost ? 'Nobody heard a thing. Worth ' + money(got + x) + ' on the street.' : money(got) + ' in the bag. Sell it at Cash Express.', false); snd('level'); }
+    else toast('You left with nothing.', 'info'); G.save && G.save();
+  }
+  /* going down or getting caught: they keep what you were carrying */
+  function lost() { open = null; plan = null; if (job) { job = null; document.body.classList.remove('inlick'); snd('siren', Infinity); } if (st.bag.length) { toast('They took everything in the bag.', 'bad'); st.bag = []; st.cut = 0; } }
+
+  /* ---------- selling ---------- */
+  const rate = () => .5 + Math.min(.15, st.deals * .015);
+  function sell(room) {
+    const back = () => sell(room), total = Math.round(worth() * rate()), cut = Math.min(total, Math.round((st.cut || 0) * rate())), pay = total - cut, B = [];
+    if (st.bag.length) B.push(['Sell everything · +' + money(pay), () => { const s = G.runnr.st; s.cash += pay; s.earned += 0; s.log.unshift([G.runnr.clock(), 'Cash Express', pay]); st.bag = []; st.cut = 0; st.deals++; snd('cash'); G.save(); G.living.panel(room.name, 'Counted it twice. ' + money(pay) + ' in your pocket' + (cut ? ', ' + money(cut) + ' sent to Rios' : '') + '. Come back with more and the price gets better.', []); }]);
+    G.living.panel(room.name, st.bag.length ? 'No receipts, no questions. ' + st.bag.map(q => q.n + ' ' + money(q.v * rate())).join(', ') + '. I pay ' + Math.round(rate() * 100) + '% of what it is worth.' : 'I buy things. No receipts, no questions. You have nothing for me yet: look through the notes on your phone and find a house.', B); void back;
+  }
+
+  /* ---------- what you see: the house from above, dark, with your light on it ---------- */
+  const view = { eye: [0, 5, -6], at: [0, 0, 0], focus: [0, 0, 0], fov: .9, yaw: 0, up: [0, 1, 0], indoor: true }, shot = { chunks: [], items: [], chars: [], fx: [], parts: null, hurt: 0, gray: 0, fade: 0, indoor: true }, M = {};
+  let fade = 0, camX = 0, camZ = 0, seen = {};
+  function meshes() {
+    const MB = G.MB, MT = G.MAT, C = G.col, L = v => [v, v, v], mk = fn => { const m = new MB(256); m.p3 = 1; fn(m); return G.R.mesh(m); }, blk = C('#111214');
+    M.tv = mk(m => { m.m(MT.plastic, () => { m.bbox(0, 0, .12, .5, .015, .2, blk, .005); m.box(0, .01, .1, .08, .09, .03, blk); m.bbox(0, .08, .12, 1.25, .73, .04, blk, .01); }); m.m(MT.gloss, () => m.box(0, .1, .1425, 1.2, .68, .002, C('#0a0f18'))); });
+    M.console = mk(m => { m.m(MT.plastic, () => { m.bbox(0, 0, 0, .32, .07, .26, C('#e8e8ea'), .02); m.bbox(.05, .07, .02, .15, .035, .09, C('#1c1d20'), .016); }); m.m(MT.lens, () => m.box(0, .035, .131, .2, .006, .002, C('#4aa8ff'), .6)); });
+    M.laptop = mk(m => { m.m(MT.steel, () => { m.bbox(0, 0, 0, .34, .016, .23, L(.55), .006); m.xform(G.M4.mul(G.M4.trs(0, .012, -.115, 0), G.M4.Rx(-.32)), () => m.bbox(0, 0, 0, .34, .22, .01, L(.5), .004)); }); m.m(MT.lens, () => m.xform(G.M4.mul(G.M4.trs(0, .022, -.108, 0), G.M4.Rx(-.32)), () => m.box(0, 0, 0, .31, .19, .002, C('#8ab8e8'), .35))); });
+    M.tablet = mk(m => { m.m(MT.gloss, () => m.bbox(0, 0, 0, .19, .01, .26, blk, .005)); m.m(MT.lens, () => m.box(0, .0105, 0, .165, .001, .235, C('#7aa8d8'), .3)); });
+    M.jar = mk(m => { m.m(MT.gloss, () => { m.lathe([[.07, 0], [.095, .04], [.095, .15], [.07, .18]], C('#c8582a'), 18); m.at(0, .18, 0, 0, () => m.lathe([[.075, 0], [.075, .012], [.02, .04], [.022, .06], [0, .065]], C('#e8dcc0'), 18)); }); });
+    M.purse = mk(m => { m.m(MT.plastic, () => { m.bbox(0, 0, 0, .13, .025, .1, C('#5a3420'), .01); m.box(.02, .026, .01, .09, .002, .05, C('#3f8a4a')); }); });
+    M.jewels = mk(m => { m.m(MT.wood, () => { m.bbox(0, 0, 0, .26, .11, .17, C('#6a2a24'), .01); m.xform(G.M4.mul(G.M4.trs(0, .11, -.085, 0), G.M4.Rx(-1.1)), () => m.bbox(0, 0, .085, .26, .03, .17, C('#6a2a24'), .008)); }); m.m(MT.chrome, () => { for (let k = 0; k < 7; k++) m.sphere(-.09 + k * .03, .115, .01 + (k % 3) * .025, .013, .013, .013, C(k % 2 ? '#e8c25a' : '#dfe6ee'), 8, 6); }); });
+    M.watch = mk(m => { m.m(MT.chrome, () => { m.at(0, .035, 0, 0, () => m.xform(G.M4.Rx(.4), () => m.lathe([[.026, 0], [.028, .008], [.0, .009]], C('#e0b050'), 16))); const Q = []; for (let k = 0; k <= 14; k++) { const a = k / 14 * 6.283; Q.push([0, .03 + Math.sin(a) * .028, Math.cos(a) * .036]); } m.tube(Q, .008, C('#e0b050'), 5); }); });
+    M.camera = mk(m => { m.m(MT.plastic, () => { m.bbox(0, 0, 0, .14, .09, .06, blk, .012); m.bbox(0, .09, 0, .05, .025, .05, blk, .008); }); m.m(MT.gloss, () => m.xform(G.M4.mul(G.M4.trs(0, .045, .03, 0), G.M4.Rx(Math.PI / 2)), () => m.lathe([[.034, 0], [.034, .06], [.028, .062], [0, .05]], C('#16171a'), 18))); });
+    M.shoes = mk(m => { m.m(MT.fabric, () => m.bbox(0, 0, 0, .34, .13, .22, C('#d8301c'), .008)); m.m(MT.plastic, () => { for (const s of [-1, 1]) { m.bbox(s * .055, .13, .01, .08, .035, .25, L(.8), .015); m.bbox(s * .055, .16, -.03, .075, .06, .15, C('#e8e8ea'), .025); } }); });
+    M.safe = mk(m => { m.m(MT.gloss, () => { m.bbox(0, 0, 0, .46, .5, .42, C('#3a4048'), .015); m.bbox(0, .04, .212, .39, .42, .02, C('#4a525c'), .008); }); m.m(MT.chrome, () => { m.xform(G.M4.mul(G.M4.trs(-.06, .28, .222, 0), G.M4.Rx(Math.PI / 2)), () => m.lathe([[.05, 0], [.05, .02], [.03, .03], [0, .032]], L(.75), 20)); m.rod([.1, .22, .23], [.1, .34, .23], .012, L(.7), 8); }); });
+  }
+  function draw(dt) {
+    if (!M.tv) meshes(); const j = job, Q = G.ROOMS.get('crib', '' + j.h.id % 5), X = G.ROOMS.X0, T = G.M4, tall = innerHeight > innerWidth, env = G.atmos(dt, G.runnr.hour()), day_ = env.day, lampOn = j.bed && j.bed.awake, bright = day_ > .3;
+    fade = Math.max(0, fade - dt * 2.2); const e = Math.min(1, dt * 5); camX += (cl(j.x, -2.4, 2.4) - camX) * e; camZ += (cl(j.z, -3.4, 3.2) - camZ) * e;
+    view.eye = [X + camX * .72, tall ? 7.0 : 5.3, camZ - (tall ? 4.7 : 4.0)]; view.at = [X + camX * .86, .35, camZ + (tall ? .35 : .45)]; view.focus = [X + j.x, 0, j.z]; view.fov = tall ? .98 : .84;
+    // night comes in blue at the windows, day comes in white; the rest is your torch, or their lamps once they are up
+    const amb = lampOn ? .20 : G.lerp(.092, .46, day_), tint = lampOn ? [1, .86, .68] : [G.lerp(.62, 1, day_), G.lerp(.78, 1, day_), G.lerp(1.25, 1.02, day_)]; env.sh = new Float32Array(27); for (let i = 0; i < 3; i++) { env.sh[i] = amb * tint[i]; env.sh[3 + i] = amb * tint[i] * .22; }
+    const flick = j.alarm && j.eta < 16 ? Math.floor(G.clockMs / 190) % 4 : -1, pol = flick === 0 ? [1, .06, .04] : flick === 2 ? [.08, .2, 1] : null, win = pol ? pol.map(v => v * 16) : bright ? [17, 16.4, 15] : [1.7, 2.5, 4.6];
+    Object.assign(env, { sun: [.4, .8, -.45], sunC: [0, 0, 0], gndC: tint.map(v => v * amb * .5), night: 1, fogD: 0, air: 0, wet: 0, rain: 0, star: 0, expo: .66, key: .27, bloom: .05, tint: [1, 1, 1], sat: 1.08 }); const L = [], fx = Math.sin(j.a), fz = Math.cos(j.a), hx = X + j.x + fx * .3, hz = j.z + fz * .3;
+    if (!bright && !lampOn) L.push({ x: hx, y: 1.35, z: hz, r: 8.5, cr: 21, cg: 19.5, cb: 16, dx: fx * .93, dy: -.36, dz: fz * .93, cone: .80, shadow: 0 }, { x: X + j.x, y: 1.9, z: j.z, r: 3.0, cr: 1.1, cg: 1.2, cb: 1.5, dx: 0, dy: -1, dz: 0, cone: null }); if (lampOn) for (const l of Q.lamps) L.push({ x: X + l.x, y: l.y, z: l.z, r: l.r, cr: l.c[0] * l.k, cg: l.c[1] * l.k, cb: l.c[2] * l.k, dx: 0, dy: -1, dz: 0, cone: l.cone, shadow: l.sh ? 1 : 0 });
+    if (!lampOn && !bright) L.push({ x: X - 1.35, y: .95, z: 4.0, r: 2.4, cr: .9, cg: .5, cb: .22, dx: 0, dy: 0, dz: 0, cone: null });   // the clock by the bed
+    for (const [x, y, z, s] of [[3.3, 1.75, -2.7, -1], [-3.3, 1.65, 1.35, 1]]) L.push({ x: X + x, y, z, r: 6, cr: win[0], cg: win[1], cb: win[2], dx: s * .86, dy: -.5, dz: 0, cone: .25 }); L.sort((a, b) => (b.shadow || 0) - (a.shadow || 0)); env.lights = L; G.night = 1; G.flashK = 1;
+    const items = shot.items = [], chars = shot.chars = [], glow = shot.fx = [], sc = { items, chars, fx: glow, cam: view }; shot.chunks = [Q.chunk]; shot.fade = fade; shot.hurt = j.alarm ? .10 + .06 * Math.sin(G.clockMs / 130) : 0;
+    for (const [x, y, z, w, h, ry] of Q.panes) items.push({ mesh: bright ? G.ROOMS.day : G.ROOMS.night, m: T.mul(T.trs(X + x, y, z, ry), new Float32Array([w, 0, 0, 0, 0, h, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])), emi: bright ? .10 + .62 * day_ : .2, ns: true });
+    const pulse = .55 + .35 * Math.sin(G.clockMs / 230), ring = (x, z, s, c, a) => glow.push({ mesh: G.models.ring, m: new Float32Array([s, 0, 0, 0, 0, 1, 0, 0, 0, 0, s, 0, X + x, .02, z, 1]), col: c, a });
+    for (const q of j.loot) if (!q.gone) { const [x, y, z, a] = q.at, on = q === j.near, up = on && j.hold > 0 ? Math.min(.16, j.hold / q.t * .16) : 0; items.push({ mesh: M[q.id], m: T.trs(X + x, y + up, z, a), emi: 1 }); glow.push({ mesh: G.models.fx.glow, m: board([X + x, y + .16, z], on ? .42 : .24), col: on ? [.75, .42, 1.2] : [.34, .2, .55], a: on ? .9 : pulse * .55 }); }
+    ring(j.ox, j.oz, .36, j.alarm ? [1.5, .3, .2] : [.4, 1.2, .5], .5 + .4 * pulse); const act = { v: j.v }; if (j.hold > 0) act.squat = .75; else if (j.v < 1.5 && !j.alarm) act.low = j.v > .2 ? .5 : .28; G.PEOPLE.draw(sc, P(), X + j.x, 0, j.z, j.a, G.player.look, act);
+    if (j.bed) { const b = j.bed, u = sm(.1, 1, b.up); if (u < .02) G.PEOPLE.draw(sc, b, X + b.x, .47, b.z, Math.PI, b.look, { down: 1, prone: false }); else G.PEOPLE.draw(sc, b, X + G.lerp(b.x, -1.35, u), 0, G.lerp(b.z, 2.6, u), Math.atan2(j.x + 1.35, j.z - 2.6), b.look, { phone: 2, look: [X + j.x, 1.5, j.z] }); }
+    G.R.frame(env, view, shot, Math.max(dt, .001), G.simT); display();
+  }
+  function board(p, s) { const f0 = [view.at[0] - view.eye[0], view.at[1] - view.eye[1], view.at[2] - view.eye[2]], l = Math.hypot(...f0), f = f0.map(v => v / l); let r = [f[2], 0, -f[0]]; const k = Math.hypot(...r) || 1; r = r.map(v => v / k); const u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]]; return new Float32Array([r[0] * s, r[1] * s, r[2] * s, 0, u[0] * s, u[1] * s, u[2] * s, 0, -f[0], -f[1], -f[2], 0, p[0], p[1], p[2], 1]); }
+
+  /* ---------- on the screen: how loud you are, the bag, the time until the police, the lock ---------- */
+  const put = (id, v) => { if (seen[id] !== v) { seen[id] = v; $(id).textContent = v; } };
+  function display() {
+    const j = job, n = Math.round(j.noise); if (seen.n !== n) { seen.n = n; $('lkNoise').firstElementChild.style.width = n + '%'; } const c = j.alarm ? 'bad' : n > 66 ? 'warn' : ''; if (seen.c !== c) { seen.c = c; $('lickbar').className = c; }
+    put('lkBag', 'BAG ' + used() + ' / ' + CAP); put('lkVal', money(j.took.reduce((a, q) => a + q.v, 0))); put('lkTime', j.alarm ? 'POLICE ' + Math.max(0, Math.ceil(j.eta)) : j.who ? 'ASLEEP' : 'QUIET');
+  }
+  function action() { const j = job; if (j.exit && j.t > .8) return { lick: true, label: 'LEAVE' }; const q = j.near; if (!q) return null; return { lick: true, label: (used() + q.s > CAP ? 'NO ROOM · ' : 'HOLD · ') + q.n + ' ' + money(q.v), p: j.hold / q.t }; }
+  /* the lock, drawn over the street. called by hud every frame */
+  function overlay() {
+    const el = $('pick'), on = open && open.way === 'back'; if (seen.pk !== !!on) { seen.pk = !!on; el.classList.toggle('hide', !on); } if (!on) return; const k = open; el.style.setProperty('--x', (k.x * 100).toFixed(1) + '%'); el.style.setProperty('--lo', (k.z.lo * 100).toFixed(1) + '%'); el.style.setProperty('--w', (k.z.w * 100).toFixed(1) + '%');
+    const d = '●'.repeat(k.n) + '○'.repeat(k.need - k.n); if (seen.pd !== d) { seen.pd = d; el.querySelector('span').textContent = d; } const m = k.miss > 0; if (seen.pm !== m) { seen.pm = m; el.classList.toggle('miss', m); }
+  }
+  /* how the player stands while working on a door */
+  const pose = () => !open ? null : open.way === 'back' ? { low: .62 } : open.act > 0 ? open.way === 'front' ? { boot: cl(1 - open.act / .62, 0, 1) } : { punch: cl(1 - open.act / .5, 0, 1), fist: 'R' } : { v: 0 };
+
+  /* Test Mode starts with a few houses in the notebook */
+  function sample() { const m = G.city.home, by = G.city.houses.slice().sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z)); for (const h of [by[0], by[1], by.find(h => h.night), by.find(h => h.tier > 1), by.find(h => h.dog)]) if (h) { G.runnr.scout(h); G.runnr.scout(h); } }
+
+  function save() { return { done: st.done, cams: st.cams, bag: st.bag, deals: st.deals, jobs: st.jobs, ghosts: st.ghosts, best: st.best, seen: st.seen, told: st.told, hint: st.hint, cut: st.cut || 0 }; }
+  function load(d) { if (!d) return; for (const k of ['deals', 'jobs', 'ghosts', 'best', 'told', 'hint', 'cut']) if (d[k] >= 0) st[k] = +d[k]; for (const k of ['done', 'cams', 'seen']) if (d[k]) st[k] = d[k]; if (Array.isArray(d.bag)) st.bag = d.bag.filter(q => q && q.v >= 0 && q.s >= 0); }
+  return { st, note, bind, sample, draft, start, target, here, tap, outside, enter, step, draw, action, overlay, pose, lost, sell, stock, haul, awake, rate, save, load, used, LOOT, CAP, blocked, DOOR, get plan() { return plan; }, get open() { return open; }, get job() { return job; }, get inside() { return !!job; }, get active() { return !!job || !!open; }, get cam() { return view; } };
+})();
 
 /* audio: everything is synthesised, no sound files. Motor whine, tyre hiss, bumps, horns, barks, app chimes. */
 G.audio = (function () {
@@ -5954,6 +6203,8 @@ G.audio = (function () {
     dry() { tone(1900, 1500, .025, 'square', .06); burst(.03, 3800, .05, 'bandpass'); },
     reload(t) { const n = (at, f, g) => { if (!ac) return; setTimeout(() => { burst(.05, f, g, 'bandpass'); tone(f * .5, f * .32, .04, 'square', g * .35); }, at * 1000); }; n(.10, 2300, .13); n(t * .55, 1700, .16); n(t * .86, 3000, .17); },
     zip() { if (!ac) return; burst(.09, 4200 + Math.random() * 2200, .10, 'bandpass'); tone(2600, 700, .10, 'sine', .035); },
+    glass() { burst(.05, 7000, .32, 'highpass'); burst(.30, 5200, .16, 'highpass'); for (let k = 0; k < 6; k++) tone(2600 + Math.random() * 3600, 2200 + Math.random() * 2600, .10 + Math.random() * .12, 'sine', .035, .03 + k * .045); },
+    door() { burst(.05, 1500, .10, 'bandpass'); tone(130, 70, .14, 'sine', .20, .03); burst(.10, 420, .16); },
     swing() { burst(.16, 900, .12, 'bandpass'); },
     /* riding and tricks */
     land(k) { tone(120, 48, .16, 'sine', .24 * k); burst(.10, 700, .22 * k); },
@@ -6078,7 +6329,7 @@ G.hud = (function () {
     $('reload').addEventListener('pointerdown', e => { G.combat.startReload(); e.preventDefault(); });
     hold('guard', () => { if (gun()) inp.aimTap = true; else inp.guardTouch = true; }, () => { inp.guardTouch = false; }, true); hold('fire', () => { fireHeld = true; inp.tapFire = true; }, () => fireHeld = false, true);
     $('wpn').addEventListener('click', () => G.combat.cycle());
-    $('act').addEventListener('pointerdown', e => { inp.act = true; inp.enterTap = true; e.preventDefault(); }); for (const k of ['pointerup', 'pointercancel']) $('act').addEventListener(k, () => { inp.act = false; });
+    let actId = null; $('act').addEventListener('pointerdown', e => { inp.act = true; inp.enterTap = true; actId = e.pointerId; G.audio.start(); e.preventDefault(); }); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (e.pointerId === actId) { actId = null; inp.act = false; } });   // on the window: the button can disappear under your thumb
     $('mount').addEventListener('pointerdown', e => { inp.mount = inp.mountTap = true; e.preventDefault(); }); for (const k of ['pointerup', 'pointercancel']) $('mount').addEventListener(k, () => { inp.mount = false; });
     $('phoneBtn').addEventListener('click', () => togglePhone()); $('phClose').addEventListener('click', () => togglePhone(false)); $('phBack').addEventListener('click', () => openApp('home')); $('shopClose').addEventListener('click', () => $('shop').classList.add('hide'));
     addEventListener('keydown', e => {
@@ -6298,7 +6549,7 @@ G.hud = (function () {
     const of = G.places.room ? null : s.offer; cls('phoneBtn', 'ping', of);
     if (of) { const k = of.rest.id + '-' + of.house.id; if (offerKey !== k) { offerKey = k; const el = $('offer'); el.classList.remove('hide'); el.innerHTML = `<div class="pay">${r.money(of.base + of.tip)}<small>${of.miles.toFixed(1)} mi total</small></div><div class="row"><b>${esc(of.rest.name)}</b> → ${esc(of.house.addr)}</div><div class="row dim">includes ${r.money(of.tip)} tip</div><div class="btns"><button id="dec">Decline</button><button class="ok" id="acc">Accept</button></div><div class="bar" id="obar"></div>`; $('acc').onclick = () => { r.accept(); }; $('dec').onclick = () => { r.decline(); }; } $('obar').style.width = (of.ttl / 18 * 100) + '%'; }
     else if (offerKey) { offerKey = null; $('offer').classList.add('hide'); }
-    const a = up ? null : G.actionHere(); cls('act', 'hide', !a); if (a) txt('act', a.label);
+    const a = up ? null : G.actionHere(); cls('act', 'hide', !a); if (a) txt('act', a.label); const ap = a && a.p ? Math.round(a.p * 50) * 2 : 0; if (seen.ap !== ap) { seen.ap = ap; $('act').style.setProperty('--p', ap + '%'); } G.lick.overlay();
     drawTricks(dt, P);
     // street names come up as you turn onto them
     if ((roadT -= dt) <= 0) { roadT = .4; const nm = G.city.streetAt(P.x, P.z); if (nm && nm !== road) { road = nm; $('street').innerHTML = `${esc(nm)}<small>${esc(ZONE(P.x, P.z))}</small>`; $('street').classList.add('on'); clearTimeout(update.t); update.t = setTimeout(() => $('street').classList.remove('on'), 3800); } }
@@ -6398,6 +6649,7 @@ G.shift = (() => {
     else if (G.living?.state.favor) html += '<div class="item">Parcel in progress<button id="dropFavor">Cancel parcel</button></div>';
     else if (s.order) html += '<p>Finish your Runnr order first.</p>';
     else html += offers.map(([name,desc,pay],i)=>`<div class="item"><div><b>${name}</b><div class="dim">${desc}</div></div><button data-job="${i}">${pay?'$'+(pay+Math.min(rep,10)*5+(G.story?.bonus('solo')||0)):'GPS'}</button></div>`).join('');
+    html += '<div class="item"><div><b>House licks</b><div class="dim">Hit a house you have delivered to. Plan it from your notes, sell what you get at Cash Express.</div></div><button data-notes="1">Notes</button></div>';
     html += '<h3>Garage & gear</h3>';
     for (const [key,[name,desc]] of Object.entries(upgrades)) {
       const cost = price(key), level = key === 'armor' ? Math.ceil(c.st.armor)+'%' : G.player.S.up[key]+'/3';
@@ -6410,7 +6662,8 @@ G.shift = (() => {
     }
     b.innerHTML = html;
     b.onclick = e => {
-      const {job:id,up,equip} = e.target.dataset;
+      const {job:id,up,equip,notes} = e.target.dataset;
+      if(notes){G.hud.openApp('notes');return;}
       if(e.target.id==='trackStory'){G.story.toggle();phone(b);return;}
       if(e.target.id==="dropFavor"){G.living.state.favor=null;G.save();phone(b);return;}
       if (id != null) start(+id);
@@ -6537,7 +6790,7 @@ G.places=(()=>{
       r.h=Math.atan2(-i.mx,i.my);
     }
     const b=el('service');b.hidden=r.z<0;
-    b.textContent=G.story?.here(r)?'Story • Talk':{garage:'Parts',style:'Clothing',market:'Shop',home:'Apartment',desk:'Records',clinic:'Treatment $35',cafe:'Counter'}[r.type];
+    b.textContent=G.story?.here(r)?'Story • Talk':{garage:'Parts',style:'Clothing',market:'Shop',home:'Apartment',desk:'Records',clinic:'Treatment $35',cafe:'Counter',pawn:'Sell'}[r.type];
   }
   /* what you see inside: rooms.js builds the place, this lights it and puts the people in */
   const SITTER=new Map(),view={eye:[0,0,0],at:[0,0,0],focus:[0,0,0],fov:1,yaw:0,up:[0,1,0],indoor:true};
@@ -6646,6 +6899,7 @@ G.living=(()=>{
   }
   function counter(r){
     const t=r.type,f=state.favor,buttons=[];
+    if(t==='pawn')return G.lick.sell(r);
     let msg='What do you need?';
     const again=()=>counter(r);
     if(f && Math.hypot(f.x-r.xDoor,f.z-r.zDoor)<.1){
@@ -6817,7 +7071,9 @@ function snapCamera() { cam.yaw = G.player.S.h; cam.base = G.player.S.y; for (le
 /* ---------- things in the world you can do ---------- */
 G.actionHere = function () {
   const P = G.player.S, r = G.runnr, sc = G.player.scooterPos();
+  if (G.lick.inside) return G.lick.action();
   if (P.flight || P.air || P.fall > 0 || G.places.room || G.combat.st.outcome) return null;
+  const lk = G.lick.here(); if (lk) return lk;
   const door = G.places.near(); if (door) return { label: 'ENTER', door };
   if (G.combat.plugNear()) return { label: 'TALK', plug: true };
   const person = G.living.nearby(); if (person) return { label: 'CHAT', person };
@@ -6835,7 +7091,8 @@ function actions(dt) {
   if (!inp.mount) mountLatch = false;
   if (inp.enterTap || (inp.act && !actLatch)) {
     inp.enterTap = false; actLatch = true;
-    if (a && a.person) G.living.chat(a.person);
+    if (a && a.lick) G.lick.tap();
+    else if (a && a.person) G.living.chat(a.person);
     else if (a && a.door) G.places.enter(a.door);
     else if (a && a.plug) G.hud.openShop();
     else if (a && a.sleep) { if (G.combat.st.wanted) G.hud.toast('Not with the police looking for you.', 'bad'); else G.runnr.sleep(); }
@@ -6930,10 +7187,11 @@ const REST = { gas: 0, brake: 0, steer: 0, mx: 0, my: 0 };
 function step() {
   if (G.living.paused) return;
   if (G.places.room) { G.places.step(DT); return; }
+  if (G.lick.inside) { G.lick.step(DT); G.simT += DT; return; }
   if (G.hud.phoneOpen) { G.input.jump = G.input.tapFire = false; return; }
   if (G.photo) { cam.lookT = 0; updateCamera(DT); return; }
   const hour = G.runnr.hour(), out = G.combat.st.outcome;
-  if (!out) { G.player.update(DT, G.input); actions(DT); } else if (out === 'wasted') G.player.update(DT, REST);
+  if (!out) { const o = G.lick.open, P = G.player.S; if (o) { P.v = 0; P.shake = Math.max(0, P.shake - .03); P.y += (o.h.ways[o.way].y - P.y) * .2; } else G.player.update(DT, G.input); actions(DT); G.lick.outside(DT); } else if (out === 'wasted') G.player.update(DT, REST);
   G.traffic.update(DT);
   G.peds.update(DT, hour);
   G.combat.update(DT);
@@ -6945,6 +7203,7 @@ function step() {
 function render(dt, view) {
   const P = G.player.S, C = view || cam; G.frameN = (G.frameN || 0) + 1; G.frameDt = dt; G.clockMs += dt * 1000;
   if (G.places.room && !view) { G.places.draw(dt); G.hud.update(dt, G.places.cam); G.audio.ride(0, 0, 'walk'); return; }
+  if (G.lick.inside && !view) { G.lick.draw(dt); G.hud.update(dt, G.lick.cam); G.audio.ride(0, 0, 'walk'); return; }
   const env = envNow = atmosphere(dt, view && view.hour != null ? view.hour : G.runnr.hour()); G.flashK = G.lerp(6, 1, env.night); G.night = env.night; if (view && view.look) view.look(env);
   lights(env, C); if (view && view.light) env.lights = view.light.concat(env.lights); gather(G.simT, env, C);
   scene.parts = G.fx.update(dt, env, C);
@@ -7024,7 +7283,7 @@ async function boot() {
     G.slot = n;
     if (n && !fresh && !G.load()) { G.slot = 0; slots.innerHTML = '<h2>That save did not load</h2><p>It has been left untouched. Try another slot.</p><button id="back">Back</button>'; slots.querySelector('#back').onclick = menu; return; }
     if (slots.open) slots.close();
-    if (!n) G.combat.setTest(true);
+    if (!n) { G.combat.setTest(true); G.lick.sample(); }
     if (fresh) G.runnr.firstDrop(); else if (n && !G.runnr.st.story && !G.runnr.st.done && !G.runnr.st.order) G.hud.toast('First shift · Open Runnr and tap Go Online to start delivering.', 'info');
     refreshDriveways(); go();
   }

@@ -35,7 +35,7 @@ G.runnr = (function () {
   }
   function decline() { st.offer = null; st.nextOffer = 6 + R() * 10; }
   function target() {
-    if (!st.order) return G.shift.target() || G.living?.target() || G.story?.target() || null;
+    if (!st.order) return G.shift.target() || G.lick?.target() || G.living?.target() || G.story?.target() || null;
     const o = st.order, p = o.stage === 'pickup' ? o.rest : o.house;
     return { x: p.x, z: p.z, label: o.stage === 'pickup' ? 'Pick up · ' + o.rest.name : 'Drop off · ' + o.house.addr, col: o.stage === 'pickup' ? [1, .55, .15] : [.15, 1, .55] };
   }
@@ -108,7 +108,7 @@ G.runnr = (function () {
     bits.push(homeNow ? 'lights on' : 'nobody home');
     return h.addr + ' · ' + bits.join(', ');
   }
-  function isHome(h) { if (!h.sched) return true; const hr = hour(); return !(hr > h.sched.out && hr < h.sched.back); }
+  function isHome(h) { const hr = hour(); if (h.night) return hr > 5.5 && hr < 20.5; if (!h.sched) return true; return !(hr > h.sched.out && hr < h.sched.back); }
   function sleep() {
     const P = G.player.S, now = st.t, next = (day() + (hour() >= 7 ? 1 : 0)) * 86400 + 7 * 3600;
     const slept = (next - now) / 3600;
@@ -131,7 +131,7 @@ G.save = function () {
   try {
     const P = G.player.S, s = G.runnr.st;
     localStorage.setItem(G.slotKey(G.slot), JSON.stringify({ v: 1, living:G.living?.state, story: s.story, order: s.order, rep: G.shift.rep, t: s.t, cash: s.cash, ratings: s.ratings, done: s.done, earned: s.earned, notes: s.notes, log: s.log.slice(0, 40), bills: s.bills, lastDay: s.lastDay, strikes: s.strikes,
-      deactivated: s.deactivated, combat: G.combat ? G.combat.save() : null, tricks: G.tricks ? G.tricks.save() : null,
+      deactivated: s.deactivated, combat: G.combat ? G.combat.save() : null, tricks: G.tricks ? G.tricks.save() : null, lick: G.lick ? G.lick.save() : null,
       p: { x: P.flight?.vault ? P.flight.x : P.x, z: P.flight?.vault ? P.flight.z : P.z, h: P.h, batt: P.batt, inj: P.inj, up: P.up, odo: P.odo, mode: P.mode, sc: G.player.SC } }));
     return true;
   } catch (e) { return false; }
@@ -146,7 +146,7 @@ G.load = function () {
     Object.assign(P, { x: d.p.x, z: d.p.z, h: d.p.h, batt: d.p.batt, inj: Math.min(d.p.inj, 90), up: d.p.up, odo: d.p.odo || 0 });
     if (d.p.mode === 'walk' && d.p.sc) { P.mode = 'walk'; Object.assign(G.player.SC, d.p.sc); }
     G.shift.rep = d.rep || 0; s.deactivated = d.deactivated || 0;
-    G.living?.load(d.living); G.tricks?.load(d.tricks);
+    G.living?.load(d.living); G.tricks?.load(d.tricks); G.lick?.load(d.lick);
     s.story=d.story || 0;
     if(d.order){s.order=d.order;s.online=true;}
     if (G.combat) G.combat.load(d.combat?.test ? {armor:d.combat.armor} : d.combat);

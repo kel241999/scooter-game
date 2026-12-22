@@ -61,6 +61,7 @@ G.living=(()=>{
   }
   function counter(r){
     const t=r.type,f=state.favor,buttons=[];
+    if(t==='pawn')return G.lick.sell(r);
     let msg='What do you need?';
     const again=()=>counter(r);
     if(f && Math.hypot(f.x-r.xDoor,f.z-r.zDoor)<.1){
