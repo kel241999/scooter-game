@@ -53,7 +53,7 @@ G.SKY = (function () {
     const gnd = [.2, .185, .165].map((a, i) => a * (sunC[i] * Math.max(sun[1], 0) * .7 + up[i] * AMB));
     const day = ss(-.06, .16, y);
     return {
-      sunVis: sv, sun, night, sunC, sunE: [E0, E0, E0].map(v => v * (1 - .75 * dull)), sh, gndC: gnd, haze: HZ * (1 + 1.2 * gold + 3 * dull + 2 * W.rain), glow: [.040, .036, .036].map(v => v * .06), disc: T.map(v => v * 900 * vis),
+      sunVis: sv, sun, night, sunC, sunE: [E0, E0, E0].map(v => v * (1 - .75 * dull)), sh, gndC: gnd, haze: HZ * (1 + 1.2 * gold + 3 * dull + 2 * W.rain), glow: [.040, .037, .042].map(v => v * .055), disc: T.map(v => v * 900 * vis),
       cldC: y > -.045 ? T.map(v => v * E0 / PI * (1.15 - .6 * dull) * ss(-.05, .02, y)) : [.03 * mk, .04 * mk, .06 * mk], cldA: up.map((v, i) => (v * .6 + (up[0] + up[1] + up[2]) * .27) * (1.9 - .9 * dull) + night * [.009, .0095, .012][i]), cover: .3 + cover * .5,
       fogD: G.lerp(.0011, .0019, night) + gold * .0009 + dull * .0009 + W.rain * .0018, fogT: [1, 1, 1].map(v => v * G.lerp(1, .85, night) * (1 - .4 * night * dull)), dayC: up.map((v, i) => v * 1.0 + sunC[i] * .06), star: night * (1 - dull),
       expo: Math.exp(G.lerp(Math.log(.44), Math.log(5.4), night)), key: G.lerp(.33, .155, night), bloom: G.lerp(.035, .085, night) + W.rain * .02, spread: .7, air: G.lerp(.002, .0026, night) + W.rain * .01 + W.wet * .003,

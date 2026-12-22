@@ -27,12 +27,12 @@ G.hud = (function () {
     const lend = e => { if (e.pointerId !== lookId) return; lookId = null; G.look.active = false; G.look.t = 0; };
     look.addEventListener('pointerup', lend); look.addEventListener('pointercancel', lend);
     // trick pad: pull down to load, flick up to hop; in the air flick sideways for bars, down and to a side for whips
-    const pad = $('pad'), pk = pad.querySelector('i'), T = G.tricks; let pid = null, px0 = 0, py0 = 0, last = '';
+    const pad = $('pad'), pk = pad.querySelector('i'), T = G.tricks; let pid = null, px0 = 0, py0 = 0, last = '', pt = 0, pm = 0;
     const DIR = ['r', 'ur', 'u', 'ul', 'l', 'dl', 'd', 'dr'], home = () => { pk.style.transform = ''; pad.classList.remove('on'); T.pad.on = false; T.pad.x = T.pad.y = 0; last = ''; };
-    pad.addEventListener('pointerdown', e => { pid = e.pointerId; px0 = e.clientX; py0 = e.clientY; pad.setPointerCapture(pid); pad.classList.add('on'); T.pad.on = true; T.pad.x = T.pad.y = 0; last = ''; G.audio.start(); e.preventDefault(); });
+    pad.addEventListener('pointerdown', e => { pid = e.pointerId; px0 = e.clientX; py0 = e.clientY; pad.setPointerCapture(pid); pad.classList.add('on'); T.pad.on = true; T.pad.x = T.pad.y = 0; T.pad.c = true; last = ''; pt = performance.now(); pm = 0; G.audio.start(); e.preventDefault(); });
     pad.addEventListener('pointermove', e => { if (e.pointerId !== pid) return; const R = 40; let x = (e.clientX - px0) / R, y = -(e.clientY - py0) / R; const m = Math.hypot(x, y); if (m > 1.25) { px0 += (x - x / m * 1.25) * R; py0 -= (y - y / m * 1.25) * R; x *= 1.25 / m; y *= 1.25 / m; }
-      T.pad.x = G.clamp(x, -1, 1); T.pad.y = G.clamp(y, -1, 1); pk.style.transform = `translate(${T.pad.x * 34}px,${-T.pad.y * 34}px)`; if (m < .42) last = ''; else if (m > .72) { const d = DIR[(Math.round(Math.atan2(y, x) / (Math.PI / 4)) + 8) % 8]; if (d !== last && !(last && last !== 'd' && last !== 'u' && d.length > 1 && d.includes(last))) { last = d; T.flicks.push(d); } } });
-    const pend = e => { if (e.pointerId === pid) { pid = null; home(); } }; pad.addEventListener('pointerup', pend); pad.addEventListener('pointercancel', pend);
+      T.pad.x = G.clamp(x, -1, 1); T.pad.y = G.clamp(y, -1, 1); pk.style.transform = `translate(${T.pad.x * 34}px,${-T.pad.y * 34}px)`; pm = Math.max(pm, m); if (m < .42) { last = ''; T.pad.c = true; } else if (m > .72) { const d = DIR[(Math.round(Math.atan2(y, x) / (Math.PI / 4)) + 8) % 8]; if (d !== last && !(last && last !== 'd' && last !== 'u' && d.length > 1 && d.includes(last))) { last = d; T.flicks.push(d); } } });
+    const pend = e => { if (e.pointerId === pid) { pid = null; if (performance.now() - pt < 220 && pm < .35 && !G.player.S.air) T.flicks.push('u'); home(); T.pad.c = true; } }; pad.addEventListener('pointerup', pend); pad.addEventListener('pointercancel', pend);
     const hold = (id, on, off) => { const b = $(id);
       b.addEventListener('pointerdown', e => { on(); b.classList.add('on'); b.setPointerCapture(e.pointerId); G.audio.start(); e.preventDefault(); });
       const up = () => { off(); b.classList.remove('on'); }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); };
@@ -120,7 +120,7 @@ G.hud = (function () {
       const T = G.tricks, st = T.st, nx = T.nextRank(), touch = matchMedia('(pointer:coarse)').matches; let h = `<h3>${T.rank()}</h3><div class="big">${Math.round(st.score).toLocaleString('en-US')}</div><div class="dim">${nx ? Math.round(nx[0] - st.score).toLocaleString('en-US') + ' more to ' + nx[1] : 'Top rank'}</div>`;
       if (st.best > 0) h += `<div class="card"><div class="k">Best combo</div><b>${Math.round(st.best).toLocaleString('en-US')}</b><div class="dim">${st.bestName}</div></div>`;
       h += `<h3>Skills</h3>`; for (const k in T.SK) { const l = T.lv(k); h += `<div class="sk"><div><span>${T.SK[k][0]}</span><span>${l.l === 10 ? 'Max' : 'Level ' + l.l}</span></div><p>${T.SK[k][1]}</p><u><i style="width:${l.l === 10 ? 100 : l.x / l.n * 100}%"></i></u></div>`; }
-      const M = touch ? [['Hop', 'flick up. Pull down first to load it, then flick up for height'], ['180, 360…', 'in the air, left thumb left or right'], ['Barspin', 'in the air, flick left or right'], ['Tailwhip', 'in the air, flick down and to a side'], ['Deck grab', 'in the air, hold down'], ['Superman', 'in the air, hold up'], ['Manual', 'hold down while rolling, slide your thumb to balance'], ['Grind', 'hop onto a rail, ledge, bench or curb, lined up with it. Balance with your left thumb']] : [['Hop', 'Space. Hold it longer to go higher'], ['180, 360…', 'in the air, A or D'], ['Barspin', 'in the air, J or L'], ['Tailwhip', 'in the air, U or O'], ['Deck grab', 'in the air, hold K'], ['Superman', 'in the air, hold I'], ['Manual', 'hold K while rolling, balance with W and S'], ['Nose manual', 'hold I while rolling'], ['Grind', 'hop onto a rail, ledge, bench or curb, lined up with it. Balance with A and D']];
+      const M = touch ? [['Hop', 'tap the pad or flick up. Pull down first to load it, then flick up for height'], ['180, 360…', 'in the air, left thumb left or right'], ['Barspin', 'in the air, flick left or right'], ['Tailwhip', 'in the air, flick down and to a side'], ['Deck grab', 'in the air, hold down'], ['Superman', 'in the air, hold up, let go before you land'], ['Manual', 'hold down while rolling, slide your thumb to balance'], ['Grind', 'hop onto a rail, ledge, bench or curb, lined up with it. Balance with your left thumb']] : [['Hop', 'Space. Hold it longer to go higher'], ['180, 360…', 'in the air, A or D'], ['Barspin', 'in the air, J or L'], ['Tailwhip', 'in the air, U or O'], ['Deck grab', 'in the air, hold K'], ['Superman', 'in the air, hold I, let go before you land'], ['Manual', 'hold K while rolling, balance with W and S'], ['Nose manual', 'hold I while rolling'], ['Grind', 'hop onto a rail, ledge, bench or curb, lined up with it. Balance with A and D']];
       h += `<h3>How to</h3>`; for (const [n, t] of M) h += `<div class="line" style="display:block"><b>${n}</b> <span class="dim">${t}</span></div>`; const sp = Object.entries(st.spots); if (sp.length) { h += `<h3>Spot records</h3>`; for (const [n, v] of sp) h += `<div class="line"><span>${n}</span><span>${v.toLocaleString('en-US')}</span></div>`; }
       h += `<div class="dim" style="margin-top:10px">Link tricks before the bar runs out. Different tricks raise the multiplier. Bailing loses the combo.</div>`; b.innerHTML = h;
     } else {
@@ -166,9 +166,6 @@ G.hud = (function () {
     for (let j = 0; j < C.zs.length; j++) g.fillRect((o - 8) * S, (C.zs[j] - C.ZW[j] + o) * S, (C.WX + 16) * S, C.ZW[j] * 2 * S);
     g.fillStyle = '#3e4148'; for (const b of C.blocks) if (b.t === 'H' || b.t === 'h') g.fillRect((b.x0 + 3 + o) * S, ((b.z0 + b.z1) / 2 - 2.5 + o) * S, (b.x1 - b.x0 - 6) * S, 5 * S);
     for (const r of C.restaurants) { g.fillStyle = r.color; g.fillRect((r.x - 2 + o) * S, (r.z - 4 + o) * S, 4 * S, 3 * S); }
-    g.font = 'bold ' + (14 * S) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const label = (p, t, c) => { if (!p) return; g.fillStyle = c; g.fillText(t, (p.x + o) * S, (p.z - 6 + o) * S); };
-    label(C.places.police, 'POLICE', '#5a8aff'); label(C.places.hospital, '✚', '#ff4a4a'); label(C.places.plug, '$', '#ffd75a'); for (const q of C.places.skate) { g.save(); g.translate((q.x + o) * S, (q.z + o) * S); g.rotate(Math.PI / 4); g.fillStyle = '#ff6b2c'; g.fillRect(-9, -9, 18, 18); g.fillStyle = '#fff'; g.fillRect(-3.5, -3.5, 7, 7); g.restore(); }
     mapBase = { cv, S, o };
   }
   function drawMap(heading) {
@@ -179,6 +176,9 @@ G.hud = (function () {
     g.restore();
     const toMap = (x, z) => { const dx = (x - P.x) * k, dz = (z - P.z) * k, c = Math.cos(heading), s = Math.sin(heading); return [W / 2 + dx * c - dz * s, W / 2 + dx * s + dz * c]; };
     const dot = (x, z, c, r, edge) => { let [mx, my] = toMap(x, z); const dx = mx - W / 2, dy = my - W / 2, d = Math.hypot(dx, dy), lim = W / 2 - r - 3; if (d > lim) { if (!edge) return; mx = W / 2 + dx / d * lim; my = W / 2 + dy / d * lim; } g.fillStyle = c; g.beginPath(); g.arc(mx, my, r, 0, 7); g.fill(); };
+    // places, always the right way up
+    const icon = (x, z, t, c) => { const [mx, my] = toMap(x, z); if (Math.hypot(mx - W / 2, my - W / 2) > W / 2 - 12) return; g.fillStyle = c; if (t) { g.beginPath(); g.arc(mx, my, 14, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '800 19px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, mx, my + 1); } else { g.save(); g.translate(mx, my); g.rotate(Math.PI / 4); g.fillRect(-9, -9, 18, 18); g.fillStyle = '#fff'; g.fillRect(-3.5, -3.5, 7, 7); g.restore(); } };
+    const pl = G.city.places; for (const q of pl.skate) icon(q.x, q.z, '', '#ff6b2c'); if (pl.police) icon(pl.police.x, pl.police.z - 8, 'P', '#3f6fe0'); if (pl.hospital) icon(pl.hospital.x, pl.hospital.z - 8, '+', '#d8382a'); if (pl.plug) icon(pl.plug.x, pl.plug.z, '$', '#b98a1c');
     for (const c of G.city.chargers) dot(c.x, c.z, '#3ab4ff', 6, false);
     const H = G.city.home; if (H) dot(H.x, H.z, '#3aff8a', 8, true);
     const blink = (G.clockMs / 250 | 0) % 2;
@@ -235,7 +235,7 @@ G.hud = (function () {
       $('obar').style.width = (of.ttl / 18 * 100) + '%';
     } else if (offerKey) { offerKey = null; $('offer').classList.add('hide'); }
     const a = G.actionHere();
-    $('act').classList.toggle('hide', !a); if (a) $('act').textContent = a.label;
+    $('act').classList.toggle('hide', !a); if (a) $('act').textContent = a.label[0] + a.label.slice(1).toLowerCase();
     for (let i = bubbles.length - 1; i >= 0; i--) {
       const b = bubbles[i]; b.t -= dt; const p = G.R.project(cam, b.pos);
       if (b.t <= 0) { b.el.remove(); bubbles.splice(i, 1); continue; }

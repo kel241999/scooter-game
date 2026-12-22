@@ -246,7 +246,7 @@ vec3 atmo(vec3 d,vec3 s,float bm,vec3 E){vec3 o=vec3(0.,RE+80.,0.);d.y=max(d.y,.
 `;
   const SKYL = ATM + `in vec2 vU;uniform vec3 uSv,uSE,uNg;uniform float uHaze,uNight;out vec4 o;
 void main(){float az=vU.x*2.*PI,v=vU.y*2.-1.;float el=sign(v)*v*v*PI*.5;vec3 d=vec3(cos(el)*sin(az),sin(el),cos(el)*cos(az));vec3 c=atmo(vec3(d.x,abs(d.y),d.z),uSv,uHaze,uSE);
- float hz=exp(-abs(d.y)*5.);c+=uNg*(.35+2.4*hz)*uNight;if(d.y<0.)c*=mix(1.,.35,smoothstep(0.,-.5,d.y));o=vec4(c,1.);}`;
+ float hz=exp(-abs(d.y)*5.);c+=(vec3(.0020,.0038,.0085)*(1.1-.35*abs(d.y))+uNg*(.2+2.*hz))*uNight;if(d.y<0.)c*=mix(1.,.35,smoothstep(0.,-.5,d.y));o=vec4(c,1.);}`;
   const SKYF = `uniform sampler2D uSky,uCld;vec3 skyL(vec3 d){float el=asin(clamp(d.y,-1.,1.)),v=sign(el)*sqrt(abs(el)/(PI*.5));return textureLod(uSky,vec2(fract(atan(d.x,d.z)/(2.*PI)),v*.5+.5),0.).rgb;}
 vec2 hem(vec3 d){d.y=max(d.y,0.);vec2 p=d.xz/(abs(d.x)+abs(d.z)+d.y);return vec2(p.x+p.y,p.x-p.y)*.5+.5;}
 vec3 hemI(vec2 u){u=u*2.-1.;vec2 p=vec2(u.x+u.y,u.x-u.y)*.5;return normalize(vec3(p.x,1.-abs(p.x)-abs(p.y),p.y));}
@@ -338,7 +338,7 @@ void main(){
  // haze: colour of the sky low in that direction, thicker near the ground
  {float y=max(rd.y,-.2);vec3 fc=skyL(normalize(vec3(rd.x,.06+max(rd.y,0.)*.5,rd.z)));fc=mix(fc,vec3(lum(fc)),.15)*uFogT;float hf=exp(-max(uCam.y-1.,0.)*.02);float f=d>=1.?0.:1.-exp(-uFogD*hf*max(tm-12.,0.)*(abs(rd.y)>.001?(1.-exp(-rd.y*tm*.016))/(rd.y*tm*.016+1e-5):1.));c=mix(c,fc,sat(f));}
  // glow of lamps in damp air
- if(uNight>.02&&uVol>0.){vec3 g=vec3(0.);for(int i=0;i<uNL;i++){if(uLd[i].w>.55)continue;float t=min(tm,60.);vec3 q=uLp[i].xyz-uCam;if(dot(q,q)>3000.)continue;g+=uLc[i].rgb*airl(uCam,rd,uLp[i].xyz,t);}c+=g*uVol*uNight;}
+ if(uNight>.02&&uVol>0.){vec3 g=vec3(0.);for(int i=0;i<uNL;i++){if(uLd[i].w>.55)continue;float t=min(tm,60.);vec3 q=uLp[i].xyz-uCam;if(dot(q,q)>3000.)continue;float ag=airl(uCam,rd,uLp[i].xyz,t);g+=uLc[i].rgb*ag*ag/(ag+.9);}c+=g*uVol*uNight;}
  o=vec4(min(c,vec3(200.)),1.);
 }`;
   /* small mirror of the street around the player, used for reflections in paint, glass and metal */

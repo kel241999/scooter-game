@@ -13,7 +13,7 @@ G.tricks = (function () {
   const c = { list: [], pts: 0, t: 0, on: false, seen: {} };
   // this jump
   const a = { bar: 0, barT: 0, whip: 0, whipT: 0, bars: 0, whips: 0, spin: 0, grab: 0, nof: 0, top: 0, from: null, y0: 0, cars: 0 };
-  const flicks = [], pad = { x: 0, y: 0, on: false };
+  const flicks = [], pad = { x: 0, y: 0, on: false, c: true };   // c: the thumb has been back at the middle since the last hop
   const S = () => G.player.S;
   let load = 0, crouch = 0, manT = 0, grindT = 0, balV = 0, msgT = 0, near = new Map(), holdD = 0, squash = 0;
 
@@ -38,7 +38,7 @@ G.tricks = (function () {
   /* leave the ground */
   function pop(p, k) {
     const pw = (4.7 + L('pop') * .18) * k * (p.batt <= 0 ? .9 : 1); p.vy = Math.max(p.vy || 0, 0) + pw; p.air = true; p.airT = 0; Object.assign(a, { y0: p.y, top: p.y, from: [p.x, p.z], bars: 0, whips: 0, spin: 0, grab: 0, nof: 0, cars: 0 }); a.bar = a.barT = a.whip = a.whipT = 0;
-    if (p.man) endMan(p, true); p.rail && offRail(p); load = 0; squash = -.6; G.audio && G.audio.pop && G.audio.pop(k); if (G.fx && G.fx.dust) G.fx.dust(p.x, p.y, p.z, 5, .5);
+    if (p.man) endMan(p, true); p.rail && offRail(p); load = 0; pad.c = false; squash = -.6; G.audio && G.audio.pop && G.audio.pop(k); if (G.fx && G.fx.dust) G.fx.dust(p.x, p.y, p.z, 5, .5);
   }
   function endMan(p, keep) { if (manT > .35) { const e = c.manE; if (e) { gain('bal', manT * 6); } } manT = 0; balV = 0; c.manE = null; p.man = 0; if (keep) c.t = Math.max(c.t, 1.0); }
   function offRail(p) { if (grindT > .1) gain('bal', grindT * 9); p.rail = null; grindT = 0; balV = 0; c.grE = null; c.t = Math.max(c.t, 1.2); }
@@ -46,7 +46,7 @@ G.tricks = (function () {
   function land(p, drop) {
     const t = p.airT, tol = 38 + L('grit') * 4, sp = Math.abs(a.spin), rest = ((sp % 180) + 180) % 180, off = Math.min(rest, 180 - rest), half = Math.round(sp / 180), left = Math.max(Math.abs(a.barT - a.bar), Math.abs(a.whipT - a.whip)) * 180 / PI;
     const big = t > .3; squash = Math.min(1, drop / 7);
-    if (big && (left > 78 + L('grit') * 6 || (sp > 50 && off > tol + 14) || a.nof > 0 && pad.on && pad.y > .6 && t > .45 && a.nofH)) return false;
+    if (big && (left > 78 + L('grit') * 6 || (sp > 50 && off > tol + 14) || a.nof > .1 && a.nofH)) return false;
     const sk = big && (left > 40 || (sp > 50 && off > tol)), w = a.whips, b = a.bars; let name = [], pts = 0;
     if (half >= 1) { name.push(half * 180 + ''); pts += [0, 100, 260, 520, 900, 1400][Math.min(5, half)]; gain('spin', half * 9); }
     if (w) { name.push((w > 1 ? ['', '', 'Double ', 'Triple ', 'Quad '][Math.min(4, w)] : '') + 'Tailwhip'); pts += 190 * w + 70 * w * (w - 1); gain('spin', w * 10); }
@@ -58,7 +58,7 @@ G.tricks = (function () {
     if (name.length) { pts *= 1 + Math.max(0, t - .5) * .5; if (sk) { pts *= .5; name[0] = 'Sketchy ' + name[0]; } add(name.join(' '), pts, [half, w, b, a.grab > .22, a.nof > .22].join()); if (dist > 9 && t > .6) add('Gap ' + Math.round(dist * 3.28) + ' ft', dist * 14, 'gap'); }
     if (t > .3) gain('pop', Math.min(22, t * 11)); p.yaw = ((a.spin * PI / 180 + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI; a.bar = a.barT = a.whip = a.whipT = a.spin = 0; a.bars = a.whips = 0; a.grab = a.nof = 0; a.cars = 0;
     // hold the pad down or up through the landing to roll away on one wheel
-    if (pad.on && Math.abs(pad.y) > .5 && Math.abs(p.v) > 2 && p.batt > 0) { p.man = pad.y < 0 ? 1 : -1; manT = 0; balV = 0; }
+    if (pad.on && pad.c && Math.abs(pad.y) > .5 && Math.abs(p.v) > 2 && p.batt > 0) { p.man = pad.y < 0 ? 1 : -1; manT = 0; balV = 0; }
     return true;
   }
   /* one step. runs before the scooter moves */
@@ -73,16 +73,16 @@ G.tricks = (function () {
     if (p.air) {
       const r = 1 + L('spin') * .055, turn = (dt * 2 * PI / .36) * r, tw = (dt * 2 * PI / .43) * r; a.bar += cl(a.barT - a.bar, -turn, turn); a.whip += cl(a.whipT - a.whip, -tw, tw);
       const sx = Math.abs(inp.steer) > .25 ? inp.steer : 0; a.spinV = (a.spinV || 0) + (sx * (300 + L('spin') * 20) - (a.spinV || 0)) * Math.min(1, dt * (sx ? 9 : 5)); a.spin -= a.spinV * dt; p.yaw = a.spin * PI / 180;
-      const gh = (pad.on && pad.y < -.6 && Math.abs(pad.x) < .45) || inp.grab, nh = (pad.on && pad.y > .6 && Math.abs(pad.x) < .45 && p.airT > .16) || inp.nofoot; a.gH = gh; a.nofH = nh; if (gh && p.airT > .1) a.grab += dt; else if (nh) a.nof += dt; if (p.y > a.top) a.top = p.y; c.t = Math.max(c.t, .8);
+      const gh = (pad.on && pad.c && pad.y < -.6 && Math.abs(pad.x) < .45) || inp.grab, nh = (pad.on && pad.c && pad.y > .6 && Math.abs(pad.x) < .45) || inp.nofoot; a.gH = gh; a.nofH = nh; if (gh && p.airT > .1) a.grab += dt; else if (nh) a.nof += dt; if (p.y > a.top) a.top = p.y; c.t = Math.max(c.t, .8);
       for (const q of G.traffic.cars) if (q._hop !== p.crashes * 1e6 + st.tricks && Math.abs(q.x - p.x) < 1.1 && Math.abs(q.z - p.z) < 1.1 && p.y > 1.2) { q._hop = p.crashes * 1e6 + st.tricks; a.cars++; }
     } else {
       // one wheel
-      const want = (pad.on && pad.y < -.45 && holdD > .30) || inp.man ? 1 : inp.nman ? -1 : 0;
+      const want = (pad.on && pad.y < -.45 && holdD > .42) || inp.man ? 1 : inp.nman ? -1 : 0;
       if (!p.man && want && Math.abs(p.v) > 2.2 && !p.rail) { p.man = want; manT = 0; balV = 0; }
       if (p.man) {
         const hold = p.man > 0 ? (pad.on && pad.y < -.25) || inp.man : (pad.on && pad.y > .25) || inp.nman; manT += dt; const hard = (.55 + manT * .16) * (1 - L('bal') * .06), ctl = inp.man || inp.nman ? (inp.lean || 0) : (Math.abs(pad.y) - .72) * 2.4;
         balV += (balV * 1.5 * hard + (Math.sin(G.simT * 2.3 + 1) * .5 + Math.sin(G.simT * 3.7) * .35) * hard * .8 + ctl * 2.1) * dt;
-        if (manT > .35) { if (!c.manE) c.manE = add(p.man > 0 ? 'Manual' : 'Nose manual', 40, 'man' + p.man); const g = dt * (70 + manT * 26); c.manE.pts += g; c.pts += g; c.t = 1.25; }
+        if (manT > .35) { if (!c.manE) { const nm = p.man > 0 ? 'Manual' : 'Nose manual', l = c.on && c.list[c.list.length - 1]; c.manE = l && l.name === nm ? l : add(nm, 40, 'man' + p.man); } const g = dt * (70 + manT * 26); c.manE.pts += g; c.pts += g; c.t = 1.25; }
         if (!hold || Math.abs(p.v) < 1.2) endMan(p, true); else if (balV > 1 || balV < -1) { if (balV * p.man > 0 && Math.abs(p.v) > 5.5 && manT > .8) { G.player.crash(2.2, 'trick'); return; } endMan(p, false); squash = .5; G.audio && G.audio.thud(.25); }
       }
       if (p.rail) {
