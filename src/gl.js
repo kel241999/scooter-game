@@ -354,7 +354,7 @@ G.R = (function () {
     const nf = rst > 1 || fixed.envI < 0 ? 6 : 1; for (let i = 0; i < nf; i++) { fixed.envI = (fixed.envI + 1) % 6; envFace(fixed.envI, env, cam, sc); }
     // lights
     const L = env.lights.slice(0, cfg.nl); let nls = 0; lp.fill(0); lc.fill(0); ld.fill(0);
-    L.forEach((l, i) => { lp.set([l.x, l.y, l.z, l.r], i * 4); lc.set([l.cr, l.cg, l.cb, 0], i * 4); ld.set([l.dx || 0, l.dy || 0, l.dz || 0, l.cone == null ? -2 : l.cone], i * 4); });
+    L.forEach((l, i) => { lp.set([l.x, l.y, l.z, l.r], i * 4); lc.set([l.cr, l.cg, l.cb, l.soft || 0], i * 4); ld.set([l.dx || 0, l.dy || 0, l.dz || 0, l.cone == null ? -2 : l.cone], i * 4); });
     const lsi = [0, 0, 0, 0];
     if (cfg.lamps && env.night > .1) for (let i = 0; i < 2 && i < L.length; i++) if (L[i].shadow > .02) nls = i + 1;
     if (nls) {

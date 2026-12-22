@@ -1,24 +1,26 @@
-/* combat: weapons (fists, knife, pistol, mini AR, shotgun), auto-aim, tracers and muzzle flashes,
-   the two neighborhood crews (some members armed), police officers on foot, heat from witnessed crimes,
-   911 calls, police dispatch, arrests, hospital trips, the plug who sells guns, and dropped weapons.
+/* combat: weapons, what a shot does to whoever it hits, tracers and muzzle flashes, the two neighborhood crews (some members
+   armed) and police officers who shoot from behind cover, heat from witnessed crimes, 911 calls, police dispatch, arrests,
+   hospital trips, the plug who sells guns, and dropped weapons. Pointing the gun and the lock are in aim.js.
    Nobody bleeds: people who go down just stay down. */
 G.combat = (function () {
   const R = G.rng(777);
+  /* sp: how far shots spread, kick: how hard it jumps, bl: what each shot adds to the spread (degrees). zoom: the view while aiming */
   const W = {
     fists: { name: 'Fists', melee: true, dmg: 9, range: 1.6, rate: 2.4, icon: '✊' },
     knife: { name: 'Knife', melee: true, dmg: 38, range: 1.8, rate: 1.9, icon: '🔪', price: 40 },
-    pistol: { name: 'Pistol', dmg: 30, range: 40, rate: 4, mag: 15, reload: 1.3, acc: .82, pellets: 1, icon: '🔫', price: 350, ammoPrice: 20, ammoPack: 15 },
-    ar: { name: 'Mini AR', dmg: 22, range: 50, rate: 10, mag: 30, reload: 2.0, acc: .72, pellets: 1, icon: '▬', price: 1100, ammoPrice: 45, ammoPack: 30, long: true },
-    revolver: { name: 'Revolver', dmg: 62, range: 47, rate: 1.75, mag: 6, reload: 2.2, acc: .9, pellets: 1, icon: '◉', price: 460, ammoPrice: 16, ammoPack: 12 },
-    smg: { name: 'Micro SMG', dmg: 15, range: 32, rate: 14, mag: 24, reload: 1.45, acc: .66, pellets: 1, icon: '▥', price: 720, ammoPrice: 30, ammoPack: 24 },
-    scout: { name: 'Scout', dmg: 87, range: 90, rate: .88, mag: 5, reload: 2.4, acc: .97, pellets: 1, icon: '⊕', price: 1350, ammoPrice: 24, ammoPack: 10, long: true },
-    shotgun: { name: 'Shotgun', dmg: 13, range: 20, rate: 1.15, mag: 6, reload: 2.6, acc: .6, pellets: 8, icon: '═', price: 600, ammoPrice: 18, ammoPack: 6, long: true }
+    pistol: { name: 'Pistol', dmg: 30, range: 40, rate: 4, mag: 15, reload: 1.3, acc: .82, pellets: 1, sp: .8, kick: 1.2, bl: .8, zoom: 44, icon: '🔫', price: 350, ammoPrice: 20, ammoPack: 15 },
+    ar: { name: 'Mini AR', dmg: 22, range: 50, rate: 10, mag: 30, reload: 2.0, acc: .72, pellets: 1, sp: 1, kick: .55, bl: .42, zoom: 40, icon: '▬', price: 1100, ammoPrice: 45, ammoPack: 30, long: true },
+    revolver: { name: 'Revolver', dmg: 62, range: 47, rate: 1.75, mag: 6, reload: 2.2, acc: .9, pellets: 1, sp: .5, kick: 2.8, bl: 1.8, zoom: 42, icon: '◉', price: 460, ammoPrice: 16, ammoPack: 12 },
+    smg: { name: 'Micro SMG', dmg: 15, range: 32, rate: 14, mag: 24, reload: 1.45, acc: .66, pellets: 1, sp: 1.7, kick: .42, bl: .36, zoom: 46, icon: '▥', price: 720, ammoPrice: 30, ammoPack: 24 },
+    scout: { name: 'Scout', dmg: 87, range: 90, rate: .88, mag: 5, reload: 2.4, acc: .97, pellets: 1, sp: .05, kick: 3.4, bl: 1.2, zoom: 38, scope: true, icon: '⊕', price: 1350, ammoPrice: 24, ammoPack: 10, long: true },
+    shotgun: { name: 'Shotgun', dmg: 13, range: 20, rate: 1.15, mag: 6, reload: 2.6, acc: .6, pellets: 8, sp: 3.2, kick: 3.2, bl: .5, zoom: 46, icon: '═', price: 600, ammoPrice: 18, ammoPack: 6, long: true }
   };
+  const PART = { head: 2.4, body: 1, legs: .65 };
   const ORDER = Object.keys(W), guns = ORDER.filter(k => W[k].mag);
   const empty = () => Object.fromEntries(guns.map(k => [k, 0]));
   const inv = { owned: { fists: true, knife: true }, ammo: empty(), mag: empty(), cur: 'fists' };
   const st = { armor: 0, heat: 0, seenT: 99, reload: 0, cool: 0, swing: 0, aimT: 0, target: null, lastShot: -99, outcome: null, testMode: false,
-    wanted: false, callT: -1, callX: 0, callZ: 0, unitT: 0, brandishSay: 0, now: 0, hurtFlash: 0, killed: 0 };
+    wanted: false, callT: -1, callX: 0, callZ: 0, unitT: 0, brandishSay: 0, now: 0, hurtFlash: 0, killed: 0, mark: null, markN: 0, hurtA: 0, hurtT: 0, dryT: 0 };
   const fighters = [], fx = [], flashes = [], drops = [];
   const CREWS = { north: { name: 'Northside', color: '#2f8a4a' }, south: { name: 'Southside', color: '#7a3a9a' } };
   const CHAT = ['What\'s good?', 'You lost?', 'Runnr man!', 'Nice scooter.', 'Keep it moving.', 'You got a dollar?', 'Who you with?', 'It\'s hot out here.'];
@@ -40,7 +42,7 @@ G.combat = (function () {
     return L;
   }
   function fighter(o) {
-    return Object.assign({ x: 0, z: 0, y: .16, h: 0, v: 0, hp: 100, maxHp: 100, state: 'idle', t: 0, cool: R() * 2, say: R() * 3, aimT: 0, phase: R() * 6, out: false, down: 0, outT: 0, gone: false, mag: 0, stagger: 0, swing: 0, arrestT: 0 }, o);
+    return Object.assign({ x: 0, z: 0, y: .16, h: 0, v: 0, hp: 100, maxHp: 100, state: 'idle', t: 0, cool: R() * 2, say: R() * 3, aimT: 0, phase: R() * 6, out: false, down: 0, outT: 0, gone: false, mag: 0, stagger: 0, swing: 0, arrestT: 0, low: 0, limp: 0, tough: 0, relT: 0, tac: null }, o);
   }
   function spawnCrews() {
     for (const hg of G.city.hangouts) {
@@ -115,7 +117,7 @@ G.combat = (function () {
   /* ---------- going down or getting caught: a slow few seconds, then you are back outside, a bit poorer ---------- */
   function over(kind) {
     if (st.outcome) return; const p = P(), s = G.runnr.st, bad = kind === 'busted', cash = Math.max(0, s.cash), cost = Math.round(Math.min(cash, bad ? Math.max(75, cash * .2) : Math.max(50, cash * .1)));
-    st.outcome = kind; st.outT = 0; st.outCost = cost; st.aimT = 0; p.v *= .4; p.charging = false;
+    st.outcome = kind; st.outT = 0; st.outCost = cost; st.aimT = 0; G.aim.reset(); p.v *= .4; p.charging = false;
     if (bad) { p.v = 0; if (p.mode === 'walk') p.cuffed = true; } else if (p.fall <= 0) { p.fall = p.mode === 'walk' ? 2 : 2.4; p.fallDir = 1; p.fallSpeed = p.v; if (G.tricks) G.tricks.lose(); }
     G.hud.outcome(kind, cost > 0 ? (bad ? 'Bail' : 'Hospital bill') + ': −$' + cost : 'Nothing on you to take.'); G.audio && G.audio.over && G.audio.over(bad);
   }
@@ -125,7 +127,7 @@ G.combat = (function () {
   function release(where, cost) {
     const p = P(), s = G.runnr.st, pl = G.city.places[where], SC = G.player.SC;
     if (cost > 0) { s.cash -= cost; s.log.unshift([G.runnr.clock(), where === 'police' ? 'Bail' : 'Hospital bill', -cost]); }
-    G.player.ground(); st.strike = null; st.swing = 0; st.guard = false; st.reload = 0; st.armor = 0; G.shift && G.shift.cancel(); p.mode = 'walk'; p.cuffed = false; p.x = pl.x; p.z = pl.z + 1.5; p.h = 0; p.v = 0; p.fall = 0; p.inj = where === 'hospital' ? 0 : Math.min(p.inj, 40); p.air = false; p.vy = 0; p.y = G.city.groundY(p.x, p.z); if (G.tricks) G.tricks.reset();
+    G.player.ground(); G.aim.reset(); st.strike = null; st.swing = 0; st.guard = false; st.reload = 0; st.armor = 0; G.shift && G.shift.cancel(); p.mode = 'walk'; p.cuffed = false; p.x = pl.x; p.z = pl.z + 1.5; p.h = 0; p.v = 0; p.fall = 0; p.inj = where === 'hospital' ? 0 : Math.min(p.inj, 40); p.air = false; p.vy = 0; p.y = G.city.groundY(p.x, p.z); if (G.tricks) G.tricks.reset();
     Object.assign(SC, { x: pl.x + 1.3, z: pl.z + 2.1, h: 0 }); SC.y = G.city.groundY(SC.x, SC.z); if (p.batt < .15) p.batt = .15;
     st.heat = 0; st.wanted = false; st.callT = -1; st.outcome = null; st.camT = 0; G.hud.outcome(null); G.camJump = true;
     releaseUnits(); for (const f of fighters) if (f.kind === 'cop') f.gone = true;
@@ -150,17 +152,16 @@ G.combat = (function () {
   function armed() { return inv.cur !== 'fists' && inv.cur !== 'knife'; }
   function startReload() {
     const k = inv.cur, w = W[k]; if (!w.mag || st.reload > 0 || inv.ammo[k] <= 0 || inv.mag[k] >= w.mag) return;
-    st.reload = w.reload; G.audio && G.audio.click && G.audio.click();
+    st.reload = st.reloadN = w.reload * (1 - G.aim.skill() * .03); G.audio && (G.audio.reload || G.audio.click)(st.reload);
   }
-  /* who you would hit: nearest person close to where the camera looks */
+  /* fists and knife: who you would hit, the nearest person close to where the camera looks */
   function pickTarget() {
-    const p = P(), w = W[inv.cur], range = w.melee ? 3 : w.range, yaw = G.camYaw != null ? G.camYaw : p.h;
+    const p = P(), range = 3, yaw = G.camYaw != null ? G.camYaw : p.h;
     let best = null, bs = 1e9;
     const consider = (o, hostile) => {
       const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz); if (d > range || d < .3) return;
       const ang = Math.abs(G.angDiff(yaw, Math.atan2(dx, dz))), face = Math.abs(G.angDiff(p.h, Math.atan2(dx, dz)));
-      const a = Math.min(ang, face + .15); if (a > (w.melee ? 1.0 : .55)) return;
-      if (!w.melee && G.city.raycast(p.x, p.z, o.x, o.z, 1.3) !== null) return;
+      const a = Math.min(ang, face + .15); if (a > 1.0) return;
       const sc = a * 2 + d * .03 - (hostile ? .6 : 0);
       if (sc < bs) { bs = sc; best = o; }
     };
@@ -170,17 +171,19 @@ G.combat = (function () {
   }
   const BAR = { pistol: .16, revolver: .20, smg: .22, ar: .50, scout: .80, shotgun: .69 };
   /* end of the barrel of the gun they are holding */
-  function muzzle(o, h) { const a = o._a, k = o === P() ? inv.cur : o.weapon; if (a && a.wm && a.aim > .7 && BAR[k]) { const p = G.M4.xf(a.wm, [0, .05, BAR[k]]); if (Math.hypot(p[0] - o.x, p[2] - o.z) < 1.6) return [p[0], p[1], p[2]]; } return [o.x + Math.sin(h) * .55 - Math.cos(h) * .18, (o.y || .16) + 1.35, o.z + Math.cos(h) * .55 + Math.sin(h) * .18]; }
+  function muzzle(o, h) { const a = o._a, k = o === P() ? inv.cur : o.weapon; if (a && a.wm && a.aim > .7 && BAR[k]) { const p = G.M4.xf(a.wm, [0, .05, BAR[k]]); if (Math.hypot(p[0] - o.x, p[2] - o.z) < 1.6) return [p[0], p[1], p[2]]; } return [o.x + Math.sin(h) * .55 - Math.cos(h) * .18, (o.y || .16) + 1.4 - .55 * (o.low || 0), o.z + Math.cos(h) * .55 + Math.sin(h) * .18]; }
   function tracer(a, b, col = [1, .85, .5]) { fx.push({ k: 'tracer', a, b, t: .06, col }); }
   function flash(pos, h) { if (G.fx) G.fx.smoke(pos, 2, .7); fx.push({ k: 'flash', pos, h, t: .05 }); flashes.push({ pos, t: .06 }); }
   function spark(pos) { fx.push({ k: 'spark', pos, t: .12 }); if (G.fx) G.fx.hit(pos); }
-  /* damage someone: a fighter or a walker. Returns true if they went down. */
-  function damage(o, dmg, from) {
+  /* damage someone: a fighter or a walker. Where it lands decides how they take it. Returns true if they went down. */
+  function damage(o, dmg, from, part = 'body') {
+    o.prone = Math.cos(o.h - Math.atan2(o.x - from.x, o.z - from.z)) > 0;   // shot from behind they fall on their face, from the front on their back
     if (o.out !== undefined) {   // fighter
       if (o.out) return false;
-      o.hp -= dmg; o.stagger = .25;
-      if (o.hp <= 0) { o.out = true; o.down = 0; o.outT = 0; dropWeapon(o); return true; }
-      if (o.kind === 'crew' || o.kind === 'plug') provoke(o, 'hit');
+      o.hp -= dmg; if (part === 'legs') o.limp = 6;
+      if (st.now > o.tough) { o.stagger = part === 'head' ? .5 : part === 'legs' ? .42 : .25; o.hurt = part === 'head' ? 1 : part === 'legs' ? 3 : 2; o.tough = st.now + o.stagger + .75; }   // no pinning somebody down with one long burst
+      if (o.hp <= 0) { o.out = true; o.down = 0; o.outT = 0; o.low = 0; dropWeapon(o); return true; }
+      if (o.kind === 'crew' || o.kind === 'plug') { provoke(o, 'hit'); if (o.kind === 'crew' && o.hp < 38 && o.state === 'hostile' && R() < .3) { o.state = 'flee'; o.t = 0; o.tac = null; } }
       return false;
     }
     return G.peds.hurt(o, dmg, from.x, from.z);
@@ -202,7 +205,7 @@ G.combat = (function () {
     for (const o of fighters) {
       if (o.out || o.gone || o.team !== f.team || dist(o, f) > 35) continue;
       if (o.state === 'hostile') continue;
-      o.state = o.weapon || R() < .5 ? 'hostile' : 'flee'; o.t = 0; o.calm = 0;
+      o.state = o.weapon || R() < .5 ? 'hostile' : 'flee'; o.t = 0; o.calm = 0; o.tac = null; o.cool = Math.max(o.cool, .5 + R() * .5);
     }
     say(f, why === 'aimed' ? 'You pointing that at me?!' : G.pick(R, ANGRY), 2);
   }
@@ -231,56 +234,51 @@ G.combat = (function () {
   function fire() {
     const p = P(), k = inv.cur, w = W[k];
     if (p.mode !== 'walk' || p.fall > 0 || p.flight || st.guard || st.outcome) return;
-    if (st.cool > 0 || st.reload > 0) return;
-    const tgt = st.target;
-    const yaw = G.camYaw != null ? G.camYaw : p.h;
-    const aimH = tgt ? Math.atan2(tgt.x - p.x, tgt.z - p.z) : yaw;
+    if (!w.melee) { pull(p, k, w); return; }
+    if (st.cool > 0) return;
+    const tgt = st.target, aimH = tgt ? Math.atan2(tgt.x - p.x, tgt.z - p.z) : G.camYaw != null ? G.camYaw : p.h;
     p.aiming = true; p.aimH = aimH; st.aimT = 1.2;
-    if (w.melee) {
-      const n=st.now<st.chainUntil && st.lastMelee===k ? (st.combo+1)%(k==='knife'?2:3) : 0;
-      const kick=k==='fists' && n===2;
-      st.lastMelee=k; st.combo=n; st.chainUntil=st.now+.89;
-      st.cool=kick?.64:1/w.rate;
-      st.swing=st.duration=kick?.57:k==='knife'?.46:.36;
-      st.strike={k,n,h:aimH,at:st.now+st.duration*.42};
-      G.audio && G.audio.swing();
-      return;
-    }
-    if (inv.mag[k] <= 0) { startReload(); return; }
+    const n=st.now<st.chainUntil && st.lastMelee===k ? (st.combo+1)%(k==='knife'?2:3) : 0;
+    const kick=k==='fists' && n===2;
+    st.lastMelee=k; st.combo=n; st.chainUntil=st.now+.89;
+    st.cool=kick?.64:1/w.rate;
+    st.swing=st.duration=kick?.57:k==='knife'?.46:.36;
+    st.strike={k,n,h:aimH,at:st.now+st.duration*.42};
+    G.audio && G.audio.swing();
+  }
+  /* the trigger. A press while the gun is still coming up, or between two shots, is kept and goes off as soon as it can */
+  function pull(p, k, w) {
+    const A = G.aim.A; if (!A.on) G.aim.raise(true); if (!A.on) return;
+    if (st.reload > 0) { A.pend = false; return; }
+    if (A.tuck || A.pop > 0) { A.pop = .6; if (A.low > .1) { if (G.input.tapFire) A.pend = true; return; } }   // behind cover: up, shoot, and back down
+    if (A.up < .9 || st.cool > 0 || (A.auto && A.lock && A.lockT < .34 && A.who !== A.lock)) { if (G.input.tapFire) A.pend = true; return; }
+    A.pend = false;
+    if (inv.mag[k] <= 0) { if (inv.ammo[k] > 0) startReload(); else if (st.now > st.dryT) { st.dryT = st.now + .4; G.audio && (G.audio.dry || G.audio.click)(); if (G.input.tapFire) toast('Out of ammo.', 'bad'); } return; }
     inv.mag[k]--; st.cool = 1 / w.rate; st.lastShot = st.now;
-    const m = muzzle(p, aimH);
-    flash(m, aimH); G.audio && G.audio.gun && G.audio.gun(k, 0);
+    const m = muzzle(p, p.aimH), hits = G.aim.shoot(w), who = new Map(); let downed = false;
+    flash(m, p.aimH); flashes.push({ pos: m, t: .06 }); G.audio && G.audio.gun && G.audio.gun(k, 0); if (G.fx && G.fx.shell && k !== 'revolver') G.fx.shell([p.x + (m[0] - p.x) * .55, m[1] + .02, p.z + (m[2] - p.z) * .55], p.aimH);
     p.shake = Math.max(p.shake, k === 'shotgun' || k === 'scout' || k === 'revolver' ? .6 : .25);
-    let downed = null;
-    for (let i = 0; i < w.pellets; i++) {
-      const spread = (k === 'shotgun' ? .09 : .025) * (R() - .5) * 2;
-      let end, hit = false;
-      if (tgt) {
-        const d = dist(tgt, p), moving = (tgt.moving || Math.abs(tgt.v || 0) > 2) ? .85 : 1;
-        const chance = w.acc * (1 - Math.pow(Math.min(1, d / w.range), 2) * .6) * moving;
-        if (R() < chance) {
-          hit = true; end = [tgt.x + (R() - .5) * .3, 1.0 + R() * .5, tgt.z + (R() - .5) * .3];
-          const dmg = w.dmg * (k === 'shotgun' ? Math.max(.25, 1 - d / w.range) : 1);
-          st.hitUntil = st.now + .14; if (damage(tgt, dmg, p)) downed = tgt;
-        }
-      }
-      if (!hit) {
-        const h = aimH + spread + (tgt ? (R() - .5) * .12 : 0), L = w.range;
-        let ex = p.x + Math.sin(h) * L, ez = p.z + Math.cos(h) * L;
-        const t = G.city.raycast(p.x, p.z, ex, ez, 1.2);
-        if (t !== null) { ex = p.x + (ex - p.x) * t; ez = p.z + (ez - p.z) * t; spark([ex, 1.3, ez]); }
-        end = [ex, 1.2 + (R() - .5) * .4, ez];
-        // stray rounds hit cars: drivers floor it
-        for (const c of G.traffic.cars) if (Math.hypot(c.x - ex, c.z - ez) < 3) { c.flee = 10; spark(end); }
-      }
-      tracer(m, end);
+    for (const h of hits) {
+      tracer(m, h.p); if (!h.who) { impact(h); continue; }
+      const far = h.dist / w.range, e = who.get(h.who) || who.set(h.who, { dmg: 0, part: 'legs' }).get(h.who); if (G.fx && G.fx.puff) G.fx.puff(h.p);
+      e.dmg += w.dmg * PART[h.part] * (w.pellets > 1 ? Math.max(.25, 1 - far) : far < .55 ? 1 : G.lerp(1, .5, Math.min(1, (far - .55) / .45))); if (h.part === 'head' || (h.part === 'body' && e.part === 'legs')) e.part = h.part;
     }
-    if (downed) onDown(downed, 'player');
-    flashes.push({ pos: m, t: .06 });
+    for (const [o, e] of who) {
+      const down = damage(o, e.dmg, p, e.part), head = e.part === 'head'; downed = downed || down;
+      st.hitUntil = st.now + .14; st.mark = { n: ++st.markN, kind: down ? 'down' : head ? 'head' : 'hit', head }; G.audio && G.audio.mark && G.audio.mark(down ? 2 : head ? 1 : 0);
+      if (o.kind && G.tricks && G.tricks.gain) G.tricks.gain('aim', (head ? 7 : 3) + (down ? 8 : 0));
+      if (down) onDown(o, 'player');
+    }
     G.peds.panic(p.x, p.z, 45);
     for (const c of G.traffic.cars) if (!c.police && dist(c, p) < 30) c.flee = 8;
     for (const f of fighters) if (f.kind === 'crew' && !f.out && dist(f, p) < 22 && f.state === 'idle') provoke(f, 'shots');
     crime('shots', downed ? 0 : 12, p.x, p.z, { loud: true });
+  }
+  /* a bullet that hit something other than a person */
+  function impact(h) {
+    if (!h.k) return; const c = h.k === 'car' && h.ref; if (h.k === 'ground') { if (G.fx && G.fx.dust) G.fx.dust(h.p[0], h.p[1], h.p[2], 3, .8); return; }
+    spark(h.p); if (G.fx && G.fx.puff) G.fx.puff(h.p, 1); if (c && c.pts) c.flee = 10;   // drivers floor it
+    if (h.k === 'car' && G.audio && G.audio.clank && st.now > (st.clankT || 0)) { st.clankT = st.now + .1; G.audio.clank(); }
   }
 
   /* ---------- NPC fighting ---------- */
@@ -292,24 +290,75 @@ G.combat = (function () {
     f.x = nx; f.z = nz; f.v = spd; f.phase += spd * dt * 3.2;
     f.y += (G.city.heightOf(G.city.surface(f.x, f.z)) - f.y) * Math.min(1, dt * 10);
   }
+  /* walk or run to a place, around whatever is in the way. True once they are there */
+  function travel(f, x, z, v, dt) {
+    const dx = x - f.x, dz = z - f.z, l = Math.hypot(dx, dz); if (l < .18) { f.way = null; return true; } if (f.limp > 0) v *= .5; f.moving = true;
+    if (!f.way || Math.hypot(f.way.x - x, f.way.z - z) > 1.6 || (f.way.t -= dt) <= 0) { if (G.nav.direct(f.x, f.z, x, z)) f.way = { x, z, t: .5 + R() * .3, p: [[x, z]] }; else { const p = G.nav.find(f.x, f.z, x, z); if (p) f.way = { x, z, t: 1.3 + R() * .6, p }; else if (!f.way) f.way = { x, z, t: .1, p: [[x, z]] }; } }
+    const p = f.way.p; while (p.length > 1 && Math.hypot(p[0][0] - f.x, p[0][1] - f.z) < .4) p.shift(); const q = p[0] || [x, z], ax = q[0] - f.x, az = q[1] - f.z, m = Math.hypot(ax, az); f.goX = ax; f.goZ = az; if (m < .02) return p.length < 2; move(f, ax, az, Math.min(v, m / dt), dt); return false;
+  }
   function npcShoot(f, d) {
     const p = P(), w = W[f.weapon];
-    if (f.mag <= 0) { f.cool = w.reload * 1.3; f.mag = w.mag; return; }
-    f.mag--; f.cool = (1 / w.rate) * (f.weapon === 'ar' ? 1.6 : 2.6) * (f.kind === 'cop' ? .9 : 1) + R() * .3;
-    const h = Math.atan2(p.x - f.x, p.z - f.z), m = muzzle(f, h);
+    if (f.mag <= 0) { reload(f); return; }
+    f.mag--; f.cool = (1 / w.rate) * (f.weapon === 'ar' || f.weapon === 'smg' ? 1.7 : f.weapon === 'shotgun' ? 1.5 : 2.1) * (f.kind === 'cop' ? .9 : 1) + R() * .22;
+    const h = Math.atan2(p.x - f.x, p.z - f.z), m = muzzle(f, h), low = p.low || 0;
     f.shotT = st.now; flash(m, h); G.audio && G.audio.gun && G.audio.gun(f.weapon, d);
-    let chance = w.acc * .5 * (1 - Math.min(1, d / w.range) * .7) * (f.kind === 'cop' ? 1.1 : 1);
-    if (p.mode === 'ride' && Math.abs(p.v) > 5) chance *= .45; else if (Math.abs(p.v) > 3) chance *= .7;
+    let chance = w.acc * .46 * (1 - Math.min(1, d / w.range) * .7) * (f.kind === 'cop' ? 1.1 : 1) * (1 - .3 * low);
+    if (p.mode === 'ride' && Math.abs(p.v) > 5) chance *= .45; else if (Math.abs(p.v) > 3) chance *= .6; else if (Math.abs(p.v) > 1.2) chance *= .85;
     for (let i = 0; i < w.pellets; i++) {
-      if (R() < chance) { const dmg = w.dmg * .5 * (f.weapon === 'shotgun' ? Math.max(.3, 1 - d / w.range) : 1); const block = Math.min(st.armor, dmg * .75); st.armor -= block; p.inj = Math.min(100, p.inj + dmg - block); st.hurtFlash = .4; p.shake = Math.max(p.shake, .35); tracer(m, [p.x, (p.y || .16) + 1.1, p.z], [1, .7, .4]); G.audio && G.audio.thud(.25); }
-      else { const hh = h + (R() - .5) * .3; tracer(m, [p.x + Math.sin(hh) * 4, 1 + R(), p.z + Math.cos(hh) * 4], [1, .7, .4]); }
+      const hit = R() < chance, off = hit ? (R() - .5) * .3 : (R() < .5 ? -1 : 1) * (.45 + R() * .9), at = [p.x + Math.cos(h) * off, p.y + G.lerp(1.15, .62, low) + (R() - .5) * (hit ? .4 : .9), p.z - Math.sin(h) * off];
+      const v = [at[0] - m[0], at[1] - m[1], at[2] - m[2]], l = Math.hypot(...v) || 1, u = v.map(q => q / l), L = hit ? l : l + 14, b = G.aim.world(m, u, L - (hit ? .25 : 0));
+      if (b) { const q = u.map((c, k) => m[k] + c * b.t); tracer(m, q, [1, .7, .4]); impact({ k: b.k, ref: b.ref, p: q }); if (!i && dist(p, { x: q[0], z: q[2] }) < 4 && G.audio && G.audio.zip) G.audio.zip(); continue; }   // your cover took it
+      tracer(m, u.map((c, k) => m[k] + c * Math.max(1, l - 1.6)), [1, .7, .4]); if (!hit) { if (!i && G.audio && G.audio.zip) G.audio.zip(); continue; }
+      const dmg = w.dmg * .5 * (f.weapon === 'shotgun' ? Math.max(.3, 1 - d / w.range) : 1), block = Math.min(st.armor, dmg * .75); st.armor -= block; p.inj = Math.min(100, p.inj + dmg - block); st.hurtFlash = .4; st.hurtA = h + Math.PI; st.hurtT = 1.1; p.shake = Math.max(p.shake, .35); G.audio && G.audio.thud(.25);
     }
     G.peds.panic(f.x, f.z, 40);
     for (const c of G.traffic.cars) if (!c.police && dist(c, f) < 25) c.flee = 8;
   }
+  function reload(f) { const w = W[f.weapon]; if (f.relT > 0) return; f.relT = w.reload * 1.3; f.cool = Math.max(f.cool, f.relT); f.mag = w.mag; }
+
+  /* ---------- shooting back: get behind something, lean out, fire a few rounds, duck again ---------- */
+  const NOCOVER = { pole: 1, handrail: 1, charger: 1, ramp: 1, deck: 1 };
+  const chest = p => [p.x, p.y + G.lerp(1.28, .72, p.low || 0), p.z];
+  /* a spot near them that stops your bullets while they duck, and that they can shoot from */
+  function cover(f) {
+    const p = P(), eye = [p.x, p.y + 1.45, p.z], w = W[f.weapon], want = f.weapon === 'shotgun' ? 8 : 14, clear = G.aim.clear, list = [...G.city.query(f.x, f.z, 14), ...G.extraSolids()]; let best = null, bs = 17;
+    for (const c of G.traffic.cars) if (c.mode === 'parked' && dist(c, f) < 14) { const side = Math.abs(Math.sin(c.h)) > .7, a = side ? c.L / 2 : c.W / 2, b = side ? c.W / 2 : c.L / 2; list.push({ x0: c.x - a, x1: c.x + a, z0: c.z - b, z1: c.z + b, h: 1.5, k: 'car' }); }
+    for (const b of list) {
+      const h = b.k === 'car' ? G.city.GLASS : b.h; if (h < .85 || NOCOVER[b.k]) continue; const low = h < 1.5, thin = b.x1 - b.x0 < .7 && b.z1 - b.z0 < .7, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, S = [], q = .58;
+      const line = (x, z, X, Z) => { S.push([x, z, X, Z]); };   // where to duck, where to shoot from
+      for (const g of [-1, 1]) {
+        const x = g < 0 ? b.x0 - q : b.x1 + q, z = g < 0 ? b.z0 - q : b.z1 + q;
+        if (g < 0 ? p.x > b.x1 : p.x < b.x0) { if (low) { const t = G.clamp(f.z, Math.min(b.z0 + .5, cz), Math.max(b.z1 - .5, cz)); line(x, t, x, t); if (Math.abs(t - cz) > .6) line(x, cz, x, cz); } else { line(x, b.z0 + .3, x, b.z0 - .5); line(x, b.z1 - .3, x, b.z1 + .5); } }
+        if (g < 0 ? p.z > b.z1 : p.z < b.z0) { if (low) { const t = G.clamp(f.x, Math.min(b.x0 + .5, cx), Math.max(b.x1 - .5, cx)); line(t, z, t, z); if (Math.abs(t - cx) > .6) line(cx, z, cx, z); } else { line(b.x0 + .3, z, b.x0 - .5, z); line(b.x1 - .3, z, b.x1 + .5, z); } }
+      }
+      for (const [x, z, X, Z] of S) {
+        const df = Math.hypot(x - f.x, z - f.z), dp = Math.hypot(x - p.x, z - p.z); if (df > 14 || dp < 4.5 || dp > w.range * .85) continue;
+        let sc = df + Math.abs(dp - want) * .45 + (low ? 0 : thin ? 4 : 1.5); for (const o of fighters) if (o !== f && !o.out && o.tac && o.tac.c && Math.hypot(o.tac.c.x - x, o.tac.c.z - z) < 1.3) sc += 9;
+        if (sc >= bs || !G.nav.at(x, z) || (!low && !G.nav.at(X, Z)) || clear(eye, [x, .16 + (low ? .75 : 1.3), z], 0) || !clear([X, 1.55, Z], chest(p))) continue; bs = sc; best = { x, z, X, Z, low };
+      }
+    }
+    return best;
+  }
+  function gunfight(f, dt, d, toP) {
+    const p = P(), w = W[f.weapon], T = f.tac || (f.tac = { m: '', t: 0, n: 0, k: 0, blind: 0, c: null }), sp = f.limp > 0 ? 2.3 : 4.8, want = f.weapon === 'shotgun' ? 7 : 12, los = d < w.range && G.aim.clear([f.x, f.y + 1.5 - .6 * f.low, f.z], chest(p)); let duck = 0;
+    const face = a => { f.h += G.angDiff(f.h, a) * Math.min(1, dt * 9); }, go = (x, z, v) => travel(f, x, z, v, dt);
+    const shots = () => f.weapon === 'ar' || f.weapon === 'smg' ? 5 + Math.floor(R() * 5) : f.weapon === 'shotgun' ? 1 + Math.floor(R() * 2) : 2 + Math.floor(R() * 3), can = p.fall <= 0 && !st.outcome;
+    const busy = fighters.filter(o => o !== f && !o.out && o.tac && !o.tac.blind && (o.tac.m === 'peek' || o.tac.m === 'kneel' || o.tac.m === 'open')).length > 1;   // two at a time shoot at you, the rest wait for their turn
+    T.t -= dt; T.blind = los ? 0 : T.blind + dt; if (!T.m) { const c = los && R() < .92 ? cover(f) : null; Object.assign(T, c ? { m: 'run', t: 5, c, k: 0 } : { m: 'open', t: 2.2 + R() * 2, c: null }); }
+    const c = T.c; if (T.m === 'run') { if (go(c.x, c.z, sp)) { T.m = 'hide'; T.t = .3 + R() * .8; } else { face(Math.atan2(f.goX, f.goZ)); if (T.t <= 0) T.m = ''; } }
+    else if (T.m === 'hide') { duck = c.low ? 1 : 0; go(c.x, c.z, 2.6); face(toP); if (f.mag <= w.mag * .3 && f.relT <= 0) { reload(f); T.t = Math.max(T.t, f.relT + .2); }
+      if (T.t <= 0) { if (T.k > 3 || d > w.range * .85 || G.aim.clear([p.x, p.y + 1.45, p.z], [f.x, f.y + (c.low ? .75 : 1.3), f.z], 0)) { T.m = ''; T.c = null; } else if (busy) T.t = .3 + R() * .5; else { T.m = 'peek'; T.t = 1.8 + R() * .8; T.n = shots(); f.cool = Math.max(f.cool, .36 + R() * .3); T.k++; } } }
+    else if (T.m === 'peek') { if (!c.low) go(c.X, c.Z, 2.8); face(toP); if (los && f.cool <= 0 && f.low < .25 && T.n > 0 && can) { npcShoot(f, d); T.n--; } if (T.n <= 0 || T.t <= 0) { T.m = 'hide'; T.t = .7 + R() * 1.2; } }
+    else if (T.m === 'kneel') { duck = 1; face(toP); if (los && f.cool <= 0 && f.low > .8 && can) { npcShoot(f, d); T.n--; } if (T.n <= 0 || T.t <= 0 || !los) T.m = ''; }
+    else {   // nothing to hide behind: keep a distance, keep moving, drop to a knee now and then. No sight of you: come and look
+      if (!los) { go(p.x, p.z, sp * .88); face(Math.atan2(f.goX, f.goZ)); } else face(toP); if (!los) { } else if (d > want + 4) go(p.x, p.z, sp * .88); else if (d < want - 5) { move(f, f.x - p.x, f.z - p.z, 2.5, dt); f.moving = true; } else { const g = Math.sin(st.now * .7 + f.phase) > 0 ? 1 : -1; move(f, (p.z - f.z) * g, -(p.x - f.x) * g, 1.7, dt); f.moving = true; }
+      if (los && f.cool <= 0 && can) { npcShoot(f, d); if (busy) f.cool *= 1.7; } if (T.t <= 0) { if (los && T.last !== 'kneel' && R() < .55) { T.m = T.last = 'kneel'; T.t = 2.6; T.n = shots(); f.cool = Math.max(f.cool, .45); } else { T.m = ''; T.last = ''; } }
+    }
+    f.low += (duck - f.low) * Math.min(1, dt * 9);
+  }
   function updFighter(f, dt) {
     const p = P(), dx = p.x - f.x, dz = p.z - f.z, d = Math.hypot(dx, dz), toP = Math.atan2(dx, dz);
-    f.say -= dt; f.cool -= dt; f.stagger = Math.max(0, f.stagger - dt); f.swing = Math.max(0, f.swing - dt);
+    f.say -= dt; f.cool -= dt; f.stagger = Math.max(0, f.stagger - dt); f.swing = Math.max(0, f.swing - dt); f.limp = Math.max(0, f.limp - dt); f.relT = Math.max(0, f.relT - dt); if (f.state !== 'hostile' && f.state !== 'chase') { f.tac = null; f.low *= Math.exp(-dt * 8); }
     if (f.out) { f.down = Math.min(1, f.down + dt * 4); f.outT += dt * G.TIME_SCALE; if (f.kind !== 'cop' && f.outT > 3 * 3600 && d > 120) { f.out = false; f.hp = f.maxHp; f.x = f.home.x; f.z = f.home.z; f.state = 'idle'; f.down = 0; if (f.kind === 'crew' && !f.weapon && R() < .4) f.weapon = 'pistol'; } return; }
     f.moving = false;
     // the scooter runs into someone
@@ -331,41 +380,32 @@ G.combat = (function () {
       case 'hostile': {
         f.calm = d > 60 ? (f.calm || 0) + dt : 0;
         if (f.calm > 15 || st.outcome) { f.state = 'return'; break; }
-        f.h += G.angDiff(f.h, toP) * Math.min(1, dt * 8);
-        if (ranged) {
-          const los = d < w.range && G.city.raycast(f.x, f.z, p.x, p.z, 1.3) === null;
-          const want = f.weapon === 'shotgun' ? 7 : 12;
-          if (!los || d > want + 4) { move(f, dx, dz, 4.2, dt); f.moving = true; }
-          else if (d < want - 4) { move(f, -dx, -dz, 2.5, dt); f.moving = true; }
-          else { const s = Math.sin(st.now * .7 + f.phase) > 0 ? 1 : -1; move(f, dz * s, -dx * s, 1.5, dt); f.moving = true; }
-          if (los && f.cool <= 0 && p.fall <= 0) npcShoot(f, d);
-        } else {
-          if (d > 1.4) { move(f, dx, dz, 4.6, dt); f.moving = true; }
+        if (!ranged) f.h += G.angDiff(f.h, toP) * Math.min(1, dt * 8);
+        if (ranged) gunfight(f, dt, d, toP);
+        else {
+          if (d > 1.4) travel(f, p.x, p.z, 4.6, dt);
           else if (f.cool <= 0 && !p.flight?.vault && G.city.raycast(f.x,f.z,p.x,p.z,1.05)===null) {
             f.cool=1.1; f.swing=.32;
             const guarded=st.guard && Math.abs(G.angDiff(p.h,Math.atan2(f.x-p.x,f.z-p.z)))<1.25;
             if(guarded) { f.stagger=.32; G.audio && G.audio.thud(.25); }
-            const dmg=(f.weapon==='knife'?20:7)*(guarded?.2:1); const block = Math.min(st.armor, dmg * .75); st.armor -= block; p.inj = Math.min(100, p.inj + dmg - block); st.hurtFlash = .4; p.shake = .4; G.audio && G.audio.thud(.5); if (p.mode === 'ride' && R() < .3) G.player.crash(4, 'ped'); }
+            const dmg=(f.weapon==='knife'?20:7)*(guarded?.2:1); const block = Math.min(st.armor, dmg * .75); st.armor -= block; p.inj = Math.min(100, p.inj + dmg - block); st.hurtFlash = .4; st.hurtA = Math.atan2(f.x - p.x, f.z - p.z); st.hurtT = .8; p.shake = .4; G.audio && G.audio.thud(.5); if (p.mode === 'ride' && R() < .3) G.player.crash(4, 'ped'); }
         }
         break;
       }
-      case 'flee': { move(f, -dx, -dz, 4.8, dt); f.moving = true; f.h = Math.atan2(-dx, -dz); f.t += dt; if (f.t > 8) { f.state = 'return'; f.t = 0; } break; }
+      case 'flee': { move(f, -dx, -dz, f.limp > 0 ? 2.5 : 4.8, dt); f.moving = true; f.h = Math.atan2(-dx, -dz); f.t += dt; if (f.t > 8) { f.state = 'return'; f.t = 0; } break; }
       case 'return': {
         const hx = f.home.x - f.x, hz = f.home.z - f.z;
         if (Math.hypot(hx, hz) < .5) { f.state = 'idle'; break; }
-        move(f, hx, hz, 2.2, dt); f.moving = true; f.h = Math.atan2(hx, hz); break;
+        travel(f, f.home.x, f.home.z, 2.2, dt); f.h += G.angDiff(f.h, Math.atan2(f.goX || hx, f.goZ || hz)) * Math.min(1, dt * 8); break;
       }
       case 'chase': {    // police on foot
         if (!st.wanted) { f.state = 'leave'; break; }
-        f.h += G.angDiff(f.h, toP) * Math.min(1, dt * 8);
         const shoot = st.heat >= 55 && (armed() || st.now - st.lastShot < 20 || st.heat >= 75);
-        const los = d < 30 && G.city.raycast(f.x, f.z, p.x, p.z, 1.3) === null;
-        if (shoot && los) {
-          if (d > 14) { move(f, dx, dz, 4.4, dt); f.moving = true; } else if (d < 7) { move(f, -dx, -dz, 2, dt); f.moving = true; }
-          if (f.cool <= 0 && p.fall <= 0) npcShoot(f, d);
-          if (d < 25) say(f, G.pick(R, COPS));
-        } else {
-          if (d > 1.2) { move(f, dx, dz, p.mode === 'ride' ? 5.6 : 5.1, dt); f.moving = true; }
+        if (shoot && ranged && d < 32 && (!f.tac || f.tac.blind < 4.5)) { gunfight(f, dt, d, toP); if (d < 25) say(f, G.pick(R, COPS)); }
+        else {
+          if (f.tac && f.tac.blind > 4.4 && d < 32) { f.tac.blind += dt; if (f.tac.blind > 8) f.tac = null; } else f.tac = null;
+          f.low *= Math.exp(-dt * 8); f.h += G.angDiff(f.h, toP) * Math.min(1, dt * 8);
+          if (d > 1.2) { travel(f, p.x, p.z, p.mode === 'ride' ? 5.6 : 5.1, dt); if (d > 3) f.h += G.angDiff(f.h, Math.atan2(f.goX, f.goZ)) * Math.min(1, dt * 6); }
           if (d < 9) say(f, G.pick(R, COPS));
           const slow = p.mode === 'ride' ? Math.abs(p.v) < 2 : Math.abs(p.v) < 3;
           if (d < 1.7 && slow) { f.arrestT += dt; if (f.arrestT > 1.1) arrested(); } else f.arrestT = Math.max(0, f.arrestT - dt);
@@ -380,20 +420,28 @@ G.combat = (function () {
     }
   }
 
+  /* holding a gun on somebody. Walkers put their hands up and then run, officers answer in kind, the crews get about a second and a half */
+  function threaten(o, p) {
+    const d = dist(o, p); if (o.kind) { if (o.kind === 'cop' && d < 30 && st.heat < 58) { st.heat = 58; st.wanted = true; say(o, 'Drop the weapon!'); dispatch(); } return; }
+    if (d > 13 || !G.peds.holdUp) return; if (!o.threat || st.now - o.threat > 12) { o.threat = st.now; crime('threat', 7, o.x, o.z, { victim: o }); } G.peds.holdUp(o);
+  }
+
   /* ---------- main update ---------- */
   function update(dt) {
-    const p = P(); st.now += dt;
+    const p = P(); st.now += dt; G.nav.step();
     st.cool -= dt; st.swing = Math.max(0, st.swing - dt); st.hurtFlash = Math.max(0, st.hurtFlash - dt); st.aimT = Math.max(0, st.aimT - dt);
     if (st.reload > 0) { st.reload -= dt; if (st.reload <= 0) { const k = inv.cur, w = W[k], take = Math.min(w.mag - inv.mag[k], inv.ammo[k]); inv.mag[k] += take; inv.ammo[k] -= take; } }
-    p.aiming = st.aimT > 0 && p.mode === 'walk';
+    st.hurtT = Math.max(0, st.hurtT - dt); G.aim.update(dt); const A = G.aim.A;
+    p.aiming = p.mode === 'walk' && (A.on || (st.aimT > 0 && W[inv.cur].melee));
     const ready=p.mode==='walk' && !p.flight && p.fall<=0 && !st.outcome;
     st.guard=!!(ready && G.input.guard && W[inv.cur].melee && !st.swing);
     if(!ready || inv.cur!==st.lastMelee){st.strike=null;st.swing=0;st.chainUntil=0;}
     if(st.strike && st.now>=st.strike.at){ contact(p,st.strike);st.strike=null; }
     // weapon use
     if (p.mode === 'walk' && !st.outcome) {
-      st.target = inv.cur !== 'fists' || G.input.fire ? pickTarget() : null;
-      if (G.input.fire || G.input.tapFire) fire(); G.input.tapFire=false;
+      const gun = !W[inv.cur].melee; st.target = gun ? (A.on && A.up > .7 ? A.who : null) : inv.cur !== 'fists' || G.input.fire ? pickTarget() : null;
+      if (G.input.fire || G.input.tapFire || (gun && A.pend)) fire(); G.input.tapFire=false;
+      if (gun && st.target && A.aimed > .4) threaten(st.target, p);
       const w = W[inv.cur]; if (w.mag && inv.mag[inv.cur] === 0 && inv.ammo[inv.cur] > 0 && st.reload <= 0) startReload();
     } else st.target = null;
     // someone called it in
@@ -427,10 +475,10 @@ G.combat = (function () {
   /* ---------- drawing ---------- */
   /* what somebody is doing, for the character system */
   function npcAct(f) {
-    if (f.out) return { down: f.down, prone: f.look.sty > .5 };
+    if (f.out) return { down: f.down, prone: f.prone != null ? f.prone : f.look.sty > .5 };
     const w = f.weapon && W[f.weapon], hot = f.state === 'hostile' || f.state === 'chase', a = {}, p = P();
-    if (f.stagger > 0) { a.hurt = true; return a; }
-    if (w && (hot || f.showGun || (f.kind === 'plug' && f.state !== 'idle'))) { a.weapon = f.weapon; if (!w.melee) { a.aim = hot; a.kick = Math.max(0, 1 - (st.now - (f.shotT || -9)) / .16); a.reload = 0; } else if (f.swing > 0) a.swing = 1 - f.swing / .32; }
+    if (f.stagger > 0) { a.hurt = f.hurt || 1; a.low = f.low; a.tuck = 1; return a; }
+    if (w && (hot || f.showGun || (f.kind === 'plug' && f.state !== 'idle'))) { a.weapon = f.weapon; if (!w.melee) { const T = f.tac; a.aim = hot && !(T && (T.m === 'run' || (T.m === 'hide' && f.low > .3))); a.kick = Math.max(0, 1 - (st.now - (f.shotT || -9)) / .16); a.reload = f.relT > 0 ? Math.sin(Math.PI * G.clamp(1 - f.relT / (w.reload * 1.3), 0, 1)) : 0; a.low = f.low; a.tuck = !a.aim; if (a.aim) a.pitch = Math.atan2(p.y + 1.2 - .5 * (p.low || 0) - f.y - 1.42, Math.max(1, dist(f, p))); } else if (f.swing > 0) a.swing = 1 - f.swing / .32; }
     else if (f.swing > 0) { a.punch = 1 - f.swing / .32; a.fist = Math.floor(f.phase) % 2 ? 'L' : 'R'; } else if (hot && !f.moving) a.guard = true;
     if (!hot && !f.moving && f.kind !== 'cop' && !a.weapon) { const q = (f.look.sty * 10 + st.now * .04) % 3; if (f.kind === 'plug') a.pocket = true; else if (q < 1) a.talk = true; else if (q < 2) a.pocket = true; else a.cross = true; }
     if (!hot && Math.hypot(f.x - p.x, f.z - p.z) < 8 || hot) a.look = [p.x, p.y + 1.45, p.z];
@@ -438,11 +486,11 @@ G.combat = (function () {
   }
   /* punch, punch, kick; the knife goes across and then straight in; GUARD puts both arms up */
   function playerAct() {
-    const k = inv.cur, w = W[k], aim = st.aimT > 0 || G.input.fire, on = st.swing > 0 && st.lastMelee === k, t = on ? 1 - st.swing / st.duration : 0;
+    const k = inv.cur, w = W[k], on = st.swing > 0 && st.lastMelee === k, t = on ? 1 - st.swing / st.duration : 0;
     if (st.guard) return k === 'knife' ? { block: true, blade: true } : { block: true };
     if (k === 'fists') return on ? (st.combo === 2 ? { boot: t } : { punch: t, fist: st.combo ? 'R' : 'L' }) : st.chainUntil > st.now ? { guard: true } : {};
     if (w.melee) return { weapon: k, swing: on ? t : undefined, stab: on && st.combo === 1 };
-    return { weapon: k, aim, kick: Math.max(0, 1 - (st.now - st.lastShot) / .16), reload: st.reload > 0 ? Math.sin(Math.PI * G.clamp(1 - st.reload / w.reload, 0, 1)) : 0 };
+    const A = G.aim.A, hide = A.tuck && A.pop <= 0; return { weapon: k, aim: A.on && !hide, low: A.low, tuck: hide, kick: Math.max(0, 1 - (st.now - st.lastShot) / .16), reload: st.reload > 0 ? Math.sin(Math.PI * G.clamp(1 - st.reload / (st.reloadN || w.reload), 0, 1)) : 0 };
   }
   function draw(out, shadow, cam, fxOut, sc) { shadow = [];
     const fc = cam.focus;
@@ -479,7 +527,7 @@ G.combat = (function () {
     return new Float32Array([r[0] * s, r[1] * s, r[2] * s, 0, u[0] * s, u[1] * s, u[2] * s, 0, -f[0], -f[1], -f[2], 0, p[0], p[1], p[2], 1]);
   }
   /* bright, short lights for the renderer: [x, y, z, power, r, g, b] */
-  function lights(list) { for (const f of flashes) list.push({ x: f.pos[0], y: f.pos[1], z: f.pos[2], r: 14, cr: 60, cg: 40, cb: 18, pri: 20 }); }
+  function lights(list) { const k = G.lerp(.22, 1, G.night || 0); for (const f of flashes) list.push({ x: f.pos[0], y: f.pos[1], z: f.pos[2], r: 12, cr: 34 * k, cg: 23 * k, cb: 10 * k, soft: .55, pri: 20 }); }
 
   /* ---------- the plug ---------- */
   function plugNear() { const p = P(); return fighters.find(f => f.kind === 'plug' && !f.out && f.state === 'idle' && dist(f, p) < 2.6 && p.mode === 'walk'); }
@@ -501,5 +549,5 @@ G.combat = (function () {
   function save() { return { inv, armor: st.armor, heat: st.heat, wanted: false, test: st.testMode }; }
   function load(d) { if (!d) return; if (d.inv) Object.assign(inv, d.inv, { ammo: {...empty(), ...d.inv.ammo}, mag: {...empty(), ...d.inv.mag} }); st.armor = d.armor || 0; st.testMode = !!d.test; }
   function init() { spawnCrews(); G.on('pedhit', q => crime('hitrun', 6, q.x, q.z)); }
-  return { W, ORDER, inv, st, fighters, init, update, draw, lights, playerAct, cycle, startReload, armed, plugNear, buy, give, setTest, knockedOut, arrested, overStep, save, load, crime, CREWS };
+  return { W, ORDER, PART, inv, st, fighters, cover, damage, init, update, draw, lights, playerAct, cycle, startReload, armed, plugNear, buy, give, setTest, knockedOut, arrested, overStep, save, load, crime, CREWS };
 })();

@@ -9,6 +9,10 @@ G.fx = (function () {
   function spark(x, y, z, dt, c = HOT) { sparkT += dt; while (sparkT > .009) { sparkT -= .009; const a = R() * 6.28, v = .6 + R() * 2.2; add({ k: 0, x, y, z, vx: Math.cos(a) * v, vy: .6 + R() * 1.9, vz: Math.sin(a) * v, s: .016 + R() * .014, gv: 9, t: 0, l: .18 + R() * .28, c, a: 1, st: 1 }); } }
   function hit(p, c = 8) { for (let i = 0; i < c; i++) { const a = R() * 6.28, v = 1 + R() * 3; add({ k: 0, x: p[0], y: p[1], z: p[2], vx: Math.cos(a) * v, vy: R() * 3, vz: Math.sin(a) * v, s: .016, gv: 9, t: 0, l: .15 + R() * .2, c: [8, 5, 2], a: 1, st: 1 }); } smoke(p, 2, .5); }
   function smoke(p, c = 3, k = 1) { for (let i = 0; i < c; i++) add({ k: 1, x: p[0], y: p[1], z: p[2], vx: (R() - .5) * .5, vy: .25 + R() * .4, vz: (R() - .5) * .5, s: .05 + R() * .04, g: .8 * k, t: 0, l: .5 + R() * .5, c: [.7, .7, .72], a: .22, r: R() * 6.28 }); }
+  /* cloth and dust off somebody or something a bullet went into. k: hard things throw up more */
+  function puff(p, k = 0) { for (let i = 0; i < (k ? 4 : 3); i++) add({ k: 1, x: p[0], y: p[1], z: p[2], vx: (R() - .5) * 1.4, vy: .2 + R() * .8, vz: (R() - .5) * 1.4, s: .05 + R() * .05, g: k ? 1.1 : .7, t: 0, l: .28 + R() * .3, c: k ? [.62, .59, .54] : [.46, .44, .43], a: k ? .34 : .26, r: R() * 6.28 }); }
+  /* a spent case, thrown out to the right */
+  function shell(p, h) { const v = 1.3 + R() * .8; add({ k: 1, w: 1, x: p[0], y: p[1], z: p[2], vx: -Math.cos(h) * v - Math.sin(h) * .3, vy: 1.7 + R() * .8, vz: Math.sin(h) * v - Math.cos(h) * .3, s: .017, g: 0, gv: 9, t: 0, l: 1.1, c: [1.5, 1.05, .35], a: .95, r: 0 }); }
   const drop = (x, y, z, vx, vy, vz, s = .02) => add({ k: 1, w: 1, x, y, z, vx, vy, vz, s: s * (.7 + R() * .7), g: .05, gv: 9, t: 0, l: .22 + R() * .22, c: [.8, .86, .95], a: .5, r: 0 });
   /* the back wheel sliding in a drift: smoke on dry road, spray on wet, and sparks once the slide has been held a while */
   function slide(x, y, z, wet, t, dt) {
@@ -42,5 +46,5 @@ G.fx = (function () {
     return { a: A, n };
   }
   function clear() { P.length = 0; marks.fill(null); tail = null; }
-  return { update, dust, spark, hit, smoke, slide, spray, mark, steam, clear };
+  return { update, dust, spark, hit, smoke, puff, shell, slide, spray, mark, steam, clear };
 })();

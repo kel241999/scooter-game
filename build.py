@@ -1,7 +1,7 @@
 """Joins src/ into one page, index.html, that runs on a phone with no install.
 usage: python3 build.py [outfile]"""
 import sys, os, base64
-ORDER = ['core', 'tex', 'art', 'shaders', 'sky', 'gl', 'kit', 'city', 'assets_cars', 'cars', 'assets_people', 'people', 'assets_dogs', 'dogs', 'scooter', 'models', 'rooms', 'tricks', 'player', 'traffic', 'peds', 'combat', 'runnr', 'audio', 'fx', 'hud', 'shift', 'places', 'living', 'story', 'main']
+ORDER = ['core', 'tex', 'art', 'shaders', 'sky', 'gl', 'kit', 'city', 'nav', 'assets_cars', 'cars', 'assets_people', 'people', 'assets_dogs', 'dogs', 'scooter', 'models', 'rooms', 'tricks', 'player', 'traffic', 'peds', 'aim', 'combat', 'runnr', 'audio', 'fx', 'hud', 'shift', 'places', 'living', 'story', 'main']
 ART = ['boulevard', 'airborne', 'dealer', 'bluelights']   # pictures on the loading screen; the first is also the phone's wallpaper
 here = os.path.dirname(os.path.abspath(__file__))
 src = lambda n: open(os.path.join(here, 'src', n), encoding='utf-8').read()

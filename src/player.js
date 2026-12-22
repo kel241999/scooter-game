@@ -208,7 +208,7 @@ G.player = (function () {
     const injK = 1 - S.inj / 300, mx = inp.mx || 0, my = inp.my || 0, m = Math.min(1, Math.hypot(mx, my)), yaw = G.camYaw != null ? G.camYaw : S.h;
     let dx = 0, dz = 0;
     if (m > .12) { dx = Math.sin(yaw) * my - Math.cos(yaw) * mx; dz = Math.cos(yaw) * my + Math.sin(yaw) * mx; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
-    const run = !!inp.run && m > .12, want = m > .12 ? (run ? 5.6 : 1.1 + 1.0 * m) * injK : 0;
+    const run = !!inp.run && m > .12 && !S.aiming, want = m > .12 ? (run ? 5.6 : (1.1 + 1.0 * m) * (1 - .45 * (S.low || 0))) * injK : 0;
     S.v += clamp(want - S.v, -14 * dt, (run ? 7 : 5) * dt);
     if (S.aiming) S.h += G.angDiff(S.h, S.aimH) * Math.min(1, dt * 18); else if (m > .12) S.h += G.angDiff(S.h, Math.atan2(dx, dz)) * Math.min(1, dt * 11);
     if (m > .12) { S.mvx = dx; S.mvz = dz; }
@@ -241,6 +241,8 @@ G.player = (function () {
   function mph() { return Math.abs(S.v) * MPS_TO_MPH; }
 
   /* ---------- drawing ---------- */
+  /* with a gun in hand the delivery bag stays on the scooter, out of the way */
+  let light = null; const bagless = () => { if (!light || light.shirt !== look.shirt) light = Object.assign({}, look, { bag: false, _c: null, _p: null }); return light; };
   const parkedId = {};
   function drawParked(out) { const M = G.M4; G.SCOOT.draw(out, M.mul(M.trs(SC.x, SC.y, SC.z, SC.h), M.mul(M.T(.05, 0, 0), M.Rz(.15))), { steer: .42, off: true }, parkedId); }
   function draw(out, shadow, sc) {
@@ -249,7 +251,8 @@ G.player = (function () {
       drawParked(out); let act = S.fall > 0 ? { down: clamp((2 - S.fall) * 3, 0, 1), prone: S.fallDir > 0 } : Object.assign({ v: S.v }, G.combat ? G.combat.playerAct() : {});
       if (S.phoneUp && !act.weapon) act.phone = 1; if (S.cuffed) act = { hands: true }; if (S.aiming && act.weapon) act.pitch = S.aimP || 0;
       if (S.flight) act = { hop: S.flight.t / S.flight.duration, vault: !!S.flight.vault }; else if (S.land > 0) act.squat = S.land / .16;
-      const a = G.PEOPLE.draw(sc, S, S.x, S.y + S.lift, S.z, S.h, look, act); S.handPos = a.hand; return;
+      if (G.aim && G.aim.hidden && S.fall <= 0) { S._a = null; return; }   // looking down a scope, or backed right up against a wall
+      const a = G.PEOPLE.draw(sc, S, S.x, S.y + S.lift, S.z, S.h, G.combat && G.combat.armed() ? bagless() : look, act); S.handPos = a.hand; return;
     }
     if (S.fall > 0 && S.rag) {
       const d = S.sled, r = S.rag; S.sco = SCO.draw(out, M.mul(M.trs(S.x, S.y + .06 * clamp(r.t * 4, 0, 1), S.z, S.h + d.yaw), M.Rz(d.roll)), { steer: .3, spin: S.wheel }, S);

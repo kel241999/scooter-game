@@ -17,17 +17,23 @@ G.hud = (function () {
   function initControls() {
     const stick = $('stick'), knob = $('knob'), ring = $('ring'), LIM = 42;
     const home = () => { for (const e of [knob, ring]) { e.style.left = e.style.top = e.style.bottom = ''; } stick.classList.remove('on'); };
-    stick.addEventListener('pointerdown', e => { stickId = e.pointerId; sx0 = e.clientX; sy0 = e.clientY; stick.setPointerCapture(e.pointerId); stick.classList.add('on'); const r = stick.getBoundingClientRect(); for (const q of [knob, ring]) { q.style.left = (sx0 - r.left) + 'px'; q.style.top = (sy0 - r.top) + 'px'; q.style.bottom = 'auto'; } ring.style.margin = '-58px 0 0 -58px'; knob.style.margin = '-27px 0 0 -27px'; G.audio.start(); });
+    let st0 = 0;
+    stick.addEventListener('pointerdown', e => { stickId = e.pointerId; st0 = performance.now(); sx0 = e.clientX; sy0 = e.clientY; stick.setPointerCapture(e.pointerId); stick.classList.add('on'); const r = stick.getBoundingClientRect(); for (const q of [knob, ring]) { q.style.left = (sx0 - r.left) + 'px'; q.style.top = (sy0 - r.top) + 'px'; q.style.bottom = 'auto'; } ring.style.margin = '-58px 0 0 -58px'; knob.style.margin = '-27px 0 0 -27px'; G.audio.start(); });
     stick.addEventListener('pointermove', e => {
       if (e.pointerId !== stickId) return; const dx = G.clamp((e.clientX - sx0) / 52, -1, 1), dy = G.clamp((e.clientY - sy0) / 52, -1, 1);
       inp.mx = dx; inp.my = -dy; inp.steer = Math.sign(dx) * Math.pow(Math.abs(dx), 1.3); const r = stick.getBoundingClientRect(); knob.style.left = (sx0 - r.left + dx * LIM) + 'px'; knob.style.top = (sy0 - r.top + dy * LIM) + 'px';
     });
-    const end = e => { if (e.pointerId !== stickId) return; stickId = null; inp.steer = 0; inp.mx = 0; inp.my = 0; ring.style.margin = knob.style.margin = ''; home(); };
+    const end = e => { if (e.pointerId !== stickId) return; if (e.type === 'pointerup' && performance.now() - st0 < 220 && Math.hypot(e.clientX - sx0, e.clientY - sy0) < 10) inp.tapAt = [e.clientX, e.clientY]; stickId = null; inp.steer = 0; inp.mx = 0; inp.my = 0; ring.style.margin = knob.style.margin = ''; home(); };
     stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
-    const look = $('look');
-    look.addEventListener('pointerdown', e => { lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY; look.setPointerCapture(e.pointerId); G.look.active = true; G.audio.start(); });
-    look.addEventListener('pointermove', e => { if (e.pointerId !== lookId) return; G.look.dx += e.clientX - lookX; G.look.dy += e.clientY - lookY; lookX = e.clientX; lookY = e.clientY; });
-    const lend = e => { if (e.pointerId !== lookId) return; lookId = null; G.look.active = false; G.look.t = 0; };
+    const look = $('look'), gun = () => G.player.S.mode === 'walk' && !G.combat.W[G.combat.inv.cur].melee; let lt = 0, lm = 0, kind = '', mouseAim = false;
+    look.addEventListener('pointerdown', e => { kind = e.pointerType; lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY; lt = performance.now(); lm = 0; look.setPointerCapture(e.pointerId); G.look.active = true; G.audio.start(); });
+    look.addEventListener('pointermove', e => {
+      const lock = document.pointerLockElement; if (e.pointerId !== lookId) { if (e.pointerType === 'mouse' && G.aim.A.on) { G.look.dx += e.movementX || 0; G.look.dy += e.movementY || 0; } return; }
+      const dx = lock ? e.movementX : e.clientX - lookX, dy = lock ? e.movementY : e.clientY - lookY; G.look.dx += dx; G.look.dy += dy; lm += Math.abs(dx) + Math.abs(dy); lookX = e.clientX; lookY = e.clientY; });
+    const lend = e => { if (e.pointerId !== lookId) return; lookId = null; G.look.active = false; G.look.t = 0; if (e.type === 'pointerup' && kind !== 'mouse' && performance.now() - lt < 240 && lm < 12) inp.tapAt = [e.clientX, e.clientY]; };
+    // a mouse: right button held aims, left button shoots while aiming
+    look.addEventListener('mousedown', e => { if (kind !== 'mouse' || !gun()) return; if (e.button === 2 && !G.aim.A.on) { inp.aimTap = mouseAim = true; try { const q = look.requestPointerLock && look.requestPointerLock(); if (q && q.catch) q.catch(() => { }); } catch (x) { } } else if (e.button === 0 && G.aim.A.on) { fireHeld = true; inp.tapFire = true; } });
+    addEventListener('mouseup', e => { if (kind !== 'mouse') return; if (e.button === 0) fireHeld = false; else if (e.button === 2 && mouseAim) { mouseAim = false; if (G.aim.A.on) inp.aimTap = true; if (document.exitPointerLock) document.exitPointerLock(); } });
     look.addEventListener('pointerup', lend); look.addEventListener('pointercancel', lend);
     // trick pad: pull down to load, flick up to hop; in the air flick sideways for bars, down and to a side for whips
     const pad = $('pad'), pk = pad.querySelector('i'), T = G.tricks; let pid = null, px0 = 0, py0 = 0, last = '', pt = 0, pm = 0;
@@ -36,20 +42,23 @@ G.hud = (function () {
     pad.addEventListener('pointermove', e => { if (e.pointerId !== pid) return; const R = 40; let x = (e.clientX - px0) / R, y = -(e.clientY - py0) / R; const m = Math.hypot(x, y); if (m > 1.25) { px0 += (x - x / m * 1.25) * R; py0 -= (y - y / m * 1.25) * R; x *= 1.25 / m; y *= 1.25 / m; }
       T.pad.x = G.clamp(x, -1, 1); T.pad.y = G.clamp(y, -1, 1); pk.style.transform = `translate(${T.pad.x * 34}px,${-T.pad.y * 34}px)`; pm = Math.max(pm, m); if (m < .42) { last = ''; T.pad.c = true; } else if (m > .72) { const d = DIR[(Math.round(Math.atan2(y, x) / (Math.PI / 4)) + 8) % 8]; if (d !== last && !(last && last !== 'd' && last !== 'u' && d.length > 1 && d.includes(last))) { last = d; T.flicks.push(d); } } });
     const pend = e => { if (e.pointerId === pid) { pid = null; if (e.type === 'pointerup' && performance.now() - pt < 220 && pm < .35 && !G.player.S.air) T.flicks.push('u'); rest(); T.pad.c = true; } }; pad.addEventListener('pointerup', pend); pad.addEventListener('pointercancel', pend);
-    const hold = (id, on, off) => { const b = $(id); b.addEventListener('pointerdown', e => { on(); b.classList.add('on'); b.setPointerCapture(e.pointerId); G.audio.start(); e.preventDefault(); }); const up = () => { off(); b.classList.remove('on'); }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); };
+    const hold = (id, on, off, drag) => { const b = $(id); let id0 = null, bx = 0, by = 0; b.addEventListener('pointerdown', e => { on(); b.classList.add('on'); b.setPointerCapture(e.pointerId); id0 = e.pointerId; bx = e.clientX; by = e.clientY; G.audio.start(); e.preventDefault(); }); const up = () => { id0 = null; off(); b.classList.remove('on'); if (drag && lookId === null) G.look.active = false; }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+      if (drag) b.addEventListener('pointermove', e => { if (e.pointerId !== id0 || !G.aim.A.on) return; const dx = e.clientX - bx, dy = e.clientY - by; if (!G.look.active && Math.abs(dx) + Math.abs(dy) < 7) return; G.look.active = true; G.look.dx += dx; G.look.dy += dy; bx = e.clientX; by = e.clientY; }); };   // slide off AIM or FIRE to keep aiming with the same thumb
     hold('gas', () => gasHeld = true, () => gasHeld = false); hold('brake', () => brakeHeld = true, () => brakeHeld = false); hold('boost', () => boostHeld = true, () => boostHeld = false);
-    $('jump').addEventListener('pointerdown', e => { inp.jump = true; G.audio.start(); e.preventDefault(); });
-    hold('guard', () => { inp.guardTouch = true; }, () => { inp.guardTouch = false; }); hold('fire', () => { fireHeld = true; inp.tapFire = true; }, () => fireHeld = false);
+    $('jump').addEventListener('pointerdown', e => { if (G.aim.A.on) inp.duckTap = true; else inp.jump = true; G.audio.start(); e.preventDefault(); });
+    $('reload').addEventListener('pointerdown', e => { G.combat.startReload(); e.preventDefault(); });
+    hold('guard', () => { if (gun()) inp.aimTap = true; else inp.guardTouch = true; }, () => { inp.guardTouch = false; }, true); hold('fire', () => { fireHeld = true; inp.tapFire = true; }, () => fireHeld = false, true);
     $('wpn').addEventListener('click', () => G.combat.cycle());
     $('act').addEventListener('pointerdown', e => { inp.act = true; inp.enterTap = true; e.preventDefault(); }); for (const k of ['pointerup', 'pointercancel']) $('act').addEventListener(k, () => { inp.act = false; });
     $('mount').addEventListener('pointerdown', e => { inp.mount = inp.mountTap = true; e.preventDefault(); }); for (const k of ['pointerup', 'pointercancel']) $('mount').addEventListener(k, () => { inp.mount = false; });
     $('phoneBtn').addEventListener('click', () => togglePhone()); $('phClose').addEventListener('click', () => togglePhone(false)); $('phBack').addEventListener('click', () => openApp('home')); $('shopClose').addEventListener('click', () => $('shop').classList.add('hide'));
     addEventListener('keydown', e => {
       const ride = G.player.S.mode === 'ride';
-      if (e.code === 'Space' && $('title').classList.contains('hide') && !phoneOpen && !G.combat.st.outcome) { e.preventDefault(); if (!e.repeat && !ride) inp.jump = true; }
+      if (e.code === 'Space' && $('title').classList.contains('hide') && !phoneOpen && !G.combat.st.outcome) { e.preventDefault(); if (!e.repeat && !ride) { if (G.aim.A.on) inp.duckTap = true; else inp.jump = true; } }
       if (G.living.paused) return; keys[e.code] = true; G.audio.start(); if (e.repeat) return;
       if (ride && G.player.S.air) { const F = { KeyJ: 'l', KeyL: 'r', KeyX: 'r', KeyU: 'dl', KeyO: 'dr' }[e.code]; if (F) G.tricks.flicks.push(F); }
       if (e.code === 'KeyP') togglePhone(); if (e.code === 'KeyE') { inp.act = true; inp.enterTap = true; } if (e.code === 'KeyF') inp.mount = inp.mountTap = true;
+      if (e.code === 'KeyK' && gun()) inp.aimTap = true; if (e.code === 'KeyC' && G.aim.A.on) inp.duckTap = true; if (e.code === 'KeyJ' && !ride) inp.tapFire = true;
       if (e.code === 'KeyQ') G.combat.cycle(); if (e.code === 'KeyR') G.combat.startReload(); if (e.code === 'Enter' && G.runnr.st.offer) G.runnr.accept();
     });
     addEventListener('keyup', e => { if (e.code === 'Space' && keys.Space && G.player.S.mode === 'ride') inp.hopRel = true; keys[e.code] = false; if (e.code === 'KeyE') inp.act = false; if (e.code === 'KeyF') inp.mount = false; });
@@ -136,6 +145,7 @@ G.hud = (function () {
       b.innerHTML = `<div class="card"><div class="k">Graphics</div>${seg('gfx', [[0, 'Low'], [1, 'Medium'], [2, 'High']], S.gfx)}<div class="dim" style="margin-top:6px">Try Low if the game feels slow or your phone runs hot.</div></div>
       <div class="card"><div class="k">Weather</div>${seg('weather', [['auto', 'auto'], ['clear', 'clear'], ['rain', 'rain']], S.weather || 'auto')}</div>
       <div class="card"><div class="k">Sounds</div>${seg('vol', [[0, 'Off'], [.4, 'Low'], [.8, 'Loud']], S.vol > .6 ? .8 : S.vol > 0 ? .4 : 0)}</div>
+      <div class="card"><div class="k">Aiming</div>${seg('lock', [[1, 'Lock on'], [0, 'Free aim']], S.lock === 0 ? 0 : 1)}${seg('aimSpeed', [[.65, 'Slow'], [1, 'Normal'], [1.5, 'Fast']], S.aimSpeed || 1)}</div>
       <div class="card"><div class="k">Speed readout</div>${seg('fps', [[0, 'Off'], [1, 'Show frames per second']], S.fps || 0)}</div>
       <div class="card"><b>${G.slot ? 'Career · Slot ' + G.slot : 'Test Mode · Unsaved'}</b><button class="toggle" id="exitGame">${G.slot ? 'Save & return to title' : 'Exit Test Mode'}</button></div>
       <div class="card dim">Rode ${(P.odo / 1609).toFixed(1)} mi · crashed ${P.crashes} times · best combo ${G.tricks.st.best.toLocaleString('en-US')} · longest jump ${P.best.jump.toFixed(1)} m</div>`;
@@ -218,6 +228,18 @@ G.hud = (function () {
     g.save(); g.translate(cx, cy); g.rotate(heading - P.h + Math.PI); g.beginPath(); g.moveTo(0, -17); g.lineTo(12, 13); g.lineTo(0, 7); g.lineTo(-12, 13); g.closePath(); g.lineWidth = 5; g.strokeStyle = '#0a0d14'; g.stroke(); g.fillStyle = '#fff'; g.fill(); g.restore();
   }
 
+  /* the crosshair sits in the middle of the screen, brackets and health on whoever you are locked on to, a mark for every hit */
+  let markN = 0, tipT = 0;
+  function drawAim(gun, up, w, cam) {
+    const CB = G.combat, A = G.aim.A, st = CB.st, live = q => q && G.aim.live(q), see = up && A.k > .55, who = A.who; cls('aim', 'hide', !see); cls('scope', 'hide', !(gun && A.scope > .5));
+    if (see) { const g = Math.round(G.clamp(G.aim.gap(cam), 4, 90)); if (seen.gap !== g) { seen.gap = g; $('aim').style.setProperty('--g', g + 'px'); } cls('aim', 'shot', w.pellets > 1); cls('aim', 'foe', live(who) && G.aim.foe(who)); cls('aim', 'head', live(who) && A.part === 'head'); cls('aim', 'stop', A.blocked || st.reload > 0); }
+    if (st.mark && st.mark.n !== markN) { markN = st.mark.n; const x = $('aim').querySelector('s'); x.className = st.mark.kind; void x.offsetWidth; x.classList.add('on'); if (st.mark.head) { const e = $('aim').querySelector('em'); e.textContent = 'HEADSHOT'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); } }
+    let q = null; if (up && live(A.lock)) { const B = G.aim.body(A.lock), a = G.R.project(cam, [B.head[0], B.head[1] + .16, B.head[2]]), b = G.R.project(cam, B.hip); if (a && b) q = { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, h: Math.max(26, Math.abs(b[1] - a[1]) + 6) }; }
+    cls('lock', 'hide', !q || A.scope > .5); if (q) { const e = $('lock'), W = Math.max(26, q.h * .78), o = A.lock; e.style.transform = `translate(${(q.x - W / 2).toFixed(1)}px,${(q.y - q.h / 2).toFixed(1)}px)`; e.style.width = W.toFixed(0) + 'px'; e.style.height = q.h.toFixed(0) + 'px'; cls('lock', 'foe', G.aim.foe(o)); const v = Math.round(G.clamp(o.hp / (o.maxHp || 60), 0, 1) * 100); if (seen.lh !== v) { seen.lh = v; e.querySelector('u i').style.width = v + '%'; } }
+    const d = Math.round(Math.min(1, st.hurtT) * 20) / 20; if (seen.dm !== d) { seen.dm = d; $('dmg').style.opacity = d; } if (d) $('dmg').style.transform = `rotate(${-(G.angDiff(cam.yaw, st.hurtA))}rad)`;
+    if (gun && !tipT) { tipT = 1; let k = 0; try { k = +localStorage.getItem('scoot.tipaim') || 0; localStorage.setItem('scoot.tipaim', k + 1); } catch (e) { } if (k < 2) toast('AIM locks on, FIRE shoots. Drag up for the head, pull sideways for the next one.', 'info'); }
+  }
+
   /* ---------- every frame ---------- */
   let lastPhone = 0, offerKey = null, lastCash = null, road = '', roadT = 0, hint = false, fpsN = 0, fpsT = 0;
   const ZONE = (x, z) => { const C = G.city, b = C.blocks.find(q => x > q.x0 - 12 && x < q.x1 + 12 && z > q.z0 - 12 && z < q.z1 + 12), n = b && { J: 'The Projects', M: 'Hospital Row', X: 'Precinct 9', W: 'The Yards', K: 'The Yards', T: 'Motel Strip', F: 'Krown Corner' }[b.t]; return n || (z < C.zs[4] ? 'Northside' : 'Southside'); };
@@ -231,10 +253,12 @@ G.hud = (function () {
     const hf = P.fall > 0 ? .25 : Math.min(.6, CB.st.hurtFlash), hq = Math.round(hf * 20) / 20; if (seen.hf !== hq) { seen.hf = hq; $('hurtfx').style.opacity = hq; } cls('ret', 'hit', CB.st.hitUntil > CB.st.now);
     const heat = CB.st.heat, hot = heat <= 0 && !CB.st.wanted ? 0 : Math.max(1, Math.ceil(heat / 20)); cls('heat', 'hide', !hot); cls('heat', 'wanted', CB.st.wanted); if (seen.hot !== hot) { seen.hot = hot; [...$('heat').children].forEach((q, i) => q.classList.toggle('on', i >= 5 - hot)); }
     label('gas', walk ? 'RUN' : 'GAS'); icon('gas', walk ? 'run' : 'gas'); cls('brake', 'hide', walk); cls('boost', 'hide', walk); const j = Math.round(P.juice * 60) / 60; if (seen.j !== j) { seen.j = j; $('boost').style.setProperty('--j', j); } cls('boost', 'empty', P.juice < .03); cls('boost', 'full', P.juice > .995);
-    cls('jump', 'hide', !walk); const w = CB.W[CB.inv.cur], vault = walk && !P.flight && G.player.vaultPath(P.h); if (walk) label('jump', vault ? 'VAULT' : 'JUMP'); const jd = (walk && !!P.flight) || P.fall > 0 || !!P.charging; if (seen.jd !== jd) { seen.jd = jd; $('jump').disabled = jd; }
-    cls('guard', 'hide', !walk || !w.melee); cls('fire', 'hide', !walk); label('fire', w.melee ? (CB.inv.cur === 'knife' ? 'STAB' : 'PUNCH') : CB.st.reload > 0 ? 'WAIT' : 'FIRE'); icon('fire', CB.inv.cur); icon('wpnIcon', CB.inv.cur); txt('wpnAmmo', w.mag ? CB.inv.mag[CB.inv.cur] + ' | ' + CB.inv.ammo[CB.inv.cur] : '');
-    const mo = !P.flight && !P.rail && !P.air && ((!walk && Math.abs(P.v) < 1.6 && P.fall <= 0) || G.player.nearScooter()); cls('mount', 'hide', !mo); if (mo) txt('mount', walk ? 'HOP ON' : 'HOP OFF');
-    const t = CB.st.target, ret = $('ret'); let vis = false; if (t && walk) { const p = G.R.project(cam, [t.x, (t.y || .16) + 1.25, t.z]); if (p) { vis = true; ret.style.left = p[0] + 'px'; ret.style.top = p[1] + 'px'; ret.classList.toggle('friendly', !(t.state === 'hostile' || t.kind === 'cop')); } } cls('ret', 'hide', !vis);
+    const w = CB.W[CB.inv.cur], gun = walk && !w.melee, A = G.aim.A, up = gun && A.on; if (inp.tapAt) { if (gun) G.aim.tap(inp.tapAt[0], inp.tapAt[1], cam); inp.tapAt = null; } if (!walk) inp.aimTap = inp.duckTap = false;
+    cls('jump', 'hide', !walk); const vault = walk && !up && !P.flight && G.player.vaultPath(P.h); if (walk) { label('jump', up ? (A.duck ? 'STAND' : 'DUCK') : vault ? 'VAULT' : 'JUMP'); icon('jump', up ? 'duck' : 'jump'); cls('jump', 'lit', up && A.duck); } const jd = (walk && !!P.flight) || P.fall > 0 || !!P.charging; if (seen.jd !== jd) { seen.jd = jd; $('jump').disabled = jd; }
+    cls('guard', 'hide', !walk); cls('guard', 'gun', gun); label('guard', gun ? 'AIM' : 'GUARD'); icon('guard', gun ? 'aim' : 'guard'); cls('guard', 'lit', up); cls('fire', 'hide', !walk); label('fire', w.melee ? (CB.inv.cur === 'knife' ? 'STAB' : 'PUNCH') : CB.st.reload > 0 ? 'WAIT' : 'FIRE'); icon('fire', CB.inv.cur); icon('wpnIcon', CB.inv.cur); txt('wpnAmmo', w.mag ? CB.inv.mag[CB.inv.cur] + ' | ' + CB.inv.ammo[CB.inv.cur] : '');
+    { const n = CB.inv.mag[CB.inv.cur], few = gun && n <= Math.ceil(w.mag * .27); cls('reload', 'hide', !gun || !(up || few) || n >= w.mag || CB.inv.ammo[CB.inv.cur] <= 0 || CB.st.reload > 0); cls('reload', 'low', few); cls('wpnAmmo', 'low', few); }
+    drawAim(gun, up, w, cam); const mo = !up && !P.flight && !P.rail && !P.air && ((!walk && Math.abs(P.v) < 1.6 && P.fall <= 0) || G.player.nearScooter()); cls('mount', 'hide', !mo); if (mo) txt('mount', walk ? 'HOP ON' : 'HOP OFF');
+    const t = gun ? null : CB.st.target, ret = $('ret'); let vis = false; if (t && walk) { const p = G.R.project(cam, [t.x, (t.y || .16) + 1.25, t.z]); if (p) { vis = true; ret.style.left = p[0] + 'px'; ret.style.top = p[1] + 'px'; ret.classList.toggle('friendly', !(t.state === 'hostile' || t.kind === 'cop')); } } cls('ret', 'hide', !vis);
     // where to go next
     const tg = r.target(); let show = !!tg;
     if (tg) {
@@ -245,7 +269,7 @@ G.hud = (function () {
     const of = G.places.room ? null : s.offer; cls('phoneBtn', 'ping', of);
     if (of) { const k = of.rest.id + '-' + of.house.id; if (offerKey !== k) { offerKey = k; const el = $('offer'); el.classList.remove('hide'); el.innerHTML = `<div class="pay">${r.money(of.base + of.tip)}<small>${of.miles.toFixed(1)} mi total</small></div><div class="row"><b>${esc(of.rest.name)}</b> → ${esc(of.house.addr)}</div><div class="row dim">includes ${r.money(of.tip)} tip</div><div class="btns"><button id="dec">Decline</button><button class="ok" id="acc">Accept</button></div><div class="bar" id="obar"></div>`; $('acc').onclick = () => { r.accept(); }; $('dec').onclick = () => { r.decline(); }; } $('obar').style.width = (of.ttl / 18 * 100) + '%'; }
     else if (offerKey) { offerKey = null; $('offer').classList.add('hide'); }
-    const a = G.actionHere(); cls('act', 'hide', !a); if (a) txt('act', a.label);
+    const a = up ? null : G.actionHere(); cls('act', 'hide', !a); if (a) txt('act', a.label);
     drawTricks(dt, P);
     // street names come up as you turn onto them
     if ((roadT -= dt) <= 0) { roadT = .4; const nm = G.city.streetAt(P.x, P.z); if (nm && nm !== road) { road = nm; $('street').innerHTML = `${esc(nm)}<small>${esc(ZONE(P.x, P.z))}</small>`; $('street').classList.add('on'); clearTimeout(update.t); update.t = setTimeout(() => $('street').classList.remove('on'), 3800); } }

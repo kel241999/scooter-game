@@ -4,8 +4,8 @@
    things makes you better at them. Crash and the combo is gone. */
 G.tricks = (function () {
   const cl = G.clamp, sm = G.smooth, PI = Math.PI, G0 = 11.5;
-  const SK = { pop: ['Pop', 'Hop higher'], spin: ['Spin', 'Spins, whips and bars turn faster'], bal: ['Balance', 'Manuals and grinds stay up longer'], grit: ['Grit', 'Save rough landings, get hurt less'] };
-  const st = { score: 0, best: 0, bestName: '', tricks: 0, bails: 0, sk: { pop: 0, spin: 0, bal: 0, grit: 0 }, spots: {}, followers: 0, tips: 0, tipDay: -1 };       // saved
+  const SK = { pop: ['Pop', 'Hop higher'], spin: ['Spin', 'Spins, whips and bars turn faster'], bal: ['Balance', 'Manuals and grinds stay up longer'], grit: ['Grit', 'Save rough landings, get hurt less'], aim: ['Aim', 'Steadier gun, faster reload'] };
+  const st = { score: 0, best: 0, bestName: '', tricks: 0, bails: 0, sk: { pop: 0, spin: 0, bal: 0, grit: 0, aim: 0 }, spots: {}, followers: 0, tips: 0, tipDay: -1 };       // saved
   const need = l => Math.round(140 * Math.pow(l + 1, 1.45)), MAXL = 10;
   const lv = k => { let x = st.sk[k], l = 0; while (l < MAXL && x >= need(l)) { x -= need(l); l++; } return { l, x, n: need(l) }; };
   const L = k => lv(k).l;
@@ -126,5 +126,5 @@ G.tricks = (function () {
   const pose = p => { const b = Math.abs(a.barT - a.bar) > .15 ? 1 : 0, w = Math.abs(a.whipT - a.whip) > .15 ? 1 : 0; pose.h = (pose.h || 0) + (b - (pose.h || 0)) * .28; pose.t = (pose.t || 0) + (Math.max(w, 0) - (pose.t || 0)) * .28; pose.g = (pose.g || 0) + ((p.air && a.gH ? 1 : 0) - (pose.g || 0)) * .2; pose.n = (pose.n || 0) + ((p.air && a.nofH ? 1 : 0) - (pose.n || 0)) * .2; return { crouch: cl(crouch + pose.g * .55, 0, 1.15), back: p.man * .5 * (p.man ? 1 : 0), tuck: pose.t, hands: pose.h, grab: pose.g, nof: pose.n, bar: a.bar, whip: a.whip, flip: a.flip }; };
   function save() { return { score: Math.round(st.score), best: Math.round(st.best), bestName: st.bestName, tricks: st.tricks, bails: st.bails, sk: Object.assign({}, st.sk), spots: Object.assign({}, st.spots), followers: st.followers, tips: st.tips, tipDay: st.tipDay }; }
   function load_(d) { if (!d) return; for (const k of ['score', 'best', 'tricks', 'bails', 'followers', 'tips', 'tipDay']) if (d[k] >= 0) st[k] = +d[k]; st.bestName = d.bestName || ''; if (d.sk) for (const k in st.sk) if (d.sk[k] >= 0) st.sk[k] = +d.sk[k]; if (d.spots) Object.assign(st.spots, d.spots); }
-  return { st, SK, pad, flicks, combo: c, a, mult, lv, L, rank, nextRank, add, bank, begin, update, land, lose, reset, pop, driftStep, driftEnd, findRail, catchRail, rideRail, pose, save, load: load_, GRAV: G0, get bal() { const p = S(); return p.man && manT > .35 ? { v: balV, kind: p.man > 0 ? 'man' : 'nose' } : p.rail ? { v: balV, kind: 'grind' } : null; }, get loaded() { return load; } };
+  return { st, SK, gain, pad, flicks, combo: c, a, mult, lv, L, rank, nextRank, add, bank, begin, update, land, lose, reset, pop, driftStep, driftEnd, findRail, catchRail, rideRail, pose, save, load: load_, GRAV: G0, get bal() { const p = S(); return p.man && manT > .35 ? { v: balV, kind: p.man > 0 ? 'man' : 'nose' } : p.rail ? { v: balV, kind: 'grind' } : null; }, get loaded() { return load; } };
 })();

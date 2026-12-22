@@ -39,6 +39,8 @@ G.audio = (function () {
     s.buffer = G.audio.noise; s.loop = true; bp.type = type; bp.frequency.value = f; gg.gain.setValueAtTime(g, t); gg.gain.exponentialRampToValueAtTime(.001, t + dur);
     s.connect(bp); bp.connect(gg); gg.connect(master); s.start(t, Math.random() * 1.5); s.stop(t + dur);
   }
+  /* what comes back off the buildings after a shot */
+  function echo(dur, g, k) { if (!ac) return; const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain(); s.buffer = G.audio.noise; s.loop = true; f.type = 'lowpass'; f.frequency.setValueAtTime(1500, t); f.frequency.exponentialRampToValueAtTime(240, t + dur); a.gain.setValueAtTime(.0001, t); a.gain.linearRampToValueAtTime(g * k, t + .05); a.gain.exponentialRampToValueAtTime(.0008, t + dur); s.connect(f); f.connect(a); a.connect(master); s.start(t, Math.random() * 1.2); s.stop(t + dur + .02); }
   return {
     start, ride,
     rain(k) { if (!ac) return; if (!rainG) rainG = loop('lowpass', 1500, .4); rainG.gain.setTargetAtTime(k * .075, ac.currentTime, .6); },
@@ -54,7 +56,7 @@ G.audio = (function () {
     cash() { tone(1200, 1200, .08, 'square', .06); tone(1600, 1600, .15, 'square', .06, .08); },
     setVol(v) { vol = v; if (master) master.gain.value = v; },
     gun(type, d) {
-      const g = 1 / (1 + d / 14);
+      const g = 1 / (1 + d / 14), far = Math.min(1, d / 45), big = type === 'shotgun' || type === 'revolver' || type === 'scout'; echo(big ? .95 : type === 'smg' ? .28 : .55, big ? .20 : type === 'smg' ? .05 : .10, 1 / (1 + d / 40)); if (far < .5) burst(.018, 6200, .30 * g, 'highpass');
       if (type === 'shotgun') { burst(.32, 1300, .7 * g); tone(95, 32, .3, 'sine', .6 * g); }
       else if (type === 'revolver' || type === 'scout') { burst(.21,1900,.63*g); tone(112,38,.22,'sine',.65*g); tone(82,30,.13,'sine',.2*g,.14); }
       else if (type === 'smg') { burst(.055,3700,.35*g); tone(185,76,.055,'triangle',.36*g); }
@@ -62,6 +64,13 @@ G.audio = (function () {
       else { burst(.13, 2600, .55 * g); tone(160, 50, .1, 'sine', .45 * g); }
     },
     click() { tone(2200, 1800, .03, 'square', .05); tone(1500, 1200, .04, 'square', .05, .08); },
+    /* aiming: the gun comes up, the lock takes hold, a round lands (0 body, 1 head, 2 down), an empty gun, a reload, a near miss */
+    raise() { burst(.09, 2600, .05, 'bandpass'); tone(420, 300, .05, 'square', .018); },
+    lock() { tone(1250, 1250, .035, 'square', .035); tone(1700, 1700, .05, 'square', .03, .045); },
+    mark(k) { if (k === 1) { tone(2350, 2350, .10, 'triangle', .16); tone(3520, 3500, .16, 'sine', .08, .015); } else if (k === 2) { tone(980, 960, .07, 'triangle', .15); tone(620, 600, .16, 'triangle', .13, .07); } else tone(1550, 1420, .045, 'triangle', .12); },
+    dry() { tone(1900, 1500, .025, 'square', .06); burst(.03, 3800, .05, 'bandpass'); },
+    reload(t) { const n = (at, f, g) => { if (!ac) return; setTimeout(() => { burst(.05, f, g, 'bandpass'); tone(f * .5, f * .32, .04, 'square', g * .35); }, at * 1000); }; n(.10, 2300, .13); n(t * .55, 1700, .16); n(t * .86, 3000, .17); },
+    zip() { if (!ac) return; burst(.09, 4200 + Math.random() * 2200, .10, 'bandpass'); tone(2600, 700, .10, 'sine', .035); },
     swing() { burst(.16, 900, .12, 'bandpass'); },
     /* riding and tricks */
     land(k) { tone(120, 48, .16, 'sine', .24 * k); burst(.10, 700, .22 * k); },

@@ -1,10 +1,10 @@
 // Run with node test/v2.js. Exercise simulation logic without a GPU.
 const assert = require('node:assert/strict');
-const { G, store: storage } = require('./stubs.js')(['tricks', 'player', 'combat', 'runnr', 'shift']);
+const { G, store: storage } = require('./stubs.js')(['nav', 'tricks', 'player', 'aim', 'combat', 'runnr', 'shift']);
 const P=G.player.S, C=G.combat, S=G.shift, R=G.runnr;
 const grid=[0,75,150,225,300,375];
 G.city={xs:grid,zs:grid,NSN:grid,places:{hospital:{x:60,z:30},plug:{x:10,z:10}},home:{x:0,z:0},
-  restaurants:grid.map(x=>({x,z:5,name:'Shop '+x})),raycast:()=>null,houses:[],rails:[],ramps:[],groundY:()=>.16,surface:()=>'road',heightOf:()=>.02,query:()=>[]};
+  restaurants:grid.map(x=>({x,z:5,name:'Shop '+x})),raycast:()=>null,ray:()=>null,slab:()=>null,GLASS:1.2,WX:375,WZ:375,houses:[],rails:[],ramps:[],groundY:()=>.16,surface:()=>'road',heightOf:()=>.02,query:()=>[]};
 G.traffic={cars:[]}; G.peds={list:[],panic(){},witnesses:()=>0}; G.input={fire:false};
 G.hud={togglePhone(){},toast(){}}; G.audio=new Proxy({},{get:()=>()=>{}});
 function arrive(){const {x,z}=R.target();Object.assign(P,{x,z}); S.step(.6);}
@@ -20,7 +20,7 @@ R.st.order={};assert(!S.start(0));R.st.order=null;
 C.load({inv:{ammo:{pistol:9},mag:{pistol:1}},armor:77});assert.equal(C.inv.ammo.smg,0);
 C.setTest(true);P.mode='walk';assert.equal(C.ORDER.length,8);
 for (const k of C.ORDER.filter(k=>C.W[k].mag)) {
-  C.inv.cur=k;C.st.cool=0;G.input.fire=true;C.update(.01);
+  C.inv.cur=k;C.st.cool=0;G.input.tapFire=true;for(let i=0;i<30;i++)C.update(.01);   // the gun comes up, then one shot goes off
   assert.equal(C.inv.mag[k],C.W[k].mag-1);
   G.input.fire=false;C.startReload();C.update(3);assert.equal(C.inv.mag[k],C.W[k].mag);
 }

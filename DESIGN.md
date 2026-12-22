@@ -46,7 +46,7 @@
 ## Gameplay priorities
 1. Graphics and scooter driving (the main focus).
 2. NPCs with real AI logic.
-3. Shooting and combat: good, but not the focus.
+3. Shooting and combat: good, but not the focus. You aim and choose when to shoot: AIM locks on, FIRE is the only thing that fires. (Asked for 2026-12-22.)
 
 ---
 
@@ -58,5 +58,5 @@
 5. **Heat** (built, slice 2): cops, witnesses, doorbell cams; heat feeds back into ratings and deactivation.
 6. **The Life** (started in V2 to V4: garage upgrades, armor, jackets, food, a stash and a bed at home, residents and favors): scooters to buy, jewelry, tech, backpack limits, locks and theft.
 7. **Story** (started in V3 and V4: five chapters with Rios and Mina, choices, two endings): the job, the gang, the RICO charge, the three endings.
-8. **Combat** (built, slice 2; revolver, micro SMG, scout, armor, combos and guard since V2): armed crews; police on foot.
+8. **Combat** (built, slice 2; revolver, micro SMG, scout, armor, combos and guard since V2; aim lock with a separate trigger, real bullets, ducking and enemies that use cover since 2026-12-22): armed crews; police on foot.
 9. **Tricks** (built in V4, moved to a flick pad with skills on 2026-12-22): hop, spins, flips, barspin, tailwhip, grab, superman, manual, nose manual, grinds, drift, gaps; combos, score, four skills, spot records.

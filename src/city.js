@@ -68,6 +68,28 @@ G.city = (function () {
     }
     return best;
   }
+  /* a straight 3D line against one box standing on the ground: { t, n } where it goes in (n: 1 x, 2 top, 3 z, signed), or null */
+  function slab(o, d, x0, z0, x1, z1, h, max) {
+    let t0 = 0, t1 = max, n = 0; const lo = [x0, -1, z0], hi = [x1, h, z1];
+    for (let a = 0; a < 3; a++) {
+      if (Math.abs(d[a]) < 1e-9) { if (o[a] < lo[a] || o[a] > hi[a]) return null; continue; }
+      let p = (lo[a] - o[a]) / d[a], q = (hi[a] - o[a]) / d[a]; if (p > q) { const r = p; p = q; q = r; }
+      if (p > t0) { t0 = p; n = (a + 1) * -Math.sign(d[a]); } if (q < t1) t1 = q; if (t0 > t1) return null;
+    }
+    return { t: t0, n };
+  }
+  const GLASS = 1.22;   // cars stop bullets up to their windows
+  /* the first solid that line runs into within L metres: { t, n, b }, or null */
+  function ray(o, d, L, skip) {
+    let i = Math.floor(o[0] / CELL), j = Math.floor(o[2] / CELL), t = 0, max = L, best = null; const seen = new Set(), si = d[0] > 0 ? 1 : -1, sj = d[2] > 0 ? 1 : -1;
+    const dx = Math.abs(d[0]) > 1e-9 ? CELL / Math.abs(d[0]) : Infinity, dz = Math.abs(d[2]) > 1e-9 ? CELL / Math.abs(d[2]) : Infinity;
+    let tx = dx < Infinity ? ((si > 0 ? i + 1 : i) * CELL - o[0]) / d[0] : Infinity, tz = dz < Infinity ? ((sj > 0 ? j + 1 : j) * CELL - o[2]) / d[2] : Infinity;
+    for (let k = 0; k < 64 && t <= max; k++) {
+      const g = grid.get(i * 1000 + j); if (g) for (const b of g) { if (seen.has(b)) continue; seen.add(b); if (skip && skip(b)) continue; const q = slab(o, d, b.x0, b.z0, b.x1, b.z1, b.k === 'car' ? GLASS : b.h, max); if (q) { max = q.t; q.b = b; best = q; } }
+      if (tx < tz) { t = tx; tx += dx; i += si; } else { t = tz; tz += dz; j += sj; }
+    }
+    return best;
+  }
   const paved = {};
   function pave(x0, z0, x1, z1) { const k = blockIdx(xs, (x0 + x1) / 2) + ',' + blockIdx(zs, (z0 + z1) / 2); (paved[k] = paved[k] || []).push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]); }
   const lamps = [], potholes = [], chargers = [], restaurants = [], houses = [], loops = [], parked = [], dogs = [], blocks = [], signals = [], hangouts = [], glows = [];
@@ -827,7 +849,7 @@ G.city = (function () {
     for (const [x, z, r0, r1] of noGrass) for (let j = Math.floor((z - r1 - b.z0) / s); j <= (z + r1 - b.z0) / s; j++) for (let i = Math.floor((x - r1 - b.x0) / s); i <= (x + r1 - b.x0) / s; i++) { const d = Math.hypot(b.x0 + (i + .5) * s - x, b.z0 + (j + .5) * s - z); if (d > r0 && d < r1) a[j * w + i] = 0; }
     return { w, h, a };
   }
-  return { build, chunks: () => chunks, props, bounds, lampMap, grassMap, xs, zs, XW, ZW, NX, NZ, WX, WZ, SW, query, raycast, cols, surface, heightOf, groundY, rampAt,
+  return { build, chunks: () => chunks, props, bounds, lampMap, grassMap, xs, zs, XW, ZW, NX, NZ, WX, WZ, SW, query, raycast, ray, slab, GLASS, cols, surface, heightOf, groundY, rampAt,
     lamps, glows, rails, ramps, spots, vents, potholes, chargers, restaurants, houses, loops, parked, dogs, blocks, signals, hangouts, places,
     get home() { return home; }, node, neighbors, edgeHW, crossHW, nodeHW, nearestNode, streetAt, signalFor, signalState, EWN, NSN, LAYOUT };
 })();

@@ -20,10 +20,11 @@ function atmosphere(dt, hour) {
 }
 G.atmos = atmosphere;
 
-/* ---------- camera: follows behind, drag to look around ---------- */
-const cam = { eye: [0, 3, -5], at: [0, 1, 0], fov: 1.0, yaw: 0, pitch: 0, focus: [0, 0, 0], dist: 4, lookT: 9, side: 0, up: [0, 1, 0], roll: 0, base: 0 };
+/* ---------- camera: follows behind, drag to look around. While a gun is up aim.js decides where it goes ---------- */
+const cam = G.cam = { eye: [0, 3, -5], at: [0, 1, 0], fov: 1.0, yaw: 0, pitch: 0, focus: [0, 0, 0], dist: 4, lookT: 9, side: 0, up: [0, 1, 0], roll: 0, base: 0, fol: [0, 3, -5] };
 function updateCamera(dt) {
-  const P = G.player.S, walk = P.mode === 'walk', tall = innerHeight > innerWidth;
+  const P = G.player.S, walk = P.mode === 'walk', tall = innerHeight > innerWidth, AM = G.aim.A;
+  if (AM.on) { if (G.look.dx || G.look.dy) G.aim.look(G.look.dx, G.look.dy); G.look.dx = G.look.dy = 0; cam.yaw = AM.yaw; cam.pitch += (G.clamp(-AM.pitch * .5, -.3, .5) - cam.pitch) * Math.min(1, dt * 6); cam.lookT = 0; }
   if (G.look.dx || G.look.dy) { cam.yaw -= G.look.dx * .0065; cam.pitch = G.clamp(cam.pitch + G.look.dy * .004, -.34, .62); G.look.dx = G.look.dy = 0; cam.lookT = 0; }
   cam.lookT += dt; if (G.photo) cam.lookT = 0; const air = !walk && P.air, fell = P.fall > 0 && P.rag;
   if (!G.look.active && cam.lookT > (walk ? 1.0 : .5)) {
@@ -47,10 +48,11 @@ function updateCamera(dt) {
   const by = P.y + (walk ? P.lift * .6 : 0); cam.base += (by - cam.base) * Math.min(1, dt * (air ? 6 : 9));
   const sh = P.shake * .10, rnd = () => (Math.random() - .5) * sh, py = cam.pitch * cam.dist * 1.1;
   const ey = [px - fx * cam.dist + rx * cam.side + rnd(), Math.max(cam.base + hgt + py + rnd(), .45), pz - fz * cam.dist + rz * cam.side + rnd()];
-  for (let q = 0; q < 3; q++) cam.eye[q] += (ey[q] - cam.eye[q]) * Math.min(1, dt * (q === 1 ? 9 : 14));
-  cam.at = [px + fx * 4.4 + rx * cam.side, cam.base + (walk ? 1.22 : 1.04) - py * .34, pz + fz * 4.4 + rz * cam.side];
-  let f = walk ? (P.aiming ? (G.combat.inv.cur === 'scout' ? 30 : 46) : 54 + sp * .6) : 54 + k * 13 + (P.boosting ? 9 : 0); if (tall) f = Math.min(86, 2 * Math.atan(Math.tan(f * Math.PI / 360) * 1.36) * 180 / Math.PI);
-  cam.fov += (f * Math.PI / 180 - cam.fov) * Math.min(1, dt * 3.4);
+  for (let q = 0; q < 3; q++) cam.fol[q] += (ey[q] - cam.fol[q]) * Math.min(1, dt * (q === 1 ? 9 : 14));
+  cam.eye = cam.fol.slice(); cam.at = [px + fx * 4.4 + rx * cam.side, cam.base + (walk ? 1.22 : 1.04) - py * .34, pz + fz * 4.4 + rz * cam.side];
+  let f = walk ? (P.aiming ? 48 : 54 + sp * .6) : 54 + k * 13 + (P.boosting ? 9 : 0); if (tall) f = Math.min(86, 2 * Math.atan(Math.tan(f * Math.PI / 360) * 1.36) * 180 / Math.PI);
+  if (AM.k > 0 && walk) { const v = G.aim.view(dt), q = G.smooth(0, 1, AM.k), j = P.shake * .035, jx = (Math.random() - .5) * j, jy = (Math.random() - .5) * j; for (let i = 0; i < 3; i++) { const s = i === 1 ? jy : jx; cam.eye[i] = G.lerp(cam.fol[i], v.eye[i] + s, q); cam.at[i] = G.lerp(cam.at[i], v.at[i] + s, q); } if (AM.on) { cam.fov += (v.fov - cam.fov) * Math.min(1, dt * 14); f = null; } }
+  if (f != null) cam.fov += (f * Math.PI / 180 - cam.fov) * Math.min(1, dt * (AM.k > 0 ? 8 : 3.4));
   const roll = walk || fell ? 0 : P.lean * .16; cam.roll += (roll - cam.roll) * Math.min(1, dt * 5); cam.up = [rx * cam.roll, 1, rz * cam.roll];
   cam.focus = [P.x, cam.base, P.z];
 }

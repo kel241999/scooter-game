@@ -36,6 +36,24 @@ with sync_playwright() as p:
     # on foot
     pg.evaluate("GAME.G.player.place(150,130.5,0);GAME.G.player.S.v=0"); pg.wait_for_timeout(400); pg.tap('#mount'); pg.wait_for_timeout(400); r = st(); check('hop off', r['mode'] == 'walk', r)
     jx, jy = box('#jump'); touch('touchStart', [(0, jx, jy)]); pg.wait_for_timeout(260); r = st(); touch('touchEnd', []); check('jump', r['lift'] > .1, r); pg.wait_for_timeout(900)
+    # aiming: AIM locks on without firing, FIRE is one shot a tap, a drag goes up to the head, DUCK, RELOAD, a tap on somebody, RUN
+    pg.evaluate("(()=>{const G=GAME.G,C=G.combat,P=G.player.S;C.setTest(true);C.inv.cur='pistol';const m=C.fighters.find(f=>f.kind==='crew');window.KEEPF=C.fighters.splice(0);const a=Object.assign({},m,{state:'hostile',weapon:'knife',hp:1e6,maxHp:1e6,_a:null}),b=Object.assign({},m,{state:'hostile',weapon:'knife',hp:1e6,maxHp:1e6,_a:null});C.fighters.push(a,b);window.PIN=setInterval(()=>{a.x=P.x;a.z=P.z+13;b.x=P.x-4;b.z=P.z+13;a.cool=b.cool=99;a.state=b.state='hostile';P.inj=0;C.st.wanted=false;C.st.heat=0;const c=GAME.cam,M=G.M4;c.w=innerWidth;c.h=innerHeight;c.VP=M.mul(M.persp(c.fov,c.w/c.h,.1,700),M.look(c.eye,c.at,[0,1,0]))},8);P.h=0;GAME.cam.yaw=0;window.FA=a;window.FB=b})()")
+    am = lambda: pg.evaluate("(()=>{const A=GAME.G.aim.A,C=GAME.G.combat;return {on:A.on,lock:A.lock===FA?'a':A.lock===FB?'b':A.lock?'?':'',part:A.part,mag:C.inv.mag.pistol,duck:A.duck,low:+A.low.toFixed(2),txt:document.querySelector('#guard em').textContent}})()")
+    pg.wait_for_timeout(300); ax, ay = box('#guard'); fx, fy = box('#fire'); lx, ly = 600, 130
+    touch('touchStart', [(0, ax, ay)]); pg.wait_for_timeout(70); touch('touchEnd', []); pg.wait_for_timeout(1200); r = am(); check('AIM locks on and does not fire', r['on'] and r['lock'] in 'ab' and r['lock'] and r['mag'] == 15 and r['part'] == 'body' and r['txt'] == 'AIM', r); first = r['lock']
+    touch('touchStart', [(0, fx, fy)]); pg.wait_for_timeout(60); touch('touchEnd', []); pg.wait_for_timeout(700); r = am(); check('one tap on FIRE, one shot', r['mag'] == 14, r)
+    touch('touchStart', [(0, fx, fy)]); pg.wait_for_timeout(1000); touch('touchEnd', []); pg.wait_for_timeout(400); r = am(); check('holding FIRE keeps shooting', 8 <= r['mag'] <= 11, r); m = r['mag']; pg.wait_for_timeout(500); check('and stops when let go', am()['mag'] == m)
+    touch('touchStart', [(0, lx, ly)])
+    for k in range(1, 9): touch('touchMove', [(0, lx, ly - k * 8)]); pg.wait_for_timeout(16)
+    touch('touchEnd', []); pg.wait_for_timeout(500); r = am(); check('drag up aims at the head', r['part'] == 'head', r)
+    side = 1 if first == 'a' else -1; touch('touchStart', [(0, lx, ly)])
+    for k in range(1, 9): touch('touchMove', [(0, lx + side * k * 9, ly)]); pg.wait_for_timeout(12)
+    touch('touchEnd', []); pg.wait_for_timeout(400); r = am(); check('pull sideways takes the next one', r['lock'] and r['lock'] != first, r)
+    touch('touchStart', [(0, jx, jy)]); pg.wait_for_timeout(60); touch('touchEnd', []); pg.wait_for_timeout(600); r = am(); check('DUCK', r['duck'] and r['low'] > .9, r); touch('touchStart', [(0, jx, jy)]); touch('touchEnd', []); pg.wait_for_timeout(300)
+    pg.tap('#reload'); pg.wait_for_timeout(1700); check('RELOAD', am()['mag'] == 15, am())
+    t = pg.evaluate("(()=>{const G=GAME.G,q=G.aim.A.lock===FA?FB:FA,B=G.aim.body(q);return G.R.project(GAME.cam,B.neck)})()"); was = am()['lock']; touch('touchStart', [(0, t[0], t[1])]); pg.wait_for_timeout(50); touch('touchEnd', []); pg.wait_for_timeout(400); r = am(); check('tap somebody to lock on to them', r['lock'] and r['lock'] != was, [was, r, t])
+    touch('touchStart', [(0, gx, gy)]); pg.wait_for_timeout(250); r = am(); touch('touchEnd', []); check('RUN puts the gun down', not r['on'], r)
+    pg.evaluate("clearInterval(PIN);GAME.G.combat.fighters.length=0;GAME.G.combat.fighters.push(...KEEPF);GAME.G.combat.setTest(false);GAME.G.combat.inv.cur='fists';GAME.G.combat.st.heat=0"); pg.wait_for_timeout(300)
     pg.tap('#phoneBtn'); pg.wait_for_timeout(500); check('phone opens', pg.evaluate("!document.getElementById('phone').classList.contains('hide')")); pg.tap('[data-app=tricks]'); pg.wait_for_timeout(200); t = pg.evaluate("document.getElementById('phBody').innerText.slice(0,120)"); check('Tricks app', 'Rookie' in t or 'Local' in t, repr(t))
     pg.tap('#phBack'); pg.tap('[data-app=maps]'); pg.wait_for_timeout(300); check('map', pg.evaluate("!!document.getElementById('atlas')")); pg.tap('#phClose')
     pg.evaluate("const G=GAME.G,s=G.city.places.shops.find(s=>s.type==='garage');G.player.S.mode='walk';G.player.S.x=s.x;G.player.S.z=s.z"); pg.wait_for_timeout(500); pg.tap('#act'); pg.wait_for_timeout(900); check('through a shop door', pg.evaluate("!!GAME.G.places.room")); kx, ky = box('#knob')

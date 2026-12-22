@@ -88,6 +88,8 @@ G.peds = (function () {
         if (dd < .2) { p.state = p.spot ? 'act' : 'walk'; if (p.spot) { p.x = tx; p.z = tz; p.h = p.spot.h; } } else { p.x += ddx / dd * p.spd * dt; p.z += ddz / dd * p.spd * dt; }
       } else if (p.state === 'idle') {
         p.t -= dt; if (p.t <= 0) p.state = p.spot ? 'act' : 'walk';
+      } else if (p.state === 'hands') {   // somebody is holding a gun on them
+        p.t -= dt; p.h += G.angDiff(p.h, Math.atan2(P.x - p.x, P.z - p.z)) * Math.min(1, dt * 7); if (p.t <= 0) { p.state = 'flee'; p.t = 7; p.fx = P.x; p.fz = P.z; p.side = R() < .5 ? 1 : -1; }
       } else if (p.state === 'gawk') {
         p.t -= dt; p.h += G.angDiff(p.h, Math.atan2(P.x - p.x, P.z - p.z)) * Math.min(1, dt * 6); if (p.t <= 0) { p.state = p.spot ? 'act' : 'walk'; if (p.spot) p.h = p.spot.h; }
       } else if (p.state === 'act') {
@@ -114,7 +116,7 @@ G.peds = (function () {
         if (R() < dt * .03) { p.state = 'idle'; p.t = 2 + R() * 5; p.phone = R() < .6; }
       }
       const mx = p.x - ox, mz = p.z - oz, mv = Math.hypot(mx, mz);
-      if (mv > .001 && p.state !== 'act' && p.state !== 'gawk') { p.h += G.angDiff(p.h, Math.atan2(mx, mz)) * Math.min(1, dt * 10); p.phase += mv * rate(mv / dt); }
+      if (mv > .001 && p.state !== 'act' && p.state !== 'gawk' && p.state !== 'hands') { p.h += G.angDiff(p.h, Math.atan2(mx, mz)) * Math.min(1, dt * 10); p.phase += mv * rate(mv / dt); }
       p.moving = mv / dt > .3; p.vel = mv / dt;
     }
     updateDogs(dt);
@@ -154,7 +156,7 @@ G.peds = (function () {
       if (!p.active) continue;
       const dx = p.x - f[0], dz = p.z - f[2], d2 = dx * dx + dz * dz; if (d2 > far * far || (d2 > 700 && !G.R.inView(p.x, 1, p.z, 2.6))) continue;
       const near = Math.hypot(p.x - P.x, p.z - P.z), w = p.look.sty, down = p.state === 'down' || p.state === 'out'; let act;
-      if (down) act = { down: p.down, prone: w > .5 };
+      if (down) act = { down: p.down, prone: p.prone != null ? p.prone : w > .5 }; else if (p.state === 'hands') act = { hands: true };
       else if (p.state === 'flee') act = { flee: true }; else if (p.state === 'dodge') act = { dodge: true };
       else if (p.state === 'gawk') act = Object.assign({}, ACT[p.gawk]);
       else if (p.state === 'act') act = Object.assign({}, ACT[p.act]);
@@ -176,6 +178,8 @@ G.peds = (function () {
       if (p.say <= 0 && R() < .35) { G.hud.bubble([p.x, 2, p.z], G.pick(R, SCREAM), 1.4); p.say = 4; }
     }
   }
+  const BEG = ['Okay, okay!', 'Don\'t shoot!', 'Take it easy!', 'Please, man!', 'I don\'t want trouble!'];
+  function holdUp(p) { if (p.state === 'hands') { p.t = Math.max(p.t, .5); return; } if (['out', 'down', 'flee'].includes(p.state)) return; p.state = 'hands'; p.t = 1.1; p.cross = null; if (p.say <= 0) { G.hud.bubble([p.x, 2.1, p.z], G.pick(R, BEG), 1.6); p.say = 5; } }
   function hurt(p, dmg, fx, fz) {
     if (p.state === 'out') return false;
     p.hp -= dmg;
@@ -184,5 +188,5 @@ G.peds = (function () {
   }
   /* how many people could see something happen here */
   function witnesses(x, z, r) { let n = 0; for (const p of list) if (p.active && p.state !== 'out' && p.state !== 'down' && Math.hypot(p.x - x, p.z - z) < r) n++; return n; }
-  return { list, spawn, update, draw, panic, hurt, witnesses, watch };
+  return { list, spawn, update, draw, panic, hurt, holdUp, witnesses, watch };
 })();
