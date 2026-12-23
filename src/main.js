@@ -36,11 +36,11 @@ function updateCamera(dt) {
   }
   G.camYaw = cam.yaw;
   const sp = Math.max(0, P.v), k = Math.min(1, sp / 16);
-  let dist = walk ? (P.aiming ? 2.7 : 3.4) : 4.25 + k * 1.15 + (air ? .8 : 0) + (P.boosting ? .5 : 0), hgt = walk ? 1.86 : 2.02 - k * .30 + (air ? .4 : 0); if (tall) { dist *= 1.22; hgt *= 1.12; }
+  const IN = G.inside.on; let dist = walk ? (P.aiming ? 2.7 : 3.4) : 4.25 + k * 1.15 + (air ? .8 : 0) + (P.boosting ? .5 : 0), hgt = walk ? 1.86 : 2.02 - k * .30 + (air ? .4 : 0); if (IN) { dist = P.aiming ? 2.0 : 2.5; hgt = 1.74; } if (tall) { dist *= IN ? 1.12 : 1.22; hgt *= IN ? 1.05 : 1.12; }
   const c = fell ? P.rag : P, px = fell ? G.lerp(P.x, c.x, .7) : P.x, pz = fell ? G.lerp(P.z, c.z, .7) : P.z, fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
   { const o = AM.on && AM.lock ? G.angDiff(P.h, AM.yaw) : 0; cam.sg = o > .08 ? -1 : o < .02 ? 1 : cam.sg || 1; }   // shooting from the scooter: stay on the side where you are not in front of the target
-  cam.side += ((walk && P.aiming ? .62 : walk ? .12 : -P.steer * .32 * k + (AM.on ? .66 * cam.sg : 0)) - cam.side) * Math.min(1, dt * 5);
-  for (let q = .2; q <= 1.001; q += .08) {
+  cam.side += ((walk && P.aiming ? .62 : IN ? 0 : walk ? .12 : -P.steer * .32 * k + (AM.on ? .66 * cam.sg : 0)) - cam.side) * Math.min(1, dt * 5);
+  if (!walk) for (let q = .2; q <= 1.001; q += .08) {
     const x = px - fx * dist * q + rx * cam.side, z = pz - fz * dist * q + rz * cam.side;
     let hit = false; for (const bx of G.city.query(x, z, .5)) if (bx.h > 2.2 && bx.k !== 'pole' && bx.k !== 'tree' && x > bx.x0 - .28 && x < bx.x1 + .28 && z > bx.z0 - .28 && z < bx.z1 + .28) { hit = true; break; }
     if (hit) { dist *= Math.max(.30, q - .11); break; }
@@ -50,7 +50,7 @@ function updateCamera(dt) {
   const sh = P.shake * .10, rnd = () => (Math.random() - .5) * sh, py = cam.pitch * cam.dist * 1.1;
   const ey = [px - fx * cam.dist + rx * cam.side + rnd(), Math.max(cam.base + hgt + py + rnd(), .45), pz - fz * cam.dist + rz * cam.side + rnd()];
   for (let q = 0; q < 3; q++) cam.fol[q] += (ey[q] - cam.fol[q]) * Math.min(1, dt * (q === 1 ? 9 : 14));
-  cam.eye = cam.fol.slice(); cam.at = [px + fx * 4.4 + rx * cam.side, cam.base + (walk ? 1.22 : 1.04) - py * .34, pz + fz * 4.4 + rz * cam.side];
+  cam.eye = cam.fol.slice(); cam.at = [px + fx * 4.4 + rx * cam.side, cam.base + (walk ? 1.22 : 1.04) - py * .34, pz + fz * 4.4 + rz * cam.side]; if (walk && G.inside.lens) G.inside.lens(cam, dt); else cam.tight = false;
   let f = walk ? (P.aiming ? 48 : 54 + sp * .6) : 54 + k * 13 + (P.boosting ? 9 : 0); if (tall) f = Math.min(86, 2 * Math.atan(Math.tan(f * Math.PI / 360) * 1.36) * 180 / Math.PI);
   if (AM.k > 0 && walk) { const v = G.aim.view(dt), q = G.smooth(0, 1, AM.k), j = P.shake * .035, jx = (Math.random() - .5) * j, jy = (Math.random() - .5) * j; for (let i = 0; i < 3; i++) { const s = i === 1 ? jy : jx; cam.eye[i] = G.lerp(cam.fol[i], v.eye[i] + s, q); cam.at[i] = G.lerp(cam.at[i], v.at[i] + s, q); } if (AM.on) { cam.fov += (v.fov - cam.fov) * Math.min(1, dt * 14); f = null; } }
   if (f != null) cam.fov += (f * Math.PI / 180 - cam.fov) * Math.min(1, dt * (AM.k > 0 ? 8 : 3.4));
@@ -64,8 +64,8 @@ function snapCamera() { cam.yaw = G.player.S.h; cam.base = G.player.S.y; for (le
 /* ---------- things in the world you can do ---------- */
 G.actionHere = function () {
   const P = G.player.S, r = G.runnr, sc = G.player.scooterPos();
-  if (G.lick.inside) return G.lick.action();
-  if (P.flight || P.air || P.fall > 0 || G.places.room || G.combat.st.outcome) return null;
+  if (G.inside.on) return G.inside.action();
+  if (P.flight || P.air || P.fall > 0 || G.combat.st.outcome) return null;
   const lk = G.lick.here(); if (lk) return lk;
   const door = G.places.near(); if (door) return { label: 'ENTER', door };
   if (G.combat.plugNear()) return { label: 'TALK', plug: true };
@@ -84,7 +84,8 @@ function actions(dt) {
   if (!inp.mount) mountLatch = false;
   if (inp.enterTap || (inp.act && !actLatch)) {
     inp.enterTap = false; actLatch = true;
-    if (a && a.lick) G.lick.tap();
+    if (a && a.run) a.run();
+    else if (a && a.lick) G.lick.tap();
     else if (a && a.person) G.living.chat(a.person);
     else if (a && a.door) G.places.enter(a.door);
     else if (a && a.plug) G.hud.openShop();
@@ -183,11 +184,13 @@ const DT = 1 / 60;
 const REST = { gas: 0, brake: 0, steer: 0, mx: 0, my: 0 };
 function step() {
   if (G.living.paused) return;
-  if (G.places.room) { G.places.step(DT); return; }
-  if (G.lick.inside) { G.lick.step(DT); G.simT += DT; return; }
-  if (G.hud.phoneOpen) { G.input.jump = G.input.tapFire = false; return; }
+  if (G.hud.phoneOpen || G.life.show) { G.input.jump = G.input.tapFire = G.input.enterTap = false; return; }
   if (G.photo) { cam.lookT = 0; updateCamera(DT); return; }
   const hour = G.runnr.hour(), out = G.combat.st.outcome;
+  if (G.inside.on) {   // in a building: the street waits, you and whoever is in there with you do not
+    if (!out) { G.player.update(DT, G.input); actions(DT); } else if (out === 'wasted') G.player.update(DT, REST);
+    if (G.inside.on) { G.inside.step(DT); G.combat.update(DT); G.boom.update(DT); } updateCamera(DT); G.simT += DT; return;
+  }
   if (!out) { const o = G.lick.open, P = G.player.S; if (o) { P.v = 0; P.shake = Math.max(0, P.shake - .03); P.y += (o.h.ways[o.way].y - P.y) * .2; } else G.player.update(DT, G.input); actions(DT); G.lick.outside(DT); } else if (out === 'wasted') G.player.update(DT, REST);
   G.traffic.update(DT);
   G.peds.update(DT, hour);
@@ -197,16 +200,21 @@ function step() {
   updateCamera(DT);
   G.simT += DT;
 }
+/* red at the edges when you are hurt, gray and then black when it is over, and up from black when something new begins */
+function ending(dt) {
+  const P = G.player.S, o = G.combat.st, t = o.outT || 0, hurt = P.fall > 0 ? .22 : Math.max(o.hurtFlash * 1.5, Math.min(.55, Math.max(0, P.inj - 25) / 130));
+  if (o.outcome) { fadeIn = 1; return { hurt, gray: G.smooth(0, .8, t) * (o.outcome === 'wasted' ? .95 : .55), fade: G.smooth(3.4, 4.05, t) }; } fadeIn = Math.max(0, fadeIn - dt * 1.7); return { hurt, gray: 0, fade: fadeIn };
+}
 function render(dt, view) {
   const P = G.player.S, C = view || cam; G.frameN = (G.frameN || 0) + 1; G.frameDt = dt; G.clockMs += dt * 1000;
-  if (G.places.room && !view) { G.places.draw(dt); G.hud.update(dt, G.places.cam); G.music.tick(); G.audio.ride(0, 0, 'walk'); return; }
-  if (G.lick.inside && !view) { G.lick.draw(dt); G.hud.update(dt, G.lick.cam); G.music.tick(); G.audio.ride(0, 0, 'walk'); return; }
+  if (G.inside.on && !view) {
+    if (G.camJump) { G.camJump = false; snapCamera(); fadeIn = 1; } G.flashK = 1; C.mb = G.aim.A.on ? .35 : 1; G.inside.render(dt, C, ending(dt)); G.hud.update(dt, C); G.music.tick(); G.audio.ride(0, 0, 'walk'); if (G.audio.rain) G.audio.rain(G.SKY.W.rain * .22); return;
+  }
   const env = envNow = atmosphere(dt, view && view.hour != null ? view.hour : G.runnr.hour()); G.flashK = G.lerp(6, 1, env.night); G.night = env.night; if (view && view.look) view.look(env);
   G.lodK = G.clamp(.546 / Math.tan(C.fov / 2), 1, 5);   // looking through a scope brings far things close: draw them as if they were
   lights(env, C); if (view && view.light) env.lights = view.light.concat(env.lights); gather(G.simT, env, C);
   scene.parts = G.fx.update(dt, env, C); G.marks.update(dt); scene.marks = G.marks.data(C);
-  scene.hurt = view ? 0 : P.fall > 0 ? .22 : Math.max(G.combat.st.hurtFlash * 1.5, Math.min(.55, Math.max(0, P.inj - 25) / 130));
-  { const o = G.combat.st, t = o.outT || 0; if (o.outcome && !view) { scene.gray = G.smooth(0, .8, t) * (o.outcome === 'wasted' ? .95 : .55); scene.fade = G.smooth(3.4, 4.05, t); fadeIn = 1; } else { fadeIn = Math.max(0, fadeIn - dt * 1.7); scene.gray = 0; scene.fade = fadeIn; } }
+  Object.assign(scene, view ? { hurt: 0, gray: 0, fade: fadeIn = Math.max(0, fadeIn - dt * 1.7) } : ending(dt));
   if (G.camJump) { G.camJump = false; snapCamera(); }
   C.mb = view ? (view.mb || 0) : G.aim.A.on ? .35 : 1;
   G.R.frame(env, C, scene, Math.max(dt, .001), G.simT); if (view) return;
@@ -214,6 +222,11 @@ function render(dt, view) {
   G.music.tick(); G.audio.ride(P.mode === 'ride' ? P.v : 0, P.mode === 'ride' ? Math.max(G.input.gas, P.boosting ? 1.4 : 0) : 0, P.surf);
   let sd = Infinity; for (const c of G.traffic.cars) if (c.lights) sd = Math.min(sd, Math.hypot(c.x - P.x, c.z - P.z)); G.audio.siren(sd < 220 ? sd : Infinity); if (G.audio.rain) G.audio.rain(G.SKY.W.rain);
 }
+/* one look at the street from a door, for the windows of the room behind it. d: the door, out: which way it faces, back: how far behind where you stand */
+G.peek = function (d, out = 0, back = 2) {
+  const s = Math.sin(out), c = Math.cos(out), x = d.x - s * back, z = d.z - c * back, y = G.city.groundY(d.x, d.z) + 1.5, fov = innerHeight > innerWidth ? 1.9 : 1.3, f = fadeIn, v = { eye: [x, y, z], at: [x + s * 9, y - .02, z + c * 9], fov, yaw: out, focus: [x + s * 5, 0, z + c * 5], up: [0, 1, 0], cut: true };
+  G.unseen = true; try { for (let i = 0; i < 4; i++) render(.0001, v); G.R.keep(v); } catch (e) { console.warn(e); } G.unseen = false; fadeIn = f;
+};
 /* a phone that cannot keep up gets a lower graphics setting, unless the player picked one by hand */
 function lower() { if (!G.settings.gfx) return false; G.settings.gfx--; G.saveSettings(); return true; }
 function pace(ms) {

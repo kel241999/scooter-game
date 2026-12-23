@@ -353,6 +353,8 @@ vec3 sky(vec3 d){vec3 c=skyL(d);float an=acos(min(dot(d,uSv),1.));float x=an/uSr
 vec3 skyM(vec3 d){vec3 c=skyL(d);vec4 cl=textureLod(uCld,hem(d),0.);return c*cl.a+cl.rgb;}
 /* the street around the player, already blurred for this roughness (see PFE in passes.js) */
 vec3 envm(vec3 R,float r){return textureLod(uEnv,R,r<.5?r*4.:min(2.+(r-.5)*2.857,3.)).rgb;}
+/* in a room the mirror stands in the middle of a box, so what you see in it can be put exactly where it belongs. uBs: half the size of the room, 0 on the street */
+uniform vec3 uBp,uBs;vec3 boxed(vec3 P,vec3 R){if(uBs.x<=0.)return R;vec3 q=P-uBp,r=R+vec3(1e-5),t=(sign(r)*uBs-q)/r;return q+r*max(min(min(t.x,t.y),t.z),0.);}
 /* where things meet: walk a short way toward the light through the depth picture and see if something is in the way */
 #if NCT>0
 float contact(vec3 P,vec3 N,vec3 l,float L,float z,float nse){vec4 a=uVN*vec4(P+N*(.004+.0011*z),1.),b=uVN*vec4(l*L,0.);for(int i=0;i<NCT;i++){float t=(float(i)+.25+.75*nse)/float(NCT);vec4 q=a+b*(t*(.3+.7*t));vec2 u=q.xy/q.w*.5+.5;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)break;float dz=q.w-lz(textureLod(uD,u,0.).r);if(dz>.003+.0016*z&&dz<L*.5+.012*z)return smoothstep(.5,1.,t);}return 1.;}
@@ -393,11 +395,11 @@ void main(){
  else L+=brdf(N,V,uSun,dfc,F0,r)*sun;
  // reflections
  vec3 R=reflect(rd,N);R=normalize(mix(R,N,r*r*.6));vec3 sp=vec3(0.);float so=sat(pow(nv+occ,exp2(-14.*r-1.))-1.+occ);
- float svr=mix(mix(1.,sv,.6*(1.-abs(R.y)*.5)),1.,wp);vec3 ev=envm(R,r)*svr;float hor=sat(1.+1.2*dot(R,N));ev*=hor*hor;
+ float svr=mix(mix(1.,sv,.6*(1.-abs(R.y)*.5)),1.,wp);vec3 Rb=boxed(P,R);vec3 ev=envm(Rb,r)*svr;float hor=sat(1.+1.2*dot(R,N));ev*=hor*hor;
  vec3 mir;float mk=0.;if(uSsr>.5&&((r<.40&&metal<.95)||sm==3||wt)&&z<90.)mk=ssr(P,N,wt?normalize(vec3(R.x,abs(R.y)+.004,R.z)):R,z,nse,sm==3?.06:r,mir)*(sm==3?1.:1.-smoothstep(.24,.40,r));
  if(wt)ev=skyM(normalize(vec3(R.x,abs(R.y)+.012+r*.16,R.z)));ev=mix(ev,mir,sm==3?0.:mk);
  if(sm==3){ // car paint: colour and metal flakes under a clear coat
-  vec3 B=envm(R,.42)*envB(mix(vec3(.05),alb,.55),.5,nv)*so*svr;float cf=.04+.96*p5(1.-nv);vec3 cc=mix(textureLod(uEnv,R,.6).rgb*hor*hor*svr,mir,mk);sp=B*(1.-cf)+cc*cf*so;L+=brdf(N,V,uSun,vec3(0.),vec3(.045),.09)*sun;am*=.92;}
+  vec3 B=envm(Rb,.42)*envB(mix(vec3(.05),alb,.55),.5,nv)*so*svr;float cf=.04+.96*p5(1.-nv);vec3 cc=mix(textureLod(uEnv,Rb,.6).rgb*hor*hor*svr,mir,mk);sp=B*(1.-cf)+cc*cf*so;L+=brdf(N,V,uSun,vec3(0.),vec3(.045),.09)*sun;am*=.92;}
  else sp=ev*envB(F0,r,nv)*so;
  // lamps, headlights, police lights, muzzle flashes
  vec3 lm=vec3(0.);
@@ -423,6 +425,12 @@ void main(){vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;int m=int(vM.x+.5),k=in
  vec4 cm=textureLod(uCity,(vW.xz+N.xz*.7-uCM.xy)*uCM.zw,0.);vec3 c=a*(uSunC*max(dot(N,uSun),0.)*s+(shE(N)+uGndC*sat(.5-N.y*.5))*mix(cm.a,1.,smoothstep(1.,11.,vW.y)));
  c+=a*cm.rgb*cm.rgb*uNight*UCITY*smoothstep(9.,1.,vW.y);if(k==5||k==7)c=vec3(.02)+(vM.w>.5?vec3(1.,.8,.55)*uNight*.8:vec3(0.));float on=vM.w>.5?1.:uNight;if(k!=5&&k!=7)c+=vC*vE*vE*on*12.;
  vec3 d=vW-uCam;float t=length(d);c=mix(c,skyL(normalize(vec3(d.x,abs(d.y)*.3+.06*t,d.z)))*uFogT,1.-exp(-uFogD*max(t-12.,0.)));o=vec4(min(c,vec3(60.)),0.);}`;
+  /* the same small mirror inside a room: lit by its lamps, by what the windows let in, and by the light already bouncing around in it (uFb) */
+  const EFI = BR + `uniform vec4 uMT[NMAT2];uniform sampler2DArray uTA;uniform samplerCube uEnv;uniform sampler2DArrayShadow uSA;uniform mat4 uL1;uniform vec3 uSun,uSunC;uniform float uFb,uShOn;uniform int uNL;uniform vec4 uLp[10],uLc[10],uLd[10];in vec3 vN,vC,vW;in float vE;flat in vec4 vM;out vec4 o;
+void main(){vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;int m=int(vM.x+.5);vec4 A=textureLod(uTA,vec3(.5,.5,uMT[m*2].x),9.);vec3 a=A.rgb*A.rgb*mix(vec3(1.),2.*vC,A.a),c=shE(N)*.6+textureLod(uEnv,N,4.).rgb*uFb;
+ for(int i=0;i<uNL;i++){vec3 q=uLp[i].xyz-vW;float d2=dot(q,q),rr=uLp[i].w;if(d2>rr*rr)continue;vec3 l=q/sqrt(d2);float w=1.-(d2/(rr*rr))*(d2/(rr*rr)),k=w*w/(d2+.6),cn=uLd[i].w;if(cn>-1.)k*=smoothstep(cn,cn+(1.-cn)*.55,dot(-l,uLd[i].xyz));c+=uLc[i].rgb*k*max(dot(N,l),0.);}
+ if(uShOn>.5){vec3 q=(uL1*vec4(vW+N*.12,1.)).xyz*.5+.5;c+=uSunC*texture(uSA,vec4(q.xy,1.,q.z-.0012))*max(dot(N,uSun),0.);}
+ o=vec4(min(a*c+vC*vE*vE*6.,vec3(30.)),0.);}`;
   const ESK = SKYF + `in vec2 vU;uniform vec3 uF0,uFx,uFy,uGc,uSun;uniform float uNight;out vec4 o;void main(){vec2 q=vU*2.-1.;vec3 d=normalize(uF0+q.x*uFx+q.y*uFy);vec3 c=skyL(d);if(d.y>0.){vec4 cl=textureLod(uCld,hem(d),0.);c=c*cl.a+cl.rgb;}else c=mix(c,uGc,smoothstep(0.,-.06,d.y));o=vec4(min(c,vec3(40.)),smoothstep(-.06,0.,d.y));}`;
   /* glass: car windows and lamp covers, drawn over the finished picture */
   const WFS = `in vec3 vW,vN;in vec4 vC;in vec2 vU;in vec3 vL;flat in vec4 vM;in float vE;
@@ -493,7 +501,11 @@ void main(){float ex=texelFetch(uE,ivec2(0),0).r;vec2 cq=vU-.5;vec2 ca=cq*dot(cq
  c+=(h1(gl_FragCoord.xy+fract(uT)*61.)-.5)*.016;o=vec4(c,1.);}`;
   /* city map: how much sky each spot on the ground can see, worked out once from a top view of the buildings */
   const VIS = `in vec2 vU;uniform sampler2D uD,uLm;uniform vec2 uSz;uniform float uTop;out vec4 o;float ht(vec2 u){return (1.-textureLod(uD,u,0.).r)*uTop;}void main(){float s=0.;for(int i=0;i<16;i++){float a=float(i)*.3927+h1(gl_FragCoord.xy)*.39;vec2 d=vec2(cos(a),sin(a));float mx=0.;for(int j=1;j<=14;j++){float r=float(j*j)*.17+.25;float h=ht(vU+d*r/uSz)-.6;mx=max(mx,h/r);}s+=1.-mx/sqrt(1.+mx*mx);}s/=16.;o=vec4(textureLod(uLm,vU,0.).rgb,s);}`;
+  /* the street outside a window: a picture taken from the door a moment before you went in, put up 12 m behind the glass so it
+     moves the right way when you walk past. uE: where it was taken from, uN: which way is out, uT: how much it covers, how far, how bright */
+  const ONV = `uniform mat4 uVP;uniform vec3 uO,uX,uY;out vec3 vW;out vec2 vQ;void main(){vQ=vec2(gl_VertexID&1,gl_VertexID>>1);vW=uO+uX*vQ.x+uY*vQ.y;gl_Position=uVP*vec4(vW,1.);}`;
+  const ONF = `in vec3 vW;in vec2 vQ;uniform sampler2D uC;uniform vec3 uCam,uE,uN;uniform vec4 uT;uniform float uB;out vec4 o;void main(){vec3 d=vW-uCam;float t=(uT.z-dot(uCam-uE,uN))/max(dot(d,uN),1e-3);vec3 h=uCam+d*t-uE;vec2 q=vec2(dot(h,vec3(-uN.z,0.,uN.x)),h.y)/uT.z/uT.xy;q.x+=uB;q.x=1.-abs(mod(q.x+3.,4.)-2.);q.y=clamp(q.y,-.97,.97);vec3 c=textureLod(uC,q*.5+.5,1.1).rgb;o=vec4(min(c,vec3(30.))*uT.w,1.);}`;
   const CPY = `in vec2 vU;uniform sampler2D uC;out vec4 o;void main(){o=textureLod(uC,vU,0.);}`;
   const BLR = `in vec2 vU;uniform sampler2D uC;uniform vec2 uPx;out vec4 o;void main(){vec4 s=vec4(0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)s+=textureLod(uC,vU+vec2(x,y)*uPx,0.);o=s/9.;}`;
-  return { COM, NZ, VS, GFS, DFS, SVS, SFS, GVS, GRF, QVS, SKYL, CLD, LVS, LFS, EVS, EFS, ESK, WFS, FVS, FFS, PVS, PFS, TAA, BDN, BUP, EXPO, FIN, VIS, CPY, BLR, UNP, BVS, BFS, WTV, WTF, MOV, MOF };
+  return { COM, NZ, VS, GFS, DFS, SVS, SFS, GVS, GRF, QVS, SKYL, CLD, LVS, LFS, EVS, EFS, EFI, ESK, WFS, FVS, FFS, PVS, PFS, TAA, BDN, BUP, EXPO, FIN, VIS, CPY, ONV, ONF, BLR, UNP, BVS, BFS, WTV, WTF, MOV, MOF };
 })();

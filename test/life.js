@@ -1,11 +1,11 @@
 // Run with node test/life.js. Scooters to buy, test rides, parts that stay with their machine, things to wear, and saves.
 const assert = require('node:assert/strict');
-const mods = ['kit', 'city', 'nav', 'tricks', 'player', 'traffic', 'peds', 'aim', 'boom', 'combat', 'runnr', 'shift', 'lick', 'life', 'places'], said = [];
+const mods = ['kit', 'city', 'nav', 'tricks', 'player', 'traffic', 'peds', 'aim', 'boom', 'combat', 'runnr', 'shift', 'lick', 'life', 'rooms', 'inside', 'places'], said = [];
 const boot = keep => {
   const x = require('./stubs.js')(mods), { G, document } = x; if (keep) for (const [k, v] of keep) x.store.set(k, v);
   G.models = { cars: new Proxy({}, { get: () => ({ L: 4.6, W: 1.9 }) }), randomLook: () => ({ s: 1, sty: .3 }) }; document.body.classList = { add() { }, remove() { }, toggle() { } };
   document.getElementById('deal').querySelector = () => ({ innerHTML: '' });
-  Object.assign(G, { extraSolids: () => [], input: {}, look: {}, settings: { lock: 1 }, simT: 0, on() { }, SKY: { W: { rain: 0 } }, hud: { toast: m => said.push(m), bubble() { }, outcome() { }, togglePhone() { }, banner() { } }, audio: new Proxy({}, { get: () => () => { } }), living: { state: {}, load() { }, panel(t, m, b) { G.panel = { t, m, b }; } } });
+  Object.assign(G, { extraSolids: () => [], input: {}, look: {}, settings: { lock: 1 }, simT: 0, on() { }, emit() { }, cam: { yaw: 0, base: 0 }, SKY: { W: { rain: 0 } }, hud: { toast: m => said.push(m), bubble() { }, outcome() { }, togglePhone() { }, banner() { } }, audio: new Proxy({}, { get: () => () => { } }), living: { state: {}, load() { }, panel(t, m, b) { G.panel = { t, m, b }; } } });
   G.city.build(); G.combat.init(); G.combat.fighters.length = 0; G.traffic.cars.length = 0; G.slot = 1; G.runnr.st.story = 2; G.runnr.st.online = false; G.life.load(null); return x;
 };
 let { G, store } = boot(); const L = G.life, S = G.player.S, R = G.runnr.st, dt = 1 / 60, C = G.city, D = C.places.dealer, idle = { gas: 0, brake: 0, steer: 0, mx: 0, my: 0 };
@@ -30,7 +30,7 @@ console.log('Speeds in mph', JSON.stringify(got), 'and hops', h1.toFixed(2), h2.
   S.up.tires = 1; assert(L.use('one', G.city.home)); assert.equal(S.up, first); assert.equal(S.up.motor, 2); assert.equal(S.batt, 1, 'charged at home'); assert(Math.hypot(SC.x - G.city.home.x, SC.z - G.city.home.z) < 3.6 && free(SC.x, SC.z)); assert(L.use('street')); assert.equal(S.up.tires, 1);
   // a test ride: somebody else's machine, nothing of yours changes, and it is over after a while
   S.batt = .6; Object.assign(SC, { x: 9, z: 9 }); L.testRide('storm'); assert(L.trial && L.kind === 'storm' && S.mode === 'ride' && S.batt === 1 && S.up.tires === 0); assert(/Test ride/.test(G.runnr.target().label)); assert(G.save()); let d = JSON.parse(store.get('scoot.save1')); assert.equal(d.life.cur, 'street'); assert.equal(d.p.up.tires, 1); assert.equal(d.p.batt, .6); assert.equal(d.p.sc.x, 9);
-  for (let i = 0; i < 80 / dt && L.trial; i++) L.tick(dt); assert(!L.trial && L.kind === 'street' && S.up.tires === 1 && S.batt === .6 && SC.x === 9 && S.mode === 'walk'); assert(Math.hypot(S.x - D.x, S.z - D.z) < 1); if (G.places.room) { L.hide(); G.places.leave(); }
+  for (let i = 0; i < 80 / dt && L.trial; i++) L.tick(dt); assert(!L.trial && L.kind === 'street' && S.up.tires === 1 && S.batt === .6 && SC.x === 9 && S.mode === 'walk'); { const q = G.inside.spot(); assert(Math.hypot(q.x - D.x, q.z - D.z) < 1); } if (G.places.room) { L.hide(); G.places.leave(); }
   L.testRide('dash'); G.combat.st.outcome = 'wasted'; L.tick(dt); assert(!L.trial && L.kind === 'street' && SC.x === 9); G.combat.st.outcome = null;
   // things to wear and carry
   R.cash = 1000; const again = () => { }, buy = (at, n) => { const b = L.goods(at, again).find(q => q[0].startsWith(n)); assert(b, n); b[1](); };

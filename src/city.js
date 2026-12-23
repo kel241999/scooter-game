@@ -42,14 +42,16 @@ G.city = (function () {
     return b;
   }
   const solidC = (x, z, w, d, h, k) => solid(x - w / 2, z - d / 2, x + w / 2, z + d / 2, h, k);
+  const room = x => x < -1500 && G.inside && G.inside.on ? G.inside : null;   // in a building: see inside.js
   function query(x, z, r) {
-    const out = new Set();
+    const I = room(x); if (I) return I.query(x, z, r); const out = new Set();
     for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)
       for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) { const g = grid.get(i * 1000 + j); if (g) for (const b of g) out.add(b); }
     return out;
   }
   /* first solid taller than y between two points (fraction 0..1), or null */
   function raycast(x0, z0, x1, z1, y = 1.2) {
+    const I = room(x0); if (I) return I.raycast(x0, z0, x1, z1, y);
     const dx = x1 - x0, dz = z1 - z0, D = Math.hypot(dx, dz), n = Math.ceil(D / 4) + 1, seen = new Set(); let best = null;
     for (let s = 0; s <= n; s++) {
       const px = x0 + dx * s / n, pz = z0 + dz * s / n;
@@ -81,6 +83,7 @@ G.city = (function () {
   const GLASS = 1.22;   // cars stop bullets up to their windows
   /* the first solid that line runs into within L metres: { t, n, b }, or null */
   function ray(o, d, L, skip) {
+    const I = room(o[0]); if (I) return I.ray(o, d, L, skip);
     let i = Math.floor(o[0] / CELL), j = Math.floor(o[2] / CELL), t = 0, max = L, best = null; const seen = new Set(), si = d[0] > 0 ? 1 : -1, sj = d[2] > 0 ? 1 : -1;
     const dx = Math.abs(d[0]) > 1e-9 ? CELL / Math.abs(d[0]) : Infinity, dz = Math.abs(d[2]) > 1e-9 ? CELL / Math.abs(d[2]) : Infinity;
     let tx = dx < Infinity ? ((si > 0 ? i + 1 : i) * CELL - o[0]) / d[0] : Infinity, tz = dz < Infinity ? ((sj > 0 ? j + 1 : j) * CELL - o[2]) / d[2] : Infinity;
@@ -811,6 +814,7 @@ G.city = (function () {
   }
 
   function surface(x, z) {
+    if (room(x)) return 'floor';
     const ox = XW[0] + SW, oz = ZW[0] + SW;
     if (x < -ox || z < -oz || x > WX + XW[NX] + SW || z > WZ + ZW[NZ] + SW) return coast.x1 && (x < coast.x0 || z < coast.z0 || x > coast.x1 || z > coast.z1) ? 'sea' : 'walk';
     const i = nearIdx(xs, x), j = nearIdx(zs, z), ax = Math.abs(x - xs[i]), az = Math.abs(z - zs[j]);
@@ -825,10 +829,11 @@ G.city = (function () {
     if (pv) for (const r of pv) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) return 'pave';
     return 'grass';
   }
-  const heightOf = s => s === 'road' ? .02 : s === 'sea' ? SEA - 1 : .16;
+  const heightOf = s => s === 'road' ? .02 : s === 'sea' ? SEA - 1 : s === 'floor' ? 0 : .16;
   /* ground height with corner ramps, driveway dips and jump ramps. Third value of rampAt is the slope along the ramp. */
   function rampAt(x, z) { for (const r of ramps) { const dx = x - r.x, dz = z - r.z, lz = dx * r.s + dz * r.c, lx = dx * r.c - dz * r.s; if (Math.abs(lx) <= r.w && Math.abs(lz) <= r.len / 2) { const t = lz / r.len + .5; return [.155 + r.h * Math.pow(t, r.k), r, r.h * r.k * Math.pow(Math.max(t, .001), r.k - 1) / r.len]; } } return null; }
   function groundY(x, z) {
+    const I = room(x); if (I) return I.groundY(x, z);
     const r = rampAt(x, z); if (r) return r[0]; const s = surface(x, z); if (s !== 'walk') return heightOf(s);
     const i = nearIdx(xs, x), j = nearIdx(zs, z), a = Math.abs(x - xs[i]) - XW[i], b = Math.abs(z - zs[j]) - ZW[j]; if (a < 0 || b < 0) return .16;
     if (a < SW && b < SW) return rampH(a, b) + .01;

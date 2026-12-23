@@ -3,7 +3,7 @@
 G.places=(()=>{
   const el=id=>document.getElementById(id), dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
   let pin=null,line=[],room=null,stamp=-1,lastTarget;
-  const rooms={};let entries;
+  let entries;
   function doors(){
     const c=G.city;
     return entries ||= [{...c.home,name:'Apartment',type:'home'},{...c.places.hospital,name:'Hospital',type:'clinic'},
@@ -30,8 +30,9 @@ G.places=(()=>{
     }
     return [{x:p.x,z:p.z},...best,q].filter((r,i,l)=>!i||dist(r,l[i-1])>.01);
   }
+  const at=()=>G.inside&&G.inside.on?G.inside.on.spot:G.player.S;   // on the street, even while you are in a building
   function refresh(force=false){
-    const p=G.player.S;
+    const p=at();
     if(pin && dist(pin,p)<4){G.hud.toast('Arrived · '+pin.name,'good');pin=null;}
     const q=pin||G.runnr.target(),key=q&&q.x+','+q.z;
     if(!force && key===lastTarget && G.simT-stamp<.45)return;
@@ -51,7 +52,7 @@ G.places=(()=>{
     g.restore();
   }
   function maps(b,mb){
-    const c=G.city,p=G.player.S;
+    const c=G.city,p=at();
     const list=[...doors(),{...G.player.SC,name:'Parked scooter'},{...c.places.plug,name:'The Plug'},...c.chargers.filter(r=>r.price)];
     const target=G.runnr.target();
     if(target)list.unshift({...target,name:target.label});
@@ -84,67 +85,72 @@ G.places=(()=>{
     if(p.mode!=='walk'||p.flight||p.fall>0)return null;
     return doors().find(d=>dist(p,d)<3.5);
   }
+  /* ---------- going in ---------- */
+  const TILL={market:[80,190],cafe:[60,160],garage:[90,220],style:[90,210],pawn:[180,420],dealer:[150,340]};   // what is in the register, for anybody who asks with a gun
+  const LABEL={garage:'PARTS',style:'CLOTHES',market:'SHOP',desk:'RECORDS',clinic:'TREATMENT · $35',cafe:'ORDER',pawn:'SELL',dealer:'SCOOTERS'};
+  const keyOf=d=>Math.round(d.x)+','+Math.round(d.z);
   function enter(d){
     if(G.combat.st.wanted||G.combat.st.heat>0)return G.hud.toast('Lose the heat first.','bad');
-    if(!near()||!d)return;
-    room={...d,xDoor:d.x,zDoor:d.z,x:0,z:-2,h:0};G.player.S.v=0;G.input.fire=G.input.tapFire=false;
-    document.body.classList.add('inside');el('venue').textContent=d.name+' · Walk to the counter';
-    el('service').onclick=()=>G.story?.here(room)?G.story.talk(room,service):service();
-    el('leave').onclick=()=>{G.life?.hide();room=null;G.camJump=true;document.body.classList.remove('inside');stamp=-1;G.input.jump=G.input.tapFire=false;G.look.dx=G.look.dy=0;};
-    const service=()=>{
-      const s=G.runnr.st,t=room.type,p=G.player.S;
-      if(G.living && !['desk','clinic'].includes(t))return G.living.counter(room);
-      if(t==='home'){
-        if(G.runnr.hour()>=18||G.runnr.hour()<5)G.runnr.sleep();
-        else {G.save();el('venue').textContent='Home · Sleep after 6 PM';return;}
-      }else if(t==='desk'){el('venue').textContent='Records · '+G.combat.st.killed+' downed · '+s.strikes+' strikes';return;}
-      else{
-        const cost=t==='clinic'?35:6;
-        if(s.cash<cost||!p.inj){el('venue').textContent=!p.inj?'Already healthy':'Not enough cash';return;}
-        p.inj=Math.max(0,p.inj-(t==='clinic'?100:12));s.cash-=cost;s.log.unshift([G.runnr.clock(),room.name,-cost]);G.save();
-      }
-      el('venue').textContent=room.name+' · '+G.runnr.money(s.cash);
-    };
+    if(!near()||!d)return; const t=d.type,key=keyOf(d),I=G.inside;
+    room={...d,xDoor:d.x,zDoor:d.z}; const story=!!G.story?.here(room),angry=I.shut[key]>G.runnr.st.t&&!story;
+    if(G.peek)G.peek(d);
+    const q=G.ROOMS.get(t,d.name,d.color); G.combat.st.seenT=99;
+    I.open({kind:'room',type:t,name:d.name,key,q,room,angry,tills:!angry&&TILL[t]||null,people:folk(room,q),paint,act:(x,z)=>button(x,z),view:()=>G.life?.show?view:null,get alone(){return !!G.life?.show;},gone(){G.life?.hide();room=null;stamp=-1;}});
+    el('venue').textContent=d.name; if(G.audio&&G.audio.door)G.audio.door();
   }
-  function step(dt){
-    if(G.life?.show)return;
-    const i=G.input,r=room,v=Math.hypot(i.mx,i.my);
-    if(v>.1){
-      const k=dt*3/Math.max(1,v);r.x=G.clamp(r.x-i.mx*k,r.type==='dealer'?-.72:-2.13,2.13);r.z=G.clamp(r.z+i.my*k,-3.1,r.type==='home'?.38:1.1);
-      r.h=Math.atan2(-i.mx,i.my);
+  /* the people in a room: whoever works there, whoever is sitting down, and one or two others, the same ones for the same hour */
+  function folk(r,q){
+    const I=G.inside,X=I.X0,out=[],rnd=G.rng(Math.round(r.xDoor*7+r.zDoor*13)+Math.floor(G.runnr.hour()/3)*17+G.runnr.day()*5),busy=G.runnr.hour()>6&&G.runnr.hour()<23;
+    if(r.type!=='home'||G.story?.here(r)){const h={x:X,z:2.97,h:Math.PI};out.push(I.person({staff:true,x:h.x,z:h.z,h:h.h,home:h,look:clerk(r),chat:true,hp:80}));}
+    for(const f of q.fans)if(f.sit&&(busy||rnd()<.4)){const L=G.PEOPLE.randomLook(G.rng(f.s*77+Math.round(r.xDoor)));if(L.bot==='shor')L.bot='jean';out.push(I.person({act:'sit',x:X+f.x,z:f.z,sy:f.y||0,h:f.h,home:{x:X+f.x,z:f.z,h:f.h},look:L}));}
+    for(const [x,z,h,act,p] of STAND[r.type]||[])if(busy&&rnd()<p){const L=G.PEOPLE.randomLook(G.rng(Math.floor(rnd()*1e6)));if(r.type==='desk')Object.assign(L,cop());out.push(I.person({act,x:X+x,z,h,home:{x:X+x,z,h},look:L,turns:act!=='phone'}));}
+    return out;
+  }
+  const HP=Math.PI/2,STAND={market:[[2.35,-1.9,HP,'look',.55],[-2.45,-2.4,-HP,'phone',.45]],cafe:[[-1.55,.85,.35,'cross',.5]],style:[[1.55,-2.75,HP,'talk',.8],[-1.9,-1.1,-HP,'look',.35]],garage:[[-1.75,-.4,-.7,'cross',.55]],dealer:[[1.2,-2.2,.9,'cross',.6]],clinic:[[-1.75,-1.6,-HP,'look',.7],[1.9,.4,.2,'phone',.35]],desk:[[2.0,-.35,-.4,'talk',.8],[1.25,.05,2.6,'cross',.8]]};
+  const cop=()=>({fem:false,head:1,s:1.02,top:'cop',bot:'slac',boots:true,print:null,chain:false,bag:null,shirt:G.col('#1b2744'),pants:G.col('#12182a'),accent:G.col('#101216'),shoes:G.col('#0d0d0e'),sole:G.col('#0a0a0a'),hs:'h_fade',cap:null});
+  /* what you do at the counter */
+  function service(){
+    const s=G.runnr.st,t=room.type,p=G.player.S,say=(m,k='info')=>G.hud.toast(m,k);
+    if(t==='desk')return say('Records · '+G.combat.st.killed+' downed · '+s.strikes+' strikes');
+    if(t==='clinic'){ if(!p.inj)return say('You are already healthy.'); if(s.cash<35)return say('Treatment is $35. You do not have it.','bad'); p.inj=0;s.cash-=35;s.log.unshift([G.runnr.clock(),room.name,-35]);G.audio&&G.audio.cash&&G.audio.cash();say('Patched up.','good');G.save();return; }
+    G.living.counter(room);
+  }
+  const speak=()=>G.story?.here(room)?G.story.talk(room,service):service();
+  /* the ACT button in a room, by where you stand. At home every corner has its own */
+  function button(x,z){
+    const t=room.type,clerk=G.inside.on.people.find(o=>o.staff); if(t==='home'){
+      if(clerk&&Math.hypot(x-(clerk.x-G.inside.X0),z-clerk.z)<1.7)return{label:'TALK',run:speak};
+      for(const [X,Z,r,label,part] of HOME)if(Math.hypot(x-X,z-Z)<r)return{label:part==='bed'&&(G.runnr.hour()>=18||G.runnr.hour()<5)?'SLEEP':label,run:()=>part==='bed'&&(G.runnr.hour()>=18||G.runnr.hour()<5)?G.runnr.sleep():G.living.counter(room,part)};
+      return null;
     }
-    const b=el('service');b.hidden=r.z<0;
-    b.textContent=G.story?.here(r)?'Story • Talk':{garage:'Parts',style:'Clothing',market:'Shop',home:'Apartment',desk:'Records',clinic:'Treatment $35',cafe:'Counter',pawn:'Cash Express',dealer:'Scooters'}[r.type];
+    if(G.inside.on.angry||!clerk||clerk.state!=='act'||Math.abs(x)>2.5||z<.35||z>1.75)return null; return{label:G.story?.here(room)?'TALK':LABEL[t],run:speak};
   }
-  /* what you see inside: rooms.js builds the place, this lights it and puts the people in */
-  const SITTER=new Map(),view={eye:[0,0,0],at:[0,0,0],focus:[0,0,0],fov:1,yaw:0,up:[0,1,0],indoor:true};
-  const shot={chunks:[],items:[],chars:[],fx:[],parts:null,hurt:0,gray:0,fade:0,indoor:true};
-  let seenRoom=null,fade=0,camX=0,camZ=0;
+  const HOME=[[-2.05,1.7,1.0,'BED','bed'],[2.3,3.1,1.15,'KITCHEN','food'],[2.4,-3.55,1.0,'WARDROBE','wear'],[-.1,.55,.95,'APARTMENT','all'],[-1.5,-3.2,.8,'SCOOTERS','ride']];
+
+  /* ---------- what it looks like: rooms.js builds the place, this lights it ---------- */
+  const view={eye:[0,0,0],at:[0,0,0],focus:[0,0,0],fov:1,yaw:0,up:[0,1,0],indoor:true};   // only for looking at the scooter on the turntable
   const sized=(m,w,h)=>G.M4.mul(m,new Float32Array([w,0,0,0,0,h,0,0,0,0,1,0,0,0,0,1]));
-  function draw(dt){
-    const r=room,q=G.ROOMS.get(r.type,r.name,r.color),X=G.ROOMS.X0,T=G.M4,tall=innerHeight>innerWidth,env=G.atmos(dt,G.runnr.hour()),day=env.day,sun=env.sunC;
-    if(seenRoom!==r){seenRoom=r;view.cut=true;fade=1;camX=r.x*.55;camZ=r.z;}
-    fade=Math.max(0,fade-dt*2.6);const e=Math.min(1,dt*6);camX+=(r.x*.55-camX)*e;camZ+=(r.z-camZ)*e;
-    // a step to the right of you, so you do not stand in front of whoever is behind the counter
-    view.eye=[X+camX-(tall?.5:.78),tall?2.2:2.0,camZ-(tall?4.3:3.2)];view.at=[X+camX*1.1-(tall?.26:.42),tall?1.2:1.15,camZ+(tall?1.6:2.2)];view.focus=[X+r.x,0,r.z];view.fov=tall?1.16:.96;
-    // daylight always comes in from the left, over your shoulder; the lamps do the rest
-    const el=G.clamp(Math.asin(G.clamp(env.sun[1],0,1)),.42,.92),c=Math.cos(el),on=day>.06?1:0;let k=0;const col=[0,0,0];
-    for(const l of q.lamps){k+=l.k;for(let i=0;i<3;i++)col[i]+=l.k*l.c[i];}
-    const amb=col.map((v,i)=>v*(r.type==='dealer'?.016:.026)+.10+env.up[i]*day*.30);env.sh=new Float32Array(27);for(let i=0;i<3;i++){env.sh[i]=amb[i];env.sh[3+i]=amb[i]*.10;}
-    Object.assign(env,{sun:[c*.84,Math.sin(el),-c*.54],sunC:sun.map(v=>v*on*.9),gndC:amb.map(v=>v*.42),night:1,fogD:0,air:0,wet:0,rain:0,star:0,expo:.66,key:.29,bloom:.05,tint:[1.01,1,.985],sat:1.12});
-    env.lights=q.lamps.map(l=>({x:X+l.x,y:l.y,z:l.z,r:l.r,cr:l.c[0]*l.k,cg:l.c[1]*l.k,cb:l.c[2]*l.k,dx:0,dy:l.dy||0,dz:0,cone:l.cone==null?null:l.cone,shadow:l.sh?1:0})).sort((a,b)=>b.shadow-a.shadow||Math.hypot(a.x-X-r.x,a.z-r.z)-Math.hypot(b.x-X-r.x,b.z-r.z));
-    G.night=1;G.flashK=1;const items=shot.items=[],chars=shot.chars=[],sc={items,chars,fx:shot.fx,cam:view},bright=day>.3;
-    shot.chunks=[q.chunk];shot.fade=fade;
-    for(const [x,y,z,w,h,ry] of q.panes)items.push({mesh:bright?G.ROOMS.day:G.ROOMS.night,m:sized(T.trs(X+x,y,z,ry),w,h),emi:bright?.10+.62*day:.16,ns:true});
+  function paint(dt,env,sc,cam,shot){
+    const r=room,q=G.inside.on.q,X=G.ROOMS.X0,T=G.M4,day=env.day,p=G.player.S,items=sc.items; daylight(env,q,r.type==='dealer'?.016:.026);
+    env.lights.sort((a,b)=>b.shadow-a.shadow||Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z));
+    G.night=1;furnish(items,q,day,shot);
+    if(r.type==='dealer'&&G.life)G.life.frame(view,items,X,dt);
+  }
+  /* the sun comes in where the windows are; the lamps do the rest */
+  function daylight(env,q,k){
+    const X=G.ROOMS.X0,day=env.day,s=env.sun,up=env.up,sun=env.sunC,col=[0,0,0]; for(const l of q.lamps)for(let i=0;i<3;i++)col[i]+=l.k*l.c[i];
+    const amb=col.map((v,i)=>v*k*.22+.018+up[i]*day*.03);env.sh=new Float32Array(27);for(let i=0;i<3;i++){env.sh[i]=amb[i];env.sh[3+i]=amb[i]*.10;}
+    Object.assign(env,{sun:[-s[0],s[1],-s[2]],sunC:sun.map(v=>v*(day>.02?.85:0)),gndC:amb.map(v=>v*.42),night:1,fogD:0,air:0,wet:0,rain:0,star:0,expo:.66,key:.29,bloom:.05,tint:[1.01,1,.985],sat:1.12});
+    env.lights=q.lamps.map(l=>({x:X+l.x,y:l.y,z:l.z,r:l.r,cr:l.c[0]*l.k,cg:l.c[1]*l.k,cb:l.c[2]*l.k,dx:0,dy:l.dy||0,dz:0,cone:l.cone==null?null:l.cone,shadow:l.sh?1:0}));
+  }
+  /* windows with the street in them, sheets of glass, scooters on show */
+  function furnish(items,q,day,shot){
+    const X=G.ROOMS.X0,T=G.M4; shot.out={x:X,k:G.lerp(1,.62,day),list:q.view||(q.view=q.panes.map(([x,...r])=>[X+x,...r]))};
     for(const f of q.fans){
-      if(f.sit){let who=SITTER.get(f);if(!who){who={look:G.PEOPLE.randomLook(G.rng(f.s*77+Math.round(r.xDoor)))};if(who.look.bot==='shor')who.look.bot='jean';SITTER.set(f,who);}G.PEOPLE.draw(sc,who,X+f.x,f.y||0,f.z,f.h,who.look,{sit:true});}
       if(f.scooter)G.SCOOT.draw(items,T.mul(T.trs(X+f.x,f.y||.02,f.z,f.h),T.Rz(.15)),{steer:.42,off:true,kind:f.kind},f);
       if(f.glass)for(const [a,b] of f.glass)items.push({mesh:G.ROOMS.glass,m:sized(T.trs(X+(a+b)/2,1.08,1.8,0),b-a,1.12)});
+      if(f.sheet)items.push({mesh:G.ROOMS.glass,m:f.m||(f.m=sized(T.trs(X+f.sheet[0],f.sheet[1],f.sheet[2],f.sheet[5]),f.sheet[3],f.sheet[4]))});
     }
-    if(r.type==='dealer')G.life.frame(view,items,X,dt);
-    const look=G.player.look;if(!G.life?.show)G.PEOPLE.draw(sc,G.player.S,X+r.x,0,r.z,r.h,look,{v:0});
-    if(r.type!=='home'||G.story?.here(r))G.PEOPLE.draw(sc,r.who||={},X,0,2.97,Math.PI,r.clerk||=clerk(r),{look:[X+r.x,1.6,r.z],talk:r.z>.2&&r.type!=='home'?1:0});
-    G.R.frame(env,view,shot,Math.max(dt,.001),G.simT);
   }
   /* whoever works the counter: the same face every time you come back, dressed for the job */
   function clerk(r){
@@ -159,5 +165,5 @@ G.places=(()=>{
     if(story&&r.type==='home')Object.assign(L,{fem:false,head:0,s:1,top:'puff',shirt:C('#a8501c'),hs:'h_locs'});
     return L;
   }
-  return {clearPin(){pin=null;stamp=-1;},pinTo(n){const d=doors().find(d=>d.name===n);if(d){pin=d;stamp=-1;}},leave(){if(room)el('leave').onclick();},route,refresh,trace,maps,near,enter,step,draw,get cam(){return view;},get room(){return room;}};
+  return {clearPin(){pin=null;stamp=-1;},pinTo(n){const d=doors().find(d=>d.name===n);if(d){pin=d;stamp=-1;}},leave(){if(room)G.inside.close();},route,refresh,trace,maps,near,enter,speak,service,button,daylight,furnish,get room(){return room;}};
 })();

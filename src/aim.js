@@ -44,7 +44,7 @@ G.aim = (function () {
       const dx = q.x - o[0], dz = q.z - o[2]; if (Math.abs(dx) > max + 4 || Math.abs(dz) > max + 4) continue; const s = Math.sin(q.h), k = Math.cos(q.h);
       put(C.slab([-dx * k + dz * s, o[1], -dx * s - dz * k], [d[0] * k - d[2] * s, d[1], d[0] * s + d[2] * k], -q.W / 2, -q.L / 2, q.W / 2, q.L / 2, ROOF[q.type] || C.GLASS, max), 'car', q);
     }
-    if (d[1] < -1e-6) { const t = (o[1] - .08) / -d[1], x = o[0] + d[0] * t, z = o[2] + d[2] * t, c = C.coast; if (c && c.x1 && (x < c.x0 || x > c.x1 || z < c.z0 || z > c.z1)) put({ t: (o[1] - c.y) / -d[1], n: 2 }, 'water', null); else put({ t, n: 2 }, 'ground', null); } return best;
+    if (d[1] < -1e-6 && o[0] < -1500) put({ t: o[1] / -d[1], n: 2 }, 'floor', null); else if (d[1] < -1e-6) { const t = (o[1] - .08) / -d[1], x = o[0] + d[0] * t, z = o[2] + d[2] * t, c = C.coast; if (c && c.x1 && (x < c.x0 || x > c.x1 || z < c.z0 || z > c.z1)) put({ t: (o[1] - c.y) / -d[1], n: 2 }, 'water', null); else put({ t, n: 2 }, 'ground', null); } return best;
   }
   /* the same with people in it: { t, p, who, part, k, ref, n } */
   function trace(o, d, L, skip) {
@@ -85,7 +85,7 @@ G.aim = (function () {
   function lockOn(o) { if (o && o !== A.lock) G.audio && G.audio.lock && G.audio.lock(); A.lock = o || null; A.lockT = 0; A.ox = A.oy = 0; A.high = false; A.lost = A.gone = A.chk = 0; }
   function raise(auto) {
     if (!gun()) return; const c = G.cam; Object.assign(A, { on: true, auto: auto ? 3.2 : 0, t: 0, pend: false, latch: !!G.input.run, still: 9, bloom: 0 }); A.yaw = G.camYaw != null ? G.camYaw : P().h; A.pitch = c ? -c.pitch * .8 - .03 : 0; A.lock = null;
-    if (G.settings && G.settings.lock === 0) return; let n = find(); if (!n) n = find({ foes: true, cone: A.ride ? 1.9 : PI });   // somebody after you behind your back: turn around to them
+    if (G.settings && G.settings.lock === 0) return; const n = find({ foes: true }) || find({ foes: true, cone: A.ride ? 1.9 : PI }) || find();   // somebody who is after you comes first, even behind your back
     if (n) lockOn(n); if (G.audio && G.audio.raise) G.audio.raise();
   }
   function lower() { A.z2 = 0; A.on = false; A.lock = null; A.pend = false; A.duck = A.tuck = false; A.pop = 0; A.who = null; A.part = ''; if (G.cam) G.cam.pitch = cl(-A.pitch * .5, -.3, .5); }

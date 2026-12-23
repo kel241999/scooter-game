@@ -71,6 +71,7 @@ G.combat = (function () {
     return false;
   }
   function crime(kind, amt, x, z, opts = {}) {
+    if (x < -1500) return !!(G.inside && G.inside.on) && G.inside.crime(kind, amt, x, z, opts);
     const r = opts.loud ? 45 : 28;
     let seen = G.peds.witnesses(x, z, r);
     for (const f of fighters) if (!f.out && !f.gone && f.kind !== 'cop' && f !== opts.victim && Math.hypot(f.x - x, f.z - z) < r) seen++;
@@ -85,9 +86,13 @@ G.combat = (function () {
   /* somebody told the police exactly where you are */
   function report(amt, x, z) { st.heat = Math.min(100, Math.max(st.heat, amt)); st.wanted = true; st.seenT = 0; st.callX = x; st.callZ = z; st.callT = -1; st.unitT = 0; dispatch(); }
   /* officers already on foot around a spot */
-  function cops(x, z, n) { for (let k = 0, t = 0; k < n && t < 40; t++) { const a = R() * 6.28, d = 6 + R() * 4, X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d; if (!G.nav.at(X, Z)) continue; k++; const f = fighter({ kind: 'cop', team: 'cop', x: X, z: Z, h: a + Math.PI, home: { x: X, z: Z, h: a }, look: lookFor('cop'), weapon: 'pistol', mag: 15, hp: 110, maxHp: 110, state: 'chase' }); fighters.push(f); say(f, G.pick(R, COPS), 2); } }
+  function cop(x, z, h) { const f = fighter({ kind: 'cop', team: 'cop', x, z, y: G.city.groundY(x, z), h, home: { x, z, h }, look: lookFor('cop'), weapon: 'pistol', mag: 15, hp: 110, maxHp: 110, state: 'chase', cool: .7 + R() * .6 }); fighters.push(f); say(f, G.pick(R, COPS), 2); return f; }
+  function cops(x, z, n) { for (let k = 0, t = 0; k < n && t < 40; t++) { const a = R() * 6.28, d = 6 + R() * 4, X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d; if (!G.nav.at(X, Z)) continue; k++; cop(X, Z, a + Math.PI); } }
+  /* leaving a building: whoever was in there is gone, and so is what they dropped */
+  function sweep() { for (let i = fighters.length - 1; i >= 0; i--) if (fighters[i].x < -1500) fighters.splice(i, 1); for (let i = drops.length - 1; i >= 0; i--) if (drops[i].x < -1500) drops.splice(i, 1); fx.length = flashes.length = 0; st.strike = null; st.target = null; }
   function units() { return G.traffic.cars.filter(c => c.unit); }
   function dispatch() {
+    if (P().x < -1500) return;   // you are in a building: they wait until you come out, or walk in after you (inside.js)
     const want = Math.max(1, Math.ceil(st.heat / 20)), p = P();
     const cops = G.traffic.cars.filter(c => c.police && !c.flat).sort((a, b) => dist(a, p) - dist(b, p));
     for (const c of cops.slice(0, want)) {
@@ -136,7 +141,7 @@ G.combat = (function () {
   /* moves the ending along. called by main with real time */
   function overStep(dt) { st.outT += dt; if (st.outT > 4.1) release(st.outcome === 'busted' ? 'police' : 'hospital', st.outCost); }
   function release(where, cost) {
-    const p = P(), s = G.runnr.st, pl = G.city.places[where], SC = G.player.SC;
+    if (G.inside && G.inside.on) G.inside.close(); const p = P(), s = G.runnr.st, pl = G.city.places[where], SC = G.player.SC;
     if (cost > 0) { s.cash -= cost; s.log.unshift([G.runnr.clock(), where === 'police' ? 'Bail' : 'Hospital bill', -cost]); }
     G.player.ground(); G.aim.reset(); st.strike = null; st.swing = 0; st.guard = false; st.reload = 0; st.armor = 0; G.shift && G.shift.cancel(); p.mode = 'walk'; p.cuffed = false; p.x = pl.x; p.z = pl.z + 1.5; p.h = 0; p.v = 0; p.fall = 0; p.inj = where === 'hospital' ? 0 : Math.min(p.inj, 40); p._w = null; p.air = false; p.vy = 0; p.y = G.city.groundY(p.x, p.z); if (G.tricks) G.tricks.reset();
     Object.assign(SC, { x: pl.x + 1.3, z: pl.z + 2.1, h: 0 }); SC.y = G.city.groundY(SC.x, SC.z); if (p.batt < .15) p.batt = .15;
@@ -326,7 +331,7 @@ G.combat = (function () {
     let nx = f.x + dx / l * spd * dt, nz = f.z + dz / l * spd * dt;
     if (blocked(nx, nz)) { if (!blocked(nx, f.z)) nz = f.z; else if (!blocked(f.x, nz)) nx = f.x; else { nx = f.x + dz / l * spd * dt; nz = f.z - dx / l * spd * dt; if (blocked(nx, nz)) { nx = f.x; nz = f.z; } } }
     f.x = nx; f.z = nz; f.v = spd; f.phase += spd * dt * 3.2;
-    f.y += (G.city.heightOf(G.city.surface(f.x, f.z)) - f.y) * Math.min(1, dt * 10);
+    f.y += (G.city.groundY(f.x, f.z) - f.y) * Math.min(1, dt * 10);
   }
   /* walk or run to a place, around whatever is in the way. True once they are there */
   function travel(f, x, z, v, dt) {
@@ -359,7 +364,7 @@ G.combat = (function () {
   const chest = p => [p.x, p.y + G.lerp(1.28, .72, p.low || 0), p.z];
   /* a spot near them that stops your bullets while they duck, and that they can shoot from */
   function cover(f) {
-    const p = P(), eye = [p.x, p.y + 1.45, p.z], w = W[f.weapon], want = f.weapon === 'shotgun' ? 8 : 14, clear = G.aim.clear, list = [...G.city.query(f.x, f.z, 14), ...G.extraSolids()]; let best = null, bs = 17;
+    const p = P(), IN = f.x < -1500, eye = [p.x, p.y + 1.45, p.z], w = W[f.weapon], want = IN ? 4.5 : f.weapon === 'shotgun' ? 8 : 14, clear = G.aim.clear, list = [...G.city.query(f.x, f.z, 14), ...G.extraSolids()]; let best = null, bs = 17;
     for (const c of G.traffic.cars) if (c.mode === 'parked' && dist(c, f) < 14) { const side = Math.abs(Math.sin(c.h)) > .7, a = side ? c.L / 2 : c.W / 2, b = side ? c.W / 2 : c.L / 2; list.push({ x0: c.x - a, x1: c.x + a, z0: c.z - b, z1: c.z + b, h: 1.5, k: 'car' }); }
     for (const b of list) {
       const h = b.k === 'car' ? G.city.GLASS : b.h; if (h < .85 || NOCOVER[b.k]) continue; const low = h < 1.5, thin = b.x1 - b.x0 < .7 && b.z1 - b.z0 < .7, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, S = [], q = .58;
@@ -370,7 +375,7 @@ G.combat = (function () {
         if (g < 0 ? p.z > b.z1 : p.z < b.z0) { if (low) { const t = G.clamp(f.x, Math.min(b.x0 + .5, cx), Math.max(b.x1 - .5, cx)); line(t, z, t, z); if (Math.abs(t - cx) > .6) line(cx, z, cx, z); } else { line(b.x0 + .3, z, b.x0 - .5, z); line(b.x1 - .3, z, b.x1 + .5, z); } }
       }
       for (const [x, z, X, Z] of S) {
-        const df = Math.hypot(x - f.x, z - f.z), dp = Math.hypot(x - p.x, z - p.z); if (df > 14 || dp < 4.5 || dp > w.range * .85) continue;
+        const df = Math.hypot(x - f.x, z - f.z), dp = Math.hypot(x - p.x, z - p.z); if (df > 14 || dp < (IN ? 2.4 : 4.5) || dp > w.range * .85) continue;
         let sc = df + Math.abs(dp - want) * .45 + (low ? 0 : thin ? 4 : 1.5); for (const o of fighters) if (o !== f && !o.out && o.tac && o.tac.c && Math.hypot(o.tac.c.x - x, o.tac.c.z - z) < 1.3) sc += 9;
         if (sc >= bs || !G.nav.at(x, z) || (!low && !G.nav.at(X, Z)) || clear(eye, [x, .16 + (low ? .75 : 1.3), z], 0) || !clear([X, 1.55, Z], chest(p))) continue; bs = sc; best = { x, z, X, Z, low };
       }
@@ -378,7 +383,7 @@ G.combat = (function () {
     return best;
   }
   function gunfight(f, dt, d, toP) {
-    const p = P(), w = W[f.weapon], T = f.tac || (f.tac = { m: '', t: 0, n: 0, k: 0, blind: 0, c: null }), sp = f.limp > 0 ? 2.0 : 3.9, want = f.weapon === 'shotgun' ? 7 : 12, los = d < w.range && G.aim.clear([f.x, f.y + 1.5 - .6 * f.low, f.z], chest(p)); let duck = 0;
+    const p = P(), w = W[f.weapon], T = f.tac || (f.tac = { m: '', t: 0, n: 0, k: 0, blind: 0, c: null }), sp = f.limp > 0 ? 2.0 : 3.9, want = f.x < -1500 ? 3.4 : f.weapon === 'shotgun' ? 7 : 12, los = d < w.range && G.aim.clear([f.x, f.y + 1.5 - .6 * f.low, f.z], chest(p)); let duck = 0;
     const face = a => { f.h += G.angDiff(f.h, a) * Math.min(1, dt * 9); }, go = (x, z, v) => travel(f, x, z, v, dt);
     const shots = () => f.weapon === 'ar' || f.weapon === 'smg' ? 5 + Math.floor(R() * 5) : f.weapon === 'shotgun' ? 1 + Math.floor(R() * 2) : 2 + Math.floor(R() * 3), can = p.fall <= 0 && !st.outcome;
     const busy = fighters.filter(o => o !== f && !o.out && o.tac && !o.tac.blind && (o.tac.m === 'peek' || o.tac.m === 'kneel' || o.tac.m === 'open')).length > 1;   // two at a time shoot at you, the rest wait for their turn
@@ -389,7 +394,7 @@ G.combat = (function () {
     else if (T.m === 'peek') { if (!c.low) go(c.X, c.Z, 2.8); face(toP); if (los && f.cool <= 0 && f.low < .25 && T.n > 0 && can) { npcShoot(f, d); T.n--; } if (T.n <= 0 || T.t <= 0) { T.m = 'hide'; T.t = .7 + R() * 1.2; } }
     else if (T.m === 'kneel') { duck = 1; face(toP); if (los && f.cool <= 0 && f.low > .8 && can) { npcShoot(f, d); T.n--; } if (T.n <= 0 || T.t <= 0 || !los) T.m = ''; }
     else {   // nothing to hide behind: keep a distance, keep moving, drop to a knee now and then. No sight of you: come and look
-      if (!los) { go(p.x, p.z, sp * .88); face(Math.atan2(f.goX, f.goZ)); } else face(toP); if (!los) { } else if (d > want + 4) go(p.x, p.z, sp * .88); else if (d < want - 5) { move(f, f.x - p.x, f.z - p.z, 2.5, dt); f.moving = true; } else { const g = Math.sin(st.now * .7 + f.phase) > 0 ? 1 : -1; move(f, (p.z - f.z) * g, -(p.x - f.x) * g, 1.7, dt); f.moving = true; }
+      if (!los) { go(p.x, p.z, sp * .88); face(Math.atan2(f.goX, f.goZ)); } else face(toP); if (!los) { } else if (d > want + 4) go(p.x, p.z, sp * .88); else if (d < (want < 5 ? 1.8 : want - 5)) { move(f, f.x - p.x, f.z - p.z, 2.5, dt); f.moving = true; } else { const g = Math.sin(st.now * .7 + f.phase) > 0 ? 1 : -1; move(f, (p.z - f.z) * g, -(p.x - f.x) * g, 1.7, dt); f.moving = true; }
       if (los && f.cool <= 0 && can) { npcShoot(f, d); if (busy) f.cool *= 1.7; } if (T.t <= 0) { if (los && T.last !== 'kneel' && R() < .55) { T.m = T.last = 'kneel'; T.t = 2.6; T.n = shots(); f.cool = Math.max(f.cool, .45); } else { T.m = ''; T.last = ''; } }
     }
     f.low += (duck - f.low) * Math.min(1, dt * 9);
@@ -525,9 +530,9 @@ G.combat = (function () {
     if (st.wanted && st.heat < 8) { st.wanted = false; releaseUnits(); toast('You lost the police.', 'good'); }
     if (st.heat <= 0) st.camT = 0;
     for (const c of G.traffic.cars) if (c.flat && (c.fume = (c.fume || 0) - dt) < 0 && dist(c, p) < 70) { c.fume = .1; G.fx && G.fx.fume && G.fx.fume(c.x + Math.sin(c.h) * c.L * .4, .95, c.z + Math.cos(c.h) * c.L * .4); }
-    if ((st.unitT -= dt) <= 0) { st.unitT = .6; tow(); if (st.wanted) { dispatch(); manageUnits(); } }
+    const IN = p.x < -1500; if ((st.unitT -= dt) <= 0) { st.unitT = .6; if (!IN) { tow(); if (st.wanted) { dispatch(); manageUnits(); } } }
     for (const f of fighters) {
-      if (f.gone) continue;
+      if (f.gone || (IN && f.x > -1500)) continue;
       const far = Math.abs(f.x - p.x) > 140 || Math.abs(f.z - p.z) > 140;
       if (far && f.state === 'idle') continue;
       updFighter(f, dt);
@@ -627,5 +632,5 @@ G.combat = (function () {
   function save() { return { inv, armor: st.armor, heat: st.heat, wanted: false, test: st.testMode }; }
   function load(d) { if (!d) return; if (d.inv) Object.assign(inv, d.inv, { ammo: {...empty(), ...d.inv.ammo}, mag: {...empty(), ...d.inv.mag} }); st.armor = d.armor || 0; st.testMode = !!d.test; }
   function init() { spawnCrews(); G.boom.init(); G.on('pedhit', q => crime('hitrun', 6, q.x, q.z)); }
-  return { W, ORDER, PART, inv, st, fighters, cover, damage, onDown, provoke, throwLine, init, update, draw, lights, playerAct, brawling, rideAct, oneHand, hitCar, cycle, startReload, armed, plugNear, buy, give, setTest, knockedOut, arrested, overStep, save, load, crime, report, cops, CREWS };
+  return { W, ORDER, PART, inv, st, fighters, cover, damage, onDown, provoke, throwLine, init, update, draw, lights, playerAct, brawling, rideAct, oneHand, hitCar, cycle, startReload, armed, plugNear, buy, give, setTest, knockedOut, arrested, overStep, save, load, crime, report, cops, cop, sweep, travel, CREWS };
 })();

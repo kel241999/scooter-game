@@ -59,12 +59,13 @@ G.living=(()=>{
     const f=state.favor;
     return f && {...f,label:'Parcel · '+f.name,col:[.24,1,.9]};
   }
-  function counter(r){
-    const t=r.type,f=state.favor,buttons=[];
+  /* part: at home, the corner you are standing in (bed, food, wear, ride or all) */
+  function counter(r,part='all'){
+    const t=r.type,f=state.favor,buttons=[],here=k=>part==='all'||part===k;
     if(t==='pawn')return G.lick.sell(r);
     if(t==='dealer')return G.life.deal(r);
     let msg='What do you need?';
-    const again=()=>counter(r);
+    const again=()=>counter(r,part);
     if(f && Math.hypot(f.x-r.xDoor,f.z-r.zDoor)<.1){
       buttons.push(['Hand over parcel · +$'+f.fee,()=>pay(-f.fee,'Favor for '+name(f.i),()=>{
         const friend=state.friends[f.i];friend.finished=G.runnr.day();friend.level++;state.favor=null;
@@ -72,18 +73,18 @@ G.living=(()=>{
       })]);
     }
     if(t==='home'){
-      msg='Stash $'+state.stash+' · '+state.meals+' meals in the fridge. Withdraw cash before bills come due.';
-      buttons.push(['Save game',()=>panel(r.name,G.slot&&G.save()?'Career saved.':'No save written.',[])],
+      msg={food:state.meals?state.meals+' meals in the fridge.':'The fridge is empty. Corner stores and restaurants sell meals to take home.',wear:'What are you wearing today?',ride:'',bed:'Shoebox under the bed: $'+state.stash+'.'}[part]??'Stash $'+state.stash+' · '+state.meals+' meals in the fridge. Withdraw cash before bills come due.';
+      if(here('bed'))buttons.push(['Save game',()=>panel(r.name,G.slot&&G.save()?'Career saved.':'No save written.',[])],
         ['Stash $10',()=>pay(10,'Home deposit',()=>{state.stash+=10;again();})]);
-      if(state.stash)buttons.push(['Withdraw $10',()=>pay(-10,'Home withdrawal',()=>{state.stash-=10;again();})]);
-      if(state.meals)buttons.push(['Eat a meal · heal 18',()=>{
+      if(here('bed')&&state.stash)buttons.push(['Withdraw $10',()=>pay(-10,'Home withdrawal',()=>{state.stash-=10;again();})]);
+      if(here('food')&&state.meals)buttons.push(['Eat a meal · heal 18',()=>{
         if(!G.player.S.inj)return panel(r.name,'Already healthy.',[]);
         state.meals--;G.player.S.inj=Math.max(0,G.player.S.inj-18);G.save();again();
       }]);
-      if(G.runnr.hour()>=18||G.runnr.hour()<5)buttons.push(['Sleep until morning',()=>{G.runnr.sleep();dialog().close();}]);
-      else msg+=' Sleep after 6 PM.';
+      if(here('bed')){if(G.runnr.hour()>=18||G.runnr.hour()<5)buttons.push(['Sleep until morning',()=>{G.runnr.sleep();dialog().close();}]);
+      else msg+=' Sleep after 6 PM.';}
     }
-    if(t==='home'||t==='style')styles.forEach((label,i)=>{
+    if(t==='home'&&here('wear')||t==='style')styles.forEach((label,i)=>{
       const own=state.owned.includes(i);
       if(!own && t==='home')return;
       buttons.push([(own?'Wear ':'Buy $14 · ')+label+(state.shirt===i?' ✓':''),()=>pay(own?0:14,label+' jacket',()=>{
@@ -91,7 +92,8 @@ G.living=(()=>{
       })]);
     });
     if(G.life&&(t==='style'||t==='market'))buttons.push(...G.life.goods(t,again));
-    if(t==='home'&&G.life&&G.life.owned().length>1)buttons.splice(1,0,['Your scooters · '+G.life.owned().length,()=>G.life.swap(r,again)]);
+    if(t==='home'&&part==='wear'&&G.life&&G.life.worn)buttons.push(...G.life.worn(again));
+    if(t==='home'&&here('ride')&&G.life){if(G.life.owned().length>1){if(part==='ride')return G.life.swap(r,()=>dialog().close());buttons.splice(1,0,['Your scooters · '+G.life.owned().length,()=>G.life.swap(r,again)]);}else if(part==='ride')msg='You have one scooter. Volt Cycles sells five more, and the ones you are not riding charge right here.';}
     if(t==='garage'){
       msg='Parts and installation included.';
       for(const key of ['motor','battery','tires','brakes']){

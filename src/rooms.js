@@ -1,6 +1,7 @@
-/* rooms: the insides of buildings. Eight kinds of room, each built once from the same materials as the street and kept
-   far away from the city. You walk toward +z; the counter is at z 1.95 with whoever works there behind it at z 2.97.
-   (Looking that way, +x is on your left.) places.js decides when you are in one and what you can do. */
+/* rooms: the insides of buildings. Nine kinds of room, each built once from the same materials as the street and kept
+   far away from the city. You come in at the front (z -4.6) and walk toward +z; the counter is at z 1.95 with whoever works
+   there behind it at z 2.97. (Looking that way, +x is on your left.) solid() works out what you bump into from the finished
+   room. inside.js takes you in and out, places.js decides what you can do in one. */
 G.ROOMS = (function () {
   const MT = G.MAT, C = G.col, K = G.KIT, KC = K.COL, L = v => [v, v, v], M4 = G.M4, X0 = -3000, W = 3.6, Z0 = -4.6, Z1 = 4.4, H = 3.0, PI = Math.PI, HP = PI / 2;
   let R = G.rng(5), c, b, t, lamps, panes, fans; const vp = a => a[Math.floor(R() * a.length)], rnd = (a, z) => a + R() * (z - a);
@@ -14,18 +15,66 @@ G.ROOMS = (function () {
   const back = (x, y, fn, d = 0) => c.at(x, y, Z1 - d, PI, fn), left = (z, y, fn, d = 0) => c.at(W - d, y, z, -HP, fn), right = (z, y, fn, d = 0) => c.at(-W + d, y, z, HP, fn);
   /* four walls, floor and ceiling. win: holes in the side walls {s: 1 left / -1 right, z0, z1, y0, y1} */
   function shell(o) {
-    const wm = o.wm || MT.stucco, wc = o.wc, lo = o.lo, lh = lo ? lo.h : 0, win = o.win || [];
+    const wm = o.wm || MT.stucco, wc = o.wc, lo = o.lo, lh = lo ? lo.h : 0, win = o.win || [], hole = holes = FRONT[o.front || 'solid'];
     const piece = (mat, col, y0, y1) => {
       b.m(mat, () => {
-        b.quad([W, y0, Z1], [-W, y0, Z1], [-W, y1, Z1], [W, y1, Z1], [0, 0, -1], o.bc && y0 >= lh ? o.bc : col); b.quad([-W, y0, Z0], [W, y0, Z0], [W, y1, Z0], [-W, y1, Z0], [0, 0, 1], col);
+        b.quad([W, y0, Z1], [-W, y0, Z1], [-W, y1, Z1], [W, y1, Z1], [0, 0, -1], o.bc && y0 >= lh ? o.bc : col);
+        { const q = (x0, x1, a, z) => { if (x1 - x0 > .001 && z - a > .001) b.quad([x0, a, Z0], [x1, a, Z0], [x1, z, Z0], [x0, z, Z0], [0, 0, 1], col); }, cy = v => G.clamp(v, y0, y1); let x = -W; for (const [x0, x1, a, z] of hole) { q(x, x0, y0, y1); q(x0, x1, y0, cy(a)); q(x0, x1, cy(z), y1); x = x1; } q(x, W, y0, y1); }
         for (const s of [1, -1]) { const h = win.filter(w => w.s === s && w.y1 > y0 && w.y0 < y1), q = (z0, z1, a, z) => { if (z1 - z0 > .001 && z - a > .001) b.quad([s * W, a, z0], [s * W, a, z1], [s * W, z, z1], [s * W, z, z0], [-s, 0, 0], col); }; let z = Z0; for (const w of h) { q(z, w.z0, y0, y1); q(w.z0, w.z1, y0, Math.max(y0, w.y0)); q(w.z0, w.z1, Math.min(y1, w.y1), y1); z = w.z1; } q(z, Z1, y0, y1); }
       });
     };
     if (lo) { piece(lo.m || wm, lo.c, 0, lh); piece(wm, wc, lh, H); t.m(MT.gloss, () => { const cc = lo.rail || L(.5); t.box(0, lh - .02, Z1 - .015, 2 * W, .05, .03, cc); for (const s of [1, -1]) { let z = Z0; for (const w of win.filter(w => w.s === s && w.y0 < lh + .04)) { t.box(s * (W - .015), lh - .02, (z + w.z0) / 2, .03, .05, w.z0 - z, cc); z = w.z1; } t.box(s * (W - .015), lh - .02, (z + Z1) / 2, .03, .05, Z1 - z, cc); } }); } else piece(wm, wc, 0, H);
+    { const low = hole.filter(q => q[2] < lh + .04 && q[3] > lh - .02), run = (l, f) => { let x = -W; for (const q of l) { if (q[0] - x > .02) f((x + q[0]) / 2, q[0] - x); x = q[1]; } if (W - x > .02) f((x + W) / 2, W - x); };
+      t.m(MT.gloss, () => { if (lo) run(low, (x, w) => t.box(x, lh - .02, Z0 + .015, w, .05, .03, lo.rail || L(.5))); run(hole.filter(q => q[2] < .1), (x, w) => t.box(x, 0, Z0 + .01, w, .1, .02, o.base || L(.05))); }); }
     t.m(MT.gloss, () => { const bc = o.base || L(.05), h = .1; t.box(0, 0, Z1 - .01, 2 * W, h, .02, bc); for (const s of [1, -1]) { let z = Z0; for (const w of win.filter(w => w.s === s && w.y0 < .1)) { t.box(s * (W - .01), 0, (z + w.z0) / 2, .02, h, w.z0 - z, bc); z = w.z1; } t.box(s * (W - .01), 0, (z + Z1) / 2, .02, h, Z1 - z, bc); } });
     b.m(o.cm || MT.plain, () => b.quad([-W, H, Z0], [W, H, Z0], [W, H, Z1], [-W, H, Z1], [0, -1, 0], o.cc || L(.42)));
     if (o.grid) t.m(MT.plastic, () => { for (let x = -3; x <= 3.01; x += .6) t.box(x, H - .012, -.1, .025, .02, 9, L(.5), 0, 0, true, false); for (let z = Z0 + .5; z < Z1; z += 1.2) t.box(0, H - .012, z, 7.2, .02, .025, L(.5), 0, 0, true, false); });
-    for (const w of win) glassy(w);
+    for (const w of win) glassy(w); if (o.front) entry(o.front, o);
+  }
+  /* ---------- the front of the building, from inside ---------- */
+  /* holes in the front wall for each kind of front: [x0, x1, y0, y1], from -x to +x. The first one that reaches the floor is the way out */
+  const FRONT = { solid: [], shop: [[-3.2, -.78, .52, 2.52], [-.58, .58, 0, 2.52], [.78, 3.2, .52, 2.52]], tall: [[-3.4, -.80, .10, 2.72], [-.62, .62, 0, 2.72], [.80, 3.4, .10, 2.72]], lobby: [[-2.05, -1.1, .10, 2.30], [-1.0, 1.0, 0, 2.30], [1.1, 2.05, .10, 2.30]], work: [[-.52, .52, 0, 2.14], [1.15, 3.05, 1.05, 2.30]], flat: [[-1.75, .05, .92, 2.36]], house: [[-2.3, -.7, .95, 2.30], [1.06, 2.04, 0, 2.10]] };
+  let holes = [];
+  const pane = (x, y, z, w, h, ry = 0) => fans.push({ sheet: [x, y, z, w, h, ry] });
+  /* f works in a space where +z points into the room and x stays x */
+  const fore = (x, y, fn, d = 0) => c.at(x, y, Z0 + d, 0, fn);
+  /* a glass door leaf, hinged at one side: frame, kick plate, push bar */
+  function leaf(x, w, h, col, o = {}) {
+    const fw = .085, m = MT.gloss; t.m(m, () => { for (const s of [-1, 1]) t.bbox(x + s * (w / 2 - fw / 2), .012, -.01, fw, h - .02, .045, col, .006); t.bbox(x, h - .02 - fw, -.01, w - fw * 2, fw, .045, col, .006); t.bbox(x, .012, -.01, w - fw * 2, .24, .045, col, .006); if (o.mid) t.bbox(x, 1.0, -.01, w - fw * 2, .07, .045, col, .006); });
+    pane(x, .25, Z0 - .01, w - fw * 2 + .01, h - fw - .26); t.m(MT.chrome, () => { const y = 1.02, q = w / 2 - .07; t.rod([x - q, y, .075], [x + q, y, .075], .014, KC.steel, 8); for (const s of [-1, 1]) t.rod([x + s * q, y, .015], [x + s * q, y, .075], .011, KC.steel, 6); });
+    t.m(m, () => { t.bbox(x + (o.hinge || 1) * (w / 2 - .22), h - .1, .04, .3, .055, .06, KC.dark, .01); }); t.m(MT.steel, () => t.bar([x + (o.hinge || 1) * (w / 2 - .32), h - .045, .06], [x + (o.hinge || 1) * (w / 2 - .52), h + .02, .03], .02, .012, KC.steel));
+  }
+  /* a fixed window: frame, uprights and a ledge */
+  function light1(x0, x1, y0, y1, col, n = 1, ledge = true) { const w = x1 - x0, x = (x0 + x1) / 2, h = y1 - y0; t.m(MT.gloss, () => { for (const y of [y0 - .02, y1 - .05]) t.bbox(x, y, -.02, w + .06, .07, .10, col, .008); for (let i = 0; i <= n; i++) t.bbox(x0 + w * i / n, y0, -.02, i && i < n ? .05 : .07, h, .09, col, .008); if (ledge) t.bbox(x, y0 - .035, .10, w + .10, .035, .22, col, .01); }); pane(x, y0 + .02, Z0 - .02, w - .02, h - .04); }
+  const switches = (x, y = 1.12) => fore(x, y, () => { t.m(MT.plastic, () => { t.bbox(0, 0, .006, .085, .13, .012, L(.62), .004); for (const s of [-.018, .018]) t.bbox(s, .035, .014, .018, .055, .012, L(.72), .003); }); });
+  const mat = (x, z, w, d, col = L(.03)) => { t.m(MT.rubber, () => t.bbox(x, .001, z, w, .014, d, col, .005)); };
+  function entry(kind, o) {
+    const fc = o.fc || C('#22252a'), wal = o.wc; panes.push([0, -.15, Z0 - .42, 9.2, 3.3, 0]);
+    if (kind === 'shop' || kind === 'tall') {
+      const H2 = kind === 'tall' ? 2.72 : 2.52, y0 = kind === 'tall' ? .10 : .52; for (const [a, z] of kind === 'tall' ? [[-3.4, -.80], [.80, 3.4]] : [[-3.2, -.78], [.78, 3.2]]) fore(0, 0, () => light1(a, z, y0, H2, fc, 2, kind !== 'tall'));
+      fore(0, 0, () => { const w = kind === 'tall' ? 1.24 : 1.16; t.m(MT.gloss, () => { for (const s of [-1, 1]) t.bbox(s * (w / 2 + .01), 0, -.02, .08, H2, .11, fc, .008); t.bbox(0, 2.14, -.02, w, .07, .11, fc, .008); t.bbox(0, H2 - .05, -.02, w, .07, .11, fc, .008); }); leaf(0, w - .06, 2.14, fc); pane(0, 2.21, Z0 - .02, w - .06, H2 - 2.26); });
+      mat(0, Z0 + .72, 1.35, .95); fore(0, H2 + .07, () => { t.m(MT.plastic, () => t.bbox(0, -.005, .03, .36, .175, .05, L(.7), .01)); front(t, 'exit', 0, .005, .057, .33, .152, { e: .42, rough: .4 }); });
+      // backs of posters and a neon sign, seen from inside; opening hours on the door
+      const post = (x, y, w, h, r = 0) => t.m(MT.fabric, () => t.xform(M4.mul(M4.trs(x, y, Z0 + .012, 0), M4.Rz(r)), () => t.box(0, 0, 0, w, h, .002, L(.62)))), P = o.posters || [[-2.75, .66, .5, .7], [2.62, .62, .56, .78], [1.2, 1.52, .44, .6]]; for (const q of P) post(...q); if (o.neon !== false) pic(t, 'open', [-1.94, 1.86, Z0 + .05], [-1.34, 1.86, Z0 + .05], [-1.34, 2.13, Z0 + .05], [-1.94, 2.13, Z0 + .05], [0, 0, 1], { e: .55, u0: 1, u1: 0 }); post(.30, 1.42, .2, .26);
+    } else if (kind === 'lobby') {
+      fore(0, 0, () => { light1(-2.05, -1.1, .10, 2.30, fc, 1, false); light1(1.1, 2.05, .10, 2.30, fc, 1, false); t.m(MT.gloss, () => { for (const s of [-1, 1]) t.bbox(s * 1.05, 0, -.02, .10, 2.30, .11, fc, .008); t.bbox(0, 2.24, -.02, 2.2, .08, .11, fc, .008); }); leaf(-.5, .98, 2.24, fc, { hinge: -1 }); leaf(.5, .98, 2.24, fc); });
+      mat(0, Z0 + .85, 2.3, 1.2); fore(0, 2.42, () => { t.m(MT.plastic, () => t.bbox(0, -.005, .03, .36, .175, .05, L(.7), .01)); front(t, 'exit', 0, .005, .057, .33, .152, { e: .42, rough: .4 }); });
+      fore(2.45, .95, () => { t.m(MT.gloss, () => { t.xform(M4.trs(0, .1, .1, 0), () => t.lathe([[0, 0], [.07, .005], [.075, .02], [.075, .40], [.05, .46], [.02, .47], [.02, .5]], C('#b8160e'), 16)); t.bbox(0, .59, .1, .035, .05, .07, KC.black, .008); }); t.m(MT.rubber, () => t.tube([[.02, .6, .12], [.10, .52, .14], [.10, .2, .15]], .011, KC.black, 6)); t.m(MT.steel, () => t.box(0, .3, .02, .16, .03, .04, KC.steel)); }); switches(-2.4);
+    } else if (kind === 'work') {
+      fore(0, 0, () => { t.m(MT.gloss, () => { for (const s of [-1, 1]) t.bbox(s * .55, 0, -.01, .09, 2.2, .12, fc, .008); t.bbox(0, 2.12, -.01, 1.19, .09, .12, fc, .008); }); t.m(MT.gloss, () => { t.bbox(0, .012, -.02, 1.0, 2.1, .045, C('#8a3a22'), .006); t.bbox(0, .012, .006, .92, .28, .006, L(.4), .003); }); t.m(MT.steel, () => { t.rod([-.40, 1.02, .06], [.40, 1.02, .06], .016, KC.steel, 8); for (const s of [-1, 1]) t.bbox(s * .40, .98, .025, .07, .09, .05, KC.steel, .01); }); light1(1.15, 3.05, 1.05, 2.30, fc, 3); t.m(MT.steel, () => { for (let k = 0; k < 13; k++) t.rod([1.25 + k * .142, 1.07, -.09], [1.25 + k * .142, 2.28, -.09], .007, KC.dark, 5); }); });
+      mat(0, Z0 + .7, 1.2, .8); fore(0, 2.32, () => { t.m(MT.plastic, () => t.bbox(0, -.005, .03, .36, .175, .05, L(.7), .01)); front(t, 'exit', 0, .005, .057, .33, .152, { e: .42, rough: .4 }); }); switches(.80);
+      fore(-2.1, .35, () => { t.m(MT.gloss, () => { t.bbox(0, 0, .16, 1.9, 1.85, .30, L(.32), .012); for (const s of [-1, 1]) t.bbox(s * .475, .02, .318, .93, 1.81, .014, L(.38), .006); }); t.m(MT.steel, () => { for (const s of [-1, 1]) t.rod([s * .06, .8, .35], [s * .06, 1.05, .35], .008, KC.steel, 6); }); }); fore(-2.1, 2.24, () => { for (const [x, w] of [[-.55, .5], [.05, .42], [.6, .5]]) t.m(MT.fabric, () => t.bbox(x, 0, .17, w, .24, .28, C(vp(['#b08a5c', '#a07a4c'])), .008)); });
+    } else if (kind === 'flat') {
+      fore(0, 0, () => { light1(-1.75, .05, .92, 2.36, L(.62), 2); // curtains pushed to the sides, a radiator under the window
+        t.m(MT.steel, () => t.rod([-2.15, 2.52, .13], [.45, 2.52, .13], .012, KC.dark, 7)); t.m(MT.cloth, () => { for (const s of [-1, 1]) for (let k = 0; k < 7; k++) t.bbox(-.85 + s * (.93 + k * .055), .55, .12 + (k % 2) * .035, .062, 1.96, .055, C('#7a4a34').map(v => v * (k % 2 ? 1 : .8)), .02); }); t.m(MT.gloss, () => { for (let k = 0; k < 13; k++) t.bbox(-1.55 + k * .115, .14, .10, .09, .58, .10, L(.62), .02); t.bbox(-.86, .10, .10, 1.5, .05, .06, L(.55), .01); t.rod([.02, .16, .1], [.02, 0, .1], .012, L(.55), 6); }); });
+      // wardrobe: two sliding doors, one half open on the clothes
+      fore(2.55, 0, () => { const w = 1.9; t.m(MT.wood, () => { for (const s of [-1, 1]) t.box(s * w / 2, 0, .29, .035, 2.2, .58, o.wood); t.box(0, 2.2, .29, w + .035, .035, .58, o.wood, 0, 0, true); t.box(0, 0, .02, w, 2.2, .02, o.wood.map(v => v * .5)); t.box(0, .04, .29, w, .05, .56, o.wood); t.bbox(.52, .05, .56, .92, 2.12, .03, o.wood.map(v => v * 1.15), .006); t.bbox(.30, .05, .60, .92, 2.12, .03, o.wood.map(v => v * 1.22), .006); }); t.m(MT.steel, () => t.rod([-w / 2, 1.86, .3], [w / 2, 1.86, .3], .013, KC.steel, 7)); t.m(MT.cloth, () => { ['#26282c', '#cb442e', '#30869c', '#6a418c', '#eadca7', '#3a5a3a', '#1c1d20'].forEach((h, k) => t.bbox(-.86 + k * .098, .98 + (k % 3) * .05, .3, .05, .82 - (k % 3) * .05, .42, C(h), .02, 0, (k % 3 - 1) * .06)); }); t.m(MT.fabric, () => { t.bbox(-.62, .09, .3, .42, .26, .34, C('#b08a5c'), .01); }); }); switches(.62);
+    } else if (kind === 'house') {
+      fore(0, 0, () => { light1(-2.3, -.7, .95, 2.30, L(.62), 2); t.m(MT.steel, () => t.rod([-2.62, 2.46, .13], [-.38, 2.46, .13], .012, KC.dark, 7)); t.m(MT.cloth, () => { for (const s of [-1, 1]) for (let k = 0; k < 8; k++) t.bbox(-1.5 + s * (.76 + k * .055), .35, .12 + (k % 2) * .035, .062, 2.10, .055, o.cur.map(v => v * (k % 2 ? 1 : .8)), .02); }); });
+      // the front door, locks and all, and coats beside it
+      fore(1.55, 0, () => { t.m(MT.gloss, () => { for (const s of [-1, 1]) t.bbox(s * .53, 0, 0, .09, 2.17, .10, L(.6), .008); t.bbox(0, 2.09, 0, 1.15, .09, .10, L(.6), .008); t.bbox(0, .012, -.02, .97, 2.08, .05, o.door, .006); for (const x of [-.23, .23]) for (const [y, h] of [[.18, .62], [.92, .42], [1.46, .42]]) t.bbox(x, y, .008, .34, h, .012, o.door.map(v => v * 1.15), .006); }); t.m(MT.chrome, () => { t.sphere(-.40, 1.0, .07, .034, .034, .03, KC.brass, 12, 8); t.rod([-.40, 1.0, .01], [-.40, 1.0, .06], .014, KC.brass, 8); t.xform(M4.mul(M4.trs(-.40, 1.18, .01, 0), M4.Rx(HP)), () => t.lathe([[.032, 0], [.032, .014], [0, .016]], KC.brass, 14)); t.bbox(-.40, 1.42, .015, .02, .02, .05, KC.brass, .004); }); });
+      mat(1.55, Z0 + .62, .95, .6, C('#5a4632')); fore(2.75, 1.55, () => { t.m(MT.wood, () => t.bbox(0, 0, .015, .95, .09, .03, o.wood, .008)); for (let k = 0; k < 4; k++) t.m(MT.steel, () => t.tube([[-.34 + k * .23, .04, .03], [-.34 + k * .23, .02, .09], [-.34 + k * .23, .06, .11]], .007, KC.steel, 5)); t.m(MT.cloth, () => { t.bbox(-.33, -.80, .10, .30, .84, .12, C('#3a4658'), .05); t.bbox(.12, -.92, .10, .28, .96, .11, C('#6a5a48'), .05); }); }); switches(.90);
+    }
   }
   /* a window: frame, sill, something bright outside, and blinds if asked */
   function glassy(w) {
@@ -77,7 +126,7 @@ G.ROOMS = (function () {
   const ROOM = {
     cafe(name, hex) {
       const ac = C(hex || '#c8401a'), dk = C('#1d1c1e'), cr = C('#e6dcc6');
-      shell({ wc: cr, lo: { m: MT.tile, c: C('#e8e4da'), h: 1.25, rail: ac }, cc: L(.16), base: dk, win: [{ s: 1, z0: -4.1, z1: -.7, y0: .95, y1: 2.55, n: 3, c: dk }] }); checker(C('#d8d0c0'), ac.map(v => v * .42 + .02));
+      shell({ front: 'shop', wc: cr, lo: { m: MT.tile, c: C('#e8e4da'), h: 1.25, rail: ac }, cc: L(.16), base: dk, win: [{ s: 1, z0: -4.1, z1: -.7, y0: .95, y1: 2.55, n: 3, c: dk }] }); checker(C('#d8d0c0'), ac.map(v => v * .42 + .02));
       // pass to the kitchen
       c.at(-.25, 1.12, Z1, PI, () => { const w = 3.0, h = .86, d = .9; b.m(MT.gloss, () => { b.quad([-w / 2, 0, -d], [w / 2, 0, -d], [w / 2, h + .5, -d], [-w / 2, h + .5, -d], [0, 0, 1], C('#cfd3d4')); }); t.m(MT.steel, () => { for (const s of [-1, 1]) t.box(s * (w / 2), -.03, .02, .06, h + .06, .1, KC.steel); t.box(0, -.05, .1, w + .1, .05, .36, KC.steel, 0, 0, true); t.box(0, h, .02, w + .1, .06, .1, KC.steel, 0, 0, true); }); });
       t.m(MT.gloss, () => t.box(-.25, 1.12, Z1 - .012, 3.0, .86, .012, C('#8e9496'))); // steel wall behind the pass
@@ -96,7 +145,7 @@ G.ROOMS = (function () {
       fans.push({ sit: true, x: -3.0, z: -3.34, h: 0, s: 3 }, { sit: true, x: 3.0, z: -.62, h: PI, s: 9 });
     },
     market(name) {
-      const y = C('#e8c020'); shell({ wc: C('#dfe2da'), lo: { m: MT.gloss, c: C('#c8b020'), h: .3, rail: L(.5) }, cc: L(.52), grid: true, win: [] }); vinyl(C('#c9c8c0'), true);
+      const y = C('#e8c020'); shell({ front: 'shop', fc: L(.42), posters: [[-2.6, .60, .8, 1.0], [-1.5, .60, .62, .84], [1.45, .60, .7, .92], [2.5, .60, .84, 1.04]], wc: C('#dfe2da'), lo: { m: MT.gloss, c: C('#c8b020'), h: .3, rail: L(.5) }, cc: L(.52), grid: true, win: [] }); vinyl(C('#c9c8c0'), true);
       left(-3.3, 0, () => shelves(2.0, 1.9, 5, ['goods0', 'goods1', 'goods2', 'goods0', 'goods1'])); left(-1.05, 0, () => cooler(2.2, 3)); left(1.05, 0, () => shelves(1.6, 1.9, 5, ['goods1', 'goods3', 'goods0', 'goods2', 'goods3']));
       right(-2.9, 0, () => shelves(2.8, 1.9, 5, ['goods3', 'goods0', 'goods2', 'goods1', 'goods0'])); right(-.2, 0, () => shelves(2.2, 1.9, 5, ['goods2', 'goods1', 'goods3', 'goods2', 'goods1'])); right(1.75, 0, () => door(.95, 2.08, C('#6a7078'), 'exit'));
       back(0, 0, () => shelves(4.6, 2.05, 6, ['goods2', 'goods3', 'goods2', 'goods0', 'goods3', 'goods1'], { d: .32, c: L(.3) })); back(0, 2.24, () => sign(t, G.ART.reg[name] ? name : 'Dollar Deals', 0, 0, .02, 2.6, .65, { t: .07, e: .16, on: true })); back(2.75, 1.9, () => clockOn(.19)); if (name !== 'Dollar Deals') { back(-2.72, 1.72, () => sign(t, 'menu0', 0, 0, .02, 1.3, .73, { t: .05, e: .2, on: true })); }
@@ -108,7 +157,7 @@ G.ROOMS = (function () {
       for (const z of [-3.1, -.7, 1.7]) for (const x of [-1.5, 1.5]) troffer(x, z, .56, 1.16, 4.3, [1, .98, .94], x > 0 && z !== -3.1 ? 1 : 0);
     },
     clinic() {
-      const te = C('#17807e'), wh = C('#eceee9'); shell({ wc: C('#e4e8e2'), lo: { m: MT.gloss, c: C('#b9d3cf'), h: .95, rail: C('#8a6a48') }, cc: L(.55), grid: true, base: te, win: [{ s: 1, z0: -3.7, z1: -1.1, y0: 1.05, y1: 2.45, n: 2, blind: .55 }] }); vinyl(C('#cfd3cc')); c.paint(-W, .75, W, .95, te, .002); c.paint(-W, .99, W, 1.02, te, .002);
+      const te = C('#17807e'), wh = C('#eceee9'); shell({ front: 'lobby', fc: L(.5), wc: C('#e4e8e2'), lo: { m: MT.gloss, c: C('#b9d3cf'), h: .95, rail: C('#8a6a48') }, cc: L(.55), grid: true, base: te, win: [{ s: 1, z0: -3.7, z1: -1.1, y0: 1.05, y1: 2.45, n: 2, blind: .55 }] }); vinyl(C('#cfd3cc')); c.paint(-W, .75, W, .95, te, .002); c.paint(-W, .99, W, 1.02, te, .002);
       counter(4.7, wh, C('#e9e6dc'), { panel: te, panels: 5 }); monitor(-1.2, 1.05, 1.98, 0); monitor(1.25, 1.05, 2.05, 0); t.m(MT.gloss, () => { t.bbox(.55, 1.05, 1.75, .22, .012, .3, C('#a88050'), .004); t.box(.55, 1.062, 1.74, .19, .003, .26, L(.8), 0, 0, true); }); bottle(-.45, 1.05, 1.68, .2, .038, C('#bfe0e8'), te); c.at(-1.85, 1.05, 1.9, 0, () => { t.m(MT.gloss, () => t.lathe([[.05, 0], [.065, .14], [.055, .16], [.05, .14], [0, .12]], C('#3a6ab0'), 14)); t.m(MT.plastic, () => { for (let k = 0; k < 9; k++) { const a = k * .7, h = .3 + R() * .16; t.rod([0, .12, 0], [Math.cos(a) * .1, h, Math.sin(a) * .1], .004, C('#2f5a2c'), 4); t.sphere(Math.cos(a) * .1, h, Math.sin(a) * .1, .034, .026, .034, C(vp(['#e85a7a', '#f0c040', '#f4f0e8', '#c84a9a'])), 8, 6); } }); });
       back(0, 2.42, () => sign(t, 'checkin', 0, 0, .02, 2.2, .44, { t: .06, e: .14, on: true })); back(-2.45, 0, () => door(1.0, 2.08, C('#c8b48c'), 'exit')); back(2.75, 1.3, () => framed('poster0', .62, .85)); back(1.95, 1.3, () => framed('poster1', .62, .85)); back(-1.2, 2.05, () => clockOn(.18));
       back(.55, 0, () => { cab(1.8, .9, .45, C('#dfe3dd')); t.m(MT.gloss, () => t.bbox(0, .9, .02, 1.84, .03, .5, L(.42), .006)); for (let k = 0; k < 9; k++) { t.m(MT.gloss, () => t.bbox(-.76 + k * .075, .93, 0, .055, .3, .24, C(vp(['#c8443a', '#3a78b0', '#e0b040', '#4a9a6a'])), .006)); } t.m(MT.plastic, () => { t.bbox(.4, .93, 0, .46, .2, .34, C('#d8d8d2'), .02); }); lit(t, () => t.box(.4, 1.02, .172, .2, .04, .004, C('#7ad0ff'), .3)); }, .24);
@@ -119,7 +168,7 @@ G.ROOMS = (function () {
       for (const z of [-3.1, -.7, 1.7]) for (const x of [-1.5, 1.5]) troffer(x, z, .56, 1.16, 4.4, [.94, .98, 1], z === -.7 ? 1 : 0); fans.push({ sit: true, x: 3.2, z: -2.26, h: -HP, s: 21 });
     },
     desk() {
-      const nv = C('#1c2c4c'), wd = C('#6a4a30'); shell({ wc: C('#c3c9cc'), lo: { m: MT.gloss, c: nv, h: 1.0, rail: C('#c8a050') }, cc: L(.5), grid: true, base: L(.04), win: [{ s: 1, z0: -3.6, z1: -1.4, y0: 1.3, y1: 2.45, n: 2, blind: .4, bars: true }] }); vinyl(C('#8e9290'), true);
+      const nv = C('#1c2c4c'), wd = C('#6a4a30'); shell({ front: 'lobby', wc: C('#c3c9cc'), lo: { m: MT.gloss, c: nv, h: 1.0, rail: C('#c8a050') }, cc: L(.5), grid: true, base: L(.04), win: [{ s: 1, z0: -3.6, z1: -1.4, y0: 1.3, y1: 2.45, n: 2, blind: .4, bars: true }] }); vinyl(C('#8e9290'), true);
       counter(4.7, wd, C('#2b2d31'), { m: MT.wood, panel: wd.map(v => v * .8), pm: MT.wood, panels: 5, stripe: C('#b08a3a') }); monitor(-1.15, 1.05, 2.0, 0); back(0, 1.42, () => c.wall('badge', 0, 0, .015, 1.3, 1.3, { rough: .4 })); back(0, 2.72, () => { front(t, 'POLICE', 0, -.02, .03, 1.7, .26, { e: .1 }); });
       // glass over the counter, with a slot to talk through
       t.m(MT.steel, () => { for (const x of [-2.3, -.75, .75, 2.3]) t.box(x, 1.05, 1.8, .035, 1.15, .035, KC.steel); t.box(0, 2.2, 1.8, 4.64, .04, .05, KC.steel, 0, 0, true); for (const s of [-1, 1]) t.box(s * 1.525, 1.05, 1.8, 1.55, .03, .04, KC.steel, 0, 0, true); }); fans.push({ glass: [[-2.28, -.77], [.77, 2.28]] });
@@ -132,7 +181,7 @@ G.ROOMS = (function () {
       for (const z of [-3.1, -.7, 1.7]) for (const x of [-1.5, 1.5]) troffer(x, z, .56, 1.16, 3.9, [.92, .97, 1], z === -.7 ? 1 : 0);
     },
     style(name) {
-      const go = C('#c8a050'), dk = C('#17181b'), bb = name === 'Beauty Supply', ac = bb ? C('#c83a80') : C('#8a1420'); shell({ wc: C('#34343a'), bc: C('#2a2a30'), lo: { m: MT.gloss, c: dk, h: .9, rail: go }, cc: L(.1), base: dk, win: [{ s: -1, z0: -4.3, z1: -2.5, y0: .7, y1: 2.5, n: 2, c: dk }] }); checker(L(.62), L(.035));
+      const go = C('#c8a050'), dk = C('#17181b'), bb = name === 'Beauty Supply', ac = bb ? C('#c83a80') : C('#8a1420'); shell({ front: 'shop', fc: dk, posters: [[2.55, .60, .6, .84]], wc: C('#34343a'), bc: C('#2a2a30'), lo: { m: MT.gloss, c: dk, h: .9, rail: go }, cc: L(.1), base: dk, win: [{ s: -1, z0: -4.3, z1: -2.5, y0: .7, y1: 2.5, n: 2, c: dk }] }); checker(L(.62), L(.035));
       // two stations: mirror with bulbs, shelf, chair
       for (const z of [-2.75, -.55]) { left(z, 0, () => { t.m(MT.chrome, () => t.box(0, 1.05, .02, 1.15, 1.25, .012, L(.8))); t.m(MT.gloss, () => { for (const s of [-1, 1]) t.box(s * .62, 1.0, .02, .08, 1.35, .05, dk); for (const y of [.97, 2.3]) t.box(0, y, .02, 1.32, .08, .05, dk, 0, 0, true); }); lit(t, () => { for (const s of [-1, 1]) for (let k = 0; k < 5; k++) t.sphere(s * .62, 1.12 + k * .28, .065, .034, .034, .034, [1, .86, .62], 10, 8, .8); for (let k = 0; k < 4; k++) t.sphere(-.42 + k * .28, 2.34, .065, .034, .034, .034, [1, .86, .62], 10, 8, .8); }); t.m(MT.gloss, () => { t.bbox(0, .86, .2, 1.3, .04, .4, C('#e0dcd2'), .012); t.bbox(0, .5, .19, 1.2, .34, .36, C('#6a4a30'), .012); t.box(0, .665, .372, 1.18, .008, .008, L(.02)); }); for (let k = 0; k < 6; k++) bottle(-.5 + k * .1, .9, .13, rnd(.13, .22), .026, C(vp(['#2a62c0', '#c8443a', '#e8e4da', '#e0a030', '#3a9a6a'])), KC.dark); t.m(MT.plastic, () => { t.bbox(.3, .9, .2, .05, .045, .17, KC.dark, .012); t.bbox(.42, .9, .18, .05, .045, .16, go, .012); t.tube([[.3, .92, .1], [.36, .905, .05], [.5, .9, .08]], .005, KC.black, 4); }); });
         c.at(2.55, 0, z, -HP, () => { t.m(MT.chrome, () => { t.lathe([[.34, 0], [.34, .02], [.28, .05], [.08, .07], [.07, .36], [.12, .4]], KC.steel, 24); for (const s of [-1, 1]) t.tube([[s * .3, .5, .12], [s * .33, .72, .14], [s * .33, .72, -.22]], .018, KC.steel, 7); t.bar([-.18, .16, .5], [.18, .16, .5], .05, .03, KC.steel); for (const s of [-1, 1]) t.rod([s * .1, .4, .2], [s * .1, .16, .5], .014, KC.steel, 6); }); t.m(MT.fabric, () => { t.bbox(0, .4, .02, .56, .13, .52, ac, .04); t.xform(M4.mul(M4.trs(0, .5, -.24, 0), M4.Rx(-.14)), () => { t.bbox(0, 0, 0, .54, .62, .11, ac, .04); t.bbox(0, .68, .01, .26, .18, .1, ac, .04); }); for (const s of [-1, 1]) t.bbox(s * .33, .71, -.04, .09, .05, .34, dk, .02); }); }); lamp(2.7, 1.9, z, 1.5, [1, .84, .6], { r: 4 }); }
@@ -148,7 +197,7 @@ G.ROOMS = (function () {
       for (const [x, z, s] of [[1.2, -2.6, 1], [-1.2, -.4, 1], [1.2, .2, 0], [-1.2, -3.2, 0], [0, 1.6, 0]]) lamp(x, H - .28, z, 3.6, [1, .88, .72], { sh: s, dy: -1, cone: -.1 }); fans.push({ sit: true, x: 2.55, z: -2.75, h: -HP, s: 33, y: .06 });
     },
     garage() {
-      const bl = C('#1f4674'), yl = C('#e0a818'); shell({ wm: MT.block, wc: C('#c9c6bc'), lo: { m: MT.block, c: bl, h: 1.1, rail: yl }, cm: MT.metal, cc: L(.3), base: L(.05), win: [{ s: -1, z0: -4.2, z1: -1.4, y0: .02, y1: 2.6, n: 1, c: L(.3) }] }); b.m(MT.concrete, () => b.flat(-W, Z0, W, Z1, 0, L(.42)));
+      const bl = C('#1f4674'), yl = C('#e0a818'); shell({ front: 'work', fc: C('#3a4048'), wm: MT.block, wc: C('#c9c6bc'), lo: { m: MT.block, c: bl, h: 1.1, rail: yl }, cm: MT.metal, cc: L(.3), base: L(.05), win: [{ s: -1, z0: -4.2, z1: -1.4, y0: .02, y1: 2.6, n: 1, c: L(.3) }] }); b.m(MT.concrete, () => b.flat(-W, Z0, W, Z1, 0, L(.42)));
       for (let k = 0; k < 7; k++) c.gnd('oil', rnd(-2.6, 2.6), rnd(-3.8, .8), rnd(.7, 1.5), rnd(.7, 1.5), R() * 6, { y: .003, a: .7 }); for (let k = 0; k < 4; k++) c.gnd('crack' + (k & 1), rnd(-2.5, 2.5), rnd(-3.8, 1), 2.4, 2.4, R() * 6, { y: .003, a: .45 }); c.paint(-2.3, -4.2, -2.22, 1.0, yl, .003, .75); c.paint(2.1, -4.2, 2.18, 1.0, yl, .003, .75);
       // roll-up door on the right, half open to the street
       c.at(-W, 0, -2.8, HP, () => { t.m(MT.gloss, () => { for (let k = 0; k < 7; k++) t.bbox(0, 1.5 + k * .165, -.03, 2.76, .155, .04, L(.55), .012); for (const s of [-1, 1]) t.box(s * 1.42, 0, .02, .09, 2.75, .1, L(.25)); t.box(0, 2.66, .02, 2.95, .14, .12, L(.25), 0, 0, true); }); });
@@ -167,7 +216,7 @@ G.ROOMS = (function () {
     },
     dealer() {
       const lime = C('#9fd42a'), dk = C('#15171b'), wall = C('#2c3037'), T0 = G.life ? G.life.T0 : [-2.05, .15, -.8];
-      shell({ wc: wall, bc: C('#1b1e23'), lo: { m: MT.gloss, c: dk, h: .40, rail: lime }, cc: L(.02), base: dk, win: [{ s: -1, z0: -4.35, z1: -2.75, y0: .42, y1: 2.6, n: 2, c: dk }] }); b.m(MT.concrete, () => { b.uvs = .6; b.flat(-W, Z0, W, Z1, 0, L(.34)); b.uvs = 1; });
+      shell({ front: 'tall', fc: dk, neon: false, posters: [], wc: wall, bc: C('#1b1e23'), lo: { m: MT.gloss, c: dk, h: .40, rail: lime }, cc: L(.02), base: dk, win: [{ s: -1, z0: -4.35, z1: -2.75, y0: .42, y1: 2.6, n: 2, c: dk }] }); b.m(MT.concrete, () => { b.uvs = .6; b.flat(-W, Z0, W, Z1, 0, L(.34)); b.uvs = 1; });
       c.paint(1.62, -4.4, 1.68, 1.1, lime, .003, .8); c.paint(-.98, -4.4, -.92, 1.1, lime, .003, .8); for (let k = 0; k < 2; k++) c.gnd('crack' + k, rnd(-1.5, 2.5), rnd(-3.8, 1), 2.2, 2.2, R() * 6, { y: .003, a: .35 });
       // hexagons of light tubes on a black ceiling
       lit(t, () => { const r = .74, y = H - .05, seen = {}; for (let i = -2; i < 3; i++) for (let j = -3; j < 4; j++) { const hx = i * r * 1.5, hz = -.4 + (j + (i & 1 ? .5 : 0)) * r * 1.732; for (let k = 0; k < 6; k++) { const a = k * PI / 3, p = [hx + Math.cos(a) * r, y, hz + Math.sin(a) * r], q = [hx + Math.cos(a + PI / 3) * r, y, hz + Math.sin(a + PI / 3) * r], id = Math.round((p[0] + q[0]) * 20) + ',' + Math.round((p[2] + q[2]) * 20); if (seen[id] || Math.abs(p[0]) > W || Math.abs(q[0]) > W || p[2] < Z0 || q[2] < Z0 || p[2] > Z1 || q[2] > Z1) continue; seen[id] = 1; t.bar(p, q, .034, .02, [.94, .98, 1], .85); } } });
@@ -189,7 +238,7 @@ G.ROOMS = (function () {
       lamp(T0[0] + .75, H - .2, T0[2] - .75, 9.5, [1, .97, .92], { sh: 1, dy: -1, cone: .05, r: 7 }); lamp(T0[0] + 1.7, 1.75, T0[2] - 1.5, 4.6, [1, .98, .95], { r: 5 }); lamp(T0[0] - .8, 1.9, T0[2] + 1.35, 2.4, [.75, .88, 1], { r: 4 }); lamp(2.35, H - .2, -2.4, 4.2, [.95, .98, 1], { sh: 1, dy: -1, cone: -.2 }); lamp(2.35, H - .2, .1, 3.8, [.95, .98, 1], { dy: -1, cone: -.2 }); lamp(0, H - .2, 1.2, 4.4, [.95, .98, 1], { dy: -1, cone: -.2 }); lamp(0, H - .25, 3.1, 3.4, [1, .95, .88], { dy: -1, cone: -.2 }); lamp(-.2, H - .2, -3.2, 3.0, [.95, .98, 1], { dy: -1, cone: -.2 }); lamp(-3.2, .5, -.8, .8, [.62, 1, .15], { r: 3.4 });
     },
     home() {
-      const wd = C('#7a5638'), wh = C('#ddd8cc'); shell({ wc: C('#b9b3a4'), cc: L(.5), base: L(.5), win: [{ s: 1, z0: -2.9, z1: -1.1, y0: .95, y1: 2.35, n: 2, mid: .5, blind: .42 }] }); b.m(MT.wood, () => { b.uvs = .75; b.flat(-W, Z0, W, Z1, 0, C('#9a6c42')); b.uvs = 1; });
+      const wd = C('#7a5638'), wh = C('#ddd8cc'); shell({ front: 'flat', wood: C('#8a6646'), wc: C('#b9b3a4'), cc: L(.5), base: L(.5), win: [{ s: 1, z0: -2.9, z1: -1.1, y0: .95, y1: 2.35, n: 2, mid: .5, blind: .42 }] }); b.m(MT.wood, () => { b.uvs = .75; b.flat(-W, Z0, W, Z1, 0, C('#9a6c42')); b.uvs = 1; });
       // kitchen along the back on the left
       back(2.45, 0, () => { cab(1.5, .88, .58, wh, { n: 3 }); t.m(MT.gloss, () => t.bbox(0, .88, .01, 1.54, .04, .62, L(.07), .008)); t.m(MT.steel, () => { t.box(-.25, .905, .02, .5, .018, .38, KC.steel, 0, 0, true); t.tube([[-.25, .92, -.18], [-.25, 1.16, -.18], [-.25, 1.2, -.1], [-.25, 1.12, .0]], .012, KC.steel, 7); }); t.m(MT.tile, () => t.box(0, .92, -.285, 1.54, .55, .012, L(.7))); }, .3); back(2.45, 1.5, () => cab(1.5, .7, .34, wh, { n: 3, y0: 0, y: true, bar: false }), .17);
       back(1.35, 0, () => { t.m(MT.gloss, () => { t.bbox(0, 0, 0, .66, .92, .6, L(.72), .012); t.bbox(0, .92, -.27, .66, .2, .06, L(.72), .01); t.box(0, .3, .302, .52, .36, .01, L(.02)); }); t.m(MT.steel, () => { t.rod([-.26, .74, .34], [.26, .74, .34], .01, KC.steel, 6); for (let k = 0; k < 4; k++) t.xform(M4.mul(M4.trs(-.21 + k * .14, .85, .305, 0), M4.Rx(HP)), () => t.lathe([[.024, 0], [.02, .025], [0, .027]], KC.dark, 10)); }); t.m(MT.gloss, () => { for (const x of [-.16, .16]) for (const z of [-.14, .14]) t.at(x, .921, z, 0, () => t.lathe([[.085, 0], [.085, .008], [.0, .008]], L(.03), 16)); }); t.m(MT.steel, () => t.at(.16, .93, .14, 0, () => t.lathe([[.0, 0], [.1, .004], [.105, .12], [.1, .12], [.095, .01]], KC.steel, 18))); lit(t, () => t.box(.2, 1.03, -.238, .1, .04, .003, C('#5affa0'), .35)); }, .31);
@@ -204,17 +253,15 @@ G.ROOMS = (function () {
       c.at(3.0, 0, -2.0, -HP, () => { const cc = C('#4c5a4a'); t.m(MT.cloth, () => { t.bbox(0, .1, 0, 2.1, .26, .86, cc, .05); for (const s of [-1, 1]) { t.bbox(s * .44, .34, .06, .86, .16, .68, cc.map(v => v * 1.12), .055); t.bbox(s * .44, .46, -.3, .84, .42, .2, cc.map(v => v * 1.05), .07); t.bbox(s * 1.0, .1, 0, .2, .52, .86, cc, .06); } t.bbox(.66, .5, -.14, .4, .34, .14, C('#c8882a'), .06, 0, .3); }); t.m(MT.wood, () => { for (const x of [-.95, .95]) for (const z of [-.34, .34]) t.box(x, 0, z, .06, .1, .06, wd); }); });
       c.gnd('rug', .15, -.55, 3.3, 2.5, 0, { y: .008, rough: .98 }); t.m(MT.wood, () => { t.bbox(0, .36, 1.32, 1.5, .05, .7, wd.map(v => v * 1.15), .012); t.bbox(0, .14, 1.32, 1.34, .03, .56, wd, .01); for (const x of [-.68, .68]) for (const z of [1.04, 1.6]) t.box(x, 0, z, .05, .36, .05, wd); }); c.at(-.22, .41, 1.3, .25, () => { t.m(MT.fabric, () => { t.bbox(0, 0, 0, .42, .03, .42, C('#c8a878'), .004); t.xform(M4.mul(M4.trs(0, .03, .21, 0), M4.Rx(-1.92)), () => t.bbox(0, 0, .2, .42, .012, .4, C('#c8a878'), .004)); t.at(0, .03, 0, 0, () => t.lathe([[.0, .012], [.17, .012], [.185, .02], [.185, 0]], C('#c88a34'), 20)); for (let k = 0; k < 9; k++) t.at(Math.cos(k * 2.4) * (.04 + k * .012), .042, Math.sin(k * 2.4) * (.04 + k * .012), 0, () => t.lathe([[.022, 0], [.022, .004], [0, .005]], C('#a8281a'), 8)); }); }); cup(.36, .41, 1.2, .13, .042, C('#c8281a')); cup(.48, .41, 1.42, .1, .04, L(.7)); t.m(MT.plastic, () => { t.bbox(.2, .41, 1.52, .15, .035, .09, C('#1c1d20'), .016, 0, .5); });
       // still unpacking
-      for (const [x, z, s, r] of [[-2.55, -3.9, .5, .1], [-2.5, -3.92, .4, .3], [-3.15, -4.0, .56, 0]]) t.m(MT.fabric, () => { const y = x === -2.5 ? .42 : 0; t.bbox(x, y, z, s, s * .84, s * .8, C('#b08a5c'), .01, 0, r); t.box(x, y + s * .84, z, s * .96, .003, .06, C('#d8c090'), 0, r, true); }); t.m(MT.fabric, () => { t.bbox(1.9, 0, -3.95, .7, .34, .36, C('#26384e'), .12); }); for (const [x, z, a] of [[1.0, -4.1, .1], [1.14, -4.12, .02], [.62, -4.08, -.1], [.76, -4.1, -.05]]) c.at(x, 0, z, a, () => { t.m(MT.gloss, () => t.bbox(0, 0, 0, .1, .03, .28, L(.75), .012)); t.m(MT.fabric, () => { t.bbox(0, .03, .02, .09, .05, .22, C('#a8201a'), .03); t.bbox(0, .06, -.07, .085, .07, .1, C('#a8201a'), .03); }); }); plant(3.15, -.45, 1.15);
+      for (const [x, z, s, r] of [[-2.55, -3.9, .5, .1], [-2.5, -3.92, .4, .3], [-3.15, -4.0, .56, 0]]) t.m(MT.fabric, () => { const y = x === -2.5 ? .42 : 0; t.bbox(x, y, z, s, s * .84, s * .8, C('#b08a5c'), .01, 0, r); t.box(x, y + s * .84, z, s * .96, .003, .06, C('#d8c090'), 0, r, true); }); t.m(MT.fabric, () => { t.bbox(1.02, 0, -3.62, .7, .34, .36, C('#26384e'), .12); }); for (const [x, z, a] of [[1.0, -4.1, .1], [1.14, -4.12, .02], [.62, -4.08, -.1], [.76, -4.1, -.05]]) c.at(x, 0, z, a, () => { t.m(MT.gloss, () => t.bbox(0, 0, 0, .1, .03, .28, L(.75), .012)); t.m(MT.fabric, () => { t.bbox(0, .03, .02, .09, .05, .22, C('#a8201a'), .03); t.bbox(0, .06, -.07, .085, .07, .1, C('#a8201a'), .03); }); }); plant(3.15, -.45, 1.15);
       t.m(MT.gloss, () => t.at(0, H - .1, -.6, 0, () => t.lathe([[.2, .06], [.21, .1]], KC.brass, 24))); lit(t, () => t.at(0, H - .1, -.6, 0, () => t.lathe([[0, 0], [.12, .012], [.19, .06]], [1, .88, .68], 24, .5))); lamp(0, H - .2, -.6, 5.6, [1, .82, .60], { sh: 1, dy: -1, cone: -.3 }); lamp(2.2, 2.2, 3.0, 1.6, [1, .86, .66], { r: 5 }); fans.push({ charger: true, x: -1.9, z: -3.7 });
     }
   };
 
-  /* somebody's house, seen from above like a doll's house (from outside a wall or the ceiling you look straight through it).
-     Living room and kitchen in front, bedroom behind a low wall. What can be carried off is drawn by lick.js. BOXES is what you bump into */
-  const BOXES = [[-3.6, -3.05, -3.45, -1.35], [-.05, .95, -3.5, -1.3], [-1.6, -.8, -2.95, -1.85], [2.95, 3.6, -3.98, -.02], [-3.6, -.75, .06, .24], [1.0, 3.6, .06, .24], [-2.95, -1.75, 2.2, 4.4], [-1.62, -1.08, 3.8, 4.4], [3.08, 3.6, 1.3, 2.9], [.65, 2.05, 3.85, 4.4], [-3.45, -2.95, -4.45, -3.95]];
+  /* somebody's house: living room and kitchen in front, bedroom behind a low wall. What can be carried off is drawn by lick.js */
   function crib() {
     const wd = C(vp(['#7a5638', '#5a4030', '#8a6a48', '#4a3a30'])), wh = C(vp(['#ddd8cc', '#c8d0cc', '#e4dfd2', '#8a9a94'])), wc = C(vp(['#b9b3a4', '#a4b0b4', '#b8a48e', '#9fa996', '#c4b8a8'])), cc = C(vp(['#4c5a4a', '#3a4658', '#6a4a3a', '#5a5a60', '#7a3a34'])), q = C(vp(['#2c3e5c', '#6a2a34', '#3a5a4a', '#8a6a3a', '#54486a']));
-    shell({ wc, cc: L(.5), base: L(.55), win: [{ s: 1, z0: -3.3, z1: -2.1, y0: 1.15, y1: 2.25, n: 2, mid: .5 }, { s: -1, z0: .7, z1: 2.0, y0: .95, y1: 2.3, n: 2, mid: .5, blind: .3 }] }); b.m(MT.wood, () => { b.uvs = .75; b.flat(-W, Z0, W, .15, 0, C('#9a6c42')); b.uvs = 1; }); b.m(MT.fabric, () => b.flat(-W, .15, W, Z1, 0, q.map(v => v * .35 + .16)));
+    shell({ front: 'house', wood: wd, door: C(vp(['#7a2a20', '#2a4a5a', '#5a4030', '#d8d4c8'])), cur: C(vp(['#6a7a86', '#8a5a4a', '#a89878', '#5a6a54'])), wc, cc: L(.5), base: L(.55), win: [{ s: 1, z0: -3.3, z1: -2.1, y0: 1.15, y1: 2.25, n: 2, mid: .5 }, { s: -1, z0: .7, z1: 2.0, y0: .95, y1: 2.3, n: 2, mid: .5, blind: .3 }] }); b.m(MT.wood, () => { b.uvs = .75; b.flat(-W, Z0, W, .15, 0, C('#9a6c42')); b.uvs = 1; }); b.m(MT.fabric, () => b.flat(-W, .15, W, Z1, 0, q.map(v => v * .35 + .16)));
     for (const [x0, x1] of [[-W, -.75], [1.0, W]]) { b.m(MT.stucco, () => b.box((x0 + x1) / 2, 0, .15, x1 - x0, 1.05, .13, wc)); t.m(MT.gloss, () => t.bbox((x0 + x1) / 2, 1.05, .15, x1 - x0 + .04, .045, .2, L(.6), .01)); }
     // front: television corner, couch, low table
     right(-2.4, 0, () => { t.m(MT.wood, () => t.bbox(0, .14, .27, 2.0, .34, .44, wd, .012)); t.m(MT.gloss, () => { for (const s of [-1, 1]) t.box(s * .8, 0, .27, .05, .14, .3, KC.black); t.box(0, .2, .492, .7, .22, .006, L(.02)); t.bbox(.78, .48, .27, .14, .3, .2, KC.black, .012); }); });
@@ -224,7 +271,6 @@ G.ROOMS = (function () {
     left(-2.72, 0, () => { cab(2.5, .88, .58, wh, { n: 5 }); t.m(MT.gloss, () => t.bbox(0, .88, .01, 2.54, .04, .62, L(.09), .008)); t.m(MT.steel, () => { t.box(.02, .905, .02, .5, .018, .38, KC.steel, 0, 0, true); t.tube([[.02, .92, -.18], [.02, 1.16, -.18], [.02, 1.2, -.1], [.02, 1.12, .0]], .012, KC.steel, 7); }); for (let k = 0; k < 3; k++) bottle(.75 + k * .1, .92, -.16, rnd(.2, .28), .03, C(vp(['#c8443a', '#3a6a2a', '#e0a030'])), KC.dark); }, .3);
     left(-1.1, 0, () => { t.m(MT.gloss, () => { t.bbox(0, 0, 0, .66, .92, .6, L(.72), .012); t.bbox(0, .92, -.27, .66, .2, .06, L(.72), .01); t.box(0, .3, .302, .52, .36, .01, L(.02)); for (const x of [-.16, .16]) for (const z of [-.14, .14]) t.at(x, .921, z, 0, () => t.lathe([[.085, 0], [.085, .008], [.0, .008]], L(.03), 16)); }); lit(t, () => t.box(.2, 1.03, -.238, .1, .04, .003, C('#5affa0'), .35)); }, .31);
     left(-.4, 0, () => { t.m(MT.gloss, () => { t.bbox(0, 0, 0, .7, 1.72, .68, L(.74), .025); t.box(0, 1.14, .342, .7, .012, .008, L(.1)); }); t.m(MT.steel, () => { t.rod([-.28, .7, .38], [-.28, 1.06, .38], .011, KC.steel, 6); t.rod([-.28, 1.2, .38], [-.28, 1.46, .38], .011, KC.steel, 6); }); front(t, 'cal', .1, 1.2, .352, .2, .27); front(t, 'post6', -.05, .78, .352, .1, .13); }, .36);
-    b.m(MT.plain, () => b.flat(-34, -34, 34, 34, -.04, L(.002)));   // black all around, so the sky does not show past the walls
     c.gnd('rug', 1.55, -4.05, 1.0, .6, 0, { y: .007, rough: .98 });
     // bedroom
     c.at(-2.35, 0, 3.3, PI, () => { t.m(MT.wood, () => { t.bbox(0, .1, 0, 1.12, .2, 2.05, wd, .015); t.bbox(0, .1, -1.02, 1.16, .92, .06, wd, .015); }); t.m(MT.fabric, () => { t.bbox(0, .3, .0, 1.06, .2, 1.98, L(.7), .05); for (const s of [-1, 1]) t.bbox(s * .26, .49, -.75, .46, .13, .32, L(.78), .055); t.bbox(0, .47, .28, 1.12, .07, 1.44, q, .03); }); });
@@ -236,7 +282,7 @@ G.ROOMS = (function () {
   }
 
   /* ---------- build once, keep ---------- */
-  const cache = {}; ROOM.crib = crib; let day = null, night = null, glass = null;
+  const cache = {}; ROOM.crib = crib; let glass = null;
   function get(type, name, hex) {
     if (type === 'pawn') type = 'market'; if (type === 'cafe' && /Mart|Quick/.test(name)) type = 'market';   // corner stores that sell hot food
     const key = type === 'cafe' || type === 'style' || type === 'market' || type === 'crib' ? type + name : type; if (cache[key]) return cache[key];
@@ -244,9 +290,31 @@ G.ROOMS = (function () {
     c.at(X0, 0, 0, 0, () => ROOM[type](name, hex));
     const o = { cx: X0, cz: 0, bb: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const [k, mb] of [['big', c.mb], ['det', c.det], ['dec', c.dec]]) if (mb.nv) { o[k] = G.R.mesh(mb); for (let i = 0; i < 3; i++) { o.bb[i] = Math.min(o.bb[i], mb.bb[i]); o.bb[i + 3] = Math.max(o.bb[i + 3], mb.bb[i + 3]); } }
     // keep the sun out everywhere but the windows
-    const s = new G.MB(64); s.at(X0, 0, 0, 0, () => { s.box(0, H + .04, 0, 9, .1, 11, L(.5), 0, 0, true); s.box(0, 0, Z0 - .1, 9, H + .1, .1, L(.5)); s.box(0, 0, Z1 + .1, 9, H + .1, .1, L(.5)); }); o.sh = G.R.mesh(s); for (let i = 0; i < 3; i++) { o.bb[i] = Math.min(o.bb[i], s.bb[i]); o.bb[i + 3] = Math.max(o.bb[i + 3], s.bb[i + 3]); }
-    if (!day) { const mk = n => { const m = new G.MB(16); m.p3 = 1; front(m, n, 0, 0, 0, 1, 1, { e: .8, rough: 1 }); return G.R.mesh(m); }; day = mk('outDay'); night = mk('outNight'); const g = new G.MB(16); g.ao = .10; g.m(MT.glass, () => { g.quad([-.5, 0, 0], [.5, 0, 0], [.5, 1, 0], [-.5, 1, 0], [0, 0, 1], C('#0d1512')); g.quad([.5, 0, 0], [-.5, 0, 0], [-.5, 1, 0], [.5, 1, 0], [0, 0, -1], C('#0d1512')); }); glass = G.R.mesh(g, { glass: true }); }
-    return cache[key] = { chunk: o, lamps, panes, fans };
+    const s = new G.MB(64); s.at(X0, 0, 0, 0, () => { s.box(0, H + .04, 0, 9, .1, 11, L(.5), 0, 0, true); s.box(0, 0, Z1 + .1, 9, H + .1, .1, L(.5)); let x = -4.5; const q = (x0, x1, y0, y1) => { if (x1 - x0 > .01 && y1 - y0 > .01) s.box((x0 + x1) / 2, y0, Z0 - .1, x1 - x0, y1 - y0, .1, L(.5), 0, 0, true); }; for (const [x0, x1, y0, y1] of holes) { q(x, x0, 0, H + .1); q(x0, x1, 0, y0); q(x0, x1, y1, H + .1); x = x1; } q(x, 4.5, 0, H + .1); }); o.sh = G.R.mesh(s); for (let i = 0; i < 3; i++) { o.bb[i] = Math.min(o.bb[i], s.bb[i]); o.bb[i + 3] = Math.max(o.bb[i + 3], s.bb[i + 3]); }
+    if (!glass) { const g = new G.MB(16); g.ao = .10; g.m(MT.glass, () => { g.quad([-.5, 0, 0], [.5, 0, 0], [.5, 1, 0], [-.5, 1, 0], [0, 0, 1], C('#0d1512')); g.quad([.5, 0, 0], [-.5, 0, 0], [-.5, 1, 0], [.5, 1, 0], [0, 0, -1], C('#0d1512')); }); glass = G.R.mesh(g, { glass: true }); }
+    const way = WAY[type] || [0, -3.1, 0];
+    return cache[key] = Object.assign({ chunk: o, lamps, panes, fans, way, exit: type === 'home' ? [-3.05, -3.1, .95] : type === 'crib' ? [1.55, -4.05, 1.0] : [0, Z0 + .75, 1.15] }, solid([c.mb, c.det], fans));
   }
-  return { get, X0, W, H, Z0, Z1, BOXES, get day() { return day; }, get night() { return night; }, get glass() { return glass; } };
+  /* where you stand when you have just come in, and which way you look */
+  const WAY = { home: [-2.45, -3.0, HP], crib: [1.55, -3.55, 0], garage: [0, -3.1, 0] };
+  /* what you bump into: everything in the finished room between your shins and your head, squared off to 8 cm and joined into boxes.
+     Low steps are something to stand on instead */
+  function solid(list, extra) {
+    const S = .08, nx = Math.round(2 * W / S), nz = Math.ceil((Z1 - Z0) / S), top = new Float32Array(nx * nz), low = new Float32Array(nx * nz), lx = X0 - W;
+    const put = (x, y, z) => { const a = x - lx, e = z - Z0; if (a < .05 || a > 2 * W - .05 || e < .05 || z > Z1 - .05) return; const k = Math.floor(a / S) * nz + Math.floor(e / S); if (y < .22) { if (y > .03 && y > low[k]) low[k] = y; } else if (y > top[k]) top[k] = y; };
+    for (const m of list) { const f = m.f, I = m.idx; for (let t = 0; t < m.ni; t += 3) {
+      const a = I[t] * 8, d = I[t + 1] * 8, e = I[t + 2] * 8, y0 = Math.min(f[a + 1], f[d + 1], f[e + 1]), y1 = Math.max(f[a + 1], f[d + 1], f[e + 1]); if (y1 < .03 || y0 > 1.72) continue;
+      const u = [f[d] - f[a], f[d + 1] - f[a + 1], f[d + 2] - f[a + 2]], v = [f[e] - f[a], f[e + 1] - f[a + 1], f[e + 2] - f[a + 2]], n = Math.min(160, Math.max(1, Math.ceil(Math.max(Math.hypot(...u), Math.hypot(...v), Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2])) / .06)));
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const p = i / n, q = j / n, y = f[a + 1] + u[1] * p + v[1] * q; if (y <= 1.72) put(f[a] + u[0] * p + v[0] * q, y, f[a + 2] + u[2] * p + v[2] * q); }
+    } }
+    for (const q of extra) if (q.scooter) for (let a = -.42; a <= .42; a += .06) for (let e = -.24; e <= .24; e += .06) put(X0 + q.x + Math.sin(q.h) * a + Math.cos(q.h) * e, 1.0, q.z + Math.cos(q.h) * a - Math.sin(q.h) * e);
+    const lev = y => y < .22 ? 0 : y < .62 ? .6 : y < .92 ? .85 : y < 1.2 ? 1.08 : y < 1.6 ? 1.4 : 2.1, L0 = Float32Array.from(top, lev), out = [];
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const h = L0[i * nz + j]; if (!h) continue; let z = j; while (z + 1 < nz && L0[i * nz + z + 1] === h) z++; let x = i; grow: while (x + 1 < nx) { for (let q = j; q <= z; q++) if (L0[(x + 1) * nz + q] !== h) break grow; x++; }
+      for (let a = i; a <= x; a++) for (let q = j; q <= z; q++) L0[a * nz + q] = 0; out.push({ x0: lx + i * S, x1: lx + (x + 1) * S, z0: Z0 + j * S, z1: Z0 + (z + 1) * S, h, k: 'fit' });
+    }
+    for (const [x0, x1, z0, z1] of [[-W - 2, -W, Z0 - 2, Z1 + 2], [W, W + 2, Z0 - 2, Z1 + 2], [-W, W, Z0 - 2, Z0], [-W, W, Z1, Z1 + 2]]) out.push({ x0: X0 + x0, x1: X0 + x1, z0, z1, h: H, k: 'wall' });
+    return { solids: out, floor: (x, z) => { const i = Math.floor((x - lx) / S), j = Math.floor((z - Z0) / S); return i < 0 || j < 0 || i >= nx || j >= nz ? 0 : low[i * nz + j]; } };
+  }
+  return { get, X0, W, H, Z0, Z1, get glass() { return glass; } };
 })();

@@ -263,10 +263,11 @@ G.PEOPLE = (function () {
   /* somebody takes a hit: a = which way it pushes (world angle), k = how hard (1 a good punch), z = head, body or legs */
   function jolt(who, a, k, z) { who._j = { a, k, z, n: (who._j ? who._j.n : 0) + 1 }; }
   const LONG = { ar: 1, shotgun: 1, scout: 1, sniper: 1, rpg: 1 }, P2 = new Float32Array(NP);
+  const hypot2 = (a, b) => a * a + b * b;
   const LODD = [[8, 20], [11, 28], [16, 40]];
   /* put a person into the frame. who: an object that lives as long as they do (animation memory is kept on it).
      act: { v, down, prone, phone, cross, talk, flee, dodge, sit, lean, smoke, dance, film, cheer, weapon, aim, swing 0..1 (stab), punch, boot, guard, block,
-     reload 0..1, kick, hop 0..1 (vault), squat 0..1, look:[x,y,z], ride:{...} } */
+     reload 0..1, kick, hop 0..1 (vault), squat 0..1, low 0..1, sneak, look:[x,y,z], ride:{...} } */
   function draw(sc, who, x, y, z, h, L, act) {
     const F = G.frameN || 0, dt = Math.min(.1, G.frameDt || 1 / 60), a = who._a || (who._a = { f: -9, ph: (L.sty || Math.random()) * 7 % 1, x, z, v: 0, h, k: '', t: 1, from: new Float32Array(NP), cur: new Float32Array(NP), m: new Float32Array(NB * 12), pm: new Float32Array(NB * 12), hy: 0, hp: 0, seed: Math.random() * 40 }), fresh = a.f !== F - 1;
     if (a.f !== F) {
@@ -307,7 +308,8 @@ G.PEOPLE = (function () {
       if (act.squat && key !== 'down' && !act.ride) { const q = cl(act.squat, 0, 1); p[K.lf] += 34 * q; p[K.rf] += 30 * q; p[K.lk] += 58 * q; p[K.rk] += 54 * q; p[K.lh] += 22 * q; p[K.rh] += 22 * q; p[K.s1] += 20 * q; p[K.hd] -= 12 * q; p[K.La] += 14 * q; p[K.Ra] += 14 * q; }
       if (act.low > .01 && key !== 'down' && !act.ride) { // down behind something: one knee on the ground, or bent legs while moving
         const q = cl(act.low, 0, 1), mv = sm(.2, .9, a.v), to = (k, v) => { p[k] += (v - p[k]) * q * (1 - mv); }; const tk = act.tuck ? 1 : 0; to(K.lf, 86 + 28 * tk); to(K.lk, 106 + 30 * tk); to(K.lh, 20 + 2 * tk); to(K.la, 9); to(K.rf, -4 + 58 * tk); to(K.rk, 98 + 44 * tk); to(K.rh, 24 + 8 * tk); to(K.ra, 6); to(K.yaw, -6);
-        p[K.lf] += 34 * q * mv; p[K.rf] += 34 * q * mv; p[K.lk] += 62 * q * mv; p[K.rk] += 62 * q * mv; p[K.lh] += 26 * q * mv; p[K.rh] += 26 * q * mv; p[K.s1] += (act.aim ? 6 : 25) * q; p[K.s2] += (act.aim ? 3 : 17) * q; p[K.hd] -= (act.aim ? 6 : 14) * q; }
+        p[K.lf] += 34 * q * mv; p[K.rf] += 34 * q * mv; p[K.lk] += 62 * q * mv; p[K.rk] += 62 * q * mv; p[K.lh] += 26 * q * mv; p[K.rh] += 26 * q * mv; p[K.s1] += (act.aim ? 6 : 25) * q; p[K.s2] += (act.aim ? 3 : 17) * q; p[K.hd] -= (act.aim ? 6 : 14) * q;
+        if (act.sneak) { const w = Math.sin(a.ph * 2 * PI) * mv; p[K.Lf] += (24 + 9 * w - p[K.Lf]) * .9; p[K.Rf] += (24 - 9 * w - p[K.Rf]) * .9; p[K.Le] += (74 - p[K.Le]) * .9; p[K.Re] += (74 - p[K.Re]) * .9; p[K.La] += (17 - p[K.La]) * .9; p[K.Ra] += (17 - p[K.Ra]) * .9; p[K.Lc] += (28 - p[K.Lc]) * .8; p[K.Rc] += (28 - p[K.Rc]) * .8; p[K.hd] -= 9 * mv; p[K.lh] += 8 * mv; p[K.rh] += 8 * mv; } }   // hands up in front, on the balls of the feet
       if (key === 'hop') { // push off, knees up, reach for the ground
         const t = act.hop, up = sm(0, .16, t), tk = sm(.10, .42, t) * (1 - sm(.55, .9, t)), dn = sm(.6, .95, t);
         set(p, { sx: 0, sz: 0, y: 0, pit: 6 - 8 * dn, rol: 0, yaw: 0, s1: 6 + 10 * tk, s1y: 0, s1r: 0, s2: 3, s2y: 0, s2r: 0, nk: -3, nky: 0, hd: -4 - 4 * tk, hdy: 0, hdr: 0, Lf: 40 * up + 24 * tk - 30 * dn, La: 26 + 24 * tk, Lt: 14, Le: 52, Lp: 8, Lw: 4, Lc: 40, Rf: -10 * up + 50 * tk, Ra: 26 + 24 * tk, Rt: 14, Re: 48, Rp: 8, Rw: 4, Rc: 40, lf: 6 + 56 * tk + 16 * dn, la: 5, lt: 6, lk: 8 + 82 * tk + 16 * dn, lh: -24 * tk + 6 * dn, lo: 0, rf: -14 * up + 40 * tk + 22 * dn, ra: 5, rt: 6, rk: 16 + 78 * tk + 8 * dn, rh: -26 * tk + 4 * dn, ro: 0, gnd: 0 });
@@ -338,6 +340,7 @@ G.PEOPLE = (function () {
       a.f = F; { const hw = v3(W[4], 0, .105 * s, .012 * s); a.hc = add(P[4], hw); a.nk = P[3].slice(); } a.head = P[4].slice(); a.hand = P[11].slice(); a.w0 = P[0].slice(); if (wm) { a.wm = wm; }
     }
     const e = sc.cam.eye, d = Math.hypot(x - e[0], z - e[2]) / (G.lodK || 1), q = LODD[G.settings.gfx] || LODD[1], l = d < q[0] ? 0 : d < q[1] ? 1 : 2, ph = (act.phone || act.film) && d < 30;
+    { const e = sc.cam && sc.cam.eye; if (e && Math.abs(x - e[0]) < .5 && Math.abs(z - e[2]) < .5 && e[1] < y + 2 && hypot2(x - e[0], z - e[2]) < .21) return a; }   // the camera is inside them
     const pal = palette(L), A = a; sc.chars.push({ x, y, z, parts: setOf(L, l, ph), sparts: setOf(L, Math.min(2, l + 1), false), write(arr, c, pv) { arr.set(A.m, c); arr.set(A.pm, pv); arr.set(pal, c + 288); arr.set(pal, pv + 288); const w = G.settings.blood === 0 ? null : who._w; for (let i = 0; i < 4; i++) { const o = c + 252 + i * 4, q = w && w[i]; arr[o + 3] = q ? q.r * (.22 + .78 * (1 - Math.exp(-(G.simT - q.t) / 2.4))) : 0; if (q) { arr[o] = q.p[0]; arr[o + 1] = q.p[1]; arr[o + 2] = q.p[2]; } } } });
     const wk = act.bare ? act.weapon + 'E' : act.weapon; if (act.weapon && a.wm && !(act.down > 0) && G.models.weapons[wk]) { sc.items.push({ mesh: G.models.weapons[wk], m: a.wm, pm: fresh ? a.wm : a.wpm || a.wm }); a.wpm = a.wm; }
     return a;

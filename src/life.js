@@ -103,6 +103,8 @@ G.life = (function () {
     const L = G.player.look, C = G.col; L.hs = st.on.cap ? 'h_cap' : st.on.bean ? 'h_bean' : 'h_fade'; L.cap = st.on.cap ? C('#16181c') : st.on.bean ? C('#7a1c18') : null; L.rope = !!st.on.chain; L.shades = !!st.on.shades; L.v = (L.v || 0) + 1; delete L._c; delete L._p;
   }
   function wear(k, v) { const g = GOODS[k]; if (!g || !g.wear || !has(k)) return; if (v) for (const q in GOODS) if (GOODS[q].wear === g.wear) st.on[q] = false; st.on[k] = v; dress(); G.save(); }
+  /* the things you own, to put on or take off at the wardrobe */
+  function worn(again) { return Object.entries(GOODS).filter(([k, g]) => g.wear && has(k)).map(([k, g]) => [(st.on[k] ? 'Take off ' : 'Put on ') + g.n.toLowerCase(), () => { wear(k, !st.on[k]); again(); }]); }
   /* buttons for a shop counter: [label, what it does] */
   function goods(at, again) {
     return Object.entries(GOODS).filter(([, g]) => g.at === at).map(([k, g]) => has(k) ? g.wear ? [(st.on[k] ? 'Take off ' : 'Put on ') + g.n.toLowerCase(), () => { wear(k, !st.on[k]); again(); }] : null : [`${g.n} · ${money(g.price)}`, () => {
@@ -115,15 +117,15 @@ G.life = (function () {
   }
   /* My stuff, on the phone */
   function phone(b) {
-    const p = P(), near = [G.city.home, door()].some(d => Math.hypot(d.x - p.x, d.z - p.z) < 14), u = p.up, c = CAT[st.cur], s = withParts(c.s, u);
+    const p = P(), at = G.inside ? G.inside.spot() : p, near = [G.city.home, door()].some(d => Math.hypot(d.x - at.x, d.z - at.z) < 14), u = p.up, c = CAT[st.cur], s = withParts(c.s, u);
     let h = `<h3>Your scooter</h3><div class="card"><b style="font-size:19px">${c.n}</b><div class="dim">${mph(s)} mph · ${miles(s)} mi on a full battery · ${Math.round(p.batt * 100)}% now</div><div class="dim">Motor ${u.motor}/3 · Battery ${u.battery}/3 · Tires ${u.tires}/3 · Brakes ${u.brakes}/3</div></div>`;
     const rest = owned().filter(k => k !== st.cur); if (rest.length) { h += '<h3>At your apartment</h3>'; for (const k of rest) h += `<div class="item"><div><b>${CAT[k].n}</b><div class="dim">${mph(withParts(CAT[k].s, st.own[k].up || fresh()))} mph</div></div><button data-ride="${k}" ${near ? '' : 'disabled'}>${near ? 'Ride it' : 'At home'}</button></div>`; }
     if (rest.length < LIST.length - 1) h += `<div class="item"><div><b>Volt Cycles</b><div class="dim">${LIST.length - 1 - rest.length - (st.cur === 'one' ? 0 : 0)} more to try. From ${money(CAT.dash.price)}.</div></div><button data-gps="1">GPS</button></div>`;
     const L = Object.keys(GOODS); h += '<h3>Wear and carry</h3>'; for (const k of L) { const g = GOODS[k]; h += `<div class="item"><div><b>${g.n}</b><div class="dim">${has(k) ? g.d : { style: 'Barbershops and Beauty Supply', pawn: 'Cash Express', market: 'Corner stores' }[g.at] + ' · ' + money(g.price)}</div></div>${has(k) ? g.wear ? `<button data-wear="${k}">${st.on[k] ? 'Take off' : 'Put on'}</button>` : '<button disabled>Got it</button>' : ''}</div>`; }
-    b.innerHTML = h; b.onclick = e => { const d = e.target.dataset; if (d.wear) { wear(d.wear, !st.on[d.wear]); phone(b); } if (d.ride) { const q = [G.city.home, door()].find(d => Math.hypot(d.x - p.x, d.z - p.z) < 14); if (q && use(d.ride, q)) { toast(CAT[d.ride].n + ' is outside.', 'good'); phone(b); } } if (d.gps) { G.places.pinTo('Volt Cycles'); G.hud.togglePhone(false); } };
+    b.innerHTML = h; b.onclick = e => { const d = e.target.dataset; if (d.wear) { wear(d.wear, !st.on[d.wear]); phone(b); } if (d.ride) { const q = [G.city.home, door()].find(d => Math.hypot(d.x - at.x, d.z - at.z) < 14); if (q && use(d.ride, q)) { toast(CAT[d.ride].n + ' is outside.', 'good'); phone(b); } } if (d.gps) { G.places.pinTo('Volt Cycles'); G.hud.togglePhone(false); } };
   }
 
   function save() { const own = {}, m = mine(); for (const k of owned()) own[k] = { up: k === st.cur ? m.up : st.own[k].up || fresh(), batt: k === st.cur ? m.batt : st.own[k].batt }; return { own, cur: st.cur, items: st.items, on: st.on, hint: st.hint }; }
   function load(d) { if (d && d.own && CAT[d.cur] && d.own[d.cur]) { for (const k in d.own) if (CAT[k]) st.own[k] = d.own[k]; st.cur = d.cur; Object.assign(st.items, d.items); Object.assign(st.on, d.on); st.hint = d.hint || 0; } st.own[st.cur].up = P().up; dress(); }
-  return { CAT, LIST, GOODS, st, spec, cruise, mph, miles, room, has, on, owned, use, buy, spot, park, mine, testRide, endTrial, target, tick, deal, hide, frame, init, goods, swap, phone, wear, dress, save, load, T0, get kind() { return kind(); }, get trial() { return trial; }, get show() { return show; } };
+  return { CAT, LIST, GOODS, st, spec, cruise, mph, miles, room, has, on, owned, use, buy, spot, park, mine, testRide, endTrial, target, tick, deal, hide, frame, init, goods, worn, swap, phone, wear, dress, save, load, T0, get kind() { return kind(); }, get trial() { return trial; }, get show() { return show; } };
 })();

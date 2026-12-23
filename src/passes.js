@@ -6,10 +6,10 @@
    - VEL, TMX, NMX, MBF: motion blur the way a camera shutter does it, from how far everything really moved.
    - DOF: a lens in focus on one distance, for photos and the title picture. */
 (function () {
-  const PFE = `in vec2 vU;uniform samplerCube uC;uniform vec3 uF0,uFx,uFy;uniform vec4 uH[NPF];uniform float uMode;out vec4 o;
+  const PFE = `in vec2 vU;uniform samplerCube uC;uniform vec3 uF0,uFx,uFy;uniform vec4 uH[NPF];uniform float uMode,uCl;out vec4 o;
 void main(){vec2 q=vU*2.-1.;vec3 N=normalize(uF0+q.x*uFx+q.y*uFy);if(uMode<.5){o=textureLod(uC,N,0.);return;}
  vec3 up=abs(N.y)<.95?vec3(0.,1.,0.):vec3(1.,0.,0.),X=normalize(cross(up,N)),Y=cross(N,X);vec4 s=vec4(0.);
- for(int i=0;i<NPF;i++){vec4 h=uH[i];vec4 c=textureLod(uC,X*h.x+Y*h.y+N*h.z,h.w);if(uMode>1.5)s+=vec4(c.rgb*(1.-c.a),c.a);else s+=vec4(c.rgb,1.)*h.z;}
+ for(int i=0;i<NPF;i++){vec4 h=uH[i];vec4 c=textureLod(uC,X*h.x+Y*h.y+N*h.z,h.w);if(uMode>1.5)s+=vec4(min(c.rgb,vec3(uCl))*(1.-c.a),c.a);else s+=vec4(c.rgb,1.)*h.z;}
  o=uMode>1.5?s/float(NPF):vec4(s.rgb/s.a,1.);}`;
   const AOF = `in vec2 vU;uniform sampler2D uD,uG1;uniform vec4 uPr;uniform mat4 uV;uniform vec2 uPx;uniform float uFr,uRad;layout(location=0)out vec4 o0;
 #if NGI>0

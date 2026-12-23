@@ -5,10 +5,10 @@ G.marks = (function () {
   const N = 230, L = [], R = Math.random, A = new Float32Array(N * 12), wait = [], SPLAT = 0, POOL = 1, RUN = 2, HOLE = 3, BURN = 4, LIFE = [110, 170, 110, 90, 170];
   const on = () => !(G.settings && G.settings.blood === 0), rnd = (a, b) => a + R() * (b - a);
   function add(k, p, n, s, o = {}) { if (L.length >= N) { let i = 0; for (let j = 1; j < L.length; j++) if (L[j].t / LIFE[L[j].k] > L[i].t / LIFE[L[i].k]) i = j; L.splice(i, 1); } const m = Object.assign({ k, x: p[0], y: p[1], z: p[2], nx: n[0], ny: n[1], nz: n[2], s, r: R() * 6.28, e: R(), a: 1, w: 1, t: 0, g: 0 }, o); L.push(m); return m; }
-  const ground = (x, z) => G.city.groundY(x, z), room = () => G.places && G.places.room || G.lick && G.lick.inside;
+  const ground = (x, z) => G.city.groundY(x, z);
   /* somebody bleeds. p: where, d: the way it was pushed, k: how much, who: them, part: head, face, body, legs */
   function blood(p, d, k = 1, who = null, part = 'body') {
-    if (!on()) return; const l = Math.hypot(d[0], d[1], d[2]) || 1, u = [d[0] / l, d[1] / l, d[2] / l]; if (G.fx) G.fx.gore(p, u, k); if (who && G.PEOPLE && G.PEOPLE.wound) G.PEOPLE.wound(who, p, part === 'face' ? .035 : .045 + .05 * Math.min(k, 1.2), part); if (room()) return;
+    if (!on()) return; const l = Math.hypot(d[0], d[1], d[2]) || 1, u = [d[0] / l, d[1] / l, d[2] / l]; if (G.fx) G.fx.gore(p, u, k); if (who && G.PEOPLE && G.PEOPLE.wound) G.PEOPLE.wound(who, p, part === 'face' ? .035 : .045 + .05 * Math.min(k, 1.2), part);
     // drops on the ground behind them
     const n = part === 'face' ? (R() < .6 ? 1 : 0) : 1 + Math.round(k * 2.2); for (let i = 0; i < n; i++) { const q = rnd(.15, 1.5) * Math.sqrt(k), a = Math.atan2(u[0], u[2]) + rnd(-.5, .5), x = p[0] + Math.sin(a) * q, z = p[2] + Math.cos(a) * q; add(SPLAT, [x, ground(x, z), z], [0, 1, 0], rnd(.07, .20) * Math.sqrt(k) * (part === 'face' ? .6 : 1), { r: a, w: rnd(1, 1.7), wait: rnd(.12, .4) }); }
     // and on a wall right behind them
@@ -19,10 +19,10 @@ G.marks = (function () {
   /* which way a wall looks: rays say 1, 2, 3 for x, y, z, minus when it faces the other way */
   const side = n => { const q = [0, 0, 0]; q[Math.abs(n) - 1] = Math.sign(n); return q; };
   /* a bullet went into something hard */
-  function hole(p, n) { if (!n || room()) return; add(HOLE, p, side(n), rnd(.045, .075)); }
+  function hole(p, n) { if (!n) return; add(HOLE, p, side(n), rnd(.045, .075)); }
   function burn(x, y, z, r) { add(BURN, [x, y, z], [0, 1, 0], r); }
   function update(dt) {
-    for (let i = wait.length - 1; i >= 0; i--) { const w = wait[i], o = w.o; if ((w.t -= dt) > 0) continue; wait.splice(i, 1); const still = o.out === true || o.state === 'out'; if (!still || room() && o !== null) continue; const c = o._a && o._a.w0 ? o._a.w0 : [o.x, 0, o.z], h = o._a && o._a.nk ? o._a.nk : c, x = c[0] * .35 + h[0] * .65, z = c[2] * .35 + h[2] * .65; if (Math.hypot(x - o.x, z - o.z) < 2) add(POOL, [x, ground(x, z), z], [0, 1, 0], rnd(.46, .72) * Math.min(1.3, w.k), { g: rnd(7, 12) }); }
+    for (let i = wait.length - 1; i >= 0; i--) { const w = wait[i], o = w.o; if ((w.t -= dt) > 0) continue; wait.splice(i, 1); const still = o.out === true || o.state === 'out'; if (!still) continue; const c = o._a && o._a.w0 ? o._a.w0 : [o.x, 0, o.z], h = o._a && o._a.nk ? o._a.nk : c, x = c[0] * .35 + h[0] * .65, z = c[2] * .35 + h[2] * .65; if (Math.hypot(x - o.x, z - o.z) < 2) add(POOL, [x, ground(x, z), z], [0, 1, 0], rnd(.46, .72) * Math.min(1.3, w.k), { g: rnd(7, 12) }); }
     for (let i = L.length - 1; i >= 0; i--) { const m = L[i]; if (m.wait > 0) { m.wait -= dt; continue; } if ((m.t += dt) > LIFE[m.k]) L.splice(i, 1); }
   }
   /* the ones near the camera, ready for the renderer: x y z size | normal, turn | kind + how dry, seed, alpha, stretch */

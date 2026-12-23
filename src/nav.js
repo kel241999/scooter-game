@@ -5,6 +5,7 @@ G.nav = (function () {
   const g = new Float32Array(N * N), from = new Int32Array(N * N), seen = new Int32Array(N * N), done = new Int32Array(N * N), hk = new Float32Array(N * N * 2), hv = new Int32Array(N * N * 2);
   /* nobody can stand here: 2 blocked, 1 free */
   function cell(i, j) {
+    if (i * Q < -1500) return G.inside && G.inside.on && G.inside.free((i + .5) * Q, (j + .5) * Q) ? 1 : 2;
     if (!cells) { W = Math.ceil(G.city.WX / Q) + 120; D = Math.ceil(G.city.WZ / Q) + 120; cells = new Uint8Array(W * D); }
     const a = i + 60, b = j + 60; if (a < 0 || b < 0 || a >= W || b >= D) return 2; const k = a * D + b; if (cells[k]) return cells[k]; const x = (i + .5) * Q, z = (j + .5) * Q; let v = 1;
     for (const c of G.city.query(x, z, .5)) if (c.h > .45 && x > c.x0 - .38 && x < c.x1 + .38 && z > c.z0 - .38 && z < c.z1 + .38) { v = 2; break; } return cells[k] = v;

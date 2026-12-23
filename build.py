@@ -1,7 +1,7 @@
 """Joins src/ into one page, index.html, that runs on a phone with no install.
 usage: python3 build.py [outfile]"""
 import sys, os, base64
-ORDER = ['core', 'tex', 'art', 'shaders', 'passes', 'marks', 'sky', 'gl', 'kit', 'city', 'nav', 'assets_cars', 'cars', 'assets_people', 'people', 'assets_dogs', 'dogs', 'scooter', 'models', 'rooms', 'tricks', 'player', 'traffic', 'peds', 'aim', 'boom', 'combat', 'runnr', 'lick', 'life', 'audio', 'music', 'fx', 'hud', 'shift', 'places', 'living', 'story', 'main']
+ORDER = ['core', 'tex', 'art', 'shaders', 'passes', 'marks', 'sky', 'gl', 'kit', 'city', 'nav', 'assets_cars', 'cars', 'assets_people', 'people', 'assets_dogs', 'dogs', 'scooter', 'models', 'rooms', 'tricks', 'player', 'traffic', 'peds', 'aim', 'boom', 'combat', 'runnr', 'lick', 'life', 'audio', 'music', 'fx', 'hud', 'shift', 'inside', 'places', 'living', 'story', 'main']
 ART = ['boulevard', 'airborne', 'dealer', 'bluelights']   # pictures on the loading screen; the first is also the phone's wallpaper
 FX = ['boom', 'fire']   # simulated explosions, fire and smoke, frame by frame (tools/fx)
 here = os.path.dirname(os.path.abspath(__file__))

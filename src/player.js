@@ -201,7 +201,7 @@ G.player = (function () {
   }
   function finish() { S.shake = Math.max(0, S.shake - .03); if (edge(S, .98) && S.v > 1) { S.v *= .82; if (S.air) S.v *= .6; } }
   /* nobody gets past the rail along the water, however high they jump */
-  function edge(o, m) { const c = G.city.coast; if (!c || !c.x1) return false; const x = clamp(o.x, c.x0 + m, c.x1 - m), z = clamp(o.z, c.z0 + m, c.z1 - m); if (x === o.x && z === o.z) return false; if (o.vx != null && x !== o.x) o.vx *= -.25; if (o.vz != null && z !== o.z) o.vz *= -.25; o.x = x; o.z = z; return true; }
+  function edge(o, m) { const c = G.city.coast; if (!c || !c.x1 || o.x < -1500) return false; const x = clamp(o.x, c.x0 + m, c.x1 - m), z = clamp(o.z, c.z0 + m, c.z1 - m); if (x === o.x && z === o.z) return false; if (o.vx != null && x !== o.x) o.vx *= -.25; if (o.vz != null && z !== o.z) o.vz *= -.25; o.x = x; o.z = z; return true; }
   function launch(vy) { if (S.drift) endDrift(false); S.slip = 0; S.air = true; S.airT = 0; S.vy = vy; T().begin(S); S.gv = 0; }
   /* what is under this spot for something at height y: ground, ramps, and flat tops low enough to land on */
   function support(x, z, y) {
@@ -217,7 +217,7 @@ G.player = (function () {
     const injK = 1 - S.inj / 300, mx = inp.mx || 0, my = inp.my || 0, m = Math.min(1, Math.hypot(mx, my)), yaw = G.camYaw != null ? G.camYaw : S.h;
     let dx = 0, dz = 0;
     if (m > .12) { dx = Math.sin(yaw) * my - Math.cos(yaw) * mx; dz = Math.cos(yaw) * my + Math.sin(yaw) * mx; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
-    const run = !!inp.run && m > .12 && !S.aiming, want = m > .12 ? (run ? 5.6 : (1.1 + 1.0 * m) * (1 - .45 * (S.low || 0))) * injK : 0;
+    const run = !!inp.run && m > .12 && !S.aiming, pace = G.inside && G.inside.on && G.inside.on.pace, want = m > .12 ? (pace ? pace(m, run) : run ? 5.6 : (1.1 + 1.0 * m) * (1 - .45 * (S.low || 0))) * injK : 0;
     S.v += clamp(want - S.v, -14 * dt, (run ? 7 : 5) * dt);
     if (S.aiming) S.h += G.angDiff(S.h, S.aimH) * Math.min(1, dt * 18); else if (m > .12) S.h += G.angDiff(S.h, Math.atan2(dx, dz)) * Math.min(1, dt * 11);
     if (m > .12) { S.mvx = dx; S.mvz = dz; }
@@ -257,11 +257,11 @@ G.player = (function () {
   function draw(out, shadow, sc) {
     const M = G.M4, SCO = G.SCOOT;
     if (!riding()) {
-      drawParked(out); let act = S.fall > 0 ? { down: S.toss ? clamp(S.toss.t * 5, .01, 1) : clamp((2 - S.fall) * 3, 0, 1), prone: S.fallDir > 0 } : Object.assign({ v: S.v }, G.combat ? G.combat.playerAct() : {});
+      if (S.x > -1500) drawParked(out); let act = S.fall > 0 ? { down: S.toss ? clamp(S.toss.t * 5, .01, 1) : clamp((2 - S.fall) * 3, 0, 1), prone: S.fallDir > 0 } : Object.assign({ v: S.v }, G.combat ? G.combat.playerAct() : {});
       { const q = G.lick && G.lick.pose(); if (q) act = q; } if (S.phoneUp && !act.weapon) act.phone = 1; if (S.cuffed) act = { hands: true }; if (S.aiming && act.weapon) act.pitch = S.aimP || 0;
       if (S.flight) act = { hop: S.flight.t / S.flight.duration, vault: !!S.flight.vault }; else if (S.land > 0) act.squat = S.land / .16;
-      if (G.aim && G.aim.hidden && S.fall <= 0) { S._a = null; return; }   // looking down a scope, or backed right up against a wall
-      const a = G.PEOPLE.draw(sc, S, S.x, S.y + S.lift, S.z, S.h, G.combat && (G.combat.armed() || (S.bagT = G.combat.brawling() ? 3.5 : Math.max(0, (S.bagT || 0) - (G.frameDt || .016))) > 0) ? bagless() : look, act); S.handPos = a.hand; return;
+      if (((G.aim && G.aim.hidden) || (G.cam && G.cam.tight) || G.unseen) && S.fall <= 0) { S._a = null; return; }   // looking down a scope, or the camera is backed right up against a wall
+      const a = G.PEOPLE.draw(sc, S, S.x, S.y + S.lift, S.z, S.h, G.combat && (G.combat.armed() || (G.inside && G.inside.on) || (S.bagT = G.combat.brawling() ? 3.5 : Math.max(0, (S.bagT || 0) - (G.frameDt || .016))) > 0) ? bagless() : look, act); S.handPos = a.hand; return;
     }
     if (S.fall > 0 && S.rag) {
       const d = S.sled, r = S.rag; S.sco = SCO.draw(out, M.mul(M.trs(S.x, S.y + .06 * clamp(r.t * 4, 0, 1), S.z, S.h + d.yaw), M.Rz(d.roll)), { steer: .3, spin: S.wheel, kind: kind() }, S);

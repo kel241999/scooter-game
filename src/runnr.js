@@ -130,10 +130,10 @@ G.slotKey=n=>'scoot.save'+n;
 G.save = function () {
   if (!G.slot || G.combat?.st.testMode) return false;
   try {
-    const P = G.player.S, s = G.runnr.st, my = G.life ? G.life.mine() : { up: P.up, batt: P.batt, sc: G.player.SC };
+    const P = G.player.S, at = G.inside && G.inside.on ? G.inside.on.spot : P.flight?.vault ? P.flight : P, s = G.runnr.st, my = G.life ? G.life.mine() : { up: P.up, batt: P.batt, sc: G.player.SC };
     localStorage.setItem(G.slotKey(G.slot), JSON.stringify({ v: 1, living:G.living?.state, story: s.story, order: s.order, rep: G.shift.rep, t: s.t, cash: s.cash, ratings: s.ratings, done: s.done, earned: s.earned, notes: s.notes, log: s.log.slice(0, 40), bills: s.bills, lastDay: s.lastDay, strikes: s.strikes,
       deactivated: s.deactivated, combat: G.combat ? G.combat.save() : null, tricks: G.tricks ? G.tricks.save() : null, lick: G.lick ? G.lick.save() : null, life: G.life ? G.life.save() : null,
-      p: { x: P.flight?.vault ? P.flight.x : P.x, z: P.flight?.vault ? P.flight.z : P.z, h: P.h, batt: my.batt, inj: P.inj, up: my.up, odo: P.odo, mode: P.mode, sc: my.sc } }));
+      shut: G.inside ? G.inside.save() : null, p: { x: at.x, z: at.z, h: P.h, batt: my.batt, inj: P.inj, up: my.up, odo: P.odo, mode: P.mode, sc: my.sc } }));
     return true;
   } catch (e) { return false; }
 };
@@ -142,7 +142,7 @@ G.load = function () {
   try {
     const raw = localStorage.getItem(G.slotKey(G.slot)), d = JSON.parse(raw || 'null'); if (!d || d.v !== 1) return false;
     if (!d.living && !localStorage.getItem('scoot.before4.' + G.slot)) try { localStorage.setItem('scoot.before4.' + G.slot, raw); } catch (e) { } // keep a copy of saves made before V4
-    const s = G.runnr.st, P = G.player.S;
+    const s = G.runnr.st, P = G.player.S; if (G.inside) G.inside.load(d.shut);
     Object.assign(s, { t: d.t, cash: d.cash, ratings: d.ratings, done: d.done, earned: d.earned, notes: d.notes || {}, log: d.log || [], bills: d.bills, lastDay: d.lastDay, strikes: d.strikes || 0 });
     Object.assign(P, { x: d.p.x, z: d.p.z, h: d.p.h, batt: d.p.batt, inj: Math.min(d.p.inj, 90), up: d.p.up, odo: d.p.odo || 0 });
     if (d.p.mode === 'walk' && d.p.sc) { P.mode = 'walk'; Object.assign(G.player.SC, d.p.sc); }

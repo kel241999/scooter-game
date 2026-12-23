@@ -6,11 +6,18 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 
 ## Controls
 - **Phone, riding:** left thumb steers. GAS, BRAKE, BOOST and the trick pad on the right. Drag anywhere else to look around.
-- **Phone, on foot:** left thumb walks you. RUN, JUMP (clears backyard fences), PUNCH, GUARD. Stop and tap HOP OFF to get off. The phone (jobs, map, notes, bank, tricks, camera, settings) opens on foot.
+- **Phone, on foot:** left thumb walks you, on the street and in buildings. RUN, JUMP (clears backyard fences), PUNCH, GUARD. Stop and tap HOP OFF to get off. The phone (jobs, map, notes, bank, tricks, camera, settings) opens on foot.
 - **Trick pad:** tap or flick up to hop, pull down first to load it. In the air: left or right barspin, down and to a side tailwhip, hold down grab, hold up superman. Rolling: hold down for a manual. Left thumb spins and flips you in the air and balances grinds.
 - **Guns:** AIM raises the gun and locks on, and never shoots. FIRE shoots: tap for one shot, hold to keep going. Drag up for the head, down for the legs, pull sideways for the next person or to let go, tap anybody on the screen to lock on to them. DUCK hides you behind cars and walls (FIRE brings you up for the shot), RELOAD, RUN puts the gun down. THROW lets a grenade go, ZOOM brings the sniper scope closer. On the scooter the pistol, revolver, micro SMG and grenades work with one hand: AIM, then FIRE, while you keep riding. Settings has free aim and aim speed.
 - **Drift:** hold BRAKE and steer hard at speed, let go to shoot out.
 - **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, T aim while riding, C duck, Q switch, R reload, Z zoom, M radio, P phone, Enter accept an order. Mouse: hold the right button to aim, left button to fire.
+
+## Update 2026-12-23: buildings work like the street
+- **Same controls inside as outside.** Every shop, restaurant, the hospital, the police station, your apartment and every house you break into is now a place you walk around in: same stick, RUN, JUMP, look, punch, aim and shoot, with the camera behind you and never through a wall. The delivery bag stays outside. The button changes with where you stand: SHOP or TALK at the counter, EXIT at the door, BED, KITCHEN, WARDROBE and SCOOTERS at home.
+- **The windows look out on the real street**: the cars, houses, weather and light that are out there right now. Sun comes in through the front, light bounces between the walls, and mirrors, glass and shiny floors show the room.
+- **People inside** sit, wait, talk and look at you. Go behind the counter and they tell you off.
+- **Rob the register.** Point a gun at whoever works there and they put their hands up, empty the register onto the counter and hit the alarm. Take it and leave before the police walk in, two at a time. A shop you robbed throws you out for five hours of game time.
+- **Houses at night** are walked through with a torch in your hand instead of seen from above. You sneak by default: bent low, slow and quiet. STAND and SNEAK switch, RUN is loud, and so is jumping.
 
 ## Update 2026-12-22, overnight: light, movement, blood
 - **New lighting.** The street around you is turned into an HDR light source many times a second, so shade under a roof picks up light from the sunny ground next to it, a red wall glows onto what stands beside it, and chrome, car paint, windows and water mirror what is really there. Contact shadows where things touch, shadows that get softer the farther they fall, sun shafts and haze, film-style tone with shade that opens up like it does for your eyes, and motion blur (Settings, can be turned off).
@@ -74,6 +81,7 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **City:** 8 x 7 blocks with two boulevards, traffic lights, 24 restaurants, police, hospital, the projects, a motel, a church, gas stations, warehouses, a junkyard, parks, and Volt Cycles. Day and night, clear days, showers and wet streets.
 - **Work:** Runnr orders with pay, tips, timers, food that cools and star ratings. Street jobs with rep. Parcels for residents. A five-chapter story with choices and two endings. Rent, phone and food on a clock.
 - **Scouting:** every drop notes cameras, dogs, cars and who is home.
+- **Buildings:** ten kinds you can walk around in, with people, a real view out of the windows, and registers to rob.
 - **Trouble:** knife, pistol, revolver, micro SMG, mini AR, shotgun, scout, sniper rifle, grenades and an RPG from the plug; cars, drums and gas pumps that blow up; punch, kick and guard; crews that shoot back; witnesses, heat, one to five police cars and officers on foot. Heat costs you stars.
 - **Licks:** 188 houses to case, break into and empty, sold off at Cash Express.
 - **Scooters:** six machines with their own speed, pickup, range, tires and tricks; battery and chargers, potholes; motor, battery, tire and brake upgrades at the garage; body armor.
@@ -83,13 +91,14 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 Locks and theft, more tech, the gang and RICO, races.
 
 ## How it's built
-- `src/*.js` are the modules, joined in the order listed in `build.py`: core (math, mesh builder), tex (surfaces baked on the graphics chip), art (signs, faces, leaves and labels painted at start-up), shaders, sky, gl (the renderer), kit (house and street parts), city, nav (ways around things on foot), cars, people, dogs, scooter, models, rooms (the interiors), tricks, player, traffic, peds, aim (pointing a gun, the lock, bullets), boom (everything that explodes), combat, runnr, lick (house licks), life (scooters you own, the showroom, clothes), audio, music (the radio: every sound and all the songs), fx, hud, shift (street jobs), places (doors, routes, the map, being inside), living (residents, shops, home), story, main. `src/page.html`, `src/style.css` and `src/fonts.css` are the page.
+- `src/*.js` are the modules, joined in the order listed in `build.py`: core (math, mesh builder), tex (surfaces baked on the graphics chip), art (signs, faces, leaves and labels painted at start-up), shaders, sky, gl (the renderer), kit (house and street parts), city, nav (ways around things on foot), cars, people, dogs, scooter, models, rooms (the interiors), tricks, player, traffic, peds, aim (pointing a gun, the lock, bullets), boom (everything that explodes), combat, runnr, lick (house licks), life (scooters you own, the showroom, clothes), audio, music (the radio: every sound and all the songs), fx, hud, shift (street jobs), inside (being in a building: walls, camera, people, the alarm), places (doors, routes, the map, what you can do in each room), living (residents, shops, home), story, main. `src/page.html`, `src/style.css` and `src/fonts.css` are the page.
 - `src/assets_*.js` hold the sculpted cars, people and dogs. They are made by the programs in `tools/sculpt` (C++, no libraries): `g++ -std=c++17 -O3 -march=native -ffast-math -pthread people.cpp -o people && ./people`.
 - `art/fx_*.webp` are the simulated explosions, fire and smoke. `tools/fx/blast.cpp` is the fluid simulation and `tools/fx/pack.py` packs its frames.
 - `python3 build.py` joins `src/` and `art/` into `index.html`. No other files are needed to play.
 
 ## Tests
 - `node test/v2.js`, `node test/streets.js`, `node test/places.js` and `node test/living.js` check jobs, saves, traffic, jumping, fighting, routes, rooms, shops and all 16 story paths without a screen.
+- `node test/inside.js` walks through every kind of building: walls, camera, counters, the way out, and a robbery with the police coming in.
 - `node test/lick.js` plays a lick from the notebook to the pawn shop, quiet and loud.
 - `node test/life.js` buys, swaps and test rides scooters, times them against the speeds in the shop, and checks that saves keep all of it.
 - `node test/music.js` makes every sound, checks each melody against its chords and plays all twelve songs through without a speaker.

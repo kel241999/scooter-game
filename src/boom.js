@@ -44,7 +44,7 @@ G.boom = (function () {
     const away = (X, Z, f) => { const a = Math.atan2(X - x, Z - z) + rnd(-.25, .25), v = f * 9.5 * Math.pow(k, .35); return [Math.sin(a) * v, 2.2 + v * .58, Math.cos(a) * v]; }, C = G.combat, dmg = o.dmg || 175, mine = by === 'player';
     for (const f of C.fighters) { if (f.gone || f === src) continue; const q = reach(f.x, f.y + 1, f.z); if (!q) continue; const was = f.out, down = !was && C.damage(f, dmg * q, { x, z }, 'body'); if (down && mine) C.onDown(f, 'player'); if (q > .22 || f.out) toss(f, away(f.x, f.z, Math.max(q, .3)), down || was ? 0 : 2.6); }
     for (const f of G.peds.list) { if (!f.active) continue; const q = reach(f.x, 1.1, f.z); if (!q) continue; const was = f.state === 'out', down = !was && C.damage(f, dmg * q, { x, z }, 'body'); if (down && mine) C.onDown(f, 'player'); if (q > .22 || was) toss(f, away(f.x, f.z, Math.max(q, .3)), down || was ? 0 : 2.8); }
-    { const q = G.places.room || G.lick.inside ? 0 : reach(p.x, p.y + 1, p.z); if (q > .04) { const h = dmg * .55 * q * (mine ? .9 : 1), b = Math.min(C.st.armor, h * .6); C.st.armor -= b; p.inj = Math.min(100, p.inj + h - b); C.st.hurtFlash = .5; C.st.hurtA = Math.atan2(x - p.x, z - p.z); C.st.hurtT = 1.2; if (q > .24 && !C.st.outcome) G.player.thrown(...away(p.x, p.z, q * .85)); if (q > .5) play('ring'); } }
+    { const q = reach(p.x, p.y + 1, p.z); if (q > .04) { const h = dmg * .55 * q * (mine ? .9 : 1), b = Math.min(C.st.armor, h * .6); C.st.armor -= b; p.inj = Math.min(100, p.inj + h - b); C.st.hurtFlash = .5; C.st.hurtA = Math.atan2(x - p.x, z - p.z); C.st.hurtT = 1.2; if (q > .24 && !C.st.outcome) G.player.thrown(...away(p.x, p.z, q * .85)); if (q > .5) play('ring'); } }
     // everything else that can go off
     const hit = o.car || 430; for (const c of cars()) { if (c === src || c.gone) continue; const [cx, cz] = [c.x, c.z], q = 1 - Math.max(0, hyp(cx - x, cz - z) - 1.5) / r; if (q > 0) hurtCar(c, hit * q, by, true); else if (!c.pts && hyp(cx - x, cz - z) < 30 && R() < .4 && alarms.length < 4 && !alarms.some(a => a.c === c)) alarms.push({ c, t: rnd(7, 12), b: R() * .3 }); }
     for (const it of items) { if (it === src || it.dead) continue; const q = 1 - hyp(it.x - x, it.z - z) / (r * .85); if (q > .12) { it.dead = 1; it.t = 0; n.chain++; later(rnd(.10, .38), () => burst(it, by)); } }
@@ -234,6 +234,8 @@ G.boom = (function () {
     refresh();
   }
   /* back to how it was before anything blew up */
+  /* out of a building: nothing keeps burning in the next one */
+  function sweep() { for (const l of [Q, fires, glows, bits, rockets, nades]) for (let i = l.length - 1; i >= 0; i--) if (l[i].x < -1500) l.splice(i, 1); for (let i = fly.length - 1; i >= 0; i--) if (fly[i].o.x < -1500) fly.splice(i, 1); }
   function clear() { for (const w of wrecks) if (w.src) w.src.gone = null; for (const a of alarms) a.c.blink = false; for (const l of [Q, wrecks, fires, glows, todo, fly, bits, rockets, nades, alarms]) l.length = 0; hurt.clear(); for (const it of items) { it.dead = it.lit = 0; it.hp = it.max; } G.quake = 0; refresh(); }
-  return { Q, init, clear, update, draw, lights, blast, hit, hurtCar, explode, rocket, lob, arc, path, toss, owner, fire, busy, wrecks, fires, items, bits, nades, rockets, hurt, alarms, n, sprites, get solids() { return solids; }, FUSE };
+  return { Q, init, clear, sweep, update, draw, lights, blast, hit, hurtCar, explode, rocket, lob, arc, path, toss, owner, fire, busy, wrecks, fires, items, bits, nades, rockets, hurt, alarms, n, sprites, get solids() { return solids; }, FUSE };
 })();

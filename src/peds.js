@@ -3,7 +3,8 @@
    lean on walls, talk in pairs or dance by a speaker. When you land something wild they cheer and film you.
    Dogs guard their yards. */
 G.peds = (function () {
-  const list = [], R = G.rng(4242);
+  const town = [], R = G.rng(4242); let list = town;   // list: everybody around you. In a building it is whoever is in there with you (inside.js)
+  const swap = l => { list = l || town; };
   const DODGE = ['Watch out!', 'Damn, bro!', 'Slow down!', 'Bruh!', 'You see me?!', 'Whoa!'];
   const HYPE = ['AYYY!', 'Sheesh!', 'Do it again!', 'Yo, you see that?!', 'No way!', 'I got that on video!', 'Okay, scooter!', 'WOOO!'];
   const HIT = ['You blind?!', 'Really?!', 'I\'m calling somebody!', 'Ow, man!'];
@@ -194,5 +195,5 @@ G.peds = (function () {
   }
   /* how many people could see something happen here */
   function witnesses(x, z, r) { let n = 0; for (const p of list) if (p.active && p.state !== 'out' && p.state !== 'down' && Math.hypot(p.x - x, p.z - z) < r) n++; return n; }
-  return { list, spawn, update, draw, panic, hurt, holdUp, witnesses, watch, bail };
+  return { get list() { return list; }, swap, spawn, update, draw, panic, hurt, holdUp, witnesses, watch, bail };
 })();
