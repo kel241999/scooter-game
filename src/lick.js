@@ -2,7 +2,7 @@
    watch). Then you go there, get in quietly or loudly, take what fits in the bag, get away on the scooter and sell it at
    Cash Express. Noise is what gives you away: quiet hands get a bonus and no police, loud ones get everything fast and a chase. */
 G.lick = (function () {
-  const cl = G.clamp, sm = G.smooth, R = Math.random, P = () => G.player.S, $ = id => document.getElementById(id), CAP = 8, REST = 4;   // REST: days a house is left alone after a hit
+  const cl = G.clamp, sm = G.smooth, R = Math.random, P = () => G.player.S, $ = id => document.getElementById(id), CAP = 8, cap = () => CAP + (G.life ? G.life.room() : 0), REST = 4;   // CAP: what your backpack holds, cap(): with a bigger bag or a box on the scooter. REST: days a house is left alone after a hit
   const st = { done: {}, cams: {}, bag: [], deals: 0, jobs: 0, ghosts: 0, best: 0, seen: {}, told: 0, hint: 0 };   // saved
   let plan = null, open = null, job = null;   // where you are going, the way in you are working on, the house you are inside
   const toast = (m, k) => G.hud && G.hud.toast(m, k), snd = (k, ...a) => G.audio && G.audio[k] && G.audio[k](...a), H = id => G.city.houses[id], day = () => G.runnr.day(), money = v => '$' + Math.round(v).toLocaleString('en-US');
@@ -28,7 +28,7 @@ G.lick = (function () {
     for (const id in LOOT) if (r() < want[id]) out.push({ id, v: Math.round(G.lerp(...LOOT[id].v, r()) * k / 5) * 5 }); return out;
   }
   /* the most a bag can hold from there */
-  function haul(h, room = CAP) { const best = new Array(room + 1).fill(0); for (const q of stock(h)) for (let s = room; s >= LOOT[q.id].s; s--) best[s] = Math.max(best[s], best[s - LOOT[q.id].s] + q.v); return best[room]; }
+  function haul(h, room = cap()) { const best = new Array(room + 1).fill(0); for (const q of stock(h)) for (let s = room; s >= LOOT[q.id].s; s--) best[s] = Math.max(best[s], best[s - LOOT[q.id].s] + q.v); return best[room]; }
 
   /* ---------- who is in ---------- */
   const inside_ = h => G.runnr.isHome(h), asleep = h => { const t = G.runnr.hour(); return h.night ? t > 7.5 && t < 15 : t >= 23 || t < 6; };
@@ -54,7 +54,7 @@ G.lick = (function () {
       <div class="card"><div class="k">What to look out for</div>${cam(h) ? 'A doorbell camera at the front' : 'No camera'}${h.dog ? '. ' + h.dog[0].toUpperCase() + h.dog.slice(1) + ' in the back yard, and it barks' : ''}.</div>
       <div class="card"><div class="k">Way in</div>${seg('way', Object.entries(WAYS).map(([k, w]) => [k, w[0]]), pick.way)}<div class="dim" style="margin-top:6px">${WAYS[pick.way][1]}</div></div>
       <div class="card"><div class="k">Lookout</div>${eyes ? seg('eyes', [['0', 'Nobody'], ['1', 'Rios · takes 20%']], pick.eyes ? '1' : '0') + `<div class="dim" style="margin-top:6px">${pick.eyes ? 'Rios talks to the neighbors. You have longer before anybody gets suspicious, and longer before the police show up.' : 'Nobody to split with, nobody to warn you.'}</div>` : '<span class="dim">You do not know anybody you would trust with this yet.</span>'}</div>
-      <div class="card dim">Your bag holds ${CAP}${used() ? ', and ' + used() + ' of it is full. Sell that first at Cash Express.' : '. Big things take most of it.'} Park the scooter close and pointed the right way.</div>
+      <div class="card dim">Your bag holds ${cap()}${used() ? ', and ' + used() + ' of it is full. Sell that first at Cash Express.' : '. Big things take most of it.'} Park the scooter close and pointed the right way.</div>
       <button class="toggle" id="lkGo">Go to the house</button><button class="toggle off" id="lkNo">${plan && plan.id === id ? 'Drop the plan' : 'Back'}</button>`;
     b.querySelectorAll('[data-p]').forEach(x => x.onclick = () => { const [k, v] = x.dataset.p.split(':'); pick[k] = k === 'eyes' ? v === '1' : v; draft(b, id); });
     $('lkGo').onclick = () => { const s = G.runnr.st; if (s.order || G.shift.target()) { toast('Finish or cancel your job first.', 'info'); return; } start(pick); G.hud.togglePhone(false); }; $('lkNo').onclick = () => { if (plan && plan.id === id) plan = null; pick = null; G.hud.openApp('notes'); };
@@ -105,7 +105,7 @@ G.lick = (function () {
   }
   const blocked = (x, z) => { if (x < -3.32 || x > 3.32 || z < -4.32 || z > 4.12) return true; for (const b of G.ROOMS.BOXES) if (x > b[0] - .24 && x < b[1] + .24 && z > b[2] - .24 && z < b[3] + .24) return true; return false; };
   function step(dt) {
-    const j = job, i = G.input, p = P(), m = Math.min(1, Math.hypot(i.mx || 0, i.my || 0)), run = !!i.run && m > .15, load = used() / CAP, tapped = !!i.enterTap; G.runnr.st.t += dt * G.TIME_SCALE; j.t += dt; i.jump = i.tapFire = i.mountTap = i.enterTap = false;
+    const j = job, i = G.input, p = P(), m = Math.min(1, Math.hypot(i.mx || 0, i.my || 0)), run = !!i.run && m > .15, load = used() / cap(), tapped = !!i.enterTap; G.runnr.st.t += dt * G.TIME_SCALE; j.t += dt; i.jump = i.tapFire = i.mountTap = i.enterTap = false;
     const want = m < .12 || j.hold > 0 ? 0 : (run ? 4.1 : m < .62 ? 1.05 : 2.1) * (1 - .22 * load); j.v += cl(want - j.v, -14 * dt, 9 * dt);
     if (m > .12 && j.hold <= 0) { j.dx = -i.mx / Math.hypot(i.mx, i.my); j.dz = i.my / Math.hypot(i.mx, i.my); j.a += G.angDiff(j.a, Math.atan2(j.dx, j.dz)) * Math.min(1, dt * 12); }
     if (j.v > .02) { const nx = j.x + (j.dx || 0) * j.v * dt, nz = j.z + (j.dz || 0) * j.v * dt; if (!blocked(nx, j.z)) j.x = nx; if (!blocked(j.x, nz)) j.z = nz; j.step = (j.step || 0) + j.v * dt; if (j.step > (run ? 1.1 : .75)) { j.step = 0; if (j.v > 1.4) snd('step', j.v); } }
@@ -113,7 +113,7 @@ G.lick = (function () {
     const hush = (1 - skill() * .055) * (j.eyes && !j.who ? .8 : 1), n0 = j.noise; j.floor = Math.min(62, j.floor + dt * (j.eyes ? .28 : .5)); j.noise += (j.v > 3 ? 30 : j.v > 1.4 ? 7.5 : 0) * hush * dt; if (j.v < 1.4 && j.hold <= 0) j.noise -= 11 * dt; j.noise = Math.max(j.floor, j.noise);
     // the closest thing you can take, or the way out
     let near = null, bd = 1.12; for (const q of j.loot) if (!q.gone) { const d = Math.hypot(q.at[0] - j.x, q.at[2] - j.z); if (d < bd) { bd = d; near = q; } } if (near !== j.near) { j.near = near; j.hold = 0; } j.exit = Math.hypot(j.x - j.ox, j.z - j.oz) < .95 && (!near || j.t < 1.2 || bd > .8);
-    if (near && !j.exit && i.act) { if (near.s + used() > CAP) { if (!j.full) { j.full = true; toast('No room for the ' + near.n.toLowerCase() + '. The bag holds ' + CAP + '.', 'bad'); snd('dry'); } j.hold = 0; } else { j.hold += dt * (1 + skill() * .05) * (j.alarm ? 1.35 : 1); j.noise += near.noise / near.t * hush * dt; if (j.hold >= near.t) take(near); } } else { j.hold = 0; j.full = false; }
+    if (near && !j.exit && i.act) { if (near.s + used() > cap()) { if (!j.full) { j.full = true; toast('No room for the ' + near.n.toLowerCase() + '. The bag holds ' + cap() + '.', 'bad'); snd('dry'); } j.hold = 0; } else { j.hold += dt * (1 + skill() * .05) * (j.alarm ? 1.35 : 1); j.noise += near.noise / near.t * hush * dt; if (j.hold >= near.t) take(near); } } else { j.hold = 0; j.full = false; }
     if (j.exit && (tapped || (i.act && !j.latch)) && j.t > .8) { leave(); return; }   // a tap shorter than a frame counts too j.latch = !!i.act;
     j.top = Math.max(j.top, j.noise); if (!j.alarm) { if (j.noise >= 100) alarm(); else if (j.who && j.noise > 66 && n0 <= 66) toast('They are stirring. Stop moving.', 'bad'); else if (!j.who && j.noise > 80 && n0 <= 80) toast('Too loud. Slow down.', 'bad'); }
     else { j.noise = 100; j.eta -= dt; if (j.bed) j.bed.up = Math.min(1, j.bed.up + dt * 1.4); if (j.eta < 10 && !j.siren) { j.siren = true; toast('Sirens. Get out!', 'bad'); } if (j.eta <= 0) { leave(); return; } }
@@ -181,9 +181,9 @@ G.lick = (function () {
   const put = (id, v) => { if (seen[id] !== v) { seen[id] = v; $(id).textContent = v; } };
   function display() {
     const j = job, n = Math.round(j.noise); if (seen.n !== n) { seen.n = n; $('lkNoise').firstElementChild.style.width = n + '%'; } const c = j.alarm ? 'bad' : n > 66 ? 'warn' : ''; if (seen.c !== c) { seen.c = c; $('lickbar').className = c; }
-    put('lkBag', 'BAG ' + used() + ' / ' + CAP); put('lkVal', money(j.took.reduce((a, q) => a + q.v, 0))); put('lkTime', j.alarm ? 'POLICE ' + Math.max(0, Math.ceil(j.eta)) : j.who ? 'ASLEEP' : 'QUIET');
+    put('lkBag', 'BAG ' + used() + ' / ' + cap()); put('lkVal', money(j.took.reduce((a, q) => a + q.v, 0))); put('lkTime', j.alarm ? 'POLICE ' + Math.max(0, Math.ceil(j.eta)) : j.who ? 'ASLEEP' : 'QUIET');
   }
-  function action() { const j = job; if (j.exit && j.t > .8) return { lick: true, label: 'LEAVE' }; const q = j.near; if (!q) return null; return { lick: true, label: (used() + q.s > CAP ? 'NO ROOM · ' : 'HOLD · ') + q.n + ' ' + money(q.v), p: j.hold / q.t }; }
+  function action() { const j = job; if (j.exit && j.t > .8) return { lick: true, label: 'LEAVE' }; const q = j.near; if (!q) return null; return { lick: true, label: (used() + q.s > cap() ? 'NO ROOM · ' : 'HOLD · ') + q.n + ' ' + money(q.v), p: j.hold / q.t }; }
   /* the lock, drawn over the street. called by hud every frame */
   function overlay() {
     const el = $('pick'), on = open && open.way === 'back'; if (seen.pk !== !!on) { seen.pk = !!on; el.classList.toggle('hide', !on); } if (!on) return; const k = open; el.style.setProperty('--x', (k.x * 100).toFixed(1) + '%'); el.style.setProperty('--lo', (k.z.lo * 100).toFixed(1) + '%'); el.style.setProperty('--w', (k.z.w * 100).toFixed(1) + '%');

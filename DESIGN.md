@@ -56,7 +56,7 @@
 3. **The Scout** (started: drop-offs log cameras, dogs, cars and who is home): deliveries log houses, cameras, dogs, schedules and driveways into a notebook.
 4. **The Lick** (built 2026-12-22): cased from delivery notes, three ways in, quiet vs loud, a bag with limits, sleeping owners, police on a clock, the fence (Cash Express), Rios as lookout. Ideas for later: bigger bags, a mask, treats for dogs, cars in driveways, bigger scores (stores, warehouses), a crew.
 5. **Heat** (built, slice 2): cops, witnesses, doorbell cams; heat feeds back into ratings and deactivation.
-6. **The Life** (started in V2 to V4: garage upgrades, armor, jackets, food, a stash and a bed at home, residents and favors): scooters to buy, jewelry, tech, backpack limits, locks and theft.
+6. **The Life** (started in V2 to V4: garage upgrades, armor, jackets, food, a stash and a bed at home, residents and favors; since 2026-12-22 five scooters to buy with free test rides, a gold chain, shades, hats and a duffel bag, a radio with four stations, earbuds): more tech, locks and theft.
 7. **Story** (started in V3 and V4: five chapters with Rios and Mina, choices, two endings): the job, the gang, the RICO charge, the three endings.
 8. **Combat** (built, slice 2; revolver, micro SMG, scout, armor, combos and guard since V2; aim lock with a separate trigger, real bullets, ducking, enemies that use cover, and shooting from the scooter since 2026-12-22): armed crews; police on foot; police cars that can be shot out.
 9. **Tricks** (built in V4, moved to a flick pad with skills on 2026-12-22): hop, spins, flips, barspin, tailwhip, grab, superman, manual, nose manual, grinds, drift, gaps; combos, score, four skills, spot records.

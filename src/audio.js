@@ -2,7 +2,7 @@
 G.audio = (function () {
   let ac = null, master, motor, motorG, hissG, sirenO, sirenG, vol = .7, scrT = 0;
   function start() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    if (ac) { if (ac.state !== 'running') ac.resume(); return; }
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     master = ac.createGain(); master.gain.value = vol; master.connect(ac.destination);
     motor = ac.createOscillator(); motor.type = 'sawtooth';
@@ -42,7 +42,8 @@ G.audio = (function () {
   /* what comes back off the buildings after a shot */
   function echo(dur, g, k) { if (!ac) return; const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain(); s.buffer = G.audio.noise; s.loop = true; f.type = 'lowpass'; f.frequency.setValueAtTime(1500, t); f.frequency.exponentialRampToValueAtTime(240, t + dur); a.gain.setValueAtTime(.0001, t); a.gain.linearRampToValueAtTime(g * k, t + .05); a.gain.exponentialRampToValueAtTime(.0008, t + dur); s.connect(f); f.connect(a); a.connect(master); s.start(t, Math.random() * 1.2); s.stop(t + dur + .02); }
   return {
-    start, ride,
+    start, ride, get ctx() { return ac; }, get out() { return master; },
+    static() { burst(.34, 2600, .10, 'bandpass'); },
     rain(k) { if (!ac) return; if (!rainG) rainG = loop('lowpass', 1500, .4); rainG.gain.setTargetAtTime(k * .075, ac.currentTime, .6); },
     pop(k) { burst(.07, 1700, .22 * k, 'bandpass'); tone(210, 90, .09, 'triangle', .18 * k); },
     whoosh(k) { burst(.22, 1100, .10 * k, 'bandpass'); },

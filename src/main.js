@@ -119,7 +119,7 @@ function gather(t, env, C) {
   for (const c of G.city.parked) { const dx = c.x - e[0], dz = c.z - e[2]; if (dx * dx + dz * dz < 150 * 150 && seen(c.x, c.z)) G.CARS.draw(items, { x: c.x, z: c.z, y: c.y || 0, ry: c.ry, type: c.type, mul: tint(c.color), id: c }, false, C, env.night); }
   for (const h of G.city.houses) if (h.car && G.runnr.isHome(h)) { const c = h.car, dx = c.x - e[0], dz = c.z - e[2]; if (dx * dx + dz * dz < 130 * 130 && seen(c.x, c.z)) G.CARS.draw(items, { x: c.x, z: c.z, y: .15, ry: c.ry, type: c.type, mul: tint(c.color), id: c }, false, C, env.night); }
   // the scooters on show outside Volt Cycles
-  for (const d of G.city.places.display || []) if (Math.abs(d.x - e[0]) < 70 && Math.abs(d.z - e[2]) < 70 && seen(d.x, d.z)) G.SCOOT.draw(items, G.M4.mul(G.M4.trs(d.x, d.y || .16, d.z, d.h), G.M4.Rz(.15)), { steer: .42, off: true, mul: d.mul }, d);
+  for (const d of G.city.places.display || []) if (Math.abs(d.x - e[0]) < 70 && Math.abs(d.z - e[2]) < 70 && seen(d.x, d.z)) G.SCOOT.draw(items, G.M4.mul(G.M4.trs(d.x, d.y || .16, d.z, d.h), G.M4.Rz(.15)), { steer: .42, off: true, kind: d.kind }, d);
   // traffic light bulbs
   const S = G.models.signal;
   for (const sig of G.city.signals) {
@@ -186,15 +186,15 @@ function step() {
   G.traffic.update(DT);
   G.peds.update(DT, hour);
   G.combat.update(DT);
-  G.runnr.update(DT); G.shift.step(DT);
+  G.runnr.update(DT); G.shift.step(DT); G.life.tick(DT);
   if ((dwT -= DT) <= 0) { dwT = 2; refreshDriveways(); }
   updateCamera(DT);
   G.simT += DT;
 }
 function render(dt, view) {
   const P = G.player.S, C = view || cam; G.frameN = (G.frameN || 0) + 1; G.frameDt = dt; G.clockMs += dt * 1000;
-  if (G.places.room && !view) { G.places.draw(dt); G.hud.update(dt, G.places.cam); G.audio.ride(0, 0, 'walk'); return; }
-  if (G.lick.inside && !view) { G.lick.draw(dt); G.hud.update(dt, G.lick.cam); G.audio.ride(0, 0, 'walk'); return; }
+  if (G.places.room && !view) { G.places.draw(dt); G.hud.update(dt, G.places.cam); G.music.tick(); G.audio.ride(0, 0, 'walk'); return; }
+  if (G.lick.inside && !view) { G.lick.draw(dt); G.hud.update(dt, G.lick.cam); G.music.tick(); G.audio.ride(0, 0, 'walk'); return; }
   const env = envNow = atmosphere(dt, view && view.hour != null ? view.hour : G.runnr.hour()); G.flashK = G.lerp(6, 1, env.night); G.night = env.night; if (view && view.look) view.look(env);
   lights(env, C); if (view && view.light) env.lights = view.light.concat(env.lights); gather(G.simT, env, C);
   scene.parts = G.fx.update(dt, env, C);
@@ -203,7 +203,7 @@ function render(dt, view) {
   if (G.camJump) { G.camJump = false; snapCamera(); }
   G.R.frame(env, C, scene, Math.max(dt, .001), G.simT); if (view) return;
   G.hud.update(dt, cam);
-  G.audio.ride(P.mode === 'ride' ? P.v : 0, P.mode === 'ride' ? Math.max(G.input.gas, P.boosting ? 1.4 : 0) : 0, P.surf);
+  G.music.tick(); G.audio.ride(P.mode === 'ride' ? P.v : 0, P.mode === 'ride' ? Math.max(G.input.gas, P.boosting ? 1.4 : 0) : 0, P.surf);
   let sd = Infinity; for (const c of G.traffic.cars) if (c.lights) sd = Math.min(sd, Math.hypot(c.x - P.x, c.z - P.z)); G.audio.siren(sd < 220 ? sd : Infinity); if (G.audio.rain) G.audio.rain(G.SKY.W.rain);
 }
 /* a phone that cannot keep up gets a lower graphics setting, unless the player picked one by hand */
@@ -256,7 +256,7 @@ async function boot() {
   scene.chunks = G.city.chunks().map(c => { const o = { cx: c.cx, cz: c.cz, bb: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const [k, mb] of [['big', c.mb], ['det', c.det], ['dec', c.dec], ['cut', c.cut]]) if (mb && mb.nv) { o[k] = G.R.mesh(mb); for (let i = 0; i < 3; i++) { o.bb[i] = Math.min(o.bb[i], mb.bb[i]); o.bb[i + 3] = Math.max(o.bb[i + 3], mb.bb[i + 3]); } } c.mb = c.det = c.dec = c.cut = null; return o; });
   G.R.setProps(G.city.props()); G.R.bakeCity(scene.chunks, G.city.bounds(), G.city.lampMap(), G.city.grassMap());
   await at('Waking the neighbors');
-  G.traffic.spawn(46, 5); G.peds.spawn(110); G.combat.init();
+  G.traffic.spawn(46, 5); G.peds.spawn(110); G.combat.init(); G.life.init();
   const H = G.city.home; G.player.place(H.x + 3.2, H.z + 1.2, 0); G.slot = 0;
   refreshDriveways(); snapCamera(); G.hud.buildMap(); G.hud.initControls(); G.SKY.weather(G.runnr.day(), G.runnr.hour(), 99);
   title = Object.assign({ t: 0, cam: { eye: [0, 1, 0], at: [0, 0, 0], fov: .8, yaw: 0, focus: [0, 0, 0], hour: 18.05, cut: true } }, G.city.titleSpot || { x: G.city.xs[4] + 8.6, z: G.city.zs[3] + 2.4, h: -1.18 });
@@ -302,7 +302,7 @@ async function boot() {
   $('play').onclick = menu;
   $('practice').onclick = () => launch(0, false);
   addEventListener('pagehide', () => { if (running && !G.combat.st.outcome) G.save(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && running && !G.combat.st.outcome) G.save(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && running && !G.combat.st.outcome) G.save(); const c = G.audio.ctx; if (c) document.hidden ? c.suspend() : c.resume(); });
   // test hooks
   window.GAME = {
     G, cam, scene, marks, title: () => title, launch, drawTitle,

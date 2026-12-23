@@ -10,7 +10,18 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **Trick pad:** tap or flick up to hop, pull down first to load it. In the air: left or right barspin, down and to a side tailwhip, hold down grab, hold up superman. Rolling: hold down for a manual. Left thumb spins and flips you in the air and balances grinds.
 - **Guns:** AIM raises the gun and locks on, and never shoots. FIRE shoots: tap for one shot, hold to keep going. Drag up for the head, down for the legs, pull sideways for the next person or to let go, tap anybody on the screen to lock on to them. DUCK hides you behind cars and walls (FIRE brings you up for the shot), RELOAD, RUN puts the gun down. On the scooter the pistol, revolver and micro SMG work with one hand: AIM, then FIRE, while you keep riding. Settings has free aim and aim speed.
 - **Drift:** hold BRAKE and steer hard at speed, let go to shoot out.
-- **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, T aim while riding, C duck, Q switch, R reload, P phone, Enter accept an order. Mouse: hold the right button to aim, left button to fire.
+- **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, T aim while riding, C duck, Q switch, R reload, M radio, P phone, Enter accept an order. Mouse: hold the right button to aim, left button to fire.
+
+## Update 2026-12-22, the radio
+- **Four stations, twelve songs**, all original and all made by the game itself while you play: The Block 98.5 (bells and 808s), Hot Grits 101 (dusty drums, warm keys), Low Tide 88.1 (slow ones for late nights) and Voltage 107.7 (for going sideways). About 25 minutes before anything repeats.
+- **Tap the note in the top corner** to change the station or turn it off, even while riding. The new **Music** app has the stations, the next song and the volume.
+- **The speaker is on your scooter**, so it fades when you walk away. Earbuds from a corner store take it with you. In the air the music goes under water and opens up again when you land.
+
+## Update 2026-12-22, evening: Volt Cycles is open
+- **Five more scooters to buy**, from $280 to $1,900: the Dash (quick off the line), the Street 2 (fat tires, potholes can't throw you), the Trick Pro (hops higher, spins faster), the Hauler (rides all day, keeps food hot, a box for bigger licks) and the Storm GT (30 mph before upgrades). They look different, ride different and glow in their own color at night.
+- **The showroom.** Walk to the counter, flip through them on the turntable, drag to turn it, read what each one does in real mph and miles, and **take any of them out for a minute for free**.
+- **They are yours to keep.** Each keeps its own motor, battery, tires and brakes from the garage. The ones you are not riding wait at your apartment on the charger. Swap at home, at the shop, or in the new **My stuff** app.
+- **Things to wear and carry:** gold chain, shades, cap, beanie, and a duffel bag that holds 12. A cap or shades make it harder for customers to recognize you when you are hot; the chain brings in more followers.
 
 ## Update 2026-12-22, late night: shooting from the scooter
 - **AIM and FIRE while you ride** with a pistol, a revolver or the micro SMG. One hand stays on the bars. The lock holds while they are ahead of you or beside you and lets go once they are behind you. Riding slow and straight keeps your shots together; speed, drifting and air spread them.
@@ -38,25 +49,27 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - New loading pictures and phone wallpaper, taken with the new renderer (`art/`).
 
 ## What's in the game
-- **City:** 8 x 7 blocks with two boulevards, traffic lights, 24 restaurants, police, hospital, the projects, a motel, a church, gas stations, warehouses, a junkyard, parks, and Volt Cycles (scenery for now). Day and night, clear days, showers and wet streets.
+- **City:** 8 x 7 blocks with two boulevards, traffic lights, 24 restaurants, police, hospital, the projects, a motel, a church, gas stations, warehouses, a junkyard, parks, and Volt Cycles. Day and night, clear days, showers and wet streets.
 - **Work:** Runnr orders with pay, tips, timers, food that cools and star ratings. Street jobs with rep. Parcels for residents. A five-chapter story with choices and two endings. Rent, phone and food on a clock.
 - **Scouting:** every drop notes cameras, dogs, cars and who is home.
 - **Trouble:** knife, pistol, revolver, micro SMG, mini AR, shotgun and scout from the plug; punch, kick and guard; crews that shoot back; witnesses, heat, one to five police cars and officers on foot. Heat costs you stars.
 - **Licks:** 188 houses to case, break into and empty, sold off at Cash Express.
-- **Scooter:** battery and chargers, potholes, motor, battery, tire and brake upgrades at the garage, body armor.
+- **Scooters:** six machines with their own speed, pickup, range, tires and tricks; battery and chargers, potholes; motor, battery, tire and brake upgrades at the garage; body armor.
 - Three career slots and a Test Mode that saves nothing.
 
 ## Not built yet
-Buying scooters at Volt Cycles, locks and theft, jewelry and tech, the gang and RICO, races, music.
+Locks and theft, more tech, the gang and RICO, races.
 
 ## How it's built
-- `src/*.js` are the modules, joined in the order listed in `build.py`: core (math, mesh builder), tex (surfaces baked on the graphics chip), art (signs, faces, leaves and labels painted at start-up), shaders, sky, gl (the renderer), kit (house and street parts), city, nav (ways around things on foot), cars, people, dogs, scooter, models, rooms (the seven interiors), tricks, player, traffic, peds, aim (pointing a gun, the lock, bullets), combat, runnr, lick (house licks), audio, fx, hud, shift (street jobs), places (doors, routes, the map, being inside), living (residents, shops, home), story, main. `src/page.html`, `src/style.css` and `src/fonts.css` are the page.
+- `src/*.js` are the modules, joined in the order listed in `build.py`: core (math, mesh builder), tex (surfaces baked on the graphics chip), art (signs, faces, leaves and labels painted at start-up), shaders, sky, gl (the renderer), kit (house and street parts), city, nav (ways around things on foot), cars, people, dogs, scooter, models, rooms (the interiors), tricks, player, traffic, peds, aim (pointing a gun, the lock, bullets), combat, runnr, lick (house licks), life (scooters you own, the showroom, clothes), audio, music (the radio: every sound and all the songs), fx, hud, shift (street jobs), places (doors, routes, the map, being inside), living (residents, shops, home), story, main. `src/page.html`, `src/style.css` and `src/fonts.css` are the page.
 - `src/assets_*.js` hold the sculpted cars, people and dogs. They are made by the programs in `tools/sculpt` (C++, no libraries): `g++ -std=c++17 -O3 -march=native -ffast-math -pthread people.cpp -o people && ./people`.
 - `python3 build.py` joins `src/` and `art/` into `index.html`. No other files are needed to play.
 
 ## Tests
 - `node test/v2.js`, `node test/streets.js`, `node test/places.js` and `node test/living.js` check jobs, saves, traffic, jumping, fighting, routes, rooms, shops and all 16 story paths without a screen.
 - `node test/lick.js` plays a lick from the notebook to the pawn shop, quiet and loud.
+- `node test/life.js` buys, swaps and test rides scooters, times them against the speeds in the shop, and checks that saves keep all of it.
+- `node test/music.js` makes every sound, checks each melody against its chords and plays all twelve songs through without a speaker.
 - `node test/aim.js` checks aiming, the lock, bullets, cover and path finding.
 - `node test/pacer.js` plays the slow-phone rules against made-up phones.
 - `python3 test/shots.py out 1` (Python Playwright) plays the whole game on a phone-size screen and saves screenshots. The last number is the graphics setting.

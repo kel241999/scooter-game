@@ -7,7 +7,7 @@ G.places=(()=>{
   function doors(){
     const c=G.city;
     return entries ||= [{...c.home,name:'Apartment',type:'home'},{...c.places.hospital,name:'Hospital',type:'clinic'},
-      {...c.places.police,name:'Police station',type:'desk'},...(c.places.shops||[]),...c.restaurants.map(r=>({...r,type:'cafe'}))];
+      {...c.places.police,name:'Police station',type:'desk'},...(c.places.dealer?[c.places.dealer]:[]),...(c.places.shops||[]),...c.restaurants.map(r=>({...r,type:'cafe'}))];
   }
   function snap(p){
     const {xs,zs}=G.city, near=(l,v)=>l.reduce((a,b)=>Math.abs(a-v)<Math.abs(b-v)?a:b);
@@ -90,7 +90,7 @@ G.places=(()=>{
     room={...d,xDoor:d.x,zDoor:d.z,x:0,z:-2,h:0};G.player.S.v=0;G.input.fire=G.input.tapFire=false;
     document.body.classList.add('inside');el('venue').textContent=d.name+' · Walk to the counter';
     el('service').onclick=()=>G.story?.here(room)?G.story.talk(room,service):service();
-    el('leave').onclick=()=>{room=null;G.camJump=true;document.body.classList.remove('inside');stamp=-1;G.input.jump=G.input.tapFire=false;G.look.dx=G.look.dy=0;};
+    el('leave').onclick=()=>{G.life?.hide();room=null;G.camJump=true;document.body.classList.remove('inside');stamp=-1;G.input.jump=G.input.tapFire=false;G.look.dx=G.look.dy=0;};
     const service=()=>{
       const s=G.runnr.st,t=room.type,p=G.player.S;
       if(G.living && !['desk','clinic'].includes(t))return G.living.counter(room);
@@ -107,13 +107,14 @@ G.places=(()=>{
     };
   }
   function step(dt){
+    if(G.life?.show)return;
     const i=G.input,r=room,v=Math.hypot(i.mx,i.my);
     if(v>.1){
-      const k=dt*3/Math.max(1,v);r.x=G.clamp(r.x-i.mx*k,-2.13,2.13);r.z=G.clamp(r.z+i.my*k,-3.1,r.type==='home'?.38:1.1);
+      const k=dt*3/Math.max(1,v);r.x=G.clamp(r.x-i.mx*k,r.type==='dealer'?-.72:-2.13,2.13);r.z=G.clamp(r.z+i.my*k,-3.1,r.type==='home'?.38:1.1);
       r.h=Math.atan2(-i.mx,i.my);
     }
     const b=el('service');b.hidden=r.z<0;
-    b.textContent=G.story?.here(r)?'Story • Talk':{garage:'Parts',style:'Clothing',market:'Shop',home:'Apartment',desk:'Records',clinic:'Treatment $35',cafe:'Counter',pawn:'Sell'}[r.type];
+    b.textContent=G.story?.here(r)?'Story • Talk':{garage:'Parts',style:'Clothing',market:'Shop',home:'Apartment',desk:'Records',clinic:'Treatment $35',cafe:'Counter',pawn:'Cash Express',dealer:'Scooters'}[r.type];
   }
   /* what you see inside: rooms.js builds the place, this lights it and puts the people in */
   const SITTER=new Map(),view={eye:[0,0,0],at:[0,0,0],focus:[0,0,0],fov:1,yaw:0,up:[0,1,0],indoor:true};
@@ -129,7 +130,7 @@ G.places=(()=>{
     // daylight always comes in from the left, over your shoulder; the lamps do the rest
     const el=G.clamp(Math.asin(G.clamp(env.sun[1],0,1)),.42,.92),c=Math.cos(el),on=day>.06?1:0;let k=0;const col=[0,0,0];
     for(const l of q.lamps){k+=l.k;for(let i=0;i<3;i++)col[i]+=l.k*l.c[i];}
-    const amb=col.map((v,i)=>v*.026+.10+env.up[i]*day*.30);env.sh=new Float32Array(27);for(let i=0;i<3;i++){env.sh[i]=amb[i];env.sh[3+i]=amb[i]*.10;}
+    const amb=col.map((v,i)=>v*(r.type==='dealer'?.016:.026)+.10+env.up[i]*day*.30);env.sh=new Float32Array(27);for(let i=0;i<3;i++){env.sh[i]=amb[i];env.sh[3+i]=amb[i]*.10;}
     Object.assign(env,{sun:[c*.84,Math.sin(el),-c*.54],sunC:sun.map(v=>v*on*.9),gndC:amb.map(v=>v*.42),night:1,fogD:0,air:0,wet:0,rain:0,star:0,expo:.66,key:.29,bloom:.05,tint:[1.01,1,.985],sat:1.12});
     env.lights=q.lamps.map(l=>({x:X+l.x,y:l.y,z:l.z,r:l.r,cr:l.c[0]*l.k,cg:l.c[1]*l.k,cb:l.c[2]*l.k,dx:0,dy:l.dy||0,dz:0,cone:l.cone==null?null:l.cone,shadow:l.sh?1:0})).sort((a,b)=>b.shadow-a.shadow||Math.hypot(a.x-X-r.x,a.z-r.z)-Math.hypot(b.x-X-r.x,b.z-r.z));
     G.night=1;G.flashK=1;const items=shot.items=[],chars=shot.chars=[],sc={items,chars,fx:shot.fx,cam:view},bright=day>.3;
@@ -137,10 +138,11 @@ G.places=(()=>{
     for(const [x,y,z,w,h,ry] of q.panes)items.push({mesh:bright?G.ROOMS.day:G.ROOMS.night,m:sized(T.trs(X+x,y,z,ry),w,h),emi:bright?.10+.62*day:.16,ns:true});
     for(const f of q.fans){
       if(f.sit){let who=SITTER.get(f);if(!who){who={look:G.PEOPLE.randomLook(G.rng(f.s*77+Math.round(r.xDoor)))};if(who.look.bot==='shor')who.look.bot='jean';SITTER.set(f,who);}G.PEOPLE.draw(sc,who,X+f.x,f.y||0,f.z,f.h,who.look,{sit:true});}
-      if(f.scooter)G.SCOOT.draw(items,T.mul(T.trs(X+f.x,.02,f.z,f.h),T.Rz(.15)),{steer:.42,off:true},f);
+      if(f.scooter)G.SCOOT.draw(items,T.mul(T.trs(X+f.x,f.y||.02,f.z,f.h),T.Rz(.15)),{steer:.42,off:true,kind:f.kind},f);
       if(f.glass)for(const [a,b] of f.glass)items.push({mesh:G.ROOMS.glass,m:sized(T.trs(X+(a+b)/2,1.08,1.8,0),b-a,1.12)});
     }
-    const look=G.player.look;G.PEOPLE.draw(sc,G.player.S,X+r.x,0,r.z,r.h,look,{v:0});
+    if(r.type==='dealer')G.life.frame(view,items,X,dt);
+    const look=G.player.look;if(!G.life?.show)G.PEOPLE.draw(sc,G.player.S,X+r.x,0,r.z,r.h,look,{v:0});
     if(r.type!=='home'||G.story?.here(r))G.PEOPLE.draw(sc,r.who||={},X,0,2.97,Math.PI,r.clerk||=clerk(r),{look:[X+r.x,1.6,r.z],talk:r.z>.2&&r.type!=='home'?1:0});
     G.R.frame(env,view,shot,Math.max(dt,.001),G.simT);
   }
@@ -153,8 +155,9 @@ G.places=(()=>{
     else if(r.type==='cafe'){L.top='tee';L.shirt=G.col(r.color||'#17181b').map(v=>v*.6+.01);}
     else if(r.type==='market'){L.top='tee';L.shirt=C('#c8a020');}
     else if(r.type==='style')L.shirt=C('#17181b');
+    else if(r.type==='dealer')Object.assign(L,{fem:true,head:7,s:.95,top:'tee',shirt:C('#9fd42a'),hs:'h_locs',hair:C('#0d0a09'),skin:[.115,.068,.046],bot:'slac',pants:C('#17181b')});
     if(story&&r.type==='home')Object.assign(L,{fem:false,head:0,s:1,top:'puff',shirt:C('#a8501c'),hs:'h_locs'});
     return L;
   }
-  return {clearPin(){pin=null;stamp=-1;},route,refresh,trace,maps,near,enter,step,draw,get cam(){return view;},get room(){return room;}};
+  return {clearPin(){pin=null;stamp=-1;},pinTo(n){const d=doors().find(d=>d.name===n);if(d){pin=d;stamp=-1;}},leave(){if(room)el('leave').onclick();},route,refresh,trace,maps,near,enter,step,draw,get cam(){return view;},get room(){return room;}};
 })();

@@ -17,10 +17,10 @@ G.player = (function () {
   // where the scooter is while you are on foot
   const SC = { x: 0, z: 0, y: .16, h: 0 };
   const look = { skin: [.088, .052, .036], shirt: G.col('#26282c'), pants: G.col('#2a3550'), hair: G.col('#0c0a09'), shoes: G.col('#e8e8e8'), accent: G.col('#17181b'), sole: G.col('#e4e4e0'), bag: true, fem: false, head: 0, hs: 'h_fade', top: 'hood', bot: 'jean', sty: .42, s: 1 };
-  /* the machine, before upgrades: m/s, m/s2 */
-  const STOCK = { top: 10.6, accel: 4.4, brake: 6.0, grip: 1, cap: 1 };
-  const spec = () => STOCK;
-  const stats = () => { const u = S.up, m = spec(); return { top: m.top + u.motor * 1.3, accel: m.accel + u.motor * .6, brake: m.brake + u.brakes * 1.5, grip: m.grip + u.tires * .15, cap: m.cap + u.battery * .35 }; };
+  /* the machine you are on, before upgrades (life.js has them all): m/s, m/s2 */
+  const STOCK = { top: 10.6, accel: 4.4, brake: 6.0, grip: 1, cap: 1, air: .012, hop: 1, turn: 1 };
+  const spec = () => G.life ? G.life.spec() : STOCK, kind = () => G.life ? G.life.kind : 'one';
+  const stats = () => { const u = S.up, m = spec(); return { top: m.top + u.motor * 1.3, accel: m.accel + u.motor * .6, brake: m.brake + u.brakes * 1.5, grip: m.grip + u.tires * .15, cap: m.cap + u.battery * .35, air: m.air, soft: m.soft }; };
   const MPS_TO_MPH = 2.23694, sound = (k, a) => G.audio && G.audio[k] && G.audio[k](a), T = () => G.tricks, riding = () => S.mode === 'ride';
   const heightAt = (x, z) => G.city.groundY ? G.city.groundY(x, z) : G.city.heightOf(G.city.surface(x, z));
   /* both feet, or both wheels, back on the ground with nothing going on */
@@ -133,7 +133,7 @@ G.player = (function () {
     if (go > 0 && S.v >= -.1) S.v += acc * go * (1 - Math.max(S.v, 0) / top) * dt * (S.v < 0 ? 3 : 1);
     if (brk > 0 && !S.drift) { if (S.v > .3) S.v -= st.brake * brk * (1 - wet * .25) * dt; else if (thr === 0) S.v = Math.max(S.v - 1.6 * dt, -1.1); } // walk it back
     // rolling resistance, air and hills
-    const drag = air ? .02 * S.v : (grass ? 1.2 : .22) + .012 * S.v * S.v * (S.boosting ? .5 : 1) + (S.slope ? 9.8 * S.slope * Math.sign(S.v || 1) : 0);
+    const drag = air ? .02 * S.v : (grass ? 1.2 : .22) + st.air * S.v * S.v * (S.boosting ? .5 : 1) + (S.slope ? 9.8 * S.slope * Math.sign(S.v || 1) : 0);
     if (S.v > 0) S.v = Math.max(0, S.v - drag * dt); else if (S.v < 0) S.v = Math.min(0, S.v + drag * dt * 2);
     if (S.v > top) S.v -= (S.v - top) * 1.6 * dt;
     let turn = 0;
@@ -161,7 +161,7 @@ G.player = (function () {
       if (S.gv > 1.1 && gy < S.y + S.gv * dt - .02 && S.v > 2.5) launch(Math.min(S.gv, 7.6));        // off the lip
       else if (step < -.22) launch(0);                                                           // rolled off an edge
       else if (soft) {
-        if (Math.abs(step) > .05) { if (S.v > 4 && step > 0) { S.bump = .5; S.shake = Math.max(S.shake, .35); sound('thud', .3); if (S.v > 10.2 && Math.random() < .10) { crash(S.v * .6, 'curb'); return finish(); } } else if (S.v > 2) S.bump = .25; }
+        if (Math.abs(step) > .05) { if (S.v > 4 && step > 0) { S.bump = .5; S.shake = Math.max(S.shake, .35); sound('thud', .3); if (S.v > 10.2 && !st.soft && Math.random() < .10) { crash(S.v * .6, 'curb'); return finish(); } } else if (S.v > 2) S.bump = .25; }
         S.y += step * Math.min(1, dt * 18); S.gv = 0;
       } else { S.gv = S.gv * .5 + gv * .5; S.y = gy; }
       S.wasRamp = onRamp;
@@ -188,8 +188,8 @@ G.player = (function () {
     for (const p of city.potholes) {
       const dx = fx - p.x, dz = fz - p.z; if (dx * dx + dz * dz >= p.r * p.r) continue;
       if (!S.inHole) { S.inHole = true;
-        if (S.man > 0) T().add('Pothole dodge', 90, 'hole'); else if (S.v > 6.2 + st.grip * .8) crash(S.v * .9, 'pothole');
-        else if (S.v > 1.5) { S.bump = .6; S.shake = .5; sound('thud', .4); S.v *= .85; } }
+        if (S.man > 0) T().add('Pothole dodge', 90, 'hole'); else if (S.v > 6.2 + st.grip * .8 && !st.soft) crash(S.v * .9, 'pothole');
+        else if (S.v > 1.5) { S.bump = st.soft ? .35 : .6; S.shake = st.soft ? .25 : .5; sound('thud', .4); S.v *= st.soft ? .97 : .85; } }
       collide(false); return finish();
     }
     S.inHole = false; collide(false); return finish();
@@ -242,9 +242,9 @@ G.player = (function () {
 
   /* ---------- drawing ---------- */
   /* with a gun in hand the delivery bag stays on the scooter, out of the way */
-  let light = null; const bagless = () => { if (!light || light.shirt !== look.shirt) light = Object.assign({}, look, { bag: false, _c: null, _p: null }); return light; };
+  let light = null; const bagless = () => { if (!light || light.shirt !== look.shirt || light.v !== look.v) light = Object.assign({}, look, { bag: false, _c: null, _p: null }); return light; };
   const parkedId = {};
-  function drawParked(out) { const M = G.M4; G.SCOOT.draw(out, M.mul(M.trs(SC.x, SC.y, SC.z, SC.h), M.mul(M.T(.05, 0, 0), M.Rz(.15))), { steer: .42, off: true }, parkedId); }
+  function drawParked(out) { const M = G.M4; G.SCOOT.draw(out, M.mul(M.trs(SC.x, SC.y, SC.z, SC.h), M.mul(M.T(.05, 0, 0), M.Rz(.15))), { steer: .42, off: true, kind: kind() }, parkedId); }
   function draw(out, shadow, sc) {
     const M = G.M4, SCO = G.SCOOT;
     if (!riding()) {
@@ -255,7 +255,7 @@ G.player = (function () {
       const a = G.PEOPLE.draw(sc, S, S.x, S.y + S.lift, S.z, S.h, G.combat && G.combat.armed() ? bagless() : look, act); S.handPos = a.hand; return;
     }
     if (S.fall > 0 && S.rag) {
-      const d = S.sled, r = S.rag; S.sco = SCO.draw(out, M.mul(M.trs(S.x, S.y + .06 * clamp(r.t * 4, 0, 1), S.z, S.h + d.yaw), M.Rz(d.roll)), { steer: .3, spin: S.wheel }, S);
+      const d = S.sled, r = S.rag; S.sco = SCO.draw(out, M.mul(M.trs(S.x, S.y + .06 * clamp(r.t * 4, 0, 1), S.z, S.h + d.yaw), M.Rz(d.roll)), { steer: .3, spin: S.wheel, kind: kind() }, S);
       const up = sm(.95, .05, S.fall), bx = S.x - Math.cos(S.h) * .5, bz = S.z + Math.sin(S.h) * .5;   // back on your feet, over to the scooter
       if (up > 0) G.PEOPLE.draw(sc, S, lerp(r.x, bx, up), heightAt(r.x, r.z), lerp(r.z, bz, up), up < .98 ? Math.atan2(bx - r.x, bz - r.z) : S.h, look, {});
       else G.PEOPLE.draw(sc, S, r.x, r.y, r.z, r.yaw, look, { down: clamp(r.t * 5, .01, 1), prone: S.fallSpeed > 4 });
@@ -264,10 +264,10 @@ G.player = (function () {
     // one foot down while stopped
     S.foot = (S.foot || 0) + ((S.stand || (!S.air && !S.rail && Math.abs(S.v) < .4 && S.batt >= 0) ? 1 : 0) - (S.foot || 0)) * (S.stand ? 1 : Math.min(1, (G.frameDt || .016) * 9)); const down = S.batt <= 0 && S.v > .3 ? 0 : S.foot;
     // stand the whole machine on its contact patch, tip it, then lean it
-    const tr = T().pose(S), piv = S.man > 0 ? SCO.REAR : S.man < 0 ? SCO.HUB : [0, SCO.WR, .02], pt = S.pitch; let base = M.trs(S.x, S.y, S.z, S.h + S.yaw);
+    const tr = T().pose(S), K = SCO.of(kind()), piv = S.man > 0 ? K.rear : S.man < 0 ? K.hub : [0, K.wr, .02], pt = S.pitch; let base = M.trs(S.x, S.y, S.z, S.h + S.yaw);
     if (tr.flip) base = M.mul(base, M.mul(M.T(0, .80, 0), M.mul(M.Rx(tr.flip), M.T(0, -.80, 0))));
     base = M.mul(M.mul(base, M.mul(M.T(piv[0], piv[1], piv[2]), M.mul(M.Rx(-pt), M.T(-piv[0], -piv[1], -piv[2])))), M.Rz(S.lean - .085 * down));   // + leans to the right, into a right turn
-    const sco = S.sco = SCO.draw(out, base, { steer: S.air ? 0 : -S.steer * .32 * (1 - clamp(S.v / 14, 0, .7)) + (S.drift ? S.slip * .75 : 0), spin: S.wheel, whip: tr.whip, bar: tr.bar, brake: S.braking }, S);
+    const sco = S.sco = SCO.draw(out, base, { steer: S.air ? 0 : -S.steer * .32 * (1 - clamp(S.v / 14, 0, .7)) + (S.drift ? S.slip * .75 : 0), spin: S.wheel, whip: tr.whip, bar: tr.bar, brake: S.braking, kind: kind() }, S);
     const push = S.batt <= 0 && S.v > .3 ? (S.kick += (G.frameDt || .016) * 7) : 0;
     const gn = G.combat && G.combat.rideAct ? G.combat.rideAct() : null, tw = S.gunTw = (S.gunTw || 0) + ((gn && gn.aim ? clamp(G.angDiff(S.h, gn.yaw), -1.9, 1.9) / 1.05 : 0) - (S.gunTw || 0)) * Math.min(1, (G.frameDt || .016) * 9);   // turn the shoulders toward the target
     const r = SCO.rider(sco, { crouch: Math.max(tr.crouch, S.boosting ? .34 : 0, S.drift ? .28 : 0), back: tr.back, tuck: Math.max(tr.tuck, tr.nof), hands: tr.hands, grab: tr.grab, turn: -clamp(S.steer, -1, 1) * (S.drift ? .2 : .8) - clamp((T().a.spinV || 0) / 300, -1, 1) * (S.air ? .9 : 0) + S.slip * 1.1 + tw, lean: clamp(S.v / 11, 0, 1) * .6 + (S.boosting ? .35 : 0) + (S.braking && !S.drift ? -.7 : 0), push, foot: down, sink: -.02, flat: M.trs(S.x, S.y, S.z, S.h), body: sco.base }, look.s);
@@ -276,9 +276,9 @@ G.player = (function () {
   }
   /* headlight, and the glow under the deck */
   function lights(L, env) {
-    const k = env.night; if (k < .03 || !riding() || S.batt <= 0 || S.fall > 0 || !S.sco) return; const b = S.sco.bars, l = G.SCOOT.S.lamp, p = G.SCOOT.xf(b, l), d = G.SCOOT.dir(b, [0, -.24, .97]), I = 21 * k;
+    const k = env.night; if (k < .03 || !riding() || S.batt <= 0 || S.fall > 0 || !S.sco) return; const b = S.sco.bars, K = G.SCOOT.of(kind()), l = K.lamp, g = K.led, p = G.SCOOT.xf(b, l), d = G.SCOOT.dir(b, [0, -.24, .97]), I = 21 * k;
     L.push({ x: p[0], y: p[1], z: p[2], r: 26, cr: I, cg: I * .95, cb: I * .84, dx: d[0], dy: d[1], dz: d[2], cone: .60, pri: 30 });
-    L.push({ x: S.x, y: S.y + .10, z: S.z, r: 2.6, cr: .05 * k, cg: .62 * k, cb: .95 * k, pri: 9 });   // light strip under the deck
+    L.push({ x: S.x, y: S.y + .10, z: S.z, r: 2.6, cr: g[0] * g[0] * .95 * k, cg: g[1] * g[1] * k, cb: g[2] * g[2] * .95 * k, pri: 9 });   // light strip under the deck
     if (S.drift && S.drift.t > .95) { const q = S.drift.t > 1.7 ? [1.6, .8, .2] : [.3, .8, 1.7]; L.push({ x: S.x - Math.sin(S.h) * .5, y: S.y + .25, z: S.z - Math.cos(S.h) * .5, r: 4, cr: q[0] * k, cg: q[1] * k, cb: q[2] * k, pri: 8 }); }
     if (S.braking) L.push({ x: S.x - Math.sin(S.h) * .75, y: S.y + .3, z: S.z - Math.cos(S.h) * .75, r: 4, cr: 1.6 * k, cg: .08 * k, cb: .03 * k, pri: 8 });
   }

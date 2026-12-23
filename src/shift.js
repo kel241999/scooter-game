@@ -93,6 +93,7 @@ G.shift = (() => {
       const cost = price(key), level = key === 'armor' ? Math.ceil(c.st.armor)+'%' : G.player.S.up[key]+'/3';
       html += `<div class="item"><div><b>${name} · ${level}</b><div class="dim">${desc}</div></div><button data-up="${key}" ${!cost||s.cash<cost?'disabled':''}>${cost?'$'+cost:'Full'}</button></div>`;
     }
+    if(G.life) html += '<div class="item"><div><b>Another scooter</b><div class="dim">Volt Cycles lets you take one out for a minute. From $'+G.life.CAT.dash.price+'.</div></div><button data-volt="1">GPS</button></div>';
     html += '<h3>Loadout</h3>';
     for (const k of c.ORDER.filter(k=>c.inv.owned[k])) {
       const w = c.W[k];
@@ -100,7 +101,8 @@ G.shift = (() => {
     }
     b.innerHTML = html;
     b.onclick = e => {
-      const {job:id,up,equip,notes} = e.target.dataset;
+      const {job:id,up,equip,notes,volt} = e.target.dataset;
+      if(volt){G.places.pinTo('Volt Cycles');G.hud.togglePhone(false);return;}
       if(notes){G.hud.openApp('notes');return;}
       if(e.target.id==='trackStory'){G.story.toggle();phone(b);return;}
       if(e.target.id==="dropFavor"){G.living.state.favor=null;G.save();phone(b);return;}

@@ -732,7 +732,7 @@ G.city = (function () {
     const mb = c.mb, W = 14, D = 13, H = 5.2, f = z + D / 2, wall = C('#33363e'); solid(x - W / 2, z - D / 2, x + W / 2, f, 6, 'building');
     c.at(x, .15, z, 0, () => { mb.m(MT.stucco, () => mb.box(0, 0, 0, W, H, D, wall, 0, 0, false, false)); K.roofFlat(c, W, D, H, { p: .7, wc: wall, cap: C('#9fd42a'), c: L(.3) }); c.prop('hvac', 3, H, -2); for (const s of [-1, 1]) c.at(s * W / 2, 0, 0, s * Math.PI / 2, () => { c.wall('graf' + (s < 0 ? 2 : 4), s, .7, .015, 5.4, 2.36); c.wall('streak', -3, 1.6, .013, 6, H - 1.8, { a: .4 }); }); c.at(0, 0, -D / 2, Math.PI, () => { c.prop('mdoor', 2, 0, .01, 0, 1, C('#4a4e52')); c.wall('tag3', -2.4, .9, .015, 2, 1); }); });
     storefront(c, x, f, W, H, 'Volt Cycles', '#9fd42a', false, { pc: C('#26282e'), band: C('#1c1e22'), frame: KC.black }); places.dealer = { x, z: f + 2.6, name: 'Volt Cycles', type: 'dealer' };
-    places.display = [[-4.6, [1.5, .9, .5]], [-2.9, [.5, 1.2, 1.7]], [1.5, [1.8, 1.8, 1.7]], [3.2, [1.7, .5, .45]]].map(([u, mul]) => ({ x: x + u, z: f + 1.45, h: -.55, mul })); solid(x - 5.3, f + .8, x - 2.2, f + 2.0, 1, 'rack'); solid(x + .8, f + .8, x + 3.9, f + 2.0, 1, 'rack');
+    places.display = [[-4.6, 'dash'], [-2.9, 'street'], [1.5, 'trick'], [3.2, 'storm']].map(([u, kind]) => ({ x: x + u, z: f + 1.45, h: -.55, kind })); solid(x - 5.3, f + .8, x - 2.2, f + 2.0, 1, 'rack'); solid(x + .8, f + .8, x + 3.9, f + 2.0, 1, 'rack');
   }
 
   /* ---------- boundary: tree line, wall, water tower and distant skyline ---------- */

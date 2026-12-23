@@ -62,6 +62,7 @@ G.living=(()=>{
   function counter(r){
     const t=r.type,f=state.favor,buttons=[];
     if(t==='pawn')return G.lick.sell(r);
+    if(t==='dealer')return G.life.deal(r);
     let msg='What do you need?';
     const again=()=>counter(r);
     if(f && Math.hypot(f.x-r.xDoor,f.z-r.zDoor)<.1){
@@ -89,6 +90,8 @@ G.living=(()=>{
         if(!own)state.owned.push(i);wear(i);again();
       })]);
     });
+    if(G.life&&(t==='style'||t==='market'))buttons.push(...G.life.goods(t,again));
+    if(t==='home'&&G.life&&G.life.owned().length>1)buttons.splice(1,0,['Your scooters · '+G.life.owned().length,()=>G.life.swap(r,again)]);
     if(t==='garage'){
       msg='Parts and installation included.';
       for(const key of ['motor','battery','tires','brakes']){

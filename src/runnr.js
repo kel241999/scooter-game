@@ -35,6 +35,7 @@ G.runnr = (function () {
   }
   function decline() { st.offer = null; st.nextOffer = 6 + R() * 10; }
   function target() {
+    if (G.life && G.life.trial) return G.life.target();
     if (!st.order) return G.shift.target() || G.lick?.target() || G.living?.target() || G.story?.target() || null;
     const o = st.order, p = o.stage === 'pickup' ? o.rest : o.house;
     return { x: p.x, z: p.z, label: o.stage === 'pickup' ? 'Pick up · ' + o.rest.name : 'Drop off · ' + o.house.addr, col: o.stage === 'pickup' ? [1, .55, .15] : [.15, 1, .55] };
@@ -60,7 +61,7 @@ G.runnr = (function () {
       return;
     }
     const o = st.order, tg = target(), d = Math.hypot(P.x - tg.x, P.z - tg.z);
-    if (o.stage === 'dropoff') o.temp = Math.max(0, o.temp - dt * (100 / 210));
+    if (o.stage === 'dropoff') o.temp = Math.max(0, o.temp - dt * (100 / 210) * (G.player.spec().hot ? .5 : 1));
     if (d < 3.2 && Math.abs(P.v) < 1.2 && P.fall <= 0) {
       st.hold += dt;
       if (st.hold > 1.3) {
@@ -77,7 +78,7 @@ G.runnr = (function () {
     const tip = Math.round(o.tip * k * 4) / 4, pay = o.base + tip + (G.story?.bonus('coop')||0);
     let stars = 5; if (late > 600) stars--; if (late > 1500) stars--; if (o.temp < 35) stars--; if (o.spill) stars -= o.spill > 1 ? 3 : 1;
     if (stars === 5 && R() < .08) stars = 4;
-    const recognized = G.combat && G.combat.st.heat > 40 && R() < .6;
+    const recognized = G.combat && G.combat.st.heat > 40 && R() < (G.life && G.life.on('cap', 'bean', 'shades') ? .3 : .6);
     if (recognized) stars--;
     stars = G.clamp(stars, 1, 5);
     st.ratings.push(stars); if (st.ratings.length > 40) st.ratings.shift();
@@ -129,10 +130,10 @@ G.slotKey=n=>'scoot.save'+n;
 G.save = function () {
   if (!G.slot || G.combat?.st.testMode) return false;
   try {
-    const P = G.player.S, s = G.runnr.st;
+    const P = G.player.S, s = G.runnr.st, my = G.life ? G.life.mine() : { up: P.up, batt: P.batt, sc: G.player.SC };
     localStorage.setItem(G.slotKey(G.slot), JSON.stringify({ v: 1, living:G.living?.state, story: s.story, order: s.order, rep: G.shift.rep, t: s.t, cash: s.cash, ratings: s.ratings, done: s.done, earned: s.earned, notes: s.notes, log: s.log.slice(0, 40), bills: s.bills, lastDay: s.lastDay, strikes: s.strikes,
-      deactivated: s.deactivated, combat: G.combat ? G.combat.save() : null, tricks: G.tricks ? G.tricks.save() : null, lick: G.lick ? G.lick.save() : null,
-      p: { x: P.flight?.vault ? P.flight.x : P.x, z: P.flight?.vault ? P.flight.z : P.z, h: P.h, batt: P.batt, inj: P.inj, up: P.up, odo: P.odo, mode: P.mode, sc: G.player.SC } }));
+      deactivated: s.deactivated, combat: G.combat ? G.combat.save() : null, tricks: G.tricks ? G.tricks.save() : null, lick: G.lick ? G.lick.save() : null, life: G.life ? G.life.save() : null,
+      p: { x: P.flight?.vault ? P.flight.x : P.x, z: P.flight?.vault ? P.flight.z : P.z, h: P.h, batt: my.batt, inj: P.inj, up: my.up, odo: P.odo, mode: P.mode, sc: my.sc } }));
     return true;
   } catch (e) { return false; }
 };
@@ -146,7 +147,7 @@ G.load = function () {
     Object.assign(P, { x: d.p.x, z: d.p.z, h: d.p.h, batt: d.p.batt, inj: Math.min(d.p.inj, 90), up: d.p.up, odo: d.p.odo || 0 });
     if (d.p.mode === 'walk' && d.p.sc) { P.mode = 'walk'; Object.assign(G.player.SC, d.p.sc); }
     G.shift.rep = d.rep || 0; s.deactivated = d.deactivated || 0;
-    G.living?.load(d.living); G.tricks?.load(d.tricks); G.lick?.load(d.lick);
+    G.living?.load(d.living); G.tricks?.load(d.tricks); G.lick?.load(d.lick); G.life?.load(d.life);
     s.story=d.story || 0;
     if(d.order){s.order=d.order;s.online=true;}
     if (G.combat) G.combat.load(d.combat?.test ? {armor:d.combat.armor} : d.combat);

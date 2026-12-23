@@ -33,7 +33,7 @@ G.tricks = (function () {
     const sd = q => Math.hypot(q.x - p.x, q.z - p.z), sp = (G.city.places.skate || []).filter(q => sd(q) < (q.r || 28)).sort((x, y) => sd(x) - sd(y))[0]; if (sp && total > (st.spots[sp.name] || 0)) { if (st.spots[sp.name]) tag = tag || 'SPOT RECORD'; st.spots[sp.name] = total; }
     G.hud && G.hud.combo && G.hud.combo(total, m, tag); p.juice = Math.min(1, (p.juice || 0) + total / 2600);
     const seen = G.peds && G.peds.watch ? G.peds.watch(p.x, p.z, total) : 0;
-    if (total >= 400) { gain('grit', Math.min(60, total / 60)); const fans = Math.round(total / 60 * (1 + seen * .6)), day = G.runnr ? G.runnr.day() : 0; st.followers += fans; if (st.tipDay !== day) { st.tipDay = day; st.tips = 0; }
+    if (total >= 400) { gain('grit', Math.min(60, total / 60)); const fans = Math.round(total / 60 * (1 + seen * .6) * (G.life && G.life.on('chain') ? 1.25 : 1)), day = G.runnr ? G.runnr.day() : 0; st.followers += fans; if (st.tipDay !== day) { st.tipDay = day; st.tips = 0; }
       const tip = Math.min(25 - st.tips, Math.floor(total / 900) + (seen > 2 ? 1 : 0)); if (tip > 0 && G.runnr) { st.tips += tip; G.runnr.st.cash += tip; G.runnr.st.earned += tip; G.hud && G.hud.toast(`$${tip} in tips · ${fans} new followers`, 'good'); } }
     if (r1 > r0) G.hud && G.hud.toast('Street rep: ' + rank(), 'good'); G.audio && G.audio.score && G.audio.score(total); c.list = []; c.pts = 0; c.seen = {};
   }
@@ -44,7 +44,7 @@ G.tricks = (function () {
   /* leave the ground. begin() is for any way of getting there, pop() is the hop */
   function begin(p) { Object.assign(a, CLEAN, { y0: p.y, top: p.y, from: [p.x, p.z] }); }
   function pop(p, k) {
-    const pw = (4.7 + L('pop') * .18) * k * (p.batt <= 0 ? .9 : 1); p.vy = Math.max(p.vy || 0, (p.gv || 0) * .9, 0) + pw; p.air = true; p.airT = 0; p.gv = 0; begin(p);
+    const pw = (4.7 + L('pop') * .18) * k * (p.batt <= 0 ? .9 : 1) * Math.sqrt(G.player.spec().hop || 1); p.vy = Math.max(p.vy || 0, (p.gv || 0) * .9, 0) + pw; p.air = true; p.airT = 0; p.gv = 0; begin(p);
     if (p.man) endMan(p, true); p.rail && offRail(p); load = 0; pad.c = false; squash = -.6; G.audio && G.audio.pop && G.audio.pop(k); if (G.fx && G.fx.dust) G.fx.dust(p.x, p.y, p.z, 5, .5);
   }
   /* seconds until the wheels touch down again */
@@ -83,8 +83,8 @@ G.tricks = (function () {
       else { const g = f.includes('r') ? -1 : 1, fast = p.airT < .9; if (f === 'l' || f === 'r' || f === 'ul' || f === 'ur') { if (Math.abs(a.barT - a.bar) < PI * 1.1 && fast) { a.barT += g * 2 * PI; a.bars++; G.audio && G.audio.whoosh && G.audio.whoosh(.5); } } else if (f === 'dl' || f === 'dr') { if (Math.abs(a.whipT - a.whip) < PI * 1.1 && fast) { a.whipT += g * 2 * PI; a.whips++; G.audio && G.audio.whoosh && G.audio.whoosh(.8); } } } }
     if (up && !p.air && p.fall <= 0) pop(p, k);
     if (p.air) {
-      const r = 1 + L('spin') * .055, turn = (dt * 2 * PI / .36) * r, tw = (dt * 2 * PI / .43) * r; a.bar += cl(a.barT - a.bar, -turn, turn); a.whip += cl(a.whipT - a.whip, -tw, tw);
-      const sx = Math.abs(inp.steer) > .25 ? inp.steer : 0; a.spinV = (a.spinV || 0) + (sx * (300 + L('spin') * 20) - (a.spinV || 0)) * Math.min(1, dt * (sx ? 9 : 5)); a.spin -= a.spinV * dt; p.yaw = a.spin * PI / 180;
+      const ms = G.player.spec().turn || 1, r = (1 + L('spin') * .055) * ms, turn = (dt * 2 * PI / .36) * r, tw = (dt * 2 * PI / .43) * r; a.bar += cl(a.barT - a.bar, -turn, turn); a.whip += cl(a.whipT - a.whip, -tw, tw);
+      const sx = Math.abs(inp.steer) > .25 ? inp.steer : 0; a.spinV = (a.spinV || 0) + (sx * (300 + L('spin') * 20) * ms - (a.spinV || 0)) * Math.min(1, dt * (sx ? 9 : 5)); a.spin -= a.spinV * dt; p.yaw = a.spin * PI / 180;
       const my = inp.my || 0, sp = 1 + L('spin') * .025, tl = left(p); if (!a.flipV && Math.abs(my) > .6 && Math.abs(my) > Math.abs(inp.steer) && p.airT > .05 && tl * sp > .70) { const T1 = cl(tl - .14, .58, .82) / (tl > .9 ? 1 : 1); a.flipV = Math.sign(my) * 2 * PI / T1; a.flipT = T1; G.audio && G.audio.whoosh && G.audio.whoosh(1); }
       if (a.flipV) { a.flip += a.flipV * dt; if ((a.flipT -= dt) <= 0) { a.flips += Math.sign(a.flipV); a.flip = 0; a.flipV = 0; } }
       const gh = (pad.on && pad.c && pad.y < -.6 && Math.abs(pad.x) < .45) || inp.grab, nh = (pad.on && pad.c && pad.y > .6 && Math.abs(pad.x) < .45) || inp.nofoot; a.gH = gh; a.nofH = nh; if (gh && p.airT > .1) a.grab += dt; else if (nh) a.nof += dt; if (p.y > a.top) a.top = p.y; c.t = Math.max(c.t, .8);
