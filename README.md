@@ -12,6 +12,14 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **Drift:** hold BRAKE and steer hard at speed, let go to shoot out.
 - **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, T aim while riding, C duck, Q switch, R reload, Z zoom, M radio, P phone, Enter accept an order. Mouse: hold the right button to aim, left button to fire.
 
+## Update 2026-12-23, later: the realism push
+- **Cars.** Every body was cut again from one smooth skin: real gaps between the panels, lamps with lenses and light strips behind clear covers, grilles, wipers, wheel arches, a cabin you can see into. Wheels have tread, lettering, spokes and brake discs that stay still while the wheel turns. Paint mirrors the sky and is dusty low down.
+- **Trees and lawns.** Trees branch, and each leaf takes the light its own way. Oaks, maples, crape myrtles, pines and palms, many more of them. Dense grass that stops at the edge of the sidewalk.
+- **Streets.** Tyre tracks, oil, cracks, tar seams, patches where a pipe was dug up, dust along the kerb, worn paint. Older sidewalks, timber poles, rain streaks on walls.
+- **People.** Painted faces with pores, lips and wet eyes, beards that grow where beards grow, hairlines that fade, knitted sweatshirts, sneakers in panels, a delivery bag with zips and tape.
+- **Stores.** Shelves hold real packs with printed fronts: boxes, bags, cans, bottles, a full cooler. Every shop window shows the room behind it, taken from the room itself, and it moves the right way when you walk past. Cash Express is a real pawn shop now: guitars, televisions, jewellery under glass, a teller window. Apartment windows have rooms behind them too.
+- **Light.** A deeper film look with more contrast, nights that are actually dark, headlights that glare from the lamps instead of glowing like balls.
+
 ## Update 2026-12-23: buildings work like the street
 - **Same controls inside as outside.** Every shop, restaurant, the hospital, the police station, your apartment and every house you break into is now a place you walk around in: same stick, RUN, JUMP, look, punch, aim and shoot, with the camera behind you and never through a wall. The delivery bag stays outside. The button changes with where you stand: SHOP or TALK at the counter, EXIT at the door, BED, KITCHEN, WARDROBE and SCOOTERS at home.
 - **The windows look out on the real street**: the cars, houses, weather and light that are out there right now. Sun comes in through the front, light bounces between the walls, and mirrors, glass and shiny floors show the room.
@@ -93,6 +101,7 @@ Locks and theft, more tech, the gang and RICO, races.
 ## How it's built
 - `src/*.js` are the modules, joined in the order listed in `build.py`: core (math, mesh builder), tex (surfaces baked on the graphics chip), art (signs, faces, leaves and labels painted at start-up), shaders, sky, gl (the renderer), kit (house and street parts), city, nav (ways around things on foot), cars, people, dogs, scooter, models, rooms (the interiors), tricks, player, traffic, peds, aim (pointing a gun, the lock, bullets), boom (everything that explodes), combat, runnr, lick (house licks), life (scooters you own, the showroom, clothes), audio, music (the radio: every sound and all the songs), fx, hud, shift (street jobs), inside (being in a building: walls, camera, people, the alarm), places (doors, routes, the map, what you can do in each room), living (residents, shops, home), story, main. `src/page.html`, `src/style.css` and `src/fonts.css` are the page.
 - `src/assets_*.js` hold the sculpted cars, people and dogs. They are made by the programs in `tools/sculpt` (C++, no libraries): `g++ -std=c++17 -O3 -march=native -ffast-math -pthread people.cpp -o people && ./people`.
+- `art/rooms.webp` are pictures of every kind of room, for the shop windows. `python3 tools/rooms/capture.py` takes them again after a change to `rooms.js`, `goods.js` or the light.
 - `art/fx_*.webp` are the simulated explosions, fire and smoke. `tools/fx/blast.cpp` is the fluid simulation and `tools/fx/pack.py` packs its frames.
 - `python3 build.py` joins `src/` and `art/` into `index.html`. No other files are needed to play.
 
