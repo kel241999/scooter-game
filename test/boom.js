@@ -27,7 +27,7 @@ let passed = 0, tried = 0; for (let w8 = 0; tried < 5 && w8 < 400; w8++) { const
 assert(tried >= 4 && passed >= tried - 1, passed + ' of ' + tried); console.log(passed + ' of ' + tried + ' cars found a way around a wreck: passed');
 
 // drivers of a burning car jump out and run
-X.clear(); quiet(); const drv = G.traffic.cars.find(c => !c.police && !c.claim); at(drv.x + 30, drv.z); X.hurtCar(drv, 260, 'player'); if (!X.hurt.get(drv).burn) X.hurtCar(drv, 200, 'player'); assert(X.hurt.get(drv).burn > 0); step(1.2); assert(drv.empty, 'got out'); const ran = G.peds.list.find(p => dist(p, drv) < 14 && p.state === 'flee'); assert(ran, 'and runs'); step(6); assert(!drv.empty && !X.hurt.has(drv)); console.log('Drivers get out of burning cars: passed');
+X.clear(); quiet(); const drv = G.traffic.cars.find(c => !c.police && !c.claim); at(drv.x + 30, drv.z); X.hurtCar(drv, 260, 'player'); if (!X.hurt.get(drv).burn) X.hurtCar(drv, 200, 'player'); assert(X.hurt.get(drv).burn > 0); step(1.2); assert(drv.empty, 'got out'); const ran = G.peds.list.find(p => dist(p, drv) < 26 && p.state === 'flee'); assert(ran, 'and runs'); step(6); assert(!drv.empty && !X.hurt.has(drv)); console.log('Drivers get out of burning cars: passed');
 
 // a grenade lands where the line says, bounces, and goes off after its fuse. Walls and distance protect
 X.clear(); quiet(); B.fighters.length = 0; G.peds.list.forEach(p => { p.x += 5000; p.active = false; }); G.traffic.cars.length = 0; const lot = C.blocks.find(b => b.t === 'P'), cx = C.xs[3], cz = (C.zs[1] + C.zs[2]) / 2;

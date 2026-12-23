@@ -144,7 +144,9 @@ G.hud = (function () {
     else {
       const S = G.settings, seg = (key, list, cur) => `<div class="seg">${list.map(([v, n]) => `<button data-set="${key}:${v}" class="${String(cur) === String(v) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
       b.innerHTML = `<div class="card"><div class="k">Graphics</div>${seg('gfx', [[0, 'Low'], [1, 'Medium'], [2, 'High']], S.gfx)}<div class="dim" style="margin-top:6px">Try Low if the game feels slow or your phone runs hot.</div></div>
+      <div class="card"><div class="k">Motion blur</div>${seg('blur', [[1, 'On'], [0, 'Off']], S.blur === 0 ? 0 : 1)}<div class="dim" style="margin-top:6px">Only on Medium and High.</div></div>
       <div class="card"><div class="k">Weather</div>${seg('weather', [['auto', 'auto'], ['clear', 'clear'], ['rain', 'rain']], S.weather || 'auto')}</div>
+      <div class="card"><div class="k">Blood</div>${seg('blood', [[1, 'On'], [0, 'Off']], S.blood === 0 ? 0 : 1)}</div>
       ${G.slot ? '' : `<div class="card"><div class="k">Time of day (Test Mode)</div>${seg('time', [[5.8, 'Sunrise'], [12, 'Noon'], [17.6, 'Sunset'], [21.5, 'Night']], -1)}</div>`}
       <div class="card"><div class="k">Sounds</div>${seg('vol', [[0, 'Off'], [.4, 'Low'], [.8, 'Loud']], S.vol > .6 ? .8 : S.vol > 0 ? .4 : 0)}</div>
       <div class="card"><div class="k">Aiming</div>${seg('lock', [[1, 'Lock on'], [0, 'Free aim']], S.lock === 0 ? 0 : 1)}${seg('aimSpeed', [[.65, 'Slow'], [1, 'Normal'], [1.5, 'Fast']], S.aimSpeed || 1)}</div>

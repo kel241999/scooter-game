@@ -12,6 +12,14 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **Drift:** hold BRAKE and steer hard at speed, let go to shoot out.
 - **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, T aim while riding, C duck, Q switch, R reload, Z zoom, M radio, P phone, Enter accept an order. Mouse: hold the right button to aim, left button to fire.
 
+## Update 2026-12-22, overnight: light, movement, blood
+- **New lighting.** The street around you is turned into an HDR light source many times a second, so shade under a roof picks up light from the sunny ground next to it, a red wall glows onto what stands beside it, and chrome, car paint, windows and water mirror what is really there. Contact shadows where things touch, shadows that get softer the farther they fall, sun shafts and haze, film-style tone with shade that opens up like it does for your eyes, and motion blur (Settings, can be turned off).
+- **Everybody moves differently.** New walk, jog and run built from measured joint angles, feet that stay where they are put down, leaning into starts, stops and turns. With a pistol it hangs in the hand and swings along; a long gun is carried low across the body and comes up across the chest when running.
+- **Fist fights look like fights.** Jab, cross, hook, uppercut, body shot, overhand and kick, each with the hips and shoulders in it, over planted feet, landing on the person they are thrown at. Heads snap, people get knocked back a step, some go down. The other side takes turns, steps in, throws a few, steps out, and blocks. Your chain is five hits long.
+- **Blood** on hits, soaking into clothes where somebody was hit, on the ground, on walls behind them, and a pool under people who are not getting up. Bullet holes in walls. Settings: Blood on or off.
+- **Police on foot** are slower than you and get tired.
+- Grenades roll less and stay close to where the line says.
+
 ## Update 2026-12-22, night: the water
 - **The city is on an island now.** The skyscrapers around the map are gone. There is open sea on every side, with a promenade, palms, benches, a sea wall with a rail, a lighthouse that turns at night, buoys, and hills far off in the haze. Nobody swims and nobody gets past the rail, however fast or high you come at it. Grenades and rockets that go over land in the water.
 - **Sunrise and sunset over the water**, with clouds that burn orange and pink and stay lit a few minutes after the sun is gone. Sunrise is east, sunset is west.

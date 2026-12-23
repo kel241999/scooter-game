@@ -182,7 +182,7 @@ G.boom = (function () {
     q.vy -= GRAV * dt; const l = hyp(q.vx, q.vy, q.vz), L = l * dt; if (l < 1e-4) return false; const d = [q.vx / l, q.vy / l, q.vz / l], h = G.aim.world([q.x, q.y, q.z], d, L + .06); let t = false;
     if (h && h.k !== 'ground') { const m = Math.max(0, h.t - .06); q.x += d[0] * m; q.y += d[1] * m; q.z += d[2] * m; const a = Math.abs(h.n); if (a === 2) { q.vy *= -.34; q.vx *= .7; q.vz *= .7; } else if (h.ref && h.ref.pts) { q.vx *= -.35; q.vz *= -.35; } else if (a === 1) { q.vx *= -.42; q.vz *= .8; } else { q.vz *= -.42; q.vx *= .8; } t = true; } else { q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; }
     if (wet(q.x, q.z)) { if (q.y < SEA() && !q.in) { q.in = true; if (dt < .03) splash(q.x, q.z, .7); q.vx *= .1; q.vz *= .1; q.vy = -.6; } if (q.in) { q.vy = Math.max(q.vy, -.8); if (dt > .03) return true; } return t; }
-    const g = floor(q.x, q.z) + .045; if (q.y < g) { q.y = g; if (q.vy < -.9) { q.vy *= -.36; q.vx *= .68; q.vz *= .68; t = true; } else { q.vy = 0; const k = Math.exp(-2.2 * dt); q.vx *= k; q.vz *= k; } } return t;
+    const g = floor(q.x, q.z) + .045; if (q.y < g) { q.y = g; if (q.vy < -.9) { q.vy *= -.33; q.vx *= .50; q.vz *= .50; t = true; } else { q.vy = 0; const k = Math.exp(-4.5 * dt); q.vx *= k; q.vz *= k; } } return t;
   }
   function stepNades(dt) {
     for (let i = nades.length - 1; i >= 0; i--) { const q = nades[i]; q.t -= dt; if (bounce(q, dt)) { q.w = q.w.map(v => v * .6 + rnd(-3, 3)); play('tink', far(q.x, q.z)); } const v = hyp(q.vx, q.vz); if (q.vy === 0) q.w = [q.vz * 18, 0, -q.vx * 18]; spin(q.r, q.w[0], q.w[1], q.w[2], hyp(...q.w) * dt); void v;

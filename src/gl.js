@@ -36,9 +36,9 @@ G.R = (function () {
   const PR = {};
   /* picture settings: Low, Medium, High */
   const CFG = [
-    { dpr: 1.3, scale: .7, sm: [1024, 1024, 1024], tap: 5, ao: 0, ssr: 0, vol: .6, grass: 0, gr: 0, nl: 8, env: 64, far: .6, tex: 256, lamps: 0, cld: 256 },
-    { dpr: 1.7, scale: .72, sm: [1536, 1536, 1024], tap: 8, ao: 1, ssr: 10, vol: 1, grass: 104, gr: 17, nl: 12, env: 96, far: .85, tex: 512, lamps: 1, cld: 384 },
-    { dpr: 2, scale: .77, sm: [2048, 2048, 1536], tap: 12, ao: 1, ssr: 16, vol: 1, grass: 150, gr: 24, nl: 16, env: 128, far: 1, tex: 512, lamps: 1, cld: 512 }
+    { dpr: 1.3, scale: .7, sm: 1024, tap: 5, soft: 0, ct: 0, ao: 0, gi: 0, dir: 2, stp: 4, shf: 0, ssr: 0, mb: 0, vol: .6, grass: 0, gr: 0, nl: 8, env: 64, far: .6, tex: 256, lamps: 0, cld: 256 },
+    { dpr: 1.7, scale: .72, sm: 1536, tap: 8, soft: 1, ct: 7, ao: 1, gi: 1, dir: 2, stp: 5, shf: 7, ssr: 12, mb: 6, vol: 1, grass: 104, gr: 17, nl: 12, env: 128, far: .85, tex: 512, lamps: 1, cld: 384 },
+    { dpr: 2, scale: .77, sm: 2048, tap: 12, soft: 1, ct: 10, ao: 1, gi: 1, dir: 3, stp: 6, shf: 12, ssr: 18, mb: 10, vol: 1, grass: 150, gr: 24, nl: 16, env: 256, far: 1, tex: 512, lamps: 1, cld: 512 }
   ];
   const HALF = [9, 32, 112], RANGE = 280, UCITY = 1.0;
 
@@ -53,7 +53,7 @@ G.R = (function () {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { const l = gl.getShaderInfoLog(a) || gl.getShaderInfoLog(b) || gl.getProgramInfoLog(p); throw new Error('shader: ' + l); }
     const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); let unit = 0; gl.useProgram(p); const samp = {};
     for (let i = 0; i < n; i++) { const f = gl.getActiveUniform(p, i), nm = f.name.replace('[0]', ''), loc = gl.getUniformLocation(p, f.name); u[nm] = loc;
-      if ([gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_CUBE, gl.SAMPLER_2D_SHADOW].includes(f.type)) { samp[nm] = unit; gl.uniform1i(loc, unit++); } }
+      if ([gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_CUBE, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_2D_ARRAY_SHADOW].includes(f.type)) { samp[nm] = unit; gl.uniform1i(loc, unit++); } }
     return { p, u, samp };
   }
   const program = (vs, fs, defs = '') => { const h = defs + `#define NMAT2 ${G.TEX.MATS.length * 2}\n#define UCITY ${UCITY.toFixed(1)}\n` + SH.COM; return raw(h + vs, h + fs); };
@@ -77,6 +77,11 @@ G.R = (function () {
     const s = gl.checkFramebufferStatus(gl.FRAMEBUFFER); if (s !== gl.FRAMEBUFFER_COMPLETE) throw new Error('framebuffer ' + s); return f;
   }
   const depthTex = (w, h, cmp) => { const t = mkTex(w, h, gl.DEPTH_COMPONENT24, 0, 0, cmp ? gl.LINEAR : gl.NEAREST); if (cmp) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL); } return t; };
+  /* the three shadow rings are layers of one picture */
+  function shadowTex(n) {
+    const t = gl.createTexture(), T = gl.TEXTURE_2D_ARRAY; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T, t); gl.texStorage3D(T, 1, gl.DEPTH_COMPONENT24, n, n, 3); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(T, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(T, k, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(T, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(T, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL); return t;
+  }
   const hdrTex = (w, h, filt) => hf ? mkTex(w, h, gl.RGBA16F, 0, 0, filt || gl.LINEAR) : mkTex(w, h, gl.RGBA8, 0, 0, filt || gl.LINEAR);
   let vao0;
   function full(f, w, h) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, w, h); gl.bindVertexArray(vao0); gl.drawArrays(gl.TRIANGLES, 0, 3); }
@@ -223,42 +228,54 @@ G.R = (function () {
     const s = d => program(S.SVS, S.SFS, d);
     PR.ss = s(''); PR.si = s('#define INST\n'); PR.ssc = s('#define CUT\n'); PR.sic = s('#define INST\n#define CUT\n'); PR.siw = s('#define INST\n#define CUT\n#define WIND\n'); PR.sr = s('#define RIGID\n'); PR.sk = s('#define SKIN\n');
     PR.sky = program(S.QVS, S.SKYL); PR.cld = program(S.QVS, S.CLD); PR.ev = program(S.EVS, S.EFS); PR.esk = program(S.QVS, S.ESK);
-    PR.gl = program(S.VS, S.WFS, '#define RIGID\n#define DYN\n'); PR.fx = program(S.FVS, S.FFS); PR.pt = program(S.PVS, S.PFS); PR.unp = program(S.QVS, S.UNP); PR.bl = program(S.BVS, S.BFS); PR.wt = program(S.WTV, S.WTF, V); PR.mo = program(S.MOV, S.MOF);
+    PR.gl = program(S.VS, S.WFS, '#define RIGID\n#define DYN\n'); PR.fx = program(S.FVS, S.FFS); PR.pt = program(S.PVS, S.PFS); PR.unp = program(S.QVS, S.UNP); PR.bl = program(S.BVS, S.BFS); PR.wt = program(S.WTV, S.WTF, V); PR.mk = program(S.MKV, S.MKF, V); PR.mo = program(S.MOV, S.MOF);
     PR.taa = program(S.QVS, S.TAA); PR.bdn = program(S.QVS, S.BDN); PR.bup = program(S.QVS, S.BUP); PR.exp = program(S.QVS, S.EXPO); PR.fin = program(S.QVS, S.FIN, window.ACES ? '#define ACES\n' : '');
     PR.vis = program(S.QVS, S.VIS); PR.blr = program(S.QVS, S.BLR); PR.cpy = program(S.QVS, S.CPY);
-    PR.gg = program(S.GVS, S.GRF, V); PR.ao = program(S.QVS, S.AOF); PR.aob = program(S.QVS, S.AOB);
+    PR.gg = program(S.GVS, S.GRF, V); PR.pf = program(S.QVS, S.PFE, `#define NPF ${NPF}\n`); PR.vel = program(S.QVS, S.VEL); PR.tmx = program(S.QVS, S.TMX); PR.nmx = program(S.QVS, S.NMX); PR.dof = program(S.QVS, S.DOF);
     cur = null;
   }
   function perQuality() {
-    cfg = CFG[q]; const D = `#define NTAP ${cfg.tap}\n#define NLIGHT ${cfg.nl}\n#define NSSR ${cfg.ssr || 1}\n`;
-    PR.lit = program(SH.LVS, SH.LFS, D); cur = null;
-    for (const k of ['sm', 'smF']) if (fixed[k]) fixed[k].forEach(t => k === 'sm' ? gl.deleteTexture(t) : gl.deleteFramebuffer(t));
-    fixed.sm = cfg.sm.map(n => depthTex(n, n, true)); fixed.smF = fixed.sm.map(t => fbo([], t)); fixed.smL = [M4.I(), M4.I(), M4.I()]; fixed.smAge = [99, 99, 99];
+    cfg = CFG[q]; const gi = hf ? cfg.gi : 0, D = `#define NTAP ${cfg.tap}\n#define NLIGHT ${cfg.nl}\n#define NSSR ${cfg.ssr || 1}\n#define NCT ${cfg.ct}\n#define NGI ${gi}\n#define NSH ${cfg.shf}\n#define NDIR ${cfg.dir}\n#define NSTP ${cfg.stp}\n#define NMB ${cfg.mb || 1}\n${cfg.soft ? '#define SOFT\n' : ''}`;
+    for (const k of ['lit', 'ao', 'aob', 'mbf']) if (PR[k]) gl.deleteProgram(PR[k].p);
+    PR.lit = program(SH.LVS, SH.LFS, D); PR.ao = program(SH.QVS, SH.AOF, D); PR.aob = program(SH.QVS, SH.AOB, D); PR.mbf = program(SH.QVS, SH.MBF, D); cur = null; TG.iw = TG.ow = 0;
+    if (fixed.sm) { gl.deleteTexture(fixed.sm); fixed.smF.forEach(f => gl.deleteFramebuffer(f)); }
+    fixed.sm = shadowTex(cfg.sm); fixed.smF = [0, 1, 2].map(i => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, fixed.sm, 0, i); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); return f; }); fixed.smL = [M4.I(), M4.I(), M4.I()]; fixed.smAge = [99, 99, 99];
     if (fixed.ls) { gl.deleteTexture(fixed.ls); gl.deleteFramebuffer(fixed.lsF); } fixed.ls = depthTex(1024, 512, true); fixed.lsF = fbo([], fixed.ls);
     if (fixed.cld) { gl.deleteTexture(fixed.cld); gl.deleteFramebuffer(fixed.cldF); } fixed.cld = hdrTex(cfg.cld, cfg.cld); fixed.cldF = fbo([fixed.cld]); fixed.cldI = -1;
     // reflection cube
-    if (fixed.env) { gl.deleteTexture(fixed.env); fixed.envF.forEach(f => gl.deleteFramebuffer(f)); }
-    const n = cfg.env, lv = Math.floor(Math.log2(n)) + 1, t = fixed.env = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, t); gl.texStorage2D(gl.TEXTURE_CUBE_MAP, lv, hf ? gl.RGBA16F : gl.RGBA8, n, n);
-    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR); fixed.envL = lv - 2;
+    if (fixed.env) { gl.deleteTexture(fixed.env); gl.deleteTexture(fixed.raw); fixed.envF.concat(fixed.pfF.flat()).forEach(f => gl.deleteFramebuffer(f)); }
+    const n = cfg.env, cube = lv => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, t); gl.texStorage2D(gl.TEXTURE_CUBE_MAP, lv, hf ? gl.RGBA16F : gl.RGBA8, n, n); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR); return t; }, t = fixed.raw = cube(Math.floor(Math.log2(n)) + 1);
+    fixed.env = cube(5); fixed.pfF = [0, 1, 2, 3, 4, 5].map(i => [0, 1, 2, 3, 4].map(l => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, fixed.env, l); return f; })); fixed.pfS = lobes(n);
     const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, n, n);
     fixed.envF = [0, 1, 2, 3, 4, 5].map(i => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); return f; }); fixed.envI = -1;
     grassMesh(); needT = true; rst = 3; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  /* sample directions for blurring the street mirror: around the normal, spread like a surface of that roughness spreads light (GGX),
+     and evenly weighted by the cosine for the last step. w: which smaller copy to read, so a few samples cover the whole lobe */
+  const NPF = 24;
+  function lobes(n) {
+    return [0, .25, .5, .85, 2].map((r, l) => { const a = new Float32Array(NPF * 4), al = r * r, px = 4 * Math.PI / (6 * n * n); for (let i = 0; i < NPF; i++) {
+      const u = (i + .5) / NPF, ph = 2 * Math.PI * hal(i + 1, 2); let x, y, z, pdf;
+      if (l === 4) { const s = Math.sqrt(u); x = s * Math.cos(ph); y = s * Math.sin(ph); z = Math.sqrt(1 - u); pdf = z / Math.PI; }
+      else { const c = Math.sqrt((1 - u) / (1 + (al * al - 1) * u)), s = Math.sqrt(1 - c * c), d = c * c * (al * al - 1) + 1; pdf = al * al / (Math.PI * d * d) / 4; x = 2 * c * s * Math.cos(ph); y = 2 * c * s * Math.sin(ph); z = Math.max(2 * c * c - 1, 0); }
+      a.set([x, y, z, Math.max(0, .5 * Math.log2(1 / (NPF * Math.max(pdf, 1e-4)) / px) + .7)], i * 4); } return a; });
   }
   function setQuality(n) { n = G.clamp(n | 0, 0, 2); if (q === n && cfg) return; q = n; pace.reset(); if (PR.gs) { perQuality(); } }
 
   /* ---------- pictures the size of the screen ---------- */
   const TG = {};
   function targets(ow, oh, iw, ih) {
-    const del = o => { if (!o) return; if (Array.isArray(o)) return o.forEach(del); if (o.f) { gl.deleteFramebuffer(o.f); gl.deleteTexture(o.t); } else if (o instanceof WebGLTexture) gl.deleteTexture(o); else if (o instanceof WebGLFramebuffer) gl.deleteFramebuffer(o); };
+    const del = o => { if (!o) return; if (Array.isArray(o)) return o.forEach(del); if (o.f) { gl.deleteFramebuffer(o.f); gl.deleteTexture(o.t); if (o.b) gl.deleteTexture(o.b); } else if (o instanceof WebGLTexture) gl.deleteTexture(o); else if (o instanceof WebGLFramebuffer) gl.deleteFramebuffer(o); };
     const inp = TG.iw !== iw || TG.ih !== ih, outp = TG.ow !== ow || TG.oh !== oh, N = gl.NEAREST;
     if (inp) {
-      for (const k of ['g', 'gF', 'd', 'h', 'hF', 'hdF', 'ao']) { del(TG[k]); }
+      for (const k of ['g', 'gF', 'd', 'h', 'hF', 'hdF', 'ao', 'vel', 'tm']) { del(TG[k]); TG[k] = null; }
       TG.g = [mkTex(iw, ih, gl.RGBA8, 0, 0, N), mkTex(iw, ih, gl.RGB10_A2, 0, 0, N), mkTex(iw, ih, gl.RGBA8, 0, 0, N)]; if (hf) TG.g.push(mkTex(iw, ih, gl.RG16F, 0, 0, N));
       TG.d = depthTex(iw, ih, false); TG.gF = fbo(TG.g, TG.d); TG.h = hdrTex(iw, ih, N); TG.hF = fbo([TG.h]); TG.hdF = fbo([TG.h], TG.d);
-      TG.aw = Math.max(1, iw >> 1); TG.ah = Math.max(1, ih >> 1); TG.ao = [0, 1].map(() => { const t = mkTex(TG.aw, TG.ah, hf ? gl.RG16F : gl.RGBA8, 0, 0, N); return { t, f: fbo([t]) }; }); TG.iw = iw; TG.ih = ih;
+      TG.aw = Math.max(1, iw >> 1); TG.ah = Math.max(1, ih >> 1); TG.ao = [0, 1].map(() => { const t = hdrTex(TG.aw, TG.ah, N), b = hf && cfg.gi ? hdrTex(TG.aw, TG.ah, N) : null; return { t, b, f: fbo(b ? [t, b] : [t]) }; });
+      if (hf && cfg.mb) { TG.ts = Math.max(8, Math.round(iw / 48)); TG.tw = Math.ceil(iw / TG.ts); TG.th = Math.ceil(ih / TG.ts); const v = hdrTex(iw, ih, N); TG.vel = { t: v, f: fbo([v]) }; TG.tm = [0, 1].map(() => { const t = mkTex(TG.tw, TG.th, gl.RG16F, 0, 0, N); return { t, f: fbo([t]) }; }); } TG.iw = iw; TG.ih = ih;
     }
     if (outp) {
-      del(TG.hist); del(TG.dn); del(TG.up); TG.hist = [0, 1].map(() => { const t = hdrTex(ow, oh); return { t, f: fbo([t]) }; }); TG.dn = []; TG.up = [];
+      del(TG.hist); del(TG.dn); del(TG.up); del(TG.pp); TG.pp = null; TG.hist = [0, 1].map(() => { const t = hdrTex(ow, oh); return { t, f: fbo([t]) }; }); TG.dn = []; TG.up = [];
       let w = ow, h = oh; for (let i = 0; i < 6; i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); const a = hdrTex(w, h), b = hdrTex(w, h); TG.dn.push({ t: a, f: fbo([a]), w, h }); TG.up.push({ t: b, f: fbo([b]), w, h }); } TG.ow = ow; TG.oh = oh; rst = 2;
     }
   }
@@ -299,7 +316,7 @@ G.R = (function () {
     return M4.mul(M4.ortho(-half, half, -half, half, 0, RANGE), M4.look(k.map((v, i) => v + sun[i] * RANGE * .55), k, up));
   }
   function shadowRing(i, env, cam, sc) {
-    const n = cfg.sm[i], c = [cam.focus[0], cam.focus[1], cam.focus[2]], off = i === 0 ? 2.5 : i === 1 ? 14 : 40; c[0] += cam.fwd[0] * off; c[2] += cam.fwd[2] * off;
+    const n = cfg.sm, c = [cam.focus[0], cam.focus[1], cam.focus[2]], off = i === 0 ? 2.5 : i === 1 ? 14 : 40; c[0] += cam.fwd[0] * off; c[2] += cam.fwd[2] * off;
     const L = fixed.smL[i] = sunMatrix(env.sun, c, HALF[i], n), P = planes(L, false), S = ST[1 + i]; S.begin();
     const pr = sc.indoor ? [] : cullProps(S, P, c, i, HALF[i] * 1.8), r2 = sq(HALF[i] * 1.5), rg = groupRigid(S, sc.items, P, it => !it.ns && !it.mesh.glass && sq(it.m[12] - c[0]) + sq(it.m[14] - c[2]) < r2), sk = i < 2 ? groupSkin(S, sc.chars, P, i, c, HALF[i] * 1.5) : []; S.end();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fixed.smF[i]); gl.viewport(0, 0, n, n); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.6, i === 0 ? 2 : 3);
@@ -324,9 +341,13 @@ G.R = (function () {
     const V = M4.look(e, [e[0] + f[0], e[1] + f[1], e[2] + f[2]], u), VP = M4.mul(M4.persp(Math.PI / 2, 1, .3, 260), V), P = planes(VP);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fixed.envF[i]); gl.viewport(0, 0, n, n); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
     use(PR.esk); tex('uSky', fixed.sky); tex('uCld', fixed.cld); u3('uF0', f); u3('uFx', r); u3('uFy', u); u3('uGc', env.gndC); u3('uSun', env.sun); u1('uNight', env.night); gl.bindVertexArray(vao0); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.enable(gl.DEPTH_TEST); use(PR.ev); um('uVP', VP); tex('uSky', fixed.sky); tex('uS2', fixed.sm[2]); tex('uCity', fixed.city); tex('uTA', TX.TA, gl.TEXTURE_2D_ARRAY); um('uL2', fixed.smL[2]); u4('uMT', matTab); u3('uSun', env.sun); u3('uSunC', env.sunC); u3('uCam', e); u3('uGndC', env.gndC); u3('uFogT', env.fogT); u1('uNight', env.night); u1('uFogD', env.fogD); u1('uShOn', 1); u4('uCM', fixed.cm); if (cur.u.uSh) gl.uniform3fv(cur.u.uSh, env.sh);
+    gl.enable(gl.DEPTH_TEST); use(PR.ev); um('uVP', VP); tex('uSky', fixed.sky); tex('uSA', fixed.sm, gl.TEXTURE_2D_ARRAY); tex('uCity', fixed.city); tex('uTA', TX.TA, gl.TEXTURE_2D_ARRAY); um('uL2', fixed.smL[2]); u4('uMT', matTab); u3('uSun', env.sun); u3('uSunC', env.sunC); u3('uCam', e); u3('uGndC', env.gndC); u3('uFogT', env.fogT); u1('uNight', env.night); u1('uFogD', env.fogD); u1('uShOn', 1); u4('uCM', fixed.cm); if (cur.u.uSh) gl.uniform3fv(cur.u.uSh, env.sh);
     for (const ch of sc.chunks) if (ch.big && boxIn(P, ch.bb) && Math.hypot(ch.cx - e[0], ch.cz - e[2]) < 170) drawS(ch.big);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, fixed.env); gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, fixed.raw); gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+  }
+  function envBlur(i) {
+    const [f, u] = FACES[i], r = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]]; gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); use(PR.pf); tex('uC', fixed.raw, gl.TEXTURE_CUBE_MAP); u3('uF0', f); u3('uFx', r); u3('uFy', u);
+    for (let l = 0; l < 5; l++) { u1('uMode', l === 0 ? 0 : l === 4 ? 2 : 1); if (cur.u.uH) gl.uniform4fv(cur.u.uH, fixed.pfS[l]); const s = Math.max(1, cfg.env >> l); full(fixed.pfF[i][l], s, s); }
   }
   function skyMaps(env, t) {
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(false);
@@ -338,6 +359,7 @@ G.R = (function () {
 
   /* ---------- one frame ---------- */
   const hal = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+  const TUNE = { probe: .85, bounce: 1, blur: 1, local: .15 };
   let PVP = null, partV = null;
   const lp = new Float32Array(64), lc = new Float32Array(64), ld = new Float32Array(64), LSM = [M4.I(), M4.I()], lsm = new Float32Array(32);
   function frame(env, cam, sc, dt, t) {
@@ -363,7 +385,8 @@ G.R = (function () {
     const shOn = env.sunC[0] + env.sunC[1] + env.sunC[2] > .004; gl.depthMask(true);
     if (shOn) { const A = fixed.smAge, every = [1, 2, 9]; for (let i = 0; i < 3; i++) if (++A[i] >= every[i] || rst > 1) { shadowRing(i, env, cam, sc); A[i] = 0; } }
     // the street mirror
-    const nf = rst > 1 || fixed.envI < 0 ? 6 : 1; for (let i = 0; i < nf; i++) { fixed.envI = (fixed.envI + 1) % 6; envFace(fixed.envI, env, cam, sc); }
+    const nf = rst > 1 || fixed.envI < 0 ? 6 : 1; for (let i = 0; i < nf; i++) { fixed.envI = (fixed.envI + 1) % 6; envFace(fixed.envI, env, cam, sc); if (nf === 1) envBlur(fixed.envI); }
+    if (nf > 1) for (let i = 0; i < 6; i++) envBlur(i);
     // lights
     const L = env.lights.slice(0, cfg.nl); let nls = 0; lp.fill(0); lc.fill(0); ld.fill(0);
     L.forEach((l, i) => { lp.set([l.x, l.y, l.z, l.r], i * 4); lc.set([l.cr, l.cg, l.cb, l.soft || 0], i * 4); ld.set([l.dx || 0, l.dy || 0, l.dz || 0, l.cone == null ? -2 : l.cone], i * 4); });
@@ -398,23 +421,25 @@ G.R = (function () {
     // paint, cracks, stains and posters on top of the surfaces
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -6);
     G0(PR.dec); for (const v of vis) if (v.c.dec && v.d < 170 * (G.lodK || 1)) drawS(v.c.dec);
+    if (sc.marks && sc.marks.n) drawMarks(sc.marks, VP, cam);
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     // ambient occlusion
+    const hp = TG.hist[(fno + 1) & 1], hn = TG.hist[fno & 1], F0 = [0, 1, 2].map(i => F[i] - jn[0] * tx * R[i] - jn[1] * ty * U[i]), FX = R.map(v => v * tx), FY = U.map(v => v * ty), shf = cfg.shf && shOn && !sc.indoor ? env.shaft || 0 : 0;
     if (cfg.ao) {
-      use(PR.ao); tex('uD', TG.d); tex('uG1', TG.g[1]); u4('uPr', uPr); um('uV', V); u2('uPx', 1 / iw, 1 / ih); u1('uFr', fr); u1('uRad', .85); full(TG.ao[0].f, TG.aw, TG.ah);
-      use(PR.aob); tex('uA', TG.ao[0].t); u2('uPx', 1 / TG.aw, 1 / TG.ah); full(TG.ao[1].f, TG.aw, TG.ah);
+      use(PR.ao); tex('uD', TG.d); tex('uG1', TG.g[1]); tex('uHist', hp.t); tex('uSA', fixed.sm, gl.TEXTURE_2D_ARRAY); u4('uPr', uPr); um('uV', V); um('uVPP', M4.mul(PVP, M4.inv(V))); um('uL1', fixed.smL[1]); um('uL2', fixed.smL[2]); u3('uCam', cam.eye); u3('uF0', F0); u3('uFx', FX); u3('uFy', FY); u1('uShO', shf > 0 ? 1 : 0);
+      u2('uPx', 1 / iw, 1 / ih); u1('uFr', fr); u1('uRad', .85); u1('uRg', 5.5); u1('uGm', 5 / env.expo); full(TG.ao[0].f, TG.aw, TG.ah);
+      use(PR.aob); tex('uA', TG.ao[0].t); if (TG.ao[0].b) tex('uGi', TG.ao[0].b); u2('uPx', 1 / TG.aw, 1 / TG.ah); full(TG.ao[1].f, TG.aw, TG.ah);
     }
     // lighting
-    const hp = TG.hist[(fno + 1) & 1], hn = TG.hist[fno & 1];
-    use(PR.lit); tex('uNz', fixed.nz); tex('uSky', fixed.sky); tex('uCld', fixed.cld); tex('uS0', fixed.sm[0]); tex('uS1', fixed.sm[1]); tex('uS2', fixed.sm[2]); tex('uG0', TG.g[0]); tex('uG1', TG.g[1]); tex('uG2', TG.g[2]); tex('uD', TG.d); tex('uA', TG.ao[1].t); tex('uCity', fixed.city); tex('uHist', hp.t); tex('uEnv', fixed.env, gl.TEXTURE_CUBE_MAP); tex('uLS', fixed.ls);
-    u3('uF0', [0, 1, 2].map(i => F[i] - jn[0] * tx * R[i] - jn[1] * ty * U[i])); u3('uFx', R.map(v => v * tx)); u3('uFy', U.map(v => v * ty)); u4('uPr', uPr); u3('uCam', cam.eye); u3('uSun', env.sun); u3('uSunC', env.sunC); u3('uSv', env.sunVis); u3('uSdC', env.disc); u3('uGndC', env.gndC); u3('uFogT', env.fogT);
-    u1('uNight', env.night); u1('uFr', fr); u1('uT', t); u1('uFogD', env.fogD); u1('uEnvL', fixed.envL); u1('uAoOn', cfg.ao); u1('uSsr', cfg.ssr && ((env.wet || 0) > .05 || sc.indoor) && rst < 1 ? 1 : 0); u1('uWet', env.wet || 0); u1('uStar', env.star); u1('uSr', env.sunR); u1('uMoon', env.moonK); u1('uVol', cfg.vol * env.air); u4('uCM', fixed.cm); um('uPVP', PVP); um('uVN', VN); u2('uPx', 1 / iw, 1 / ih); u2('uFoc', cam.focus[0], cam.focus[2]);
-    if (cur.u.uSh) gl.uniform3fv(cur.u.uSh, env.sh); um('uL0', fixed.smL[0]); um('uL1', fixed.smL[1]); um('uL2', fixed.smL[2]); u4('uSt', [HALF[0] * 2 / cfg.sm[0], HALF[1] * 2 / cfg.sm[1], HALF[2] * 2 / cfg.sm[2], shOn ? 1 : 0]); u4('uSb', [.012 / RANGE, .035 / RANGE, .12 / RANGE, 1]);
+    use(PR.lit); tex('uNz', fixed.nz); tex('uSky', fixed.sky); tex('uCld', fixed.cld); tex('uSA', fixed.sm, gl.TEXTURE_2D_ARRAY); tex('uGi', TG.ao[1].b || TG.ao[1].t); tex('uG0', TG.g[0]); tex('uG1', TG.g[1]); tex('uG2', TG.g[2]); tex('uD', TG.d); tex('uA', TG.ao[1].t); tex('uCity', fixed.city); tex('uHist', hp.t); tex('uEnv', fixed.env, gl.TEXTURE_CUBE_MAP); tex('uLS', fixed.ls);
+    u3('uF0', F0); u3('uFx', FX); u3('uFy', FY); u4('uPr', uPr); u3('uCam', cam.eye); u3('uSun', env.sun); u1('uPk', sc.indoor ? 0 : TUNE.probe); u1('uGk', cfg.gi && rst < 1 ? TUNE.bounce : 0); u1('uShf', shf); u3('uSunC', env.sunC); u3('uSv', env.sunVis); u3('uSdC', env.disc); u3('uGndC', env.gndC); u3('uFogT', env.fogT);
+    u1('uNight', env.night); u1('uFr', fr); u1('uT', t); u1('uFogD', env.fogD); u1('uAoOn', cfg.ao); u1('uSsr', cfg.ssr && rst < 1 ? 1 : 0); u1('uWet', env.wet || 0); u1('uStar', env.star); u1('uSr', env.sunR); u1('uMoon', env.moonK); u1('uVol', cfg.vol * env.air); u4('uCM', fixed.cm); um('uPVP', PVP); um('uVN', VN); u2('uPx', 1 / iw, 1 / ih); u3('uFoc', [cam.focus[0], cam.focus[1] + 1.2, cam.focus[2]]);
+    if (cur.u.uSh) gl.uniform3fv(cur.u.uSh, env.sh); um('uL0', fixed.smL[0]); um('uL1', fixed.smL[1]); um('uL2', fixed.smL[2]); u4('uSt', [HALF[0] * 2 / cfg.sm, HALF[1] * 2 / cfg.sm, HALF[2] * 2 / cfg.sm, shOn ? 1 : 0]); u4('uSb', [.012 / RANGE, .035 / RANGE, .12 / RANGE, 1]);
     ui('uNL', L.length); if (cur.u.uLp) { gl.uniform4fv(cur.u.uLp, lp.subarray(0, cfg.nl * 4)); gl.uniform4fv(cur.u.uLc, lc.subarray(0, cfg.nl * 4)); gl.uniform4fv(cur.u.uLd, ld.subarray(0, cfg.nl * 4)); } if (cur.u.uLSM) gl.uniformMatrix4fv(cur.u.uLSM, false, lsm); u4('uLSi', lsi);
     full(TG.hF, iw, ih);
     // glass, light and smoke. Only big smoke and fire write alpha (see TAA)
     gl.colorMask(true, true, true, false); gl.bindFramebuffer(gl.FRAMEBUFFER, TG.hdF); gl.viewport(0, 0, iw, ih); gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    if (gls.length) { use(PR.gl); um('uVP', VP); um('uVN', VN); um('uPV', PVP); tex('uEnv', fixed.env, gl.TEXTURE_CUBE_MAP); u3('uCam', cam.eye); u3('uSun', env.sun); u3('uSunC', env.sunC); u1('uEnvL', fixed.envL); u1('uNight', env.night); if (cur.u.uSh) gl.uniform3fv(cur.u.uSh, env.sh); gl.enable(gl.CULL_FACE); for (const d of gls) drawI(d.m, 2, d.off, d.n, S0.cur); gl.disable(gl.CULL_FACE); }
+    if (gls.length) { use(PR.gl); um('uVP', VP); um('uVN', VN); um('uPV', PVP); tex('uEnv', fixed.env, gl.TEXTURE_CUBE_MAP); u3('uCam', cam.eye); u3('uSun', env.sun); u3('uSunC', env.sunC); u1('uNight', env.night); if (cur.u.uSh) gl.uniform3fv(cur.u.uSh, env.sh); gl.enable(gl.CULL_FACE); for (const d of gls) drawI(d.m, 2, d.off, d.n, S0.cur); gl.disable(gl.CULL_FACE); }
     if (fixed.moon && !sc.indoor && env.moonV > .003) { const d = env.moon, x = [d[2], 0, -d[0]], l = Math.hypot(x[0], x[2]) || 1, mx = [-x[0] / l, 0, -x[2] / l], my = [mx[2] * d[1] - mx[1] * d[2], mx[0] * d[2] - mx[2] * d[0], mx[1] * d[0] - mx[0] * d[1]].map(v => -v), s = env.moonS; use(PR.mo); um('uVP', VP); u3('uCam', cam.eye); u3('uMd', d); u3('uMx', mx); u3('uMy', my); u1('uMs', s); u3('uMc', env.moonC); u3('uPh', env.moonP); u1('uCv', 1); tex('uMt', fixed.moon); tex('uCld', fixed.cld); gl.bindVertexArray(vao0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     if (sc.boom && sc.boom.n && fixed.fs[0].t && fixed.fs[1].t) { drawBlasts(sc.boom, VP, R, U, F, env, cam, uPr, t); gl.bindFramebuffer(gl.FRAMEBUFFER, TG.hdF); gl.enable(gl.DEPTH_TEST); gl.colorMask(true, true, true, false); }
     if (sc.fx.length) { use(PR.fx); um('uVP', VP); u1('uT', t); for (const b of sc.fx) { um('uM', b.m); u3('uCol', b.col); u1('uA', b.a == null ? 1 : b.a); u1('uBeam', b.beam ? 1 : 0); bind(b.mesh, 0); gl.drawElements(gl.TRIANGLES, b.mesh.n, b.mesh.it, 0); } }
@@ -422,13 +447,22 @@ G.R = (function () {
     gl.colorMask(true, true, true, true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     // several frames become one clean, larger picture
     use(PR.taa); tex('uC', TG.h); tex('uH', hp.t); tex('uD', TG.d); if (hf) tex('uVl', TG.g[3]); u1('uHasV', hf ? 1 : 0); u2('uIR', iw, ih); u2('uOR', ow, oh); u2('uJ', jx, jy); um('uIV', IV); um('uPVP', PVP); u1('uRst', rst > 0 ? 1 : 0); full(hn.f, ow, oh);
+    // the lens and the shutter: focus on one distance (photos, the title), and motion blur
+    let pic = hn.t; const post = f => { if (!TG.pp) TG.pp = []; if (!TG.pp[f]) { const t = hdrTex(ow, oh); TG.pp[f] = { t, f: fbo([t]) }; cur = null; } return TG.pp[f]; };
+    if (cam.dof && hf && q > 0) { const o = post(0); use(PR.dof); tex('uC', pic); tex('uD', TG.d); u4('uPr', uPr); const k = oh / 390; u4('uFd', [cam.dof[0], cam.dof[1], cam.dof[2] * k, cam.dof[3] * k]); u2('uOR', ow, oh); u1('uFr', fr); full(o.f, ow, oh); pic = o.t; }
+    const mbk = TG.vel && rst < 1 && dt > .004 && !(G.settings && G.settings.blur === 0) ? Math.min(1, 1 / 85 / dt) * (cam.mb == null ? 1 : cam.mb) * .5 * TUNE.blur : 0;
+    if (mbk > .02) {
+      const o = post(1); use(PR.vel); tex('uD', TG.d); tex('uVl', TG.g[3]); u1('uHasV', 1); um('uIV', IV); um('uPVP', PVP); u1('uK', mbk); u1('uMx', ow * .022); u4('uPr', uPr); u2('uOR', ow, oh); full(TG.vel.f, iw, ih);
+      use(PR.tmx); tex('uC', TG.vel.t); u1('uTs', TG.ts); full(TG.tm[0].f, TG.tw, TG.th); use(PR.nmx); tex('uC', TG.tm[0].t); full(TG.tm[1].f, TG.tw, TG.th);
+      use(PR.mbf); tex('uC', pic); tex('uV', TG.vel.t); tex('uN', TG.tm[1].t); u2('uOR', ow, oh); u2('uTc', TG.ts / iw, TG.ts / ih); u1('uFr', fr); full(o.f, ow, oh); pic = o.t;
+    }
     // bloom
-    const D = TG.dn, Up = TG.up; use(PR.bdn); for (let i = 0; i < D.length; i++) { const sT = i ? D[i - 1].t : hn.t, w = i ? D[i - 1].w : ow, h = i ? D[i - 1].h : oh; tex('uC', sT); u2('uPx', 1 / w, 1 / h); u1('uThr', i ? 0 : 1); full(D[i].f, D[i].w, D[i].h); }
+    const D = TG.dn, Up = TG.up; use(PR.bdn); for (let i = 0; i < D.length; i++) { const sT = i ? D[i - 1].t : pic, w = i ? D[i - 1].w : ow, h = i ? D[i - 1].h : oh; tex('uC', sT); u2('uPx', 1 / w, 1 / h); u1('uThr', i ? 0 : 1); full(D[i].f, D[i].w, D[i].h); }
     use(PR.bup); let last = D[D.length - 1]; for (let i = D.length - 2; i >= 0; i--) { tex('uC', last.t); tex('uB', D[i].t); u2('uPx', 1 / last.w, 1 / last.h); u1('uK', env.spread || .68); full(Up[i].f, D[i].w, D[i].h); last = Up[i]; }
     // how bright the eye settles
     const en = fixed.exp[fno & 1], ep = fixed.exp[(fno + 1) & 1]; use(PR.exp); tex('uC', D[D.length - 1].t); tex('uP', ep.t); u1('uDt', dt); u1('uRst', rst > 0 ? 1 : 0); u1('uLo', env.expo * .55); u1('uHi', env.expo * 1.7); u1('uKey', env.key); full(en.f, 1, 1);
     // finish
-    use(PR.fin); tex('uC', hn.t); tex('uB', last.t); tex('uE', en.t); u2('uPx', 1 / ow, 1 / oh); u1('uBl', env.bloom); u1('uT', t % 97); u1('uVig', .42); u1('uAg', window.AGX || 1.7); u1('uShp', .11); u3('uTint', env.tint); u3('uShad', env.shad); u1('uSat', env.sat); u1('uHurt', sc.hurt || 0); u1('uGray', sc.gray || 0); u1('uFade', sc.fade || 0); full(null, ow, oh);
+    use(PR.fin); tex('uC', pic); tex('uB', last.t); tex('uLe', Up[2].t); u1('uLoc', TUNE.local); tex('uE', en.t); u2('uPx', 1 / ow, 1 / oh); u1('uBl', env.bloom); u1('uT', t % 97); u1('uVig', .42); u1('uAg', window.AGX || 1.7); u1('uShp', .11); u3('uTint', env.tint); u3('uShad', env.shad); u1('uSat', env.sat); u1('uHurt', sc.hurt || 0); u1('uGray', sc.gray || 0); u1('uFade', sc.fade || 0); full(null, ow, oh);
     PVP = VN; if (rst > 0) rst--; gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
   }
   /* soft sprites: x y z size | r g b a | turn, stretch x, stretch y, kind (0 light, 1 smoke, 2 streak) */
@@ -436,6 +470,13 @@ G.R = (function () {
     if (!partV) { partV = gl.createVertexArray(); gl.bindVertexArray(partV); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); for (const l of [1, 2, 3]) { gl.enableVertexAttribArray(l); gl.vertexAttribDivisor(l, 1); } partV.s = new Stream(); }
     const S = partV.s; S.begin(); S.push(p.a, p.n * 12); S.end(); gl.bindVertexArray(partV); gl.bindBuffer(gl.ARRAY_BUFFER, S.cur); for (const l of [1, 2, 3]) gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 48, (l - 1) * 16);
     use(PR.pt); um('uVP', VP); u3('uCr', R); u3('uCu', U); u3('uAmb', env.partC); tex('uNz', fixed.nz); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, p.n);
+  }
+  /* blood, bullet holes, burns: flat pictures laid on a surface, written into the surface itself */
+  let markV = null;
+  function drawMarks(p, VP, cam) {
+    if (!markV) { markV = gl.createVertexArray(); gl.bindVertexArray(markV); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); for (const l of [1, 2, 3]) { gl.enableVertexAttribArray(l); gl.vertexAttribDivisor(l, 1); } markV.s = new Stream(); }
+    const S = markV.s; S.begin(); S.push(p.a, p.n * 12); S.end(); gl.bindVertexArray(markV); gl.bindBuffer(gl.ARRAY_BUFFER, S.cur); for (const l of [1, 2, 3]) gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 48, (l - 1) * 16);
+    use(PR.mk); um('uVP', VP); u3('uCam', cam.eye); tex('uNz', fixed.nz); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, p.n); stat.draws++; gl.bindVertexArray(null);
   }
   /* fire and smoke. They read the depth of the scene to melt into it, so they are drawn without a depth buffer attached */
   let blastV = null;
@@ -448,5 +489,5 @@ G.R = (function () {
   /* world point to screen pixels (CSS), or null when behind the camera */
   function project(cam, p) { if (!cam.VP) return null; const r = M4.xf(cam.VP, p); if (r[3] <= 0.1) return null; return [(r[0] * .5 + .5) * cam.w, (1 - (r[1] * .5 + .5)) * cam.h]; }
   const kindMesh = n => kinds[n] && kinds[n].lods[0].m;
-  return { init, load, sea, mesh, kind, kindMesh, setProps, bakeCity, frame, project, inView, setQuality, adapt, stat, BW, get gl() { return gl; }, get q() { return q; }, get cfg() { return cfg; }, get scaleK() { return pace.k; }, reset() { rst = 2; }, get tex() { return TX; }, get buf() { return { TG, fixed }; } };
+  return { init, load, sea, mesh, kind, kindMesh, setProps, bakeCity, frame, project, inView, setQuality, adapt, stat, BW, get gl() { return gl; }, get q() { return q; }, get cfg() { return cfg; }, get scaleK() { return pace.k; }, reset() { rst = 2; }, get tex() { return TX; }, TUNE, get buf() { return { TG, fixed }; } };
 })();

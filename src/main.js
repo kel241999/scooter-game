@@ -204,10 +204,11 @@ function render(dt, view) {
   const env = envNow = atmosphere(dt, view && view.hour != null ? view.hour : G.runnr.hour()); G.flashK = G.lerp(6, 1, env.night); G.night = env.night; if (view && view.look) view.look(env);
   G.lodK = G.clamp(.546 / Math.tan(C.fov / 2), 1, 5);   // looking through a scope brings far things close: draw them as if they were
   lights(env, C); if (view && view.light) env.lights = view.light.concat(env.lights); gather(G.simT, env, C);
-  scene.parts = G.fx.update(dt, env, C);
+  scene.parts = G.fx.update(dt, env, C); G.marks.update(dt); scene.marks = G.marks.data(C);
   scene.hurt = view ? 0 : P.fall > 0 ? .22 : Math.max(G.combat.st.hurtFlash * 1.5, Math.min(.55, Math.max(0, P.inj - 25) / 130));
   { const o = G.combat.st, t = o.outT || 0; if (o.outcome && !view) { scene.gray = G.smooth(0, .8, t) * (o.outcome === 'wasted' ? .95 : .55); scene.fade = G.smooth(3.4, 4.05, t); fadeIn = 1; } else { fadeIn = Math.max(0, fadeIn - dt * 1.7); scene.gray = 0; scene.fade = fadeIn; } }
   if (G.camJump) { G.camJump = false; snapCamera(); }
+  C.mb = view ? (view.mb || 0) : G.aim.A.on ? .35 : 1;
   G.R.frame(env, C, scene, Math.max(dt, .001), G.simT); if (view) return;
   G.hud.update(dt, cam);
   G.music.tick(); G.audio.ride(P.mode === 'ride' ? P.v : 0, P.mode === 'ride' ? Math.max(G.input.gas, P.boosting ? 1.4 : 0) : 0, P.surf);
