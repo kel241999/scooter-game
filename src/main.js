@@ -23,6 +23,9 @@ G.atmos = atmosphere;
 
 /* ---------- camera: follows behind, drag to look around. While a gun is up aim.js decides where it goes ---------- */
 const cam = G.cam = { eye: [0, 3, -5], at: [0, 1, 0], fov: 1.0, yaw: 0, pitch: 0, focus: [0, 0, 0], dist: 4, lookT: 9, side: 0, up: [0, 1, 0], roll: 0, base: 0, fol: [0, 3, -5] };
+/* Follow something that moves, and do it the same way however long a picture took. Going "a part of the way" every picture leaves the camera at another
+   distance whenever one comes late, so the scooter jerked back and forth in front of you and looked smeared. was, now: where the thing was and is, k: how fast */
+const trail = (at, was, now, k, dt) => { k /= 1 - k / 60; const e = Math.exp(-k * dt), v = (now - was) / (k * dt); return now + (at - was + v) * e - v; };
 function updateCamera(dt) {
   const P = G.player.S, walk = P.mode === 'walk', tall = innerHeight > innerWidth, AM = G.aim.A;
   if (AM.on && (walk || AM.lock)) { if (G.look.dx || G.look.dy) G.aim.look(G.look.dx, G.look.dy); G.look.dx = G.look.dy = 0; if (walk) { cam.yaw = AM.yaw; cam.pitch += (G.clamp(-AM.pitch * .5, -.3, .5) - cam.pitch) * Math.min(1, dt * 6); cam.lookT = 0; } else cam.lookT = 9; }
@@ -35,9 +38,9 @@ function updateCamera(dt) {
     let target = null;
     if (walk) { if (P.aiming) target = P.aimH; else if (Math.abs(P.v) > .6 && !P.hip) target = P.h; }
     else target = own ? null : AM.on && AM.lock ? P.h + G.clamp(G.angDiff(P.h, AM.yaw), -1.25, 1.25) * .66 : P.v < -.2 ? null : P.drift ? P.th - P.slip * .35 : P.h;   // shooting from the scooter: look between the road and the target
-    if (target != null) cam.yaw += G.angDiff(cam.yaw, target) * Math.min(1, dt * (walk ? (P.aiming ? 7 : 1.7) : (fell ? fell.ph > 2 ? 2.2 : .3 : air ? 2 : P.drift ? 3.4 : 4.8)));
+    if (target != null) { const a = -G.angDiff(cam.yaw, target); cam.yaw += trail(a, cam.yt == null ? 0 : -G.angDiff(cam.yt, target), 0, walk ? (P.aiming ? 7 : 1.7) : (fell ? fell.ph > 2 ? 2.2 : .3 : air ? 2 : P.drift ? 3.4 : 4.8), dt) - a; } cam.yt = target;
     if (!own) cam.pitch += (0 - cam.pitch) * Math.min(1, dt * 1.2);
-  }
+  } else cam.yt = null;
   G.camYaw = cam.yaw;
   const sp = Math.max(0, P.v), k = Math.min(1, sp / 16);
   const IN = G.inside.on; let dist = walk ? (P.aiming ? 2.7 : 3.4) : 4.25 + k * 1.15 + (air ? .8 : 0) + (P.boosting ? .5 : 0) - (AM.on ? .7 : 0), hgt = walk ? 1.86 : 2.02 - k * .30 + (air ? .4 : 0); if (IN) { dist = P.aiming ? 2.0 : 2.5; hgt = 1.74; } if (tall) { dist *= IN ? 1.12 : 1.22; hgt *= IN ? 1.05 : 1.12; }
@@ -52,10 +55,10 @@ function updateCamera(dt) {
     if (hit) { dist *= Math.max(.30, q - .11); break; }
   }
   cam.dist += (dist - cam.dist) * Math.min(1, dt * (dist < cam.dist ? 14 : 4));
-  const by = P.y + (walk ? P.lift * .6 : 0); cam.base += (by - cam.base) * Math.min(1, dt * (air ? 6 : 9));
+  const by = P.y + (walk ? P.lift * .6 : 0); cam.base = trail(cam.base, cam.by == null ? by : cam.by, by, air ? 6 : 9, dt); cam.by = by;
   const sh = P.shake * .10, rnd = () => (Math.random() - .5) * sh, py = cam.pitch * cam.dist * 1.1;
   const ey = [px - fx * cam.dist + rx * cam.side + rnd(), Math.max(cam.base + hgt + py + rnd(), .45), pz - fz * cam.dist + rz * cam.side + rnd()];
-  for (let q = 0; q < 3; q++) cam.fol[q] += (ey[q] - cam.fol[q]) * Math.min(1, dt * (q === 1 ? 9 : 14));
+  const e0 = cam.ey || ey; for (let q = 0; q < 3; q++) cam.fol[q] = trail(cam.fol[q], e0[q], ey[q], q === 1 ? 9 : 14, dt); cam.ey = ey;
   cam.eye = cam.fol.slice(); cam.at = [px + fx * 4.4 + rx * cam.side, cam.base + (walk ? 1.22 : 1.04) - py * .34, pz + fz * 4.4 + rz * cam.side]; if (walk && G.inside.lens) G.inside.lens(cam, dt); else cam.tight = false;
   let f = walk ? (P.aiming ? 48 : 54 + sp * .6) : 54 + k * 13 + (P.boosting ? 9 : 0) - (AM.on ? 6 : 0); if (tall) f = Math.min(86, 2 * Math.atan(Math.tan(f * Math.PI / 360) * 1.36) * 180 / Math.PI);
   if (AM.k > 0 && walk) { const v = G.aim.view(dt), q = G.smooth(0, 1, AM.k), j = P.shake * .035, jx = (Math.random() - .5) * j, jy = (Math.random() - .5) * j; for (let i = 0; i < 3; i++) { const s = i === 1 ? jy : jx; cam.eye[i] = G.lerp(cam.fol[i], v.eye[i] + s, q); cam.at[i] = G.lerp(cam.at[i], v.at[i] + s, q); } if (AM.on) { cam.fov += (v.fov - cam.fov) * Math.min(1, dt * 14); f = null; } }
@@ -246,9 +249,13 @@ function pace(ms) {
 const note = (k, v) => { try { if (v === undefined) return +localStorage.getItem('scoot.' + k) || 0; localStorage.setItem('scoot.' + k, v); } catch (e) { } return 0; };
 let leaving = false;
 G.on('gfxlost', () => { if (document.hidden || leaving) return; const t = Date.now(); if (t - note('lost') < 3e5) lower(); note('lost', t); });
+/* Pictures never come at perfectly even times. Moving the world on by the raw time since the last one makes it jerk: a late picture stays up longer and the
+   next one jumps. So the steps are evened out, and what is left over is worked in over the next few. A real change of speed gets through at once */
+let even = 0, owe = 0;
+const evenly = ms => { if (!even || ms > 90 || ms > even * 2.6 || ms < even * .4) { even = Math.min(ms, 90); owe = 0; return ms; } even += (ms - even) * .12; const use = Math.max(ms * .4, even + owe * .14); owe += ms - use; return use; };
 function loop(now) {
   if (!running) return;
-  const ms = now - last; let dt = Math.min(.1, ms / 1000 || DT); last = now; { const f = Math.round(dt * 60) / 60; if (f && Math.abs(dt - f) < .0016) dt = f; }   // browsers round the time to whole milliseconds
+  const ms = now - last; let dt = Math.min(.1, evenly(ms || 1000 * DT) / 1000); last = now; { const f = Math.round(dt * 60) / 60; if (f && Math.abs(dt - f) < .0005) dt = f; }   // browsers round the time to whole milliseconds
   // the world moves on by exactly the time that has passed, in one step or a few. Steps of one fixed size would give some pictures none and others two: a stutter
   const oc = G.combat.st.outcome; if (oc) G.combat.overStep(dt); const all = dt * (oc ? .3 : 1), n = G.clamp(Math.round(all / DT), 1, 4); for (let i = 1; i <= n; i++) step(all / n, i === n, all);
   if ((saveT += dt) > 20) { saveT = 0; if (!oc) G.save(); }

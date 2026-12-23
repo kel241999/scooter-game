@@ -22,9 +22,8 @@ G.angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; whi
 const M4 = G.M4 = {
   I() { const o = new Float32Array(16); o[0] = o[5] = o[10] = o[15] = 1; return o; },
   mul(a, b) {
-    const o = new Float32Array(16);
-    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
-      o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    const o = new Float32Array(16), a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5], a6 = a[6], a7 = a[7], a8 = a[8], a9 = a[9], a10 = a[10], a11 = a[11], a12 = a[12], a13 = a[13], a14 = a[14], a15 = a[15];
+    for (let c = 0; c < 16; c += 4) { const x = b[c], y = b[c + 1], z = b[c + 2], w = b[c + 3]; o[c] = a0 * x + a4 * y + a8 * z + a12 * w; o[c + 1] = a1 * x + a5 * y + a9 * z + a13 * w; o[c + 2] = a2 * x + a6 * y + a10 * z + a14 * w; o[c + 3] = a3 * x + a7 * y + a11 * z + a15 * w; }
     return o;
   },
   persp(fy, asp, n, f) { const t = 1 / Math.tan(fy / 2), o = new Float32Array(16); o[0] = t / asp; o[5] = t; o[10] = (f + n) / (n - f); o[11] = -1; o[14] = 2 * f * n / (n - f); return o; },
@@ -33,19 +32,19 @@ const M4 = G.M4 = {
     let zx = e[0] - c[0], zy = e[1] - c[1], zz = e[2] - c[2]; let l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l;
     let xx = u[1] * zz - u[2] * zy, xy = u[2] * zx - u[0] * zz, xz = u[0] * zy - u[1] * zx; l = Math.hypot(xx, xy, xz); xx /= l; xy /= l; xz /= l;
     const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
-    return new Float32Array([xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
-      -(xx * e[0] + xy * e[1] + xz * e[2]), -(yx * e[0] + yy * e[1] + yz * e[2]), -(zx * e[0] + zy * e[1] + zz * e[2]), 1]);
+    const o = new Float32Array(16); o[0] = xx; o[1] = yx; o[2] = zx; o[4] = xy; o[5] = yy; o[6] = zy; o[8] = xz; o[9] = yz; o[10] = zz;
+    o[12] = -(xx * e[0] + xy * e[1] + xz * e[2]); o[13] = -(yx * e[0] + yy * e[1] + yz * e[2]); o[14] = -(zx * e[0] + zy * e[1] + zz * e[2]); o[15] = 1; return o;
   },
   T(x, y, z) { const o = M4.I(); o[12] = x; o[13] = y; o[14] = z; return o; },
-  Ry(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); },
-  Rx(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); },
-  Rz(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); },
-  /* translate, then yaw, pitch, roll */
+  Ry(a) { const c = Math.cos(a), s = Math.sin(a), o = new Float32Array(16); o[0] = o[10] = c; o[2] = -s; o[8] = s; o[5] = o[15] = 1; return o; },
+  Rx(a) { const c = Math.cos(a), s = Math.sin(a), o = new Float32Array(16); o[5] = o[10] = c; o[6] = s; o[9] = -s; o[0] = o[15] = 1; return o; },
+  Rz(a) { const c = Math.cos(a), s = Math.sin(a), o = new Float32Array(16); o[0] = o[5] = c; o[1] = s; o[4] = -s; o[10] = o[15] = 1; return o; },
+  /* translate, then yaw, pitch, roll: T Ry Rx Rz worked out by hand. It runs hundreds of times a frame and used to leave up to seven matrices behind each time */
   trs(x, y, z, ry = 0, rx = 0, rz = 0) {
-    let m = M4.mul(M4.T(x, y, z), M4.Ry(ry));
-    if (rx) m = M4.mul(m, M4.Rx(rx));
-    if (rz) m = M4.mul(m, M4.Rz(rz));
-    return m;
+    const o = new Float32Array(16), c = Math.cos(ry), s = Math.sin(ry); o[12] = x; o[13] = y; o[14] = z; o[15] = 1;
+    if (!rx && !rz) { o[0] = o[10] = c; o[2] = -s; o[8] = s; o[5] = 1; return o; }
+    const cx = Math.cos(rx), sx = Math.sin(rx), cz = Math.cos(rz), sz = Math.sin(rz), a = s * sx, b = c * sx;
+    o[0] = c * cz + a * sz; o[1] = cx * sz; o[2] = b * sz - s * cz; o[4] = a * cz - c * sz; o[5] = cx * cz; o[6] = s * sz + b * cz; o[8] = s * cx; o[9] = -sx; o[10] = c * cx; return o;
   },
   inv(a) {
     const o = new Float32Array(16);

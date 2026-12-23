@@ -12,6 +12,15 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **Drift:** hold BRAKE and steer hard at speed, let go to shoot out.
 - **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, T aim while riding (K or T twice for auto aim), C duck, Q switch, R reload, Z zoom, M radio, P phone, Enter accept an order. Mouse: hold the right button to aim (click it twice and hold for auto aim), left button to fire.
 
+## Update 2026-12-23, evening: a sharp, steady ride, a clean map, gun stores
+- **No more blur while you ride.** Motion blur is off (Settings can turn it back on), and the moving picture is put together from finer textures and sharper frames.
+- **Steady.** The scooter no longer jerks back and forth in the picture when a frame comes late: the camera follows the same way at any frame rate, and the time steps are evened out. The game finds the level your phone can hold, stays there, and starts from it the next time. The finished picture keeps its size, so nothing jumps while it looks for it.
+- **The map shows what matters:** stores, restaurants, gas, charging, police, hospital, home, and people who are after you. No cars and no pedestrians.
+- **Two gun stores, Ironside Arms,** one near home and one in the south. Walk in for guns, ammo and vests.
+- **Vests you can see:** a light one ($40), a bullet vest ($75) and a plate carrier ($190). They soak up shots until they are used up, and you lose them when you get wasted.
+- Leaving the app in the middle of a touch no longer leaves the gas or a button pressed.
+- Under the hood: `G.pacer` in `src/gl.js` keeps the speed, `trail()` and `evenly()` in `src/main.js` keep the camera and the time steps even, `src/vest.js` cuts the vests from the shirts, `guns()` in `src/rooms.js` is the store.
+
 ## Update 2026-12-23, evening: faster, back on your feet, aiming
 - **Faster on every graphics level, most of all on Low.** The picture looks the same with less than half the triangles and about half the calls to the graphics chip: whatever is far away, behind you or too small to see is drawn simpler or not at all, shadows, sky and clouds are redrawn only as often as they change, and buttons, map and messages no longer make the phone redraw the whole screen. The game's own work per frame (traffic, people) is about half of what it was.
 - **Smoother.** The world now moves on by exactly the time that has passed since the last picture. Before, some pictures got no movement and others twice as much, which looks like stutter even at full speed, and a slow phone went into slow motion.

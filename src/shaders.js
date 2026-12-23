@@ -554,7 +554,7 @@ void main(){vec2 q=vU*uIR;ivec2 ip=ivec2(floor(q+uJ)),mx=ivec2(uIR)-1;vec3 s=vec
  if(uRst>.5||pu.x<0.||pu.y<0.||pu.x>1.||pu.y>1.){o=vec4(it(cy(cur)),1.);return;}
  vec3 h=yc(tm(hist(pu)));m1/=TAPS;m2/=TAPS;vec3 sd=sqrt(max(m2-m1*m1,0.));float vv=length((pu-vU)*uOR);float g=mix(1.6,uTn.w,sat(vv*.08));vec3 lo=max(mn,m1-g*sd),hi=min(mxx,m1+g*sd);
  vec3 ce=(lo+hi)*.5,ex=(hi-lo)*.5+1e-4,dv=h-ce,ts=abs(dv/ex);float mt=max(ts.x,max(ts.y,ts.z));if(mt>1.)h=ce+dv/mt;
- float al=mix(uTn.x,uTn.y,sat(vv*.12))*clamp(wm*1.25,.35,1.);al=max(al,rx*.30);o=vec4(it(cy(mix(h,cur,al))),1.);}`;
+ float al=mix(uTn.x,uTn.y,sat(vv*.12))*clamp(wm*1.25,.35,1.);al=max(al,rx*.30);al=max(al,min((mt-1.)*.12,.25)*sat(vv*.3));o=vec4(it(cy(mix(h,cur,al))),1.);}`;   // where something new comes into view while you move, the picture so far is no help: take more of the new one
   const BDN = `in vec2 vU;uniform sampler2D uC;uniform vec2 uPx;uniform float uThr;out vec4 o;vec3 S(float x,float y){return min(textureLod(uC,vU+vec2(x,y)*uPx,0.).rgb,vec3(80.));}float kw(vec3 c){return 1./(1.+lum(c)*.25);}
 void main(){vec3 a=S(-2.,2.),b=S(0.,2.),c=S(2.,2.),d=S(-2.,0.),e=S(0.,0.),f=S(2.,0.),g=S(-2.,-2.),h=S(0.,-2.),i=S(2.,-2.),j=S(-1.,1.),k=S(1.,1.),l=S(-1.,-1.),m=S(1.,-1.);
  if(uThr>.5){vec3 q=(j+k+l+m)*.25,r1=(a+b+d+e)*.25,r2=(b+c+e+f)*.25,r3=(d+e+g+h)*.25,r4=(e+f+h+i)*.25;float w0=kw(q)*.5,w1=kw(r1)*.125,w2=kw(r2)*.125,w3=kw(r3)*.125,w4=kw(r4)*.125;o=vec4((q*w0+r1*w1+r2*w2+r3*w3+r4*w4)/(w0+w1+w2+w3+w4),1.);}

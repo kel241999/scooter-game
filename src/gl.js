@@ -4,28 +4,35 @@
    temporal anti-aliasing that also scales the picture up, bloom, eye adaptation and the final colour grade.
    The picture is drawn smaller than the screen and rebuilt sharp from several frames; how much smaller adapts to the
    phone's speed (see adapt()). */
-/* What the phone keeps up with. Frame times are averaged a bit more than once a second, without the odd hiccup. Too slow: first a little less
-   is drawn far away and behind the scenes (thin, 0..3), then the picture gets smaller (k). A screen shows a picture every beat, every other beat
-   and so on, so a phone that needs just over one beat looks half as fast as it is: then both go down a good deal at once, to see what it can do,
-   and quality comes back step by step. Whatever gains nothing is taken back. If nothing helps, either a battery saver holds the phone at 30 frames a second (then everything comes back and stays), or this is more than the phone
-   can do (the answer is 'low': turn the graphics setting down). */
+/* What the phone keeps up with, and how the game stays there. Frame times are averaged about once a second, without the odd hiccup. Too slow: first a
+   little less is drawn far away and behind the scenes (thin, 0..3), then the picture inside is drawn smaller (k); the finished picture keeps its
+   size, so nothing jumps. A screen shows a picture every beat, every other beat and so on, so a phone that needs just over one beat looks half as
+   fast as it is: then both go down at once, to see what it can do. That big step is for the first seconds only, while it is still looking. After
+   that it moves in small steps, and it remembers: a level that turned out too much is not tried again for a minute, then for four, then for ten, and
+   the level that worked is kept for the next time the game starts (see from()). Whatever gains nothing is taken back. If nothing helps, either a
+   battery saver holds the phone at 30 frames a second (then everything comes back and stays), or this is more than the phone can do (the answer is
+   'low': turn the graphics setting down). */
 G.pacer = function () {
-  const MIN = .62, FAST = 19.5, THIN = 3; let ft = [], sum = 0, skip = 30, lim = FAST, trial = null, dead = {}, won = false, good = 0, wait = 9, since = 99;
-  const o = { k: 1, thin: 0, reset() { o.k = 1; o.thin = 0; ft = []; sum = 0; skip = 30; lim = FAST; trial = null; dead = {}; won = false; good = 0; wait = 9; since = 99; },
+  const MIN = .62, FAST = 19.5, THIN = 3; let ft = [], sum = 0, skip = 30, lim = FAST, trial = null, dead = {}, won = false, good = 0, wait = 9, since = 99, look = 25, calm = 0, high = null, fails = 0;
+  const o = { k: 1, thin: 0, steady: false,
+    reset(k = 1, thin = 0) { o.k = k; o.thin = thin; o.steady = false; ft = []; sum = 0; skip = 30; lim = FAST; trial = null; dead = {}; won = false; good = 0; wait = k < 1 || thin ? 75 : 9; since = 99; look = k < 1 || thin ? 0 : 25; calm = 0; high = null; fails = 0; },
     step(ms) {
       if (ms > 700) return ''; if (skip > 0) { skip--; return ''; }
       ft.push(ms); sum += ms; if (ft.length < 20 || sum < 800) return '';
-      ft.sort((a, b) => a - b); const n = Math.ceil(ft.length * .9); let avg = 0; for (let i = 0; i < n; i++) avg += ft[i] / n; ft = []; sum = 0; since++;
-      const set = (k, thin) => { const size = k !== o.k; o.k = k; o.thin = thin; skip = 6; return size ? 'size' : 'thin'; }; let back = '';
+      ft.sort((a, b) => a - b); const n = Math.ceil(ft.length * .9); let avg = 0; for (let i = 0; i < n; i++) avg += ft[i] / n; ft = []; sum = 0; since++; if (look > 0) look--;
+      const set = (k, thin) => { const size = k !== o.k; o.k = k; o.thin = thin; skip = 6; calm = 0; o.steady = false; return size ? 'size' : 'thin'; }; let back = '';
       if (trial) { const t = trial; trial = null; if (avg < t.ms * .94) won = true; else { dead[t.what] = true; if (t.what === 'both') dead.k = dead.thin = true; if (avg > lim) back = set(t.k, t.thin); } }
       if (avg > lim) {
-        if (since < 12) wait = Math.min(120, wait * 2); good = 0; since = 99;
+        good = 0;
+        if (high && since < 14) { /* the last step up was too much: straight back, and leave it alone for a good while */ const h = high; high = null; since = 99; wait = [60, 240, 600][Math.min(2, fails++)]; return set(h.k, h.thin); }
+        high = null; since = 99;
         const what = avg > 28 && !dead.both && (o.k > MIN || o.thin < THIN) ? 'both' : !dead.thin && o.thin < THIN && (o.thin < 1 || o.k <= .82 || dead.k) ? 'thin' : !dead.k && o.k > MIN ? 'k' : !dead.thin && o.thin < THIN ? 'thin' : '';
-        if (what) { trial = { what, k: o.k, thin: o.thin, ms: avg }; const r = what === 'both' ? set(Math.max(MIN, o.k * .72), Math.min(THIN, o.thin + 2)) : what === 'thin' ? set(o.k, o.thin + 1) : set(Math.max(MIN, o.k * .9), o.thin); return back || r; }
+        if (what) { trial = { what, k: o.k, thin: o.thin, ms: avg }; const f = look > 0 ? .72 : .84, r = what === 'both' ? set(Math.max(MIN, o.k * f), Math.min(THIN, o.thin + (look > 0 ? 2 : 1))) : what === 'thin' ? set(o.k, o.thin + 1) : set(Math.max(MIN, o.k * .92), o.thin); wait = Math.max(wait, look > 0 ? 9 : 45); return back || r; }
         if (avg > 37 || (won && avg > 24)) { lim = Math.max(lim, avg * 1.15); return 'low'; }
         lim = Math.max(lim, avg * 1.15); return back;
       }
-      if ((o.k < 1 || o.thin) && avg < lim * .9) { if (++good >= wait) { good = 0; since = 0; dead = {}; return o.k < 1 ? set(Math.min(1, o.k * 1.08), o.thin) : set(1, o.thin - 1); } } else good = 0;
+      if (++calm >= 20) o.steady = true;
+      if ((o.k < 1 || o.thin) && avg < lim * .9) { if (++good >= wait) { good = 0; since = 0; dead = {}; high = { k: o.k, thin: o.thin }; return o.k < 1 ? set(Math.min(1, o.k * 1.07), o.thin) : set(1, o.thin - 1); } } else good = 0;
       return back;
     } };
   return o;
@@ -312,15 +319,19 @@ G.R = (function () {
   }
   /* another level: its programs are prepared while the game goes on with the old ones, and take over once the chip has them ready */
   let next = null, KP = null;
+  /* the level this phone settled on last time, kept for each graphics setting, so the next ride starts smooth instead of looking for it again */
+  let kept = {}; try { kept = JSON.parse(localStorage.getItem('scoot.pace') || '{}') || {}; } catch (e) { }
+  const from = () => { const a = kept[q]; pace.reset(...(Array.isArray(a) && a[0] >= .5 && a[0] <= 1 && a[1] >= 0 && a[1] <= 3 ? a : [])); needT = true; };
+  const remember = () => { const a = kept[q]; if (a && a[0] === pace.k && a[1] === pace.thin) return; kept[q] = [pace.k, pace.thin]; try { localStorage.setItem('scoot.pace', JSON.stringify(kept)); } catch (e) { } };
   function setQuality(n) {
-    n = G.clamp(n | 0, 0, 2); if (next) { for (const k in next.P) gl.deleteProgram(next.P[k].p); next = null; } if (q === n && cfg) return; if (!PR.gs) { q = n; pace.reset(); return; }
+    n = G.clamp(n | 0, 0, 2); if (next) { for (const k in next.P) gl.deleteProgram(next.P[k].p); next = null; } if (q === n && cfg) return; if (!PR.gs) { q = n; from(); return; }
     next = { n, P: graded(n, q), t: 0 }; KP = KP || gl.getExtension('KHR_parallel_shader_compile'); if (!KP || window.HOLD) takeOver();
   }
-  function takeOver() { const { n, P } = next; next = null; for (const k in P) { if (PR[k]) gl.deleteProgram(PR[k].p); PR[k] = done(P[k]); } q = n; pace.reset(); perQuality(); }
+  function takeOver() { const { n, P } = next; next = null; for (const k in P) { if (PR[k]) gl.deleteProgram(PR[k].p); PR[k] = done(P[k]); } q = n; from(); perQuality(); }
   function ready() { if (++next.t > 600) return true; if (next.t & 3) return false; for (const k in next.P) if (!gl.getProgramParameter(next.P[k].p, KP.COMPLETION_STATUS_KHR)) return false; return true; }
 
   /* ---------- pictures the size of the screen ---------- */
-  const TG = {};
+  const TG = {}, smears = () => !!(hf && cfg.mb && G.settings && G.settings.smear);   // motion blur, only if it is switched on
   function targets(ow, oh, iw, ih) {
     const del = o => { if (!o) return; if (Array.isArray(o)) return o.forEach(del); if (o.f) { gl.deleteFramebuffer(o.f); gl.deleteTexture(o.t); if (o.b) gl.deleteTexture(o.b); } else if (o instanceof WebGLTexture) gl.deleteTexture(o); else if (o instanceof WebGLFramebuffer) gl.deleteFramebuffer(o); };
     const inp = TG.iw !== iw || TG.ih !== ih, outp = TG.ow !== ow || TG.oh !== oh, N = gl.NEAREST;
@@ -329,15 +340,17 @@ G.R = (function () {
       TG.g = [mkTex(iw, ih, gl.RGBA8, 0, 0, N), mkTex(iw, ih, gl.RGB10_A2, 0, 0, N), mkTex(iw, ih, gl.RGBA8, 0, 0, N)]; if (hf) TG.g.push(mkTex(iw, ih, gl.RG16F, 0, 0, N));
       TG.d = depthTex(iw, ih, false); TG.gF = fbo(TG.g, TG.d); TG.h = hdrTex(iw, ih, N); TG.hF = fbo([TG.h]); TG.hdF = fbo([TG.h], TG.d);
       TG.aw = Math.max(1, iw >> 1); TG.ah = Math.max(1, ih >> 1); TG.ao = [0, 1].map(() => { const t = hdrTex(TG.aw, TG.ah, N), b = hf && cfg.gi ? hdrTex(TG.aw, TG.ah, N) : null; return { t, b, f: fbo(b ? [t, b] : [t]) }; });
-      if (hf && cfg.mb) { TG.ts = Math.max(8, Math.round(iw / 48)); TG.tw = Math.ceil(iw / TG.ts); TG.th = Math.ceil(ih / TG.ts); const v = hdrTex(iw, ih, N); TG.vel = { t: v, f: fbo([v]) }; TG.tm = [0, 1].map(() => { const t = mkTex(TG.tw, TG.th, gl.RG16F, 0, 0, N); return { t, f: fbo([t]) }; }); } TG.iw = iw; TG.ih = ih;
+      if (smears()) { TG.ts = Math.max(8, Math.round(iw / 48)); TG.tw = Math.ceil(iw / TG.ts); TG.th = Math.ceil(ih / TG.ts); const v = hdrTex(iw, ih, N); TG.vel = { t: v, f: fbo([v]) }; TG.tm = [0, 1].map(() => { const t = mkTex(TG.tw, TG.th, gl.RG16F, 0, 0, N); return { t, f: fbo([t]) }; }); } TG.iw = iw; TG.ih = ih;
     }
     if (outp) {
-      del(TG.hist); del(TG.dn); del(TG.up); del(TG.pp); TG.pp = null; TG.hist = [0, 1].map(() => { const t = hdrTex(ow, oh); return { t, f: fbo([t]) }; }); TG.dn = []; TG.up = [];
-      let w = q ? ow : ow >> 1, h = q ? oh : oh >> 1; for (let i = 0; i < (q ? 6 : 4); i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); const a = hdrTex(w, h), b = hdrTex(w, h); TG.dn.push({ t: a, f: fbo([a]), w, h }); TG.up.push({ t: b, f: fbo([b]), w, h }); } TG.ow = ow; TG.oh = oh; rst = 2;
+      const was = TG.hist, W0 = TG.ow, H0 = TG.oh; del(TG.dn); del(TG.up); del(TG.pp); TG.pp = null; TG.hist = [0, 1].map(() => { const t = hdrTex(ow, oh); return { t, f: fbo([t]) }; }); TG.dn = []; TG.up = [];
+      // the picture so far goes over to the new size, so nothing flickers. Not when the phone was turned
+      const same = was && rst < 1 && Math.abs(ow / oh - W0 / H0) < .02; if (same) { for (const i of [0, 1]) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, was[i].f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, TG.hist[i].f); gl.blitFramebuffer(0, 0, W0, H0, 0, 0, ow, oh, gl.COLOR_BUFFER_BIT, gl.LINEAR); } gl.bindFramebuffer(gl.FRAMEBUFFER, null); } del(was);
+      let w = q ? ow : ow >> 1, h = q ? oh : oh >> 1; for (let i = 0; i < (q ? 6 : 4); i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); const a = hdrTex(w, h), b = hdrTex(w, h); TG.dn.push({ t: a, f: fbo([a]), w, h }); TG.up.push({ t: b, f: fbo([b]), w, h }); } TG.ow = ow; TG.oh = oh; if (!same) rst = 2;
     }
   }
   /* called every frame with the time since the last one, in ms. True means the phone needs a lower graphics setting */
-  function adapt(ms) { if (!cfg) return false; const r = pace.step(ms); if (r) needT = true; return r === 'low'; }
+  function adapt(ms) { if (!cfg) return false; const r = pace.step(ms); if (r) needT = true; else if (pace.steady) remember(); return r === 'low'; }
 
   /* ---------- the city seen from above: how open the sky is, and street lighting ---------- */
   function bakeCity(chunks, o, lamp, grass) {
@@ -434,15 +447,18 @@ G.R = (function () {
 
   /* ---------- one frame ---------- */
   const hal = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
-  const TUNE = { probe: .85, bounce: 1, blur: 1, local: .10, mip: 0, taa: [.055, .14, .5, 1], shp: .11, shpm: 0 };
-  let PVP = null, partV = null, CW = 0, CH = 0; if (window.addEventListener) addEventListener('resize', () => { CW = 0; });
+  /* mip: how much finer the textures are read than the small picture inside asks for. taa: how much of each new picture goes in, standing still and
+     moving, how crisp the picture so far is read back (.5 soft), how far it may differ from the new one. shpm: extra sharpening while everything moves */
+  const TUNE = { probe: .85, bounce: 1, blur: 1, local: .10, mip: 1.75, taa: [.05, .06, .75, 1.25], shp: .11, shpm: .08 };
+  let PVP = null, partV = null, CW = 0, CH = 0, outK = 1; if (window.addEventListener) addEventListener('resize', () => { CW = 0; });
   const lp = new Float32Array(64), lc = new Float32Array(64), ld = new Float32Array(64), LSM = [M4.I(), M4.I()], lsm = new Float32Array(32);
   function frame(env, cam, sc, dt, t) {
     if (!ok) return; if (next && ready()) takeOver(); stat.draws = 0; stat.tris = 0; matTab = matTab || G.TEX.table(); sc.t = t;
-    // sizes. A phone that cannot keep up gets a slightly smaller finished picture as well: smoothing, glow and colour work on that one
+    // sizes. The finished picture keeps its size while the one inside gets smaller or bigger. Only a phone that is far too slow gets a slightly smaller finished one too
     if (!CW || fno % 20 === 0 || window.HOLD) { CW = cv.clientWidth; CH = cv.clientHeight; }
-    const dpr = window.FORCEDPR || Math.min(window.devicePixelRatio || 1, cfg.dpr) * Math.min(1, .55 + .56 * pace.k), ow = Math.max(8, Math.round(CW * dpr)), oh = Math.max(8, Math.round(CH * dpr));
+    const dpr = window.FORCEDPR || Math.min(window.devicePixelRatio || 1, cfg.dpr) * (outK = pace.k < .68 ? .9 : pace.k > .8 ? 1 : outK), ow = Math.max(8, Math.round(CW * dpr)), oh = Math.max(8, Math.round(CH * dpr));
     if (cv.width !== ow || cv.height !== oh) { cv.width = ow; cv.height = oh; needT = true; }
+    if (!!TG.vel !== smears()) { TG.iw = 0; needT = true; }
     if (needT) { needT = false; const k = window.FORCESCALE || cfg.scale * pace.k, iw = Math.max(8, Math.round(ow * k / 2) * 2), ih = Math.max(8, Math.round(oh * k / 2) * 2); targets(ow, oh, iw, ih); }
     const { iw, ih } = TG; stat.iw = iw; stat.ih = ih; stat.ow = ow; stat.oh = oh; fno++;
     if (cam.cut) { rst = 2; cam.cut = false; LPV = null; fixed.smAge = [99, 99, 99]; }
@@ -529,7 +545,7 @@ G.R = (function () {
     // the lens and the shutter: focus on one distance (photos, the title), and motion blur
     let pic = hn.t; const post = f => { if (!TG.pp) TG.pp = []; if (!TG.pp[f]) { const t = hdrTex(ow, oh); TG.pp[f] = { t, f: fbo([t]) }; cur = null; } return TG.pp[f]; };
     if (cam.dof && hf && q > 0) { const o = post(0); use(PR.dof); tex('uC', pic); tex('uD', TG.d); u4('uPr', uPr); const k = oh / 390; u4('uFd', [cam.dof[0], cam.dof[1], cam.dof[2] * k, cam.dof[3] * k]); u2('uOR', ow, oh); u1('uFr', fr); full(o.f, ow, oh); pic = o.t; }
-    const mbk = TG.vel && rst < 1 && dt > .004 && !(G.settings && G.settings.blur === 0) ? Math.min(1, 1 / 85 / dt) * (cam.mb == null ? 1 : cam.mb) * .5 * TUNE.blur : 0;
+    const mbk = TG.vel && rst < 1 && dt > .004 && G.settings && G.settings.smear ? Math.min(1, 1 / 85 / dt) * (cam.mb == null ? 1 : cam.mb) * .5 * TUNE.blur : 0;
     if (mbk > .02) {
       const o = post(1); use(PR.vel); tex('uD', TG.d); tex('uVl', TG.g[3]); u1('uHasV', 1); um('uIV', IV); um('uPVP', PVP); u1('uK', mbk); u1('uMx', ow * .022); u4('uPr', uPr); u2('uOR', ow, oh); full(TG.vel.f, iw, ih);
       use(PR.tmx); tex('uC', TG.vel.t); u1('uTs', TG.ts); full(TG.tm[0].f, TG.tw, TG.th); use(PR.nmx); tex('uC', TG.tm[0].t); full(TG.tm[1].f, TG.tw, TG.th);

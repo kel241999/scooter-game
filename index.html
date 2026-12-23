@@ -489,9 +489,8 @@ G.angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; whi
 const M4 = G.M4 = {
   I() { const o = new Float32Array(16); o[0] = o[5] = o[10] = o[15] = 1; return o; },
   mul(a, b) {
-    const o = new Float32Array(16);
-    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
-      o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    const o = new Float32Array(16), a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5], a6 = a[6], a7 = a[7], a8 = a[8], a9 = a[9], a10 = a[10], a11 = a[11], a12 = a[12], a13 = a[13], a14 = a[14], a15 = a[15];
+    for (let c = 0; c < 16; c += 4) { const x = b[c], y = b[c + 1], z = b[c + 2], w = b[c + 3]; o[c] = a0 * x + a4 * y + a8 * z + a12 * w; o[c + 1] = a1 * x + a5 * y + a9 * z + a13 * w; o[c + 2] = a2 * x + a6 * y + a10 * z + a14 * w; o[c + 3] = a3 * x + a7 * y + a11 * z + a15 * w; }
     return o;
   },
   persp(fy, asp, n, f) { const t = 1 / Math.tan(fy / 2), o = new Float32Array(16); o[0] = t / asp; o[5] = t; o[10] = (f + n) / (n - f); o[11] = -1; o[14] = 2 * f * n / (n - f); return o; },
@@ -500,19 +499,19 @@ const M4 = G.M4 = {
     let zx = e[0] - c[0], zy = e[1] - c[1], zz = e[2] - c[2]; let l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l;
     let xx = u[1] * zz - u[2] * zy, xy = u[2] * zx - u[0] * zz, xz = u[0] * zy - u[1] * zx; l = Math.hypot(xx, xy, xz); xx /= l; xy /= l; xz /= l;
     const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
-    return new Float32Array([xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
-      -(xx * e[0] + xy * e[1] + xz * e[2]), -(yx * e[0] + yy * e[1] + yz * e[2]), -(zx * e[0] + zy * e[1] + zz * e[2]), 1]);
+    const o = new Float32Array(16); o[0] = xx; o[1] = yx; o[2] = zx; o[4] = xy; o[5] = yy; o[6] = zy; o[8] = xz; o[9] = yz; o[10] = zz;
+    o[12] = -(xx * e[0] + xy * e[1] + xz * e[2]); o[13] = -(yx * e[0] + yy * e[1] + yz * e[2]); o[14] = -(zx * e[0] + zy * e[1] + zz * e[2]); o[15] = 1; return o;
   },
   T(x, y, z) { const o = M4.I(); o[12] = x; o[13] = y; o[14] = z; return o; },
-  Ry(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); },
-  Rx(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); },
-  Rz(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); },
-  /* translate, then yaw, pitch, roll */
+  Ry(a) { const c = Math.cos(a), s = Math.sin(a), o = new Float32Array(16); o[0] = o[10] = c; o[2] = -s; o[8] = s; o[5] = o[15] = 1; return o; },
+  Rx(a) { const c = Math.cos(a), s = Math.sin(a), o = new Float32Array(16); o[5] = o[10] = c; o[6] = s; o[9] = -s; o[0] = o[15] = 1; return o; },
+  Rz(a) { const c = Math.cos(a), s = Math.sin(a), o = new Float32Array(16); o[0] = o[5] = c; o[1] = s; o[4] = -s; o[10] = o[15] = 1; return o; },
+  /* translate, then yaw, pitch, roll: T Ry Rx Rz worked out by hand. It runs hundreds of times a frame and used to leave up to seven matrices behind each time */
   trs(x, y, z, ry = 0, rx = 0, rz = 0) {
-    let m = M4.mul(M4.T(x, y, z), M4.Ry(ry));
-    if (rx) m = M4.mul(m, M4.Rx(rx));
-    if (rz) m = M4.mul(m, M4.Rz(rz));
-    return m;
+    const o = new Float32Array(16), c = Math.cos(ry), s = Math.sin(ry); o[12] = x; o[13] = y; o[14] = z; o[15] = 1;
+    if (!rx && !rz) { o[0] = o[10] = c; o[2] = -s; o[8] = s; o[5] = 1; return o; }
+    const cx = Math.cos(rx), sx = Math.sin(rx), cz = Math.cos(rz), sz = Math.sin(rz), a = s * sx, b = c * sx;
+    o[0] = c * cz + a * sz; o[1] = cx * sz; o[2] = b * sz - s * cz; o[4] = a * cz - c * sz; o[5] = cx * cz; o[6] = s * sz + b * cz; o[8] = s * cx; o[9] = -sx; o[10] = c * cx; return o;
   },
   inv(a) {
     const o = new Float32Array(16);
@@ -1954,7 +1953,7 @@ void main(){vec2 q=vU*uIR;ivec2 ip=ivec2(floor(q+uJ)),mx=ivec2(uIR)-1;vec3 s=vec
  if(uRst>.5||pu.x<0.||pu.y<0.||pu.x>1.||pu.y>1.){o=vec4(it(cy(cur)),1.);return;}
  vec3 h=yc(tm(hist(pu)));m1/=TAPS;m2/=TAPS;vec3 sd=sqrt(max(m2-m1*m1,0.));float vv=length((pu-vU)*uOR);float g=mix(1.6,uTn.w,sat(vv*.08));vec3 lo=max(mn,m1-g*sd),hi=min(mxx,m1+g*sd);
  vec3 ce=(lo+hi)*.5,ex=(hi-lo)*.5+1e-4,dv=h-ce,ts=abs(dv/ex);float mt=max(ts.x,max(ts.y,ts.z));if(mt>1.)h=ce+dv/mt;
- float al=mix(uTn.x,uTn.y,sat(vv*.12))*clamp(wm*1.25,.35,1.);al=max(al,rx*.30);o=vec4(it(cy(mix(h,cur,al))),1.);}`;
+ float al=mix(uTn.x,uTn.y,sat(vv*.12))*clamp(wm*1.25,.35,1.);al=max(al,rx*.30);al=max(al,min((mt-1.)*.12,.25)*sat(vv*.3));o=vec4(it(cy(mix(h,cur,al))),1.);}`;   // where something new comes into view while you move, the picture so far is no help: take more of the new one
   const BDN = `in vec2 vU;uniform sampler2D uC;uniform vec2 uPx;uniform float uThr;out vec4 o;vec3 S(float x,float y){return min(textureLod(uC,vU+vec2(x,y)*uPx,0.).rgb,vec3(80.));}float kw(vec3 c){return 1./(1.+lum(c)*.25);}
 void main(){vec3 a=S(-2.,2.),b=S(0.,2.),c=S(2.,2.),d=S(-2.,0.),e=S(0.,0.),f=S(2.,0.),g=S(-2.,-2.),h=S(0.,-2.),i=S(2.,-2.),j=S(-1.,1.),k=S(1.,1.),l=S(-1.,-1.),m=S(1.,-1.);
  if(uThr>.5){vec3 q=(j+k+l+m)*.25,r1=(a+b+d+e)*.25,r2=(b+c+e+f)*.25,r3=(d+e+g+h)*.25,r4=(e+f+h+i)*.25;float w0=kw(q)*.5,w1=kw(r1)*.125,w2=kw(r2)*.125,w3=kw(r3)*.125,w4=kw(r4)*.125;o=vec4((q*w0+r1*w1+r2*w2+r3*w3+r4*w4)/(w0+w1+w2+w3+w4),1.);}
@@ -2228,28 +2227,35 @@ G.SKY = (function () {
    temporal anti-aliasing that also scales the picture up, bloom, eye adaptation and the final colour grade.
    The picture is drawn smaller than the screen and rebuilt sharp from several frames; how much smaller adapts to the
    phone's speed (see adapt()). */
-/* What the phone keeps up with. Frame times are averaged a bit more than once a second, without the odd hiccup. Too slow: first a little less
-   is drawn far away and behind the scenes (thin, 0..3), then the picture gets smaller (k). A screen shows a picture every beat, every other beat
-   and so on, so a phone that needs just over one beat looks half as fast as it is: then both go down a good deal at once, to see what it can do,
-   and quality comes back step by step. Whatever gains nothing is taken back. If nothing helps, either a battery saver holds the phone at 30 frames a second (then everything comes back and stays), or this is more than the phone
-   can do (the answer is 'low': turn the graphics setting down). */
+/* What the phone keeps up with, and how the game stays there. Frame times are averaged about once a second, without the odd hiccup. Too slow: first a
+   little less is drawn far away and behind the scenes (thin, 0..3), then the picture inside is drawn smaller (k); the finished picture keeps its
+   size, so nothing jumps. A screen shows a picture every beat, every other beat and so on, so a phone that needs just over one beat looks half as
+   fast as it is: then both go down at once, to see what it can do. That big step is for the first seconds only, while it is still looking. After
+   that it moves in small steps, and it remembers: a level that turned out too much is not tried again for a minute, then for four, then for ten, and
+   the level that worked is kept for the next time the game starts (see from()). Whatever gains nothing is taken back. If nothing helps, either a
+   battery saver holds the phone at 30 frames a second (then everything comes back and stays), or this is more than the phone can do (the answer is
+   'low': turn the graphics setting down). */
 G.pacer = function () {
-  const MIN = .62, FAST = 19.5, THIN = 3; let ft = [], sum = 0, skip = 30, lim = FAST, trial = null, dead = {}, won = false, good = 0, wait = 9, since = 99;
-  const o = { k: 1, thin: 0, reset() { o.k = 1; o.thin = 0; ft = []; sum = 0; skip = 30; lim = FAST; trial = null; dead = {}; won = false; good = 0; wait = 9; since = 99; },
+  const MIN = .62, FAST = 19.5, THIN = 3; let ft = [], sum = 0, skip = 30, lim = FAST, trial = null, dead = {}, won = false, good = 0, wait = 9, since = 99, look = 25, calm = 0, high = null, fails = 0;
+  const o = { k: 1, thin: 0, steady: false,
+    reset(k = 1, thin = 0) { o.k = k; o.thin = thin; o.steady = false; ft = []; sum = 0; skip = 30; lim = FAST; trial = null; dead = {}; won = false; good = 0; wait = k < 1 || thin ? 75 : 9; since = 99; look = k < 1 || thin ? 0 : 25; calm = 0; high = null; fails = 0; },
     step(ms) {
       if (ms > 700) return ''; if (skip > 0) { skip--; return ''; }
       ft.push(ms); sum += ms; if (ft.length < 20 || sum < 800) return '';
-      ft.sort((a, b) => a - b); const n = Math.ceil(ft.length * .9); let avg = 0; for (let i = 0; i < n; i++) avg += ft[i] / n; ft = []; sum = 0; since++;
-      const set = (k, thin) => { const size = k !== o.k; o.k = k; o.thin = thin; skip = 6; return size ? 'size' : 'thin'; }; let back = '';
+      ft.sort((a, b) => a - b); const n = Math.ceil(ft.length * .9); let avg = 0; for (let i = 0; i < n; i++) avg += ft[i] / n; ft = []; sum = 0; since++; if (look > 0) look--;
+      const set = (k, thin) => { const size = k !== o.k; o.k = k; o.thin = thin; skip = 6; calm = 0; o.steady = false; return size ? 'size' : 'thin'; }; let back = '';
       if (trial) { const t = trial; trial = null; if (avg < t.ms * .94) won = true; else { dead[t.what] = true; if (t.what === 'both') dead.k = dead.thin = true; if (avg > lim) back = set(t.k, t.thin); } }
       if (avg > lim) {
-        if (since < 12) wait = Math.min(120, wait * 2); good = 0; since = 99;
+        good = 0;
+        if (high && since < 14) { /* the last step up was too much: straight back, and leave it alone for a good while */ const h = high; high = null; since = 99; wait = [60, 240, 600][Math.min(2, fails++)]; return set(h.k, h.thin); }
+        high = null; since = 99;
         const what = avg > 28 && !dead.both && (o.k > MIN || o.thin < THIN) ? 'both' : !dead.thin && o.thin < THIN && (o.thin < 1 || o.k <= .82 || dead.k) ? 'thin' : !dead.k && o.k > MIN ? 'k' : !dead.thin && o.thin < THIN ? 'thin' : '';
-        if (what) { trial = { what, k: o.k, thin: o.thin, ms: avg }; const r = what === 'both' ? set(Math.max(MIN, o.k * .72), Math.min(THIN, o.thin + 2)) : what === 'thin' ? set(o.k, o.thin + 1) : set(Math.max(MIN, o.k * .9), o.thin); return back || r; }
+        if (what) { trial = { what, k: o.k, thin: o.thin, ms: avg }; const f = look > 0 ? .72 : .84, r = what === 'both' ? set(Math.max(MIN, o.k * f), Math.min(THIN, o.thin + (look > 0 ? 2 : 1))) : what === 'thin' ? set(o.k, o.thin + 1) : set(Math.max(MIN, o.k * .92), o.thin); wait = Math.max(wait, look > 0 ? 9 : 45); return back || r; }
         if (avg > 37 || (won && avg > 24)) { lim = Math.max(lim, avg * 1.15); return 'low'; }
         lim = Math.max(lim, avg * 1.15); return back;
       }
-      if ((o.k < 1 || o.thin) && avg < lim * .9) { if (++good >= wait) { good = 0; since = 0; dead = {}; return o.k < 1 ? set(Math.min(1, o.k * 1.08), o.thin) : set(1, o.thin - 1); } } else good = 0;
+      if (++calm >= 20) o.steady = true;
+      if ((o.k < 1 || o.thin) && avg < lim * .9) { if (++good >= wait) { good = 0; since = 0; dead = {}; high = { k: o.k, thin: o.thin }; return o.k < 1 ? set(Math.min(1, o.k * 1.07), o.thin) : set(1, o.thin - 1); } } else good = 0;
       return back;
     } };
   return o;
@@ -2536,15 +2542,19 @@ G.R = (function () {
   }
   /* another level: its programs are prepared while the game goes on with the old ones, and take over once the chip has them ready */
   let next = null, KP = null;
+  /* the level this phone settled on last time, kept for each graphics setting, so the next ride starts smooth instead of looking for it again */
+  let kept = {}; try { kept = JSON.parse(localStorage.getItem('scoot.pace') || '{}') || {}; } catch (e) { }
+  const from = () => { const a = kept[q]; pace.reset(...(Array.isArray(a) && a[0] >= .5 && a[0] <= 1 && a[1] >= 0 && a[1] <= 3 ? a : [])); needT = true; };
+  const remember = () => { const a = kept[q]; if (a && a[0] === pace.k && a[1] === pace.thin) return; kept[q] = [pace.k, pace.thin]; try { localStorage.setItem('scoot.pace', JSON.stringify(kept)); } catch (e) { } };
   function setQuality(n) {
-    n = G.clamp(n | 0, 0, 2); if (next) { for (const k in next.P) gl.deleteProgram(next.P[k].p); next = null; } if (q === n && cfg) return; if (!PR.gs) { q = n; pace.reset(); return; }
+    n = G.clamp(n | 0, 0, 2); if (next) { for (const k in next.P) gl.deleteProgram(next.P[k].p); next = null; } if (q === n && cfg) return; if (!PR.gs) { q = n; from(); return; }
     next = { n, P: graded(n, q), t: 0 }; KP = KP || gl.getExtension('KHR_parallel_shader_compile'); if (!KP || window.HOLD) takeOver();
   }
-  function takeOver() { const { n, P } = next; next = null; for (const k in P) { if (PR[k]) gl.deleteProgram(PR[k].p); PR[k] = done(P[k]); } q = n; pace.reset(); perQuality(); }
+  function takeOver() { const { n, P } = next; next = null; for (const k in P) { if (PR[k]) gl.deleteProgram(PR[k].p); PR[k] = done(P[k]); } q = n; from(); perQuality(); }
   function ready() { if (++next.t > 600) return true; if (next.t & 3) return false; for (const k in next.P) if (!gl.getProgramParameter(next.P[k].p, KP.COMPLETION_STATUS_KHR)) return false; return true; }
 
   /* ---------- pictures the size of the screen ---------- */
-  const TG = {};
+  const TG = {}, smears = () => !!(hf && cfg.mb && G.settings && G.settings.smear);   // motion blur, only if it is switched on
   function targets(ow, oh, iw, ih) {
     const del = o => { if (!o) return; if (Array.isArray(o)) return o.forEach(del); if (o.f) { gl.deleteFramebuffer(o.f); gl.deleteTexture(o.t); if (o.b) gl.deleteTexture(o.b); } else if (o instanceof WebGLTexture) gl.deleteTexture(o); else if (o instanceof WebGLFramebuffer) gl.deleteFramebuffer(o); };
     const inp = TG.iw !== iw || TG.ih !== ih, outp = TG.ow !== ow || TG.oh !== oh, N = gl.NEAREST;
@@ -2553,15 +2563,17 @@ G.R = (function () {
       TG.g = [mkTex(iw, ih, gl.RGBA8, 0, 0, N), mkTex(iw, ih, gl.RGB10_A2, 0, 0, N), mkTex(iw, ih, gl.RGBA8, 0, 0, N)]; if (hf) TG.g.push(mkTex(iw, ih, gl.RG16F, 0, 0, N));
       TG.d = depthTex(iw, ih, false); TG.gF = fbo(TG.g, TG.d); TG.h = hdrTex(iw, ih, N); TG.hF = fbo([TG.h]); TG.hdF = fbo([TG.h], TG.d);
       TG.aw = Math.max(1, iw >> 1); TG.ah = Math.max(1, ih >> 1); TG.ao = [0, 1].map(() => { const t = hdrTex(TG.aw, TG.ah, N), b = hf && cfg.gi ? hdrTex(TG.aw, TG.ah, N) : null; return { t, b, f: fbo(b ? [t, b] : [t]) }; });
-      if (hf && cfg.mb) { TG.ts = Math.max(8, Math.round(iw / 48)); TG.tw = Math.ceil(iw / TG.ts); TG.th = Math.ceil(ih / TG.ts); const v = hdrTex(iw, ih, N); TG.vel = { t: v, f: fbo([v]) }; TG.tm = [0, 1].map(() => { const t = mkTex(TG.tw, TG.th, gl.RG16F, 0, 0, N); return { t, f: fbo([t]) }; }); } TG.iw = iw; TG.ih = ih;
+      if (smears()) { TG.ts = Math.max(8, Math.round(iw / 48)); TG.tw = Math.ceil(iw / TG.ts); TG.th = Math.ceil(ih / TG.ts); const v = hdrTex(iw, ih, N); TG.vel = { t: v, f: fbo([v]) }; TG.tm = [0, 1].map(() => { const t = mkTex(TG.tw, TG.th, gl.RG16F, 0, 0, N); return { t, f: fbo([t]) }; }); } TG.iw = iw; TG.ih = ih;
     }
     if (outp) {
-      del(TG.hist); del(TG.dn); del(TG.up); del(TG.pp); TG.pp = null; TG.hist = [0, 1].map(() => { const t = hdrTex(ow, oh); return { t, f: fbo([t]) }; }); TG.dn = []; TG.up = [];
-      let w = q ? ow : ow >> 1, h = q ? oh : oh >> 1; for (let i = 0; i < (q ? 6 : 4); i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); const a = hdrTex(w, h), b = hdrTex(w, h); TG.dn.push({ t: a, f: fbo([a]), w, h }); TG.up.push({ t: b, f: fbo([b]), w, h }); } TG.ow = ow; TG.oh = oh; rst = 2;
+      const was = TG.hist, W0 = TG.ow, H0 = TG.oh; del(TG.dn); del(TG.up); del(TG.pp); TG.pp = null; TG.hist = [0, 1].map(() => { const t = hdrTex(ow, oh); return { t, f: fbo([t]) }; }); TG.dn = []; TG.up = [];
+      // the picture so far goes over to the new size, so nothing flickers. Not when the phone was turned
+      const same = was && rst < 1 && Math.abs(ow / oh - W0 / H0) < .02; if (same) { for (const i of [0, 1]) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, was[i].f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, TG.hist[i].f); gl.blitFramebuffer(0, 0, W0, H0, 0, 0, ow, oh, gl.COLOR_BUFFER_BIT, gl.LINEAR); } gl.bindFramebuffer(gl.FRAMEBUFFER, null); } del(was);
+      let w = q ? ow : ow >> 1, h = q ? oh : oh >> 1; for (let i = 0; i < (q ? 6 : 4); i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); const a = hdrTex(w, h), b = hdrTex(w, h); TG.dn.push({ t: a, f: fbo([a]), w, h }); TG.up.push({ t: b, f: fbo([b]), w, h }); } TG.ow = ow; TG.oh = oh; if (!same) rst = 2;
     }
   }
   /* called every frame with the time since the last one, in ms. True means the phone needs a lower graphics setting */
-  function adapt(ms) { if (!cfg) return false; const r = pace.step(ms); if (r) needT = true; return r === 'low'; }
+  function adapt(ms) { if (!cfg) return false; const r = pace.step(ms); if (r) needT = true; else if (pace.steady) remember(); return r === 'low'; }
 
   /* ---------- the city seen from above: how open the sky is, and street lighting ---------- */
   function bakeCity(chunks, o, lamp, grass) {
@@ -2658,15 +2670,18 @@ G.R = (function () {
 
   /* ---------- one frame ---------- */
   const hal = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
-  const TUNE = { probe: .85, bounce: 1, blur: 1, local: .10, mip: 0, taa: [.055, .14, .5, 1], shp: .11, shpm: 0 };
-  let PVP = null, partV = null, CW = 0, CH = 0; if (window.addEventListener) addEventListener('resize', () => { CW = 0; });
+  /* mip: how much finer the textures are read than the small picture inside asks for. taa: how much of each new picture goes in, standing still and
+     moving, how crisp the picture so far is read back (.5 soft), how far it may differ from the new one. shpm: extra sharpening while everything moves */
+  const TUNE = { probe: .85, bounce: 1, blur: 1, local: .10, mip: 1.75, taa: [.05, .06, .75, 1.25], shp: .11, shpm: .08 };
+  let PVP = null, partV = null, CW = 0, CH = 0, outK = 1; if (window.addEventListener) addEventListener('resize', () => { CW = 0; });
   const lp = new Float32Array(64), lc = new Float32Array(64), ld = new Float32Array(64), LSM = [M4.I(), M4.I()], lsm = new Float32Array(32);
   function frame(env, cam, sc, dt, t) {
     if (!ok) return; if (next && ready()) takeOver(); stat.draws = 0; stat.tris = 0; matTab = matTab || G.TEX.table(); sc.t = t;
-    // sizes. A phone that cannot keep up gets a slightly smaller finished picture as well: smoothing, glow and colour work on that one
+    // sizes. The finished picture keeps its size while the one inside gets smaller or bigger. Only a phone that is far too slow gets a slightly smaller finished one too
     if (!CW || fno % 20 === 0 || window.HOLD) { CW = cv.clientWidth; CH = cv.clientHeight; }
-    const dpr = window.FORCEDPR || Math.min(window.devicePixelRatio || 1, cfg.dpr) * Math.min(1, .55 + .56 * pace.k), ow = Math.max(8, Math.round(CW * dpr)), oh = Math.max(8, Math.round(CH * dpr));
+    const dpr = window.FORCEDPR || Math.min(window.devicePixelRatio || 1, cfg.dpr) * (outK = pace.k < .68 ? .9 : pace.k > .8 ? 1 : outK), ow = Math.max(8, Math.round(CW * dpr)), oh = Math.max(8, Math.round(CH * dpr));
     if (cv.width !== ow || cv.height !== oh) { cv.width = ow; cv.height = oh; needT = true; }
+    if (!!TG.vel !== smears()) { TG.iw = 0; needT = true; }
     if (needT) { needT = false; const k = window.FORCESCALE || cfg.scale * pace.k, iw = Math.max(8, Math.round(ow * k / 2) * 2), ih = Math.max(8, Math.round(oh * k / 2) * 2); targets(ow, oh, iw, ih); }
     const { iw, ih } = TG; stat.iw = iw; stat.ih = ih; stat.ow = ow; stat.oh = oh; fno++;
     if (cam.cut) { rst = 2; cam.cut = false; LPV = null; fixed.smAge = [99, 99, 99]; }
@@ -2753,7 +2768,7 @@ G.R = (function () {
     // the lens and the shutter: focus on one distance (photos, the title), and motion blur
     let pic = hn.t; const post = f => { if (!TG.pp) TG.pp = []; if (!TG.pp[f]) { const t = hdrTex(ow, oh); TG.pp[f] = { t, f: fbo([t]) }; cur = null; } return TG.pp[f]; };
     if (cam.dof && hf && q > 0) { const o = post(0); use(PR.dof); tex('uC', pic); tex('uD', TG.d); u4('uPr', uPr); const k = oh / 390; u4('uFd', [cam.dof[0], cam.dof[1], cam.dof[2] * k, cam.dof[3] * k]); u2('uOR', ow, oh); u1('uFr', fr); full(o.f, ow, oh); pic = o.t; }
-    const mbk = TG.vel && rst < 1 && dt > .004 && !(G.settings && G.settings.blur === 0) ? Math.min(1, 1 / 85 / dt) * (cam.mb == null ? 1 : cam.mb) * .5 * TUNE.blur : 0;
+    const mbk = TG.vel && rst < 1 && dt > .004 && G.settings && G.settings.smear ? Math.min(1, 1 / 85 / dt) * (cam.mb == null ? 1 : cam.mb) * .5 * TUNE.blur : 0;
     if (mbk > .02) {
       const o = post(1); use(PR.vel); tex('uD', TG.d); tex('uVl', TG.g[3]); u1('uHasV', 1); um('uIV', IV); um('uPVP', PVP); u1('uK', mbk); u1('uMx', ow * .022); u4('uPr', uPr); u2('uOR', ow, oh); full(TG.vel.f, iw, ih);
       use(PR.tmx); tex('uC', TG.vel.t); u1('uTs', TG.ts); full(TG.tm[0].f, TG.tw, TG.th); use(PR.nmx); tex('uC', TG.tm[0].t); full(TG.tm[1].f, TG.tw, TG.th);
@@ -8805,7 +8820,7 @@ G.hud = (function () {
     pad.addEventListener('pointermove', e => { if (e.pointerId !== pid) return; const R = 40; let x = (e.clientX - px0) / R, y = -(e.clientY - py0) / R; const m = Math.hypot(x, y); if (m > 1.25) { px0 += (x - x / m * 1.25) * R; py0 -= (y - y / m * 1.25) * R; x *= 1.25 / m; y *= 1.25 / m; }
       T.pad.x = G.clamp(x, -1, 1); T.pad.y = G.clamp(y, -1, 1); pk.style.transform = `translate(${T.pad.x * 34}px,${-T.pad.y * 34}px)`; pm = Math.max(pm, m); if (m < .42) { last = ''; T.pad.c = true; } else if (m > .72) { const d = DIR[(Math.round(Math.atan2(y, x) / (Math.PI / 4)) + 8) % 8]; if (d !== last && !(last && last !== 'd' && last !== 'u' && d.length > 1 && d.includes(last))) { last = d; T.flicks.push(d); } } });
     const pend = e => { if (e.pointerId === pid) { pid = null; if (e.type === 'pointerup' && performance.now() - pt < 220 && pm < .35 && !G.player.S.air) T.flicks.push('u'); rest(); T.pad.c = true; } }; pad.addEventListener('pointerup', pend); pad.addEventListener('pointercancel', pend);
-    const hold = (id, on, off, drag) => { const b = $(id); let id0 = null, bx = 0, by = 0; b.addEventListener('pointerdown', e => { on(); b.classList.add('on'); b.setPointerCapture(e.pointerId); id0 = e.pointerId; bx = e.clientX; by = e.clientY; G.audio.start(); e.preventDefault(); }); const up = () => { id0 = null; off(); b.classList.remove('on'); if (drag && lookId === null) G.look.active = false; }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+    const held = [], hold = (id, on, off, drag) => { const b = $(id); let id0 = null, bx = 0, by = 0; b.addEventListener('pointerdown', e => { on(); b.classList.add('on'); b.setPointerCapture(e.pointerId); id0 = e.pointerId; bx = e.clientX; by = e.clientY; G.audio.start(); e.preventDefault(); }); const up = () => { id0 = null; off(); b.classList.remove('on'); if (drag && lookId === null) G.look.active = false; }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); held.push(up);
       if (drag) b.addEventListener('pointermove', e => { if (e.pointerId !== id0 || !(G.aim.A.on || G.aim.A.hip > 0)) return; const dx = e.clientX - bx, dy = e.clientY - by; if (!G.look.active && Math.abs(dx) + Math.abs(dy) < 7) return; G.look.active = true; if (id === 'guard') inp.aimDrag = true; G.look.dx += dx; G.look.dy += dy; bx = e.clientX; by = e.clientY; }); };   // slide off AIM or FIRE to keep aiming with the same thumb
     hold('gas', () => gasHeld = true, () => gasHeld = false); hold('brake', () => brakeHeld = true, () => brakeHeld = false); hold('boost', () => boostHeld = true, () => boostHeld = false);
     $('jump').addEventListener('pointerdown', e => { if (G.aim.A.on) inp.duckTap = true; else if (G.lick.inside) G.lick.sneak(); else inp.jump = true; G.audio.start(); e.preventDefault(); });
@@ -8814,6 +8829,9 @@ G.hud = (function () {
     $('wpn').addEventListener('click', () => G.combat.cycle()); $('radioBtn').addEventListener('click', () => G.music.next());
     let actId = null; $('act').addEventListener('pointerdown', e => { inp.act = true; inp.enterTap = true; actId = e.pointerId; G.audio.start(); e.preventDefault(); }); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (e.pointerId === actId) { actId = null; inp.act = false; } });   // on the window: the button can disappear under your thumb
     $('mount').addEventListener('pointerdown', e => { inp.mount = inp.mountTap = true; e.preventDefault(); }); for (const k of ['pointerup', 'pointercancel']) $('mount').addEventListener(k, () => { inp.mount = false; });
+    // leaving the game in the middle of a touch: phones do not always say that the fingers went up, so nothing stays pressed
+    const letGo = () => { const c = id => ({ pointerId: id, type: 'pointercancel' }); for (const f of held) f(); if (stickId !== null) end(c(stickId)); if (lookId !== null) lend(c(lookId)); if (pid !== null) pend(c(pid)); actId = null; inp.act = inp.mount = false; };
+    addEventListener('blur', letGo); addEventListener('pagehide', letGo); document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
     $('phoneBtn').addEventListener('click', () => togglePhone()); $('phClose').addEventListener('click', () => togglePhone(false)); $('phBack').addEventListener('click', () => openApp('home')); $('shopClose').addEventListener('click', () => $('shop').classList.add('hide'));
     addEventListener('keydown', e => {
       const ride = G.player.S.mode === 'ride';
@@ -8911,7 +8929,7 @@ G.hud = (function () {
     else {
       const S = G.settings, seg = (key, list, cur) => `<div class="seg">${list.map(([v, n]) => `<button data-set="${key}:${v}" class="${String(cur) === String(v) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
       b.innerHTML = `<div class="card"><div class="k">Graphics</div>${seg('gfx', [[0, 'Low'], [1, 'Medium'], [2, 'High']], S.gfx)}<div class="dim" style="margin-top:6px">Try Low if the game feels slow or your phone runs hot.</div></div>
-      <div class="card"><div class="k">Motion blur</div>${seg('blur', [[1, 'On'], [0, 'Off']], S.blur === 0 ? 0 : 1)}<div class="dim" style="margin-top:6px">Only on Medium and High.</div></div>
+      <div class="card"><div class="k">Motion blur</div>${seg('smear', [[0, 'Off'], [1, 'On']], S.smear ? 1 : 0)}<div class="dim" style="margin-top:6px">Off keeps the street sharp while you ride.</div></div>
       <div class="card"><div class="k">Weather</div>${seg('weather', [['auto', 'auto'], ['clear', 'clear'], ['rain', 'rain']], S.weather || 'auto')}</div>
       <div class="card"><div class="k">Blood</div>${seg('blood', [[1, 'On'], [0, 'Off']], S.blood === 0 ? 0 : 1)}</div>
       ${G.slot ? '' : `<div class="card"><div class="k">Time of day (Test Mode)</div>${seg('time', [[5.8, 'Sunrise'], [12, 'Noon'], [17.6, 'Sunset'], [21.5, 'Night']], -1)}</div>`}
@@ -10509,6 +10527,9 @@ G.atmos = atmosphere;
 
 /* ---------- camera: follows behind, drag to look around. While a gun is up aim.js decides where it goes ---------- */
 const cam = G.cam = { eye: [0, 3, -5], at: [0, 1, 0], fov: 1.0, yaw: 0, pitch: 0, focus: [0, 0, 0], dist: 4, lookT: 9, side: 0, up: [0, 1, 0], roll: 0, base: 0, fol: [0, 3, -5] };
+/* Follow something that moves, and do it the same way however long a picture took. Going "a part of the way" every picture leaves the camera at another
+   distance whenever one comes late, so the scooter jerked back and forth in front of you and looked smeared. was, now: where the thing was and is, k: how fast */
+const trail = (at, was, now, k, dt) => { k /= 1 - k / 60; const e = Math.exp(-k * dt), v = (now - was) / (k * dt); return now + (at - was + v) * e - v; };
 function updateCamera(dt) {
   const P = G.player.S, walk = P.mode === 'walk', tall = innerHeight > innerWidth, AM = G.aim.A;
   if (AM.on && (walk || AM.lock)) { if (G.look.dx || G.look.dy) G.aim.look(G.look.dx, G.look.dy); G.look.dx = G.look.dy = 0; if (walk) { cam.yaw = AM.yaw; cam.pitch += (G.clamp(-AM.pitch * .5, -.3, .5) - cam.pitch) * Math.min(1, dt * 6); cam.lookT = 0; } else cam.lookT = 9; }
@@ -10521,9 +10542,9 @@ function updateCamera(dt) {
     let target = null;
     if (walk) { if (P.aiming) target = P.aimH; else if (Math.abs(P.v) > .6 && !P.hip) target = P.h; }
     else target = own ? null : AM.on && AM.lock ? P.h + G.clamp(G.angDiff(P.h, AM.yaw), -1.25, 1.25) * .66 : P.v < -.2 ? null : P.drift ? P.th - P.slip * .35 : P.h;   // shooting from the scooter: look between the road and the target
-    if (target != null) cam.yaw += G.angDiff(cam.yaw, target) * Math.min(1, dt * (walk ? (P.aiming ? 7 : 1.7) : (fell ? fell.ph > 2 ? 2.2 : .3 : air ? 2 : P.drift ? 3.4 : 4.8)));
+    if (target != null) { const a = -G.angDiff(cam.yaw, target); cam.yaw += trail(a, cam.yt == null ? 0 : -G.angDiff(cam.yt, target), 0, walk ? (P.aiming ? 7 : 1.7) : (fell ? fell.ph > 2 ? 2.2 : .3 : air ? 2 : P.drift ? 3.4 : 4.8), dt) - a; } cam.yt = target;
     if (!own) cam.pitch += (0 - cam.pitch) * Math.min(1, dt * 1.2);
-  }
+  } else cam.yt = null;
   G.camYaw = cam.yaw;
   const sp = Math.max(0, P.v), k = Math.min(1, sp / 16);
   const IN = G.inside.on; let dist = walk ? (P.aiming ? 2.7 : 3.4) : 4.25 + k * 1.15 + (air ? .8 : 0) + (P.boosting ? .5 : 0) - (AM.on ? .7 : 0), hgt = walk ? 1.86 : 2.02 - k * .30 + (air ? .4 : 0); if (IN) { dist = P.aiming ? 2.0 : 2.5; hgt = 1.74; } if (tall) { dist *= IN ? 1.12 : 1.22; hgt *= IN ? 1.05 : 1.12; }
@@ -10538,10 +10559,10 @@ function updateCamera(dt) {
     if (hit) { dist *= Math.max(.30, q - .11); break; }
   }
   cam.dist += (dist - cam.dist) * Math.min(1, dt * (dist < cam.dist ? 14 : 4));
-  const by = P.y + (walk ? P.lift * .6 : 0); cam.base += (by - cam.base) * Math.min(1, dt * (air ? 6 : 9));
+  const by = P.y + (walk ? P.lift * .6 : 0); cam.base = trail(cam.base, cam.by == null ? by : cam.by, by, air ? 6 : 9, dt); cam.by = by;
   const sh = P.shake * .10, rnd = () => (Math.random() - .5) * sh, py = cam.pitch * cam.dist * 1.1;
   const ey = [px - fx * cam.dist + rx * cam.side + rnd(), Math.max(cam.base + hgt + py + rnd(), .45), pz - fz * cam.dist + rz * cam.side + rnd()];
-  for (let q = 0; q < 3; q++) cam.fol[q] += (ey[q] - cam.fol[q]) * Math.min(1, dt * (q === 1 ? 9 : 14));
+  const e0 = cam.ey || ey; for (let q = 0; q < 3; q++) cam.fol[q] = trail(cam.fol[q], e0[q], ey[q], q === 1 ? 9 : 14, dt); cam.ey = ey;
   cam.eye = cam.fol.slice(); cam.at = [px + fx * 4.4 + rx * cam.side, cam.base + (walk ? 1.22 : 1.04) - py * .34, pz + fz * 4.4 + rz * cam.side]; if (walk && G.inside.lens) G.inside.lens(cam, dt); else cam.tight = false;
   let f = walk ? (P.aiming ? 48 : 54 + sp * .6) : 54 + k * 13 + (P.boosting ? 9 : 0) - (AM.on ? 6 : 0); if (tall) f = Math.min(86, 2 * Math.atan(Math.tan(f * Math.PI / 360) * 1.36) * 180 / Math.PI);
   if (AM.k > 0 && walk) { const v = G.aim.view(dt), q = G.smooth(0, 1, AM.k), j = P.shake * .035, jx = (Math.random() - .5) * j, jy = (Math.random() - .5) * j; for (let i = 0; i < 3; i++) { const s = i === 1 ? jy : jx; cam.eye[i] = G.lerp(cam.fol[i], v.eye[i] + s, q); cam.at[i] = G.lerp(cam.at[i], v.at[i] + s, q); } if (AM.on) { cam.fov += (v.fov - cam.fov) * Math.min(1, dt * 14); f = null; } }
@@ -10732,9 +10753,13 @@ function pace(ms) {
 const note = (k, v) => { try { if (v === undefined) return +localStorage.getItem('scoot.' + k) || 0; localStorage.setItem('scoot.' + k, v); } catch (e) { } return 0; };
 let leaving = false;
 G.on('gfxlost', () => { if (document.hidden || leaving) return; const t = Date.now(); if (t - note('lost') < 3e5) lower(); note('lost', t); });
+/* Pictures never come at perfectly even times. Moving the world on by the raw time since the last one makes it jerk: a late picture stays up longer and the
+   next one jumps. So the steps are evened out, and what is left over is worked in over the next few. A real change of speed gets through at once */
+let even = 0, owe = 0;
+const evenly = ms => { if (!even || ms > 90 || ms > even * 2.6 || ms < even * .4) { even = Math.min(ms, 90); owe = 0; return ms; } even += (ms - even) * .12; const use = Math.max(ms * .4, even + owe * .14); owe += ms - use; return use; };
 function loop(now) {
   if (!running) return;
-  const ms = now - last; let dt = Math.min(.1, ms / 1000 || DT); last = now; { const f = Math.round(dt * 60) / 60; if (f && Math.abs(dt - f) < .0016) dt = f; }   // browsers round the time to whole milliseconds
+  const ms = now - last; let dt = Math.min(.1, evenly(ms || 1000 * DT) / 1000); last = now; { const f = Math.round(dt * 60) / 60; if (f && Math.abs(dt - f) < .0005) dt = f; }   // browsers round the time to whole milliseconds
   // the world moves on by exactly the time that has passed, in one step or a few. Steps of one fixed size would give some pictures none and others two: a stutter
   const oc = G.combat.st.outcome; if (oc) G.combat.overStep(dt); const all = dt * (oc ? .3 : 1), n = G.clamp(Math.round(all / DT), 1, 4); for (let i = 1; i <= n; i++) step(all / n, i === n, all);
   if ((saveT += dt) > 20) { saveT = 0; if (!oc) G.save(); }
