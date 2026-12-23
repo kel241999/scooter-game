@@ -51,6 +51,12 @@ G.combat = (function () {
   function fighter(o) {
     return Object.assign({ x: 0, z: 0, y: .16, h: 0, v: 0, hp: 100, maxHp: 100, state: 'idle', t: 0, cool: R() * 2, say: R() * 3, aimT: 0, phase: R() * 6, out: false, down: 0, outT: 0, gone: false, mag: 0, stagger: 0, swing: 0, arrestT: 0, low: 0, limp: 0, tough: 0, relT: 0, tac: null }, o);
   }
+  /* somebody a mission puts there. crew: whose colours they wear, or plain dark clothes */
+  function spawn(o) { const f = fighter(Object.assign({ kind: 'crew', team: 'story', y: G.city.groundY(o.x, o.z), home: { x: o.x, z: o.z, h: o.h || 0 } }, o)); if (!o.look) f.look = lookFor(CREWS[o.crew] ? o.crew : 'plug'); if (f.weapon && W[f.weapon].mag) f.mag = W[f.weapon].mag; f.maxHp = f.hp; fighters.push(f); return f; }
+  /* a shot from somebody on your side: only what you see and hear, mission.js decides whether it hit */
+  function shotAt(a, t, k, hit) { const h = Math.atan2(t.x - a.x, t.z - a.z), m = [a.x + Math.sin(h) * .55, a.y + 1.42, a.z + Math.cos(h) * .55], q = [t.x + (hit ? 0 : R() - .5), (t.y || .16) + 1.15 + (R() - .5) * .3, t.z + (hit ? 0 : R() - .5)]; flash(m, h); tracer(m, q, [1, .8, .5]); G.audio && G.audio.gun && G.audio.gun(k, dist(a, P())); if (hit && G.marks) { const v = [q[0] - m[0], q[1] - m[1], q[2] - m[2]], l = Math.hypot(...v) || 1; G.marks.blood(q, v.map(c => c / l), .5, t, 'body'); } }
+  /* call everybody off */
+  function calm() { releaseUnits(); for (const f of fighters) if (f.kind === 'cop') f.gone = true; for (const f of fighters) if (f.kind !== 'cop' && !f.out && f.state !== 'idle') { f.state = 'return'; f.tac = null; } }
   function spawnCrews() {
     for (const hg of G.city.hangouts) {
       const n = 2 + Math.floor(R() * 3);
@@ -71,6 +77,7 @@ G.combat = (function () {
     return false;
   }
   function crime(kind, amt, x, z, opts = {}) {
+    if (st.calm) return false;   // a mission where nobody calls the police
     if (x < -1500) return !!(G.inside && G.inside.on) && G.inside.crime(kind, amt, x, z, opts);
     const r = opts.loud ? 45 : 28;
     let seen = G.peds.witnesses(x, z, r);
@@ -132,7 +139,7 @@ G.combat = (function () {
 
   /* ---------- going down or getting caught: a slow few seconds, then you are back outside, a bit poorer ---------- */
   function over(kind) {
-    if (st.outcome) return; const p = P(), s = G.runnr.st, bad = kind === 'busted', cash = Math.max(0, s.cash), cost = Math.round(Math.min(cash, bad ? Math.max(75, cash * .2) : Math.max(50, cash * .1)));
+    if (st.outcome) return; const p = P(), s = G.runnr.st, bad = kind === 'busted', cash = Math.max(0, s.cash), cost = G.mission && G.mission.lost(kind) ? 0 : Math.round(Math.min(cash, bad ? Math.max(75, cash * .2) : Math.max(50, cash * .1)));
     st.outcome = kind; st.outT = 0; st.outCost = cost; st.aimT = 0; G.aim.reset(); G.lick && G.lick.lost(); p.v *= .4; p.charging = false;
     if (bad) { p.v = 0; if (p.mode === 'walk') p.cuffed = true; } else if (p.fall <= 0) { p.fall = p.mode === 'walk' ? 2 : 2.4; p.fallDir = 1; p.fallSpeed = p.v; if (G.tricks) G.tricks.lose(); }
     G.hud.outcome(kind, cost > 0 ? (bad ? 'Bail' : 'Hospital bill') + ': −$' + cost : 'Nothing on you to take.'); G.audio && G.audio.over && G.audio.over(bad);
@@ -200,7 +207,7 @@ G.combat = (function () {
       o.hp -= dmg; if (part === 'legs') o.limp = 6;
       if (st.now > o.tough) { o.stagger = part === 'head' ? .5 : part === 'legs' ? .42 : .25; o.hurt = part === 'head' ? 1 : part === 'legs' ? 3 : 2; o.tough = st.now + o.stagger + .75; }   // no pinning somebody down with one long burst
       if (o.hp <= 0) { o.out = true; o.down = 0; o.outT = 0; o.low = 0; dropWeapon(o); return true; }
-      if (o.kind === 'crew' || o.kind === 'plug') { provoke(o, 'hit'); if (o.kind === 'crew' && o.hp < 38 && o.state === 'hostile' && R() < .3) { o.state = 'flee'; o.t = 0; o.tac = null; } }
+      if (o.kind === 'crew' || o.kind === 'plug') { provoke(o, 'hit'); if (o.kind === 'crew' && !o.story && o.hp < 38 && o.state === 'hostile' && R() < .3) { o.state = 'flee'; o.t = 0; o.tac = null; } }
       return false;
     }
     return G.peds.hurt(o, dmg, from.x, from.z);
@@ -214,7 +221,7 @@ G.combat = (function () {
     const isCop = o.kind === 'cop', isPed = o.out === undefined;
     st.killed++;
     crime(isCop ? 'cop' : 'down', isCop ? 60 : 35, o.x, o.z, { loud: true, victim: o });
-    if (isCop) { st.heat = Math.max(st.heat, 85); st.wanted = true; dispatch(); }
+    if (isCop && !st.calm) { st.heat = Math.max(st.heat, 85); st.wanted = true; dispatch(); }
     if (isPed && by === 'player') G.peds.panic(o.x, o.z, 25);
   }
   function provoke(f, why) {
@@ -269,6 +276,7 @@ G.combat = (function () {
   const oneHand = () => { const w = W[inv.cur]; return !!w.mag && !w.long; };
   /* a police car takes a beating, then its engine quits and whoever is inside gets out */
   function hitCar(c, dmg) {
+    if (c.onHit) { c.onHit(dmg, 'player'); return false; }
     if (c.flat || c.gone) return false; if (c.hp == null) c.hp = c.maxHp = 210; c.hp -= dmg; c.hold = Math.max(c.hold, .12); crime('shots', 8, P().x, P().z, { loud: true }); if (c.hp > 0) return false;
     c.flat = true; G.traffic.park(c); if (!c.deployed) deploy(c); st.heat = Math.max(st.heat, 62); toast('Police car is done.', 'good'); G.audio && G.audio.crash && G.audio.crash(.6); return true;
   }
@@ -525,14 +533,14 @@ G.combat = (function () {
     const seen = st.heat > 0 && policeSees(p.x, p.z, 45);
     if (seen) { st.seenT = 0; if (st.heat >= 15 && !st.wanted) { st.wanted = true; dispatch(); } } else st.seenT += dt;
     // walking around with a gun out near the police
-    if ((p.mode === 'walk' ? armed() : A.on) && policeSees(p.x, p.z, 22)) { st.heat = Math.min(100, Math.max(st.heat, 0) + dt * 5); st.seenT = 0; if (st.heat >= 20 && !st.wanted) { st.wanted = true; dispatch(); } if ((st.brandishSay -= dt) <= 0) { st.brandishSay = 4; const cop = fighters.find(f => f.kind === 'cop' && !f.out && dist(f, p) < 22); if (cop) say(cop, 'Drop the weapon!'); } }
+    if (!st.calm && (p.mode === 'walk' ? armed() : A.on) && policeSees(p.x, p.z, 22)) { st.heat = Math.min(100, Math.max(st.heat, 0) + dt * 5); st.seenT = 0; if (st.heat >= 20 && !st.wanted) { st.wanted = true; dispatch(); } if ((st.brandishSay -= dt) <= 0) { st.brandishSay = 4; const cop = fighters.find(f => f.kind === 'cop' && !f.out && dist(f, p) < 22); if (cop) say(cop, 'Drop the weapon!'); } }
     if (st.seenT > 10) st.heat = Math.max(0, st.heat - dt * 2.5);
     if (st.wanted && st.heat < 8) { st.wanted = false; releaseUnits(); toast('You lost the police.', 'good'); }
     if (st.heat <= 0) st.camT = 0;
     for (const c of G.traffic.cars) if (c.flat && (c.fume = (c.fume || 0) - dt) < 0 && dist(c, p) < 70) { c.fume = .1; G.fx && G.fx.fume && G.fx.fume(c.x + Math.sin(c.h) * c.L * .4, .95, c.z + Math.cos(c.h) * c.L * .4); }
     const IN = p.x < -1500; if ((st.unitT -= dt) <= 0) { st.unitT = .6; if (!IN) { tow(); if (st.wanted) { dispatch(); manageUnits(); } } }
     for (const f of fighters) {
-      if (f.gone || (IN && f.x > -1500)) continue;
+      if (f.gone || (IN && f.x > -1500)) continue; if (f.bye && dist(f, p) > 48) { f.gone = true; continue; }
       const far = Math.abs(f.x - p.x) > 140 || Math.abs(f.z - p.z) > 140;
       if (far && f.state === 'idle') continue;
       updFighter(f, dt);
@@ -552,9 +560,9 @@ G.combat = (function () {
   /* what somebody is doing, for the character system */
   function npcAct(f) {
     if (f.out || f.knock > 0) return { down: f.out ? f.down : 1, prone: f.prone != null ? f.prone : f.look.sty > .5, air: f.air };
-    const w = f.weapon && W[f.weapon], hot = f.state === 'hostile' || f.state === 'chase', a = {}, p = P();
+    const w = f.weapon && W[f.weapon], hot = f.state === 'hostile' || f.state === 'chase' || f.state === 'hunt', a = {}, p = f.state === 'hunt' && f.hunt || P();
     if (f.stagger > 0) { if (!f.weapon && hot) return { guard: true }; a.hurt = f.hurt || 1; a.low = f.low; a.tuck = 1; return a; }
-    if (w && (hot || f.showGun || (f.kind === 'plug' && f.state !== 'idle'))) { a.weapon = f.weapon; if (!w.melee) { const T = f.tac; a.aim = hot && !(T && (T.m === 'run' || (T.m === 'hide' && f.low > .3))); a.kick = Math.max(0, 1 - (st.now - (f.shotT || -9)) / .16); a.reload = f.relT > 0 ? Math.sin(Math.PI * G.clamp(1 - f.relT / (w.reload * 1.3), 0, 1)) : 0; a.low = f.low; a.tuck = !a.aim; if (a.aim) a.pitch = Math.atan2(p.y + 1.2 - .5 * (p.low || 0) - f.y - 1.42, Math.max(1, dist(f, p))); } else if (f.swing > 0) a.swing = 1 - f.swing / .46; else if (hot && dist(f, p) < 5) a.guard = true; }
+    if (w && (hot || f.showGun || (f.kind === 'plug' && f.state !== 'idle'))) { a.weapon = f.weapon; if (!w.melee) { const T = f.tac; a.aim = hot && !(T && (T.m === 'run' || (T.m === 'hide' && f.low > .3))); a.kick = Math.max(0, 1 - (st.now - (f.shotT || -9)) / .16); a.reload = f.relT > 0 ? Math.sin(Math.PI * G.clamp(1 - f.relT / (w.reload * 1.3), 0, 1)) : 0; a.low = f.low; a.tuck = !a.aim; if (a.aim) a.pitch = Math.atan2((p.y || 0) + 1.2 - .5 * (p.low || 0) - f.y - 1.42, Math.max(1, dist(f, p))); } else if (f.swing > 0) a.swing = 1 - f.swing / .46; else if (hot && dist(f, p) < 5) a.guard = true; }
     else if (f.swing > 0) { const t = 1 - f.swing / f.swingD; if (f.mv === 'kick') a.boot = t; else { a.punch = t; a.fist = f.mv; } a.at = [p.x, p.y + (FIST[f.mv].z === 'body' ? 1.12 : 1.5), p.z]; } else if (hot && dist(f, p) < 5) { if (f.blk > st.now) a.block = true; else a.guard = true; }
     if (!hot && !f.moving && f.kind !== 'cop' && !a.weapon) { const q = (f.look.sty * 10 + st.now * .04) % 3; if (f.kind === 'plug') a.pocket = true; else if (q < 1) a.talk = true; else if (q < 2) a.pocket = true; else a.cross = true; }
     if (!hot && Math.hypot(f.x - p.x, f.z - p.z) < 8 || hot) a.look = [p.x, p.y + 1.45, p.z];
@@ -632,5 +640,5 @@ G.combat = (function () {
   function save() { return { inv, armor: st.armor, heat: st.heat, wanted: false, test: st.testMode }; }
   function load(d) { if (!d) return; if (d.inv) Object.assign(inv, d.inv, { ammo: {...empty(), ...d.inv.ammo}, mag: {...empty(), ...d.inv.mag} }); st.armor = d.armor || 0; st.testMode = !!d.test; }
   function init() { spawnCrews(); G.boom.init(); G.on('pedhit', q => crime('hitrun', 6, q.x, q.z)); }
-  return { W, ORDER, PART, inv, st, fighters, cover, damage, onDown, provoke, throwLine, init, update, draw, lights, playerAct, brawling, rideAct, oneHand, hitCar, cycle, startReload, armed, plugNear, buy, give, setTest, knockedOut, arrested, overStep, save, load, crime, report, cops, cop, sweep, travel, CREWS };
+  return { W, ORDER, PART, inv, st, fighters, spawn, shotAt, calm, travel, cover, damage, onDown, provoke, throwLine, init, update, draw, lights, playerAct, brawling, rideAct, oneHand, hitCar, cycle, startReload, armed, plugNear, buy, give, setTest, knockedOut, arrested, overStep, save, load, crime, report, cops, cop, sweep, travel, CREWS };
 })();

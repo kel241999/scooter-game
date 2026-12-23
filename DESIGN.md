@@ -13,7 +13,8 @@
 - Buy different scooters through story mode.
 - Lock it up or it gets stolen, unless it has a wired-in lock.
 - It beats cars in alleys, parking lots and shortcuts, but loses on open roads.
-- Potholes and hitting things cause falls and injuries that hurt your character until they heal.
+- Potholes and hitting things cause falls and injuries that hurt your character until they heal. Being hurt slows you on foot, never on the scooter. (Asked for 2026-12-23.)
+- Grass and dirt are slower than pavement, but not by much: about four fifths. (Asked for 2026-12-23.)
 - Buy clothes, jewelry and tech (like AirPods) for your character.
 - No unlimited loadout: only what fits in your backpack or on your person.
 
@@ -57,6 +58,6 @@
 4. **The Lick** (built 2026-12-22): cased from delivery notes, three ways in, quiet vs loud, a bag with limits, sleeping owners, police on a clock, the fence (Cash Express), Rios as lookout. Ideas for later: bigger bags, a mask, treats for dogs, cars in driveways, bigger scores (stores, warehouses), a crew.
 5. **Heat** (built, slice 2): cops, witnesses, doorbell cams; heat feeds back into ratings and deactivation.
 6. **The Life** (started in V2 to V4: garage upgrades, armor, jackets, food, a stash and a bed at home, residents and favors; since 2026-12-22 five scooters to buy with free test rides, a gold chain, shades, hats and a duffel bag, a radio with four stations, earbuds): more tech, locks and theft.
-7. **Story** (started in V3 and V4: five chapters with Rios and Mina, choices, two endings): the job, the gang, the RICO charge, the three endings.
+7. **Story** (built 2026-12-23, "Rent Due"): you owe Vance $2,500. Fifteen missions in five chapters: the day job (Mina), night licks (Rios), the gang (Tre against Kash; join or stay on your own), the RICO file (Officer Bell; wear a wire or make it disappear), Rios (your girl or your day one, a promise you can keep or break), and three endings: legit (Our Shift), the streets (Kings), both (Two Phones). Ideas for later: side missions for Dee, Marcus and the kid; races against Pike; missions that need a certain scooter.
 8. **Combat** (built, slice 2; revolver, micro SMG, scout, armor, combos and guard since V2; aim lock with a separate trigger, real bullets, ducking, enemies that use cover, shooting from the scooter, a sniper rifle, grenades, an RPG and explosions since 2026-12-22): armed crews; police on foot; police cars that can be shot out.
 9. **Tricks** (built in V4, moved to a flick pad with skills on 2026-12-22): hop, spins, flips, barspin, tailwhip, grab, superman, manual, nose manual, grinds, drift, gaps; combos, score, four skills, spot records.

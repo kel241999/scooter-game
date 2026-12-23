@@ -12,6 +12,15 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **Drift:** hold BRAKE and steer hard at speed, let go to shoot out.
 - **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, T aim while riding, C duck, Q switch, R reload, Z zoom, M radio, P phone, Enter accept an order. Mouse: hold the right button to aim, left button to fire.
 
+## Update 2026-12-23, the story: Rent Due
+Fifteen missions in five chapters, with choices that come back later and three endings. It starts for every career, old or new, after the first Runnr delivery: Rios calls, and there is a note under your door.
+- **How it works.** Whoever has work for you calls, is on the map with their first letter, and waits there. Walk or ride up and tap TALK. The Story app on the phone shows what is next, what you owe, what you decided so far, and lets you play finished missions again (that pays nothing and changes nothing). Test Mode can play any of them.
+- **Scenes.** People talk to each other, with cameras that cut between them, subtitles, mouths that move and eyes that blink. Tap for the next line, SKIP for the rest. Choices are buttons.
+- **What you do in them.** Follow somebody through town, a race, hot food against the clock, a foot chase, catching a rider, tailing a car without being noticed, taking pictures of a house, getting in at night while Rios keeps watch, fights with fists and with guns, burning cars, covering a friend from a roof with a rifle, medicine through a storm, wearing a wire or stopping a van, a chase with a purple van, drilling a safe, a last showdown, and a last mission that depends on your ending.
+- **When it goes wrong** you start again at the part you were in, with the money and rounds you had then, or walk away and come back later. No hospital bill.
+- **The endings:** Our Shift ($3 more per delivery), Kings ($10 more per street job), Two Phones ($2 and $6). What the endings of the old story paid keeps paying until you reach a new one.
+- Under the hood: `src/mission.js` is the engine (scenes, people who walk, ride, shoot and follow, cars, timers, meters, checkpoints), `src/chapters.js` is the story itself, `test/bot.js` a bot that can play all of it.
+
 ## Update 2026-12-23, riding
 - **Grass and dirt** still slow the scooter, but only to about four fifths of its speed on the road (it was a third). It also holds its line better there.
 - **Being hurt** no longer slows the scooter at all. On foot it still does.
@@ -91,7 +100,7 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 
 ## What's in the game
 - **City:** 8 x 7 blocks with two boulevards, traffic lights, 24 restaurants, police, hospital, the projects, a motel, a church, gas stations, warehouses, a junkyard, parks, and Volt Cycles. Day and night, clear days, showers and wet streets.
-- **Work:** Runnr orders with pay, tips, timers, food that cools and star ratings. Street jobs with rep. Parcels for residents. A five-chapter story with choices and two endings. Rent, phone and food on a clock.
+- **Work:** Runnr orders with pay, tips, timers, food that cools and star ratings. Street jobs with rep. Parcels for residents. A story of fifteen missions with choices and three endings. Rent, phone and food on a clock.
 - **Scouting:** every drop notes cameras, dogs, cars and who is home.
 - **Buildings:** ten kinds you can walk around in, with people, a real view out of the windows, and registers to rob.
 - **Trouble:** knife, pistol, revolver, micro SMG, mini AR, shotgun, scout, sniper rifle, grenades and an RPG from the plug; cars, drums and gas pumps that blow up; punch, kick and guard; crews that shoot back; witnesses, heat, one to five police cars and officers on foot. Heat costs you stars.
@@ -110,7 +119,7 @@ Locks and theft, more tech, the gang and RICO, races.
 - `python3 build.py` joins `src/` and `art/` into `index.html`. No other files are needed to play.
 
 ## Tests
-- `node test/v2.js`, `node test/streets.js`, `node test/places.js` and `node test/living.js` check jobs, saves, traffic, jumping, fighting, routes, rooms, shops and all 16 story paths without a screen.
+- `node test/v2.js`, `node test/streets.js`, `node test/places.js` and `node test/living.js` check jobs, saves, traffic, jumping, fighting, routes, rooms and shops without a screen. `node test/story.js` lets a bot play all fifteen story missions with every answer (about eight minutes; `node test/story.js 3 4 0 -v` plays missions 4 and 5 only and tells you what it does).
 - `node test/inside.js` walks through every kind of building: walls, camera, counters, the way out, and a robbery with the police coming in.
 - `node test/lick.js` plays a lick from the notebook to the pawn shop, quiet and loud.
 - `node test/life.js` buys, swaps and test rides scooters, times them against the speeds in the shop, and checks that saves keep all of it.

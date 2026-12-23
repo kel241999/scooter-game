@@ -106,6 +106,7 @@ G.player = (function () {
 
   function update(dt, inp) {
     if (S.inj >= 99.5 && G.combat) G.combat.knockedOut();
+    if (S.perch) { Object.assign(S, { x: S.perch.x, z: S.perch.z, y: S.perch.y, v: 0, vy: 0, mode: 'walk', lift: 0 }); if (S.aiming) S.h += G.angDiff(S.h, S.aimH) * Math.min(1, dt * 18); S.shake = Math.max(0, S.shake - .03); inp.jump = false; return; }   // up on a roof with a rifle: you stay where you are
     const st = stats(), city = G.city;
     // healing: 8 points per game hour
     S.inj = Math.max(0, S.inj - dt * G.TIME_SCALE / 3600 * 8);
@@ -259,6 +260,7 @@ G.player = (function () {
     if (!riding()) {
       if (S.x > -1500) drawParked(out); let act = S.fall > 0 ? { down: S.toss ? clamp(S.toss.t * 5, .01, 1) : clamp((2 - S.fall) * 3, 0, 1), prone: S.fallDir > 0 } : Object.assign({ v: S.v }, G.combat ? G.combat.playerAct() : {});
       { const q = G.lick && G.lick.pose(); if (q) act = q; } if (S.phoneUp && !act.weapon) act.phone = 1; if (S.cuffed) act = { hands: true }; if (S.aiming && act.weapon) act.pitch = S.aimP || 0;
+      if (S.pose) act = S.pose;   // talking, in a scene
       if (S.flight) act = { hop: S.flight.t / S.flight.duration, vault: !!S.flight.vault }; else if (S.land > 0) act.squat = S.land / .16;
       if (((G.aim && G.aim.hidden) || (G.cam && G.cam.tight) || G.unseen) && S.fall <= 0) { S._a = null; return; }   // looking down a scope, or the camera is backed right up against a wall
       const a = G.PEOPLE.draw(sc, S, S.x, S.y + S.lift, S.z, S.h, G.combat && (G.combat.armed() || (G.inside && G.inside.on) || (S.bagT = G.combat.brawling() ? 3.5 : Math.max(0, (S.bagT || 0) - (G.frameDt || .016))) > 0) ? bagless() : look, act); S.handPos = a.hand; return;

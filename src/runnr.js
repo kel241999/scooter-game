@@ -35,6 +35,7 @@ G.runnr = (function () {
   }
   function decline() { st.offer = null; st.nextOffer = 6 + R() * 10; }
   function target() {
+    const m = G.mission && G.mission.target(); if (m) return m.none ? null : m;
     if (G.life && G.life.trial) return G.life.target();
     if (!st.order) return G.shift.target() || G.lick?.target() || G.living?.target() || G.story?.target() || null;
     const o = st.order, p = o.stage === 'pickup' ? o.rest : o.house;
@@ -85,8 +86,7 @@ G.runnr = (function () {
     st.cash += pay; st.done++; st.earned += pay; st.log.unshift([clock(), 'Delivery ' + o.house.addr, pay]);
     const note = scout(o.house);
     if(st.story===1){
-      st.story=2; st.online=false;
-      setTimeout(()=>G.hud.toast('Rios · Check under your door. Head to your apartment.','good'),3200);
+      st.story=2; st.online=false;   // chapters.js takes it from here
     }
     st.order = null; st.nextOffer = 5 + R() * 8;
     G.audio && G.audio.cash();
@@ -128,7 +128,7 @@ G.runnr = (function () {
 G.slot=1;
 G.slotKey=n=>'scoot.save'+n;
 G.save = function () {
-  if (!G.slot || G.combat?.st.testMode) return false;
+  if (!G.slot || G.combat?.st.testMode || G.mission?.on) return false;   // a mission is all or nothing
   try {
     const P = G.player.S, at = G.inside && G.inside.on ? G.inside.on.spot : P.flight?.vault ? P.flight : P, s = G.runnr.st, my = G.life ? G.life.mine() : { up: P.up, batt: P.batt, sc: G.player.SC };
     localStorage.setItem(G.slotKey(G.slot), JSON.stringify({ v: 1, living:G.living?.state, story: s.story, order: s.order, rep: G.shift.rep, t: s.t, cash: s.cash, ratings: s.ratings, done: s.done, earned: s.earned, notes: s.notes, log: s.log.slice(0, 40), bills: s.bills, lastDay: s.lastDay, strikes: s.strikes,

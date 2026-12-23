@@ -82,7 +82,7 @@ G.boom = (function () {
   const owner = b => !b ? null : b.pts ? b : b.car || b.item || null;
   function hit(ref, dmg, by) { const o = owner(ref); if (!o || o.gone || o.dead) return false; if (o.k === 'pump' || o.k === 'drum') { o.hp -= dmg; if (o.hp > 0 || o.lit) return true; o.lit = 1; later(o.k === 'drum' ? .05 : .5, () => { if (!o.dead) { o.dead = 1; o.t = 0; burst(o, by); } }); if (o.k === 'pump') { fire(o.x, o.y + .6, o.z, .8, .7); } return true; } hurtCar(o, dmg, by); return true; }
   function hurtCar(c, dmg, by, quick) {
-    if (c.gone) return; let e = hurt.get(c); if (!e) hurt.set(c, e = { hp: c.flat ? 130 : LIFE[c.type] || 250, burn: 0, by: null, fume: 0, dead: false }), e.max = e.hp; if (by) e.by = by; if (e.dead) return;
+    if (c.gone) return; if (c.onHit) { c.onHit(dmg, by); return; } let e = hurt.get(c); if (!e) hurt.set(c, e = { hp: c.flat ? 130 : LIFE[c.type] || 250, burn: 0, by: null, fume: 0, dead: false }), e.max = e.hp; if (by) e.by = by; if (e.dead) return;
     if (e.burn > 0) { if (quick && dmg > 60) { e.dead = true; n.chain++; later(rnd(.08, .35), () => explode(c)); } else e.burn -= dmg / 85; return; }
     e.hp -= dmg; if (c.pts && !c.police) c.flee = 10; if (e.hp > 0) return;
     if (quick && dmg > 150) { e.dead = true; if (dmg < 400) n.chain++; later(dmg > 400 ? .03 : rnd(.12, .42), () => explode(c)); } else ignite(c, e);
@@ -93,6 +93,7 @@ G.boom = (function () {
   function explode(c) {
     const e = hurt.get(c); if (!e || c.gone) return; hurt.delete(c); const tr = !!c.pts, k = G.models.cars[c.type], h = head(c), x = c.x, z = c.z, y = tr ? .02 : c.y != null ? c.y : .155, s = Math.sin(h), q = Math.cos(h), by = e.by, p = P(), mul = k.fixed ? [.2, .2, .2] : tr ? c.mul : G.col(c.color); n.cars++;
     const w = { type: c.type, x, z, y, h, L: k.L, W: k.W, vy: rnd(4.0, 5.4), vx: 0, vz: 0, t: 0, h0: h, spin: rnd(-.35, .35), pit: 0, roll: 0, p0: rnd(-.42, .42), turn: R() < .17 ? (R() < .5 ? PI : -PI) : 0, heat: 1, lost: [R() < .4, R() < .4, R() < .5, R() < .5], src: tr ? null : c, down: false, age: 0 }; w.T = 2 * w.vy / 12;
+    if (c.story) { const f = c.onBoom; c.story = c.mark = c.onBoom = null; if (f) f(by); }   // one a mission was about
     if (tr) { // a car on the road lands by the curb, so others can still get past
       let sd = 0; if (!c.claim) { const hw = G.city.edgeHW(c.a, c.b), lo = hw > 7 ? (c.lane ? 6.5 : 2.5) : 3; sd = hw > 7 && !c.lane ? 0 : Math.min(2.1, hw - lo - 1.05); } let vx = (-q * sd) / w.T + s * c.v * .3, vz = (s * sd) / w.T + q * c.v * .3; if (inBox(x + vx * w.T, z + vz * w.T, .6, 1)) vx = vz = 0; w.vx = vx; w.vz = vz;
       if (!c.police && !c.empty) bail(c, [q * 6 + rnd(-1, 1), 6.5, -s * 6 + rnd(-1, 1)]); if (G.aim.A.lock === c) G.aim.lockOn(null);

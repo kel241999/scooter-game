@@ -63,7 +63,7 @@ function snapCamera() { cam.yaw = G.player.S.h; cam.base = G.player.S.y; for (le
 
 /* ---------- things in the world you can do ---------- */
 G.actionHere = function () {
-  const P = G.player.S, r = G.runnr, sc = G.player.scooterPos();
+  const P = G.player.S, r = G.runnr, sc = G.player.scooterPos(), ms = G.mission.action() || (!G.combat.st.outcome && G.story.post()); if (ms) return ms;
   if (G.inside.on) return G.inside.action();
   if (P.flight || P.air || P.fall > 0 || G.combat.st.outcome) return null;
   const lk = G.lick.here(); if (lk) return lk;
@@ -106,7 +106,7 @@ function actions(dt) {
 }
 /* cars sitting in driveways only when the owners are home */
 let drivewayCache = [], dwT = 0;
-G.extraSolids = function () { return G.boom.solids.length ? drivewayCache.concat(G.boom.solids) : drivewayCache; };
+G.extraSolids = function () { const a = G.boom.solids, b = G.mission.solids; return a.length || b.length ? drivewayCache.concat(a, b) : drivewayCache; };
 function refreshDriveways() {
   drivewayCache = [];
   for (const h of G.city.houses) if (h.car && !h.car.gone && G.runnr.isHome(h)) { const c = h.car; drivewayCache.push({ car: c, x0: c.x - .95, x1: c.x + .95, z0: c.z - 2.3, z1: c.z + 2.3, h: 1.6, k: 'car' }); }
@@ -139,7 +139,7 @@ function gather(t, env, C) {
   G.traffic.draw(items, null, C, env, out);
   G.peds.draw(items, null, C, out);
   G.combat.draw(items, null, C, fx, out);
-  G.player.draw(items, null, out);
+  G.player.draw(items, null, out); G.mission.draw(out);
   // glow around police lights
   const ph = (G.clockMs / 110 | 0) % 3;
   for (const c of G.traffic.cars) if (c.lights && Math.hypot(c.x - e[0], c.z - e[2]) < 120) {
@@ -148,12 +148,12 @@ function gather(t, env, C) {
     if (ph === 1) fx.push({ mesh: G.models.fx.glow, m: billboardM(C, [bx + sx, y, bz + sz], 1.1), col: [.2 * k, .5 * k, 3 * k], a: 1 });
   }
   // where to go, and things on the ground you can use
-  const tg = title ? null : G.runnr.target(), fk = G.lerp(1.2, .16, env.night), at = (x, y, z, s) => G.M4.mul(G.M4.T(x, y, z), scaleM(s)), ring = (m, col, a = 1) => fx.push({ mesh: G.models.ring, m, col: col.map(v => v * fk), a });
-  if (tg) { const m = G.M4.T(tg.x, .16, tg.z); fx.push({ mesh: G.models.beam, m, col: tg.col.map(v => v * .5 * fk), beam: true, a: G.smooth(3, 13, Math.hypot(tg.x - e[0], tg.z - e[2])) }); ring(m, tg.col.map(v => v * 1.2)); }
-  if (P.batt < .3 || P.charging) for (const c of G.city.chargers) if (Math.hypot(c.x - P.x, c.z - P.z) < 160) ring(G.M4.T(c.x, .16, c.z), [.1, .5, 1]);
-  if (P.mode === 'walk') { const SC = G.player.SC; ring(at(SC.x, SC.y - .14, SC.z, .33), [1, .8, .1], .55); }
+  const tg = title || G.mission.scene ? null : G.runnr.target(), fk = G.lerp(1.2, .16, env.night), at = (x, y, z, s) => G.M4.mul(G.M4.T(x, y, z), scaleM(s)), ring = (m, col, a = 1) => fx.push({ mesh: G.models.ring, m, col: col.map(v => v * fk), a });
+  if (tg && tg.ring !== false) { const m = G.M4.T(tg.x, .16, tg.z); fx.push({ mesh: G.models.beam, m, col: tg.col.map(v => v * .5 * fk), beam: true, a: G.smooth(3, 13, Math.hypot(tg.x - e[0], tg.z - e[2])) }); ring(m, tg.col.map(v => v * 1.2)); }
+  if ((P.batt < .3 || P.charging) && !G.mission.scene) for (const c of G.city.chargers) if (Math.hypot(c.x - P.x, c.z - P.z) < 160) ring(G.M4.T(c.x, .16, c.z), [.1, .5, 1]);
+  if (P.mode === 'walk' && !G.mission.scene) { const SC = G.player.SC; ring(at(SC.x, SC.y - .14, SC.z, .33), [1, .8, .1], .55); }
   const pl = G.city.places.plug; if (pl && Math.hypot(pl.x - P.x, pl.z - P.z) < 60) ring(at(pl.x, .02, pl.z, .4), [1, .85, .2], .5);
-  const nd = P.mode === 'walk' && !P.flight ? G.places.near() : null; if (nd) ring(at(nd.x, .02, nd.z, .34), [.4, 1, .6], .6);
+  const nd = P.mode === 'walk' && !P.flight && !G.mission.scene ? G.places.near() : null; if (nd) ring(at(nd.x, .02, nd.z, .34), [.4, 1, .6], .6);
   return scene;
 }
 const scaleM = (s, y = 1) => new Float32Array([s, 0, 0, 0, 0, y, 0, 0, 0, 0, s, 0, 0, 0, 0, 1]);
@@ -186,16 +186,19 @@ function step() {
   if (G.living.paused) return;
   if (G.hud.phoneOpen || G.life.show) { G.input.jump = G.input.tapFire = G.input.enterTap = false; return; }
   if (G.photo) { cam.lookT = 0; updateCamera(DT); return; }
+  if (G.mission.busy) {   // people are talking: the street goes on, you listen
+    G.mission.tick(DT); if (!G.inside.on) { G.traffic.update(DT); G.peds.update(DT, G.runnr.hour()); } G.player.S.shake = 0; updateCamera(DT); G.simT += DT; return;
+  }
   const hour = G.runnr.hour(), out = G.combat.st.outcome;
   if (G.inside.on) {   // in a building: the street waits, you and whoever is in there with you do not
     if (!out) { G.player.update(DT, G.input); actions(DT); } else if (out === 'wasted') G.player.update(DT, REST);
-    if (G.inside.on) { G.inside.step(DT); G.combat.update(DT); G.boom.update(DT); } updateCamera(DT); G.simT += DT; return;
+    if (G.inside.on) { G.inside.step(DT); G.combat.update(DT); G.boom.update(DT); } G.mission.tick(DT); updateCamera(DT); G.simT += DT; return;
   }
   if (!out) { const o = G.lick.open, P = G.player.S; if (o) { P.v = 0; P.shake = Math.max(0, P.shake - .03); P.y += (o.h.ways[o.way].y - P.y) * .2; } else G.player.update(DT, G.input); actions(DT); G.lick.outside(DT); } else if (out === 'wasted') G.player.update(DT, REST);
   G.traffic.update(DT);
   G.peds.update(DT, hour);
   G.combat.update(DT); G.boom.update(DT);
-  G.runnr.update(DT); G.shift.step(DT); G.life.tick(DT);
+  G.runnr.update(DT); G.shift.step(DT); G.life.tick(DT); G.mission.tick(DT); G.story.tick(DT);
   if ((dwT -= DT) <= 0) { dwT = 2; refreshDriveways(); }
   updateCamera(DT);
   G.simT += DT;
@@ -203,21 +206,21 @@ function step() {
 /* red at the edges when you are hurt, gray and then black when it is over, and up from black when something new begins */
 function ending(dt) {
   const P = G.player.S, o = G.combat.st, t = o.outT || 0, hurt = P.fall > 0 ? .22 : Math.max(o.hurtFlash * 1.5, Math.min(.55, Math.max(0, P.inj - 25) / 130));
-  if (o.outcome) { fadeIn = 1; return { hurt, gray: G.smooth(0, .8, t) * (o.outcome === 'wasted' ? .95 : .55), fade: G.smooth(3.4, 4.05, t) }; } fadeIn = Math.max(0, fadeIn - dt * 1.7); return { hurt, gray: 0, fade: fadeIn };
+  if (o.outcome) { fadeIn = 1; return { hurt, gray: G.smooth(0, .8, t) * (o.outcome === 'wasted' ? .95 : .55), fade: G.smooth(3.4, 4.05, t) }; } fadeIn = Math.max(0, fadeIn - dt * 1.7); return { hurt, gray: 0, fade: Math.max(fadeIn, G.mission.fade) };
 }
 function render(dt, view) {
   const P = G.player.S, C = view || cam; G.frameN = (G.frameN || 0) + 1; G.frameDt = dt; G.clockMs += dt * 1000;
   if (G.inside.on && !view) {
-    if (G.camJump) { G.camJump = false; snapCamera(); fadeIn = 1; } G.flashK = 1; C.mb = G.aim.A.on ? .35 : 1; G.inside.render(dt, C, ending(dt)); G.hud.update(dt, C); G.music.tick(); G.audio.ride(0, 0, 'walk'); if (G.audio.rain) G.audio.rain(G.SKY.W.rain * .22); return;
+    if (G.camJump) { G.camJump = false; snapCamera(); fadeIn = 1; } G.flashK = 1; C.mb = G.aim.A.on ? .35 : 1; G.inside.render(dt, C, ending(dt)); G.mission.hud(); G.hud.update(dt, C); G.music.tick(); G.audio.ride(0, 0, 'walk'); if (G.audio.rain) G.audio.rain(G.SKY.W.rain * .22); return;
   }
   const env = envNow = atmosphere(dt, view && view.hour != null ? view.hour : G.runnr.hour()); G.flashK = G.lerp(6, 1, env.night); G.night = env.night; if (view && view.look) view.look(env);
   G.lodK = G.clamp(.546 / Math.tan(C.fov / 2), 1, 5);   // looking through a scope brings far things close: draw them as if they were
   lights(env, C); if (view && view.light) env.lights = view.light.concat(env.lights); gather(G.simT, env, C);
   scene.parts = G.fx.update(dt, env, C); G.marks.update(dt); scene.marks = G.marks.data(C);
-  Object.assign(scene, view ? { hurt: 0, gray: 0, fade: fadeIn = Math.max(0, fadeIn - dt * 1.7) } : ending(dt));
+  Object.assign(scene, view ? { hurt: 0, gray: 0, fade: Math.max(fadeIn = Math.max(0, fadeIn - dt * 1.7), G.mission.fade) } : ending(dt));
   if (G.camJump) { G.camJump = false; snapCamera(); }
   C.mb = view ? (view.mb || 0) : G.aim.A.on ? .35 : 1;
-  G.R.frame(env, C, scene, Math.max(dt, .001), G.simT); if (view) return;
+  G.R.frame(env, C, scene, Math.max(dt, .001), G.simT); G.mission.hud(); if (view) { if (view === G.mission.shot) { G.music.tick(); G.audio.ride(0, 0, 'walk'); } return; }
   G.hud.update(dt, cam);
   G.music.tick(); G.audio.ride(P.mode === 'ride' ? P.v : 0, P.mode === 'ride' ? Math.max(G.input.gas, P.boosting ? 1.4 : 0) : 0, P.surf);
   let sd = Infinity; for (const c of G.traffic.cars) if (c.lights) sd = Math.min(sd, Math.hypot(c.x - P.x, c.z - P.z)); G.audio.siren(sd < 220 ? sd : Infinity); if (G.audio.rain) G.audio.rain(G.SKY.W.rain);
@@ -244,7 +247,7 @@ function loop(now) {
   while (acc >= DT && n < 6) { step(); acc -= DT; n++; }
   if (n === 6) acc = 0;
   if ((saveT += dt) > 20) { saveT = 0; if (!oc) G.save(); }
-  pace(ms); render(dt); requestAnimationFrame(loop);
+  pace(ms); render(dt, G.inside.on ? undefined : G.mission.view() || undefined); requestAnimationFrame(loop);
 }
 /* the title screen: the same city, alive, seen by a slow drifting camera */
 function titleLoop(now) {
@@ -277,7 +280,7 @@ async function boot() {
   scene.chunks = G.city.chunks().map(c => { const o = { cx: c.cx, cz: c.cz, bb: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const [k, mb] of [['big', c.mb], ['det', c.det], ['dec', c.dec], ['cut', c.cut]]) if (mb && mb.nv) { o[k] = G.R.mesh(mb); for (let i = 0; i < 3; i++) { o.bb[i] = Math.min(o.bb[i], mb.bb[i]); o.bb[i + 3] = Math.max(o.bb[i + 3], mb.bb[i + 3]); } } c.mb = c.det = c.dec = c.cut = null; return o; });
   G.R.setProps(G.city.props()); G.R.bakeCity(scene.chunks, G.city.bounds(), G.city.lampMap(), G.city.grassMap());
   await at('Waking the neighbors');
-  G.R.sea(G.city.coast); G.traffic.spawn(46, 5); G.peds.spawn(110); G.combat.init(); G.life.init();
+  G.R.sea(G.city.coast); G.traffic.spawn(46, 5); G.peds.spawn(110); G.combat.init(); G.life.init(); G.mission.init();
   const H = G.city.home; G.player.place(H.x + 3.2, H.z + 1.2, 0); G.slot = 0;
   refreshDriveways(); snapCamera(); G.hud.buildMap(); G.hud.initControls(); G.SKY.weather(G.runnr.day(), G.runnr.hour(), 99);
   title = Object.assign({ t: 0, cam: { eye: [0, 1, 0], at: [0, 0, 0], fov: .8, yaw: 0, focus: [0, 0, 0], hour: 18.05, cut: true } }, G.city.titleSpot || { x: G.city.xs[4] + 8.6, z: G.city.zs[3] + 2.4, h: -1.18 });
@@ -329,7 +332,7 @@ async function boot() {
     G, cam, scene, marks, title: () => title, launch, drawTitle,
     run(seconds, inp) { Object.assign(G.input, inp || {}); G.input.auto = true; const n = Math.round(seconds / DT); for (let i = 0; i < n; i++) step(); render(DT); return G.player.S; },
     sim(seconds, inp) { Object.assign(G.input, inp || {}); G.input.auto = true; const n = Math.round(seconds / DT); for (let i = 0; i < n; i++) step(); return G.player.S; },
-    frame() { render(DT); }, still(n = 16) { fadeIn = 0; for (let i = 0; i < n; i++) render(.0001); }, look(eye, at, fov = .9, n = 12) { fadeIn = 0; const v = { eye, at, fov, yaw: Math.atan2(at[0] - eye[0], at[2] - eye[2]), focus: at.slice(), up: [0, 1, 0], cut: true }; for (let i = 0; i < n; i++) render(.0001, v); }, snap: snapCamera,
+    frame() { render(DT, G.inside.on ? undefined : G.mission.view() || undefined); }, still(n = 16) { fadeIn = 0; for (let i = 0; i < n; i++) render(.0001, G.inside.on ? undefined : G.mission.view() || undefined); }, look(eye, at, fov = .9, n = 12) { fadeIn = 0; const v = { eye, at, fov, yaw: Math.atan2(at[0] - eye[0], at[2] - eye[2]), focus: at.slice(), up: [0, 1, 0], cut: true }; for (let i = 0; i < n; i++) render(.0001, v); }, snap: snapCamera,
     setHour(h) { const s = G.runnr.st; s.t = Math.floor(s.t / 86400) * 86400 + h * 3600; s.lastDay = G.runnr.day(); },
     start: go, pause() { running = false; }, env: () => envNow,
     stats() { let v = 0, i = 0; for (const c of scene.chunks) for (const k of ['big', 'det', 'dec', 'cut']) if (c[k]) { v += c[k].verts; i += c[k].n; } return { buildMs: Math.round(buildMs), chunkVerts: v, chunkTris: i / 3, frame: { ...G.R.stat }, marks }; }

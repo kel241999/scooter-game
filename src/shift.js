@@ -82,7 +82,7 @@ G.shift = (() => {
   }
   function phone(b) {
     const s = G.runnr.st, c = G.combat;
-    let html = (G.story?.card()||'')+'<h3>Street jobs · Rep '+rep+' · '+G.runnr.money(s.cash)+'</h3>';
+    let html = '<h3>Street jobs · Rep '+rep+' · '+G.runnr.money(s.cash)+'</h3>';
     if (job) html += '<div class="item">'+offers[job.id][0]+'<button id="quitJob">Cancel</button></div>';
     else if (G.living?.state.favor) html += '<div class="item">Parcel in progress<button id="dropFavor">Cancel parcel</button></div>';
     else if (s.order) html += '<p>Finish your Runnr order first.</p>';
@@ -104,7 +104,7 @@ G.shift = (() => {
       const {job:id,up,equip,notes,volt} = e.target.dataset;
       if(volt){G.places.pinTo('Volt Cycles');G.hud.togglePhone(false);return;}
       if(notes){G.hud.openApp('notes');return;}
-      if(e.target.id==='trackStory'){G.story.toggle();phone(b);return;}
+      
       if(e.target.id==="dropFavor"){G.living.state.favor=null;G.save();phone(b);return;}
       if (id != null) start(+id);
       if (e.target.id === 'quitJob') { cancel(); phone(b); }

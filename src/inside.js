@@ -118,6 +118,7 @@ G.inside = (function () {
   /* ---------- the picture ---------- */
   const shot = { chunks: [], items: [], chars: [], fx: [], parts: null, marks: null, out: null, hurt: 0, gray: 0, fade: 0, indoor: true, box: [X0, 1.5, -.1, 3.6, 1.5, 4.5] };
   function pose(o) {
+    if (o.pose) return o.pose;
     if (o.state === 'down' || o.state === 'out') return { down: o.down, prone: o.prone, air: o.air }; if (o.state === 'flee') return { flee: !o.staff, v: null }; if (o.state === 'cower') return { hands: true, low: o.low };
     if (o.state === 'hands') return on.tills && o.staff && on.till > .12 && !on.till_ ? { ik: { L: { local: true, p: [.13, 1.10 + .03 * Math.sin(G.simT * 7), .40], pole: [1, -.6, 0] }, R: { local: true, p: [-.13 + .07 * Math.sin(G.simT * 5), 1.14, .40], pole: [-1, -.6, 0] } } } : { hands: true };
     const p = P(), d = hyp(o.x - p.x, o.z - p.z), a = o.act === 'sit' ? { sit: true } : o.act === 'phone' ? { phone: 1 } : o.act === 'cross' ? { cross: true } : o.act === 'talk' ? { talk: true } : {}; if (d < 5 && o.act !== 'phone') a.look = [p.x, p.y + 1.55, p.z]; if (o.staff && d < 2.6 && !o.moving && o.chat) a.talk = 1; return a;
@@ -127,7 +128,7 @@ G.inside = (function () {
     on.paint(dt, env, sc, C, shot);
     for (const o of on.people) if (o.active) G.PEOPLE.draw(sc, o, o.x, o.act === 'sit' && o.state === 'act' ? o.sy || 0 : (o.y || 0) + (o.fy || 0), o.z, o.h, o.look, pose(o));
     if (on.bag) it.push({ mesh: bagMesh(), m: G.M4.trs(on.bag.x, on.bag.y, on.bag.z, .4) }), fx.push({ mesh: G.models.fx.glow, m: board(C, [on.bag.x, on.bag.y + .14, on.bag.z], .4), col: [.35, .75, .25], a: .6 + .3 * Math.sin(G.simT * 5) });
-    if (!on.alone) G.player.draw(it, null, sc); G.combat.draw(it, null, C, fx, sc); if (G.boom.draw) G.boom.draw(it, shot, C);
+    if (G.mission) G.mission.draw(sc); if (!on.alone) G.player.draw(it, null, sc); G.combat.draw(it, null, C, fx, sc); if (G.boom.draw) G.boom.draw(it, shot, C);
     const L = env.lights; G.combat.lights(L); G.boom.lights(L); shot.parts = G.fx.update(dt, env, C); if (G.marks) { G.marks.update(dt); shot.marks = G.marks.data(C); }
     G.R.frame(env, C, shot, Math.max(dt, .001), G.simT); C.indoor = false;
   }

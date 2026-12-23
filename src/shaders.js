@@ -217,10 +217,20 @@ void main(){
   vec2 q=abs(Ng.x)>.6?vL.zy:abs(Ng.y)>.6?vL.xz:vL.xy;float d1=nf(q*vec2(1.7,3.1)+vL.z*.3),du=smoothstep(.52,.12,vL.y+(d1-.5)*.45)*(.25+.75*nf(q*9.+3.));du=max(du*.50,smoothstep(.55,.95,Ng.y)*.05*d1);alb=tx*2.*col*(1.+.10*(nz(q*3.)-.5));alb=mix(alb,vec3(.235,.205,.165),du*.6);rough=.04+.55*du*du*1.6;
   float ff=smoothstep(7.,1.5,dist);nx=vec2(nz(q*90.)-.5,nz(q*90.+31.)-.5)*.010*ff+vec2(nz(q*5.)-.5,nz(q*5.+13.)-.5)*.004;}
  if(k==9&&abs(Ng.y)<.5){vec2 g=vU*vec2(.42,.31),i=floor(g),f=fract(g);float wn=step(.16,f.x)*step(f.x,.84)*step(.22,f.y)*step(f.y,.86);float r=h1(i+vM.y*7.);alb=mix(alb,vec3(.03,.045,.06),wn*.85);rough=mix(rough,.12,wn);f0=mix(f0,.8,wn);nx*=1.-wn;float on=step(.62,r)*wn;if(on>.5&&uNight>.02){alb=mix(vec3(1.,.72,.42),vec3(.7,.85,1.),step(.93,r))*(.4+.6*fract(r*37.));em=.34;}}
- if(k==10){vec4 X=texture(uTC,vec3(vU,vM.z));vec2 fc=vU*2.;vec3 Mk=texture(uTC,vec3((fract(fc)+vec2(floor(fc.x)+2.*floor(fc.y),0.))*.25,7.)).rgb;
+ if(k==10){vec2 fc=vU*2.,ff=fract(fc)*512.,fw=ff,dUx=dFdx(vU),dUy=dFdy(vU);float gap=0.,lid=1.;
+#ifdef SKIN
+  {vec2 Fc=texelFetch(uBones,ivec2(67,int(vR+.5)),0).xy; // how far the mouth is open (dots), how far the eyes are shut
+   float mx=(ff.x-256.)/51.;if(Fc.x>.4&&abs(mx)<1.){float o=Fc.x*sqrt(1.-mx*mx),yt=376.-.24*o,yb=377.5+.76*o;
+    if(ff.y<yt)fw.y+=.24*o*smoothstep(338.,yt,ff.y);else if(ff.y>yb)fw.y-=.76*o*(1.-smoothstep(yb,478.,ff.y));else{gap=smoothstep(0.,1.6,min(ff.y-yt,yb-ff.y));fw.y=377.;lid=(ff.y-yt)/max(yb-yt,1.);}}
+   if(Fc.y>.02){float ex=(ff.x>256.?1.:-1.)*(ff.x-256.)-69.6,t=(ex+33.)/67.;if(t>-.04&&t<1.04){float s=clamp(t,0.,1.),q=1.-s,yo=q*q*235.+2.*s*q*207.+s*s*229.,yu=q*q*235.+2.*s*q*250.+s*s*229.,yl=mix(yo,yu,Fc.y);
+    if(ff.y>yo-3.5&&ff.y<yl+1.6){fw=vec2(ff.x,286.+(ff.y-yo)*.4);gap=-smoothstep(3.2,1.0,abs(ff.y-yl))*.9-.12;}}}
+  }
+#endif
+  vec2 fu=(floor(fc)+fw/512.)*.5;vec4 X=textureGrad(uTC,vec3(fu,vM.z),dUx,dUy);vec3 Mk=textureGrad(uTC,vec3((fw/512.+vec2(floor(fc.x)+2.*floor(fc.y),0.))*.25,7.),dUx*.5,dUy*.5).rgb;
   alb=mix(X.rgb*X.rgb*4.*col,X.rgb*X.rgb,Mk.g);float nf0=smoothstep(4.5,1.2,dist);vec3 b=texture(uTB,vec3(vL.xy*9.,ma.x)).rgb;nx=(b.xy*2.-1.)*nf0*(1.-Mk.b);float tz=exp(-sq(vL.x/.024))*smoothstep(1.60,1.66,vL.y);rough=.56-.10*tz+.10*(b.z-.5);rough=mix(rough,Mk.g>.5?.07:.36,Mk.b);f0=mix(f0,.55,Mk.g);
   // beard: a smooth map of where it grows, turned into hairs by a noise that lives in space, so it never smears round the jaw
   if(vE>.05){float bt=floor(vE+.01)*.1,ba=fract(vE+.01)/.95,den=smoothstep(bt,bt+.24,Mk.r)*ba;if(den>.005){float hs=1250.,fa=smoothstep(.9,.25,length(fwidth(vL))*hs*.35),hn=n3(vL*vec3(hs,hs*.42,hs))*.62+n3(vL*vec3(hs*2.1,hs*.8,hs*2.1)+7.)*.38;float cv=mix(den*.62,smoothstep(1.-den*.92-.10,1.-den*.92+.20,hn),fa);alb*=1.-.40*den;alb=mix(alb,vec3(.0125,.0095,.0080),cv*.90);rough=mix(rough,.72,cv*.8);nx+=vec2(hn-.5,n3(vL.zyx*vec3(hs,hs*.42,hs)+3.)-.5)*den*fa*.9;}}
+  if(gap>0.){float tw=smoothstep(37.,29.,abs(ff.x-256.)),th=smoothstep(.40,.30,lid)*tw,tn=smoothstep(.62,.8,lid);vec3 mc=mix(vec3(.020,.007,.006),vec3(.15,.045,.040),tn*.8);mc=mix(mc,vec3(.52,.48,.42)*(.55+.45*tw),th);alb=mix(alb,mc,gap);rough=mix(rough,.30,gap);nx*=1.-gap;}else if(gap<0.)alb*=1.+gap;
   em=0.;}
 #ifdef SKIN
  if(m==CLOTH||(k==11&&vM.w<.5)){ // sweatshirts and tees: stitches up close, and the soft bright rim that loose fibres give cloth

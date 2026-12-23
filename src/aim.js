@@ -13,11 +13,11 @@ G.aim = (function () {
 
   /* ---------- people as something to hit ---------- */
   /* a police car that is after you counts too (traffic cars have a route, pts) */
-  const foe = o => o.pts ? !!o.unit && !o.flat && G.combat.st.wanted : !!o.kind && (o.state === 'hostile' || (o.kind === 'cop' && o.state === 'chase' && G.combat.st.wanted));
+  const foe = o => o.pts ? !!o.mark || !!o.unit && !o.flat && G.combat.st.wanted : !!o.kind && (!!o.bad || o.state === 'hostile' || (o.kind === 'cop' && o.state === 'chase' && G.combat.st.wanted));
   const live = o => o.pts ? !o.flat : o.out !== undefined ? !o.out && !o.gone : !!o.active && o.state !== 'out' && o.state !== 'down';
   function each(f) { for (const q of G.combat.fighters) if (live(q)) f(q); for (const q of G.peds.list) if (live(q)) f(q); }
   /* everybody you can lock on to: people, and the police cars chasing you */
-  function all(f) { each(f); const w = gun(); if (w && w.rocket) { const p = P(); for (const c of G.traffic.cars) if (Math.abs(c.x - p.x) < 80 && Math.abs(c.z - p.z) < 80) f(c); } else if (G.combat.st.wanted) for (const c of G.traffic.cars) if (c.unit && !c.flat) f(c); }   // a rocket will take any car
+  function all(f) { each(f); const w = gun(); if (w && w.rocket) { const p = P(); for (const c of G.traffic.cars) if (Math.abs(c.x - p.x) < 80 && Math.abs(c.z - p.z) < 80) f(c); } else for (const c of G.traffic.cars) if (c.mark || (c.unit && !c.flat && G.combat.st.wanted)) f(c); }   // a rocket will take any car
   /* where their head, neck, hips and feet are: in the pose they were just drawn in, or standing straight if they were not */
   function body(o) {
     if (o.pts) return { s: 1, head: [o.x, 1.18, o.z], neck: [o.x, .98, o.z], hip: [o.x, .5, o.z], foot: [o.x, .05, o.z] };
@@ -54,7 +54,7 @@ G.aim = (function () {
       const B = body(q), h = near(o, d, B.head, B.head), t = near(o, d, B.neck, B.hip), l = near(o, d, B.hip, B.foot), part = h[0] < .15 * B.s ? 'head' : t[0] < .23 * B.s ? 'body' : l[0] < .19 * B.s ? 'legs' : ''; if (!part) return;
       const at = Math.max(.05, (part === 'head' ? h : part === 'body' ? t : l)[1] - .13); if (at < hit.t) Object.assign(hit, { t: at, who: q, part, k: 'person', ref: null, n: 0 });
     });
-    if (hit.k === 'car' && hit.ref && hit.ref.unit && !hit.ref.flat) { hit.who = hit.ref; hit.part = 'body'; }
+    if (hit.k === 'car' && hit.ref && (hit.ref.mark || (hit.ref.unit && !hit.ref.flat))) { hit.who = hit.ref; hit.part = 'body'; }
     hit.p = [o[0] + d[0] * hit.t, o[1] + d[1] * hit.t, o[2] + d[2] * hit.t]; return hit;
   }
   /* nothing solid between two points (the last slack metres do not count) */

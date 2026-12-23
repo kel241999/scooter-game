@@ -8,5 +8,6 @@ module.exports = files => {
   run('core'); const G = ctx.window.G; run('tex');
   G.ART = { uv: () => ({ p: 0, a: 1, uv: [0, 0, 1, 1] }), reg: {} }; G.GOODS = { side: () => '#888888' }; G.PEOPLE = { n: 0, draw() { this.n++; return { hand: [0, 1, 0] }; }, randomLook: () => ({}) }; G.SCOOT = { draw() { } };
   G.R = { mesh: b => ({ r: 1 }), inView: () => true, frame() { } };
+  const plain = { on: false, busy: false, scene: null, fade: 0, solids: [], target: () => null, action: () => null, tick() { }, draw() { }, hud() { }, lost: () => false, blips: () => [], view: () => null, say() { }, extras: () => [] }; G.mission = plain;
   files.forEach(run); return { G, ctx, document, elements, node, run, store };
 };

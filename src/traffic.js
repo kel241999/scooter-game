@@ -26,7 +26,7 @@ G.traffic = (function () {
     const g = geo(c.a, c.b, c.lane), B = g.B, d = g.d, r = g.r, lo = g.lo;
     const nb = C().neighbors(c.b[0], c.b[1]).filter(n => !(n[0] === c.a[0] && n[1] === c.a[1]));
     let nxt;
-    if (c.goal) { nb.sort((p, q) => (Math.abs(p[0] - c.goal[0]) + Math.abs(p[1] - c.goal[1])) - (Math.abs(q[0] - c.goal[0]) + Math.abs(q[1] - c.goal[1]))); nxt = R() < .9 ? nb[0] : G.pick(R, nb); }
+    if (c.goal) { nb.sort((p, q) => (Math.abs(p[0] - c.goal[0]) + Math.abs(p[1] - c.goal[1])) - (Math.abs(q[0] - c.goal[0]) + Math.abs(q[1] - c.goal[1]))); nxt = c.story || R() < .9 ? nb[0] : G.pick(R, nb); }
     else nxt = G.pick(R, nb);
     const lane2 = C().edgeHW(c.b, nxt) > 7 ? (R() < .5 ? 0 : 1) : 0;
     const e2 = geo(c.b, nxt, lane2), lo2 = e2.lo;
@@ -47,7 +47,8 @@ G.traffic = (function () {
   }
   /* drop the planned route after the current street and plan again (used when a goal changes) */
   function replan(c) {
-    let i = -1; for (let k = c.k + 1; k < c.pts.length; k++) if (c.pts[k].out) { i = k; break; }
+    let i = -1, n = c.k + 1; if (c.claim) { const e = c.pts.indexOf(c.claim.path[6]); if (e >= n) n = e; }   // already in a junction: finish that turn first
+    for (let k = n; k < c.pts.length; k++) if (c.pts[k].out) { i = k; break; }
     if (i < 0) return;
     c.pts.length = i + 1; c.a = c.pts[i].edge[0]; c.b = c.pts[i].edge[1]; c.lane = c.pts[i].lane;
     for (const p of [...c.passed]) if (p > i) c.passed.delete(p);
@@ -70,6 +71,9 @@ G.traffic = (function () {
       cars.push(c);
     }
   }
+  /* a car a mission needs: from one corner toward the next, t metres in. send() gives it somewhere to be */
+  function add(type, color, a, b, t = 26) { const c = make(type, color, type === 'police'); place(c, a, b, t, C().edgeHW(a, b) > 7 ? 1 : 0); c.v = 5; c.extra = true; cars.push(c); return c; }
+  function send(c, n) { c.goal = n; c.mode = 'patrol'; replan(c); }
   /* bring a car back on a street near the player */
   function respawn(c, near = 55, far = 190) {
     const P = G.player.S, NX = C().NX, NZ = C().NZ, [pi, pj] = C().nearestNode(P.x, P.z);
@@ -123,7 +127,7 @@ G.traffic = (function () {
   }
   function update(dt) {
     const P = G.player.S, T = G.simT || 0;
-    if ((recycleT -= dt) <= 0) { recycleT = .5; for (const c of cars) if (c.mode === 'patrol' && Math.hypot(c.x - P.x, c.z - P.z) > 200) { respawn(c); break; } }
+    if ((recycleT -= dt) <= 0) { recycleT = .5; for (let i = cars.length - 1; i >= 0; i--) if (cars[i].extra && !cars[i].story && Math.hypot(cars[i].x - P.x, cars[i].z - P.z) > 130) cars.splice(i, 1); for (const c of cars) if (c.mode === 'patrol' && !c.story && Math.hypot(c.x - P.x, c.z - P.z) > 200) { respawn(c); break; } }
     for (const c of cars) {
       if(c.claim && c.k>=c.pts.indexOf(c.claim.path[6])) c.claim=null;
       if (c.pts.length - c.k < 12) extend(c);
@@ -238,5 +242,5 @@ G.traffic = (function () {
         const K = G.lerp(60, 26, night); if (ph === 0) list.push({ x: c.x - sx, y, z: c.z - sz, r: 20, cr: K, cg: K * .06, cb: K * .03, pri: 12 }); else if (ph === 1) list.push({ x: c.x + sx, y, z: c.z + sz, r: 20, cr: K * .05, cg: K * .2, cb: K, pri: 12 }); }
     }
   }
-  return { cars, spawn, update, draw, lights, local, chase, park, release, respawn };
+  return { cars, spawn, add, send, update, draw, lights, local, chase, park, release, respawn };
 })();

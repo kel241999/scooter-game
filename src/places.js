@@ -101,7 +101,7 @@ G.places=(()=>{
   /* the people in a room: whoever works there, whoever is sitting down, and one or two others, the same ones for the same hour */
   function folk(r,q){
     const I=G.inside,X=I.X0,out=[],rnd=G.rng(Math.round(r.xDoor*7+r.zDoor*13)+Math.floor(G.runnr.hour()/3)*17+G.runnr.day()*5),busy=G.runnr.hour()>6&&G.runnr.hour()<23;
-    if(r.type!=='home'||G.story?.here(r)){const h={x:X,z:2.97,h:Math.PI};out.push(I.person({staff:true,x:h.x,z:h.z,h:h.h,home:h,look:clerk(r),chat:true,hp:80}));}
+    if(r.type!=='home'){const h={x:X,z:2.97,h:Math.PI};out.push(I.person({staff:true,x:h.x,z:h.z,h:h.h,home:h,look:clerk(r),chat:true,hp:80}));}
     for(const f of q.fans)if(f.sit&&(busy||rnd()<.4)){const L=G.PEOPLE.randomLook(G.rng(f.s*77+Math.round(r.xDoor)));if(L.bot==='shor')L.bot='jean';out.push(I.person({act:'sit',x:X+f.x,z:f.z,sy:f.y||0,h:f.h,home:{x:X+f.x,z:f.z,h:f.h},look:L}));}
     for(const [x,z,h,act,p] of STAND[r.type]||[])if(busy&&rnd()<p){const L=G.PEOPLE.randomLook(G.rng(Math.floor(rnd()*1e6)));if(r.type==='desk')Object.assign(L,cop());out.push(I.person({act,x:X+x,z,h,home:{x:X+x,z,h},look:L,turns:act!=='phone'}));}
     return out;
@@ -123,7 +123,7 @@ G.places=(()=>{
       for(const [X,Z,r,label,part] of HOME)if(Math.hypot(x-X,z-Z)<r)return{label:part==='bed'&&(G.runnr.hour()>=18||G.runnr.hour()<5)?'SLEEP':label,run:()=>part==='bed'&&(G.runnr.hour()>=18||G.runnr.hour()<5)?G.runnr.sleep():G.living.counter(room,part)};
       return null;
     }
-    if(G.inside.on.angry||!clerk||clerk.state!=='act'||Math.abs(x)>2.5||z<.35||z>1.75)return null; return{label:G.story?.here(room)?'TALK':LABEL[t],run:speak};
+    if(G.inside.on.angry||!clerk||clerk.state!=='act'||Math.abs(x)>2.5||z<.35||z>1.75)return null; return{label:G.story?.here(room)?'TALK TO VANCE':LABEL[t],run:speak};
   }
   const HOME=[[-2.05,1.7,1.0,'BED','bed'],[2.3,3.1,1.15,'KITCHEN','food'],[2.4,-3.55,1.0,'WARDROBE','wear'],[-.1,.55,.95,'APARTMENT','all'],[-1.5,-3.2,.8,'SCOOTERS','ride']];
 
@@ -154,7 +154,7 @@ G.places=(()=>{
   }
   /* whoever works the counter: the same face every time you come back, dressed for the job */
   function clerk(r){
-    const story=G.story?.here(r),L=G.PEOPLE.randomLook(G.rng(Math.round(r.xDoor*7+r.zDoor*13))),C=G.col;L.bag=null;L.print=null;L.cap=null;if(L.hs==='h_cap'||L.hs==='h_bean')L.hs=L.fem?'h_puff':'h_fade';if(L.bot==='shor')L.bot='slac';
+    const cast=G.story?.face(r); if(cast)return cast; const L=G.PEOPLE.randomLook(G.rng(Math.round(r.xDoor*7+r.zDoor*13))),C=G.col;L.bag=null;L.print=null;L.cap=null;if(L.hs==='h_cap'||L.hs==='h_bean')L.hs=L.fem?'h_puff':'h_fade';if(L.bot==='shor')L.bot='slac';
     if(r.type==='desk')Object.assign(L,{fem:false,head:1,s:1,top:'cop',shirt:C('#1b2744'),pants:C('#12182a'),accent:C('#101216'),hs:'h_fade'});
     else if(r.type==='clinic'){L.top='tee';L.shirt=C('#1c7f86');L.pants=C('#1c7f86');L.bot='slac';}
     else if(r.type==='garage'){L.top='hood';L.shirt=C('#24406a');L.pants=C('#1c2a40');}
@@ -162,7 +162,6 @@ G.places=(()=>{
     else if(r.type==='market'){L.top='tee';L.shirt=C('#c8a020');}
     else if(r.type==='style')L.shirt=C('#17181b');
     else if(r.type==='dealer')Object.assign(L,{fem:true,head:7,s:.95,top:'tee',shirt:C('#9fd42a'),hs:'h_locs',hair:C('#0d0a09'),skin:[.115,.068,.046],bot:'slac',pants:C('#17181b')});
-    if(story&&r.type==='home')Object.assign(L,{fem:false,head:0,s:1,top:'puff',shirt:C('#a8501c'),hs:'h_locs'});
     return L;
   }
   return {clearPin(){pin=null;stamp=-1;},pinTo(n){const d=doors().find(d=>d.name===n);if(d){pin=d;stamp=-1;}},leave(){if(room)G.inside.close();},route,refresh,trace,maps,near,enter,speak,service,button,daylight,furnish,get room(){return room;}};
