@@ -60,6 +60,7 @@ G.inside = (function () {
     for (const o of on.people) {
       if (!o.active) continue; o.say -= dt; const d = hyp(o.x - p.x, o.z - p.z), to = Math.atan2(p.x - o.x, p.z - o.z), home = o.home, staff = !!o.staff; o.moving = false;
       if (o.state === 'out') { o.down = Math.min(1, o.down + dt * 4); continue; }
+      if (o.rising > G.simT && o.state !== 'down' && o.state !== 'out') continue;
       if (o.state === 'down') { o.down = Math.min(1, o.down + dt * 4); if ((o.t -= dt) <= 0) { o.state = 'flee'; o.t = 9; o.down = 0; } continue; }
       if (o.state === 'hands') {
         o.h += G.angDiff(o.h, to) * Math.min(1, dt * 7); o.low *= Math.exp(-dt * 6); o.t -= dt;

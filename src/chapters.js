@@ -31,6 +31,7 @@ G.story = (function () {
   const cast = k => made[k] || (made[k] = (() => { const L = Object.assign({}, LOOK[k]); for (const q of ['hair', 'shirt', 'pants', 'shoes', 'sole', 'accent', 'cap']) if (typeof L[q] === 'string') L[q] = col(L[q]); return L; })());
   function people() {
     const M = MI(); for (const k in LOOK) M.LOOKS[k] = () => cast(k); M.LOOKS.RIOS = () => cast(her() ? 'RIOS_F' : 'RIOS_M');
+    M.SAID.of = id => id === 'RIOS' ? her() ? 'RIOSF' : 'RIOSM' : id;
     Object.assign(M.NAMES, { RIOS: 'Rios', VANCE: 'Vance', MINA: 'Mina', TRE: 'Tre', KASH: 'Kash', DEE: 'Nurse Dee', BELL: 'Officer Bell', PIKE: 'Pike', KID: 'Kid', BARBER: 'Marcus', PASTOR: 'Pastor Reed', CLERK: 'Night clerk', HALL: 'Mr. Hall', JUNE: 'June', OLD: 'Mrs. Odom' });
     Object.assign(M.TINT, { ME: '#cbff52', RIOS: '#ffa24a', VANCE: '#ff6a5a', MINA: '#ffd24a', TRE: '#5ee08a', KASH: '#c08aff', DEE: '#6ad8e0', BELL: '#8ab4ff', PIKE: '#e8e07a', KID: '#ff9a9a', BARBER: '#ffd9a0', PASTOR: '#e0d0ff', CLERK: '#ffb8b8', HALL: '#ffd9a0', JUNE: '#b8d4ff', OLD: '#e0b8ff' });
   }
@@ -91,7 +92,7 @@ G.story = (function () {
     { id: 'dayone', name: 'Day One', chapter: 'ONE · RENT DUE', label: 'READ THE NOTE', spot: () => ({ x: home().x + 1.5, z: home().z + 1.9, h: 0 }), pay: 40, call: [['RIOS', 'Hey, it’s Rios. Go by your place when you can. Somebody left a note under your door.']], brief: 'There is a note under your door.', stages: [
       function* (M) {
         M.at(home().x + 3.6, home().z + 3.2);
-        yield* M.card('<h4>A NOTE UNDER YOUR DOOR</h4><p>“You owe me $2,500. The deposit, the scooter, my patience. I want it by Sunday.”</p><p><em>Vance · Cash Express, Harbor Boulevard</em></p>');
+        yield* M.card('<h4>A NOTE UNDER YOUR DOOR</h4><p>“You owe me $2,500. The deposit, the scooter, my patience. I want it by Sunday.”</p><p><em>Vance · Cash Express, Harbor Boulevard</em></p>', null, null, ['VANCE', 'You owe me twenty-five hundred dollars. The deposit, the scooter, my patience. I want it by Sunday.']);
         data().her = (yield* M.card('<h4>RIOS IS CALLING</h4><p>“Come outside. I’m downstairs.”</p><p><em>Who is Rios to you?</em></p>', ['She’s my girl', 'He’s my day one'])) === 0;
         M.spot(233.4, 185.6, HP - .3); const r = M.actor('RIOS', { x: 235.3, z: 186.1, h: -HP, kind: 'dash', bike: [236.8, 185.2, 2.6] });
         yield* M.talk([
@@ -501,10 +502,10 @@ G.story = (function () {
   const ready = () => !!G.slot && (pick().story >= 2 || (!pick().story && pick().done > 0));
   const next = () => ready() && !data().paused && LIST[data().m] || null;
   const busy = () => !!(pick().order || (G.shift && G.shift.target()) || G.living.state.favor || (G.lick && (G.lick.plan || G.lick.active)) || (G.life && G.life.trial) || G.combat.st.outcome);
-  let callT = 3, ring = null, again = null;
+  let callT = 3, ring = null, again = null, heard = '';
   /* somebody who has work for you stands there and waits. The first one is a note under your door */
   function tick(dt) {
-    const q = next(), mi = MI(), key = q ? q.id : null, p = P(); for (const a of mi.extras().slice()) if (a.giver && a.giver !== key) mi.extra(a.id, null); if (!q || mi.on) return;
+    const q = next(), mi = MI(), key = q ? q.id : null, p = P(), vo = (mi.cur ? mi.cur.def.id : '') + '|' + key; if (G.voice && vo !== heard) { heard = vo; G.voice.want(mi.cur && mi.cur.def.id, key); } for (const a of mi.extras().slice()) if (a.giver && a.giver !== key) mi.extra(a.id, null); if (!q || mi.on) return;
     if (!q.inside && q.who && q.who !== 'PHONE' && mi.LOOKS[q.who] && !q.far) { const s = q.spot(); if (hyp(s.x - p.x, s.z - p.z) < 130) mi.extra(q.who, { x: s.x, z: s.z, h: s.h, giver: key }); else if (mi.extras().some(a => a.giver)) mi.extra(q.who, null); }
     if (data().told !== q.id && !busy() && mi.ready() && !G.combat.st.wanted && !(G.inside.on && G.inside.on.kind === 'lick')) { if ((callT -= dt) < 0) { data().told = q.id; callT = 3; G.audio && G.audio.chime && G.audio.chime(0); for (const [w, l] of q.call || []) mi.say(w, l); } }
   }
@@ -519,7 +520,7 @@ G.story = (function () {
   const talk = () => start(data().m);
   const face = r => r.type === 'pawn' && data().m <= BAG && hyp(pawn().x - r.xDoor, pawn().z - r.zDoor) < 1 ? cast('VANCE') : null;
   /* i: which one. over: you have done it before, and it changes nothing in your story */
-  function start(i, over) { const q = LIST[i]; if (!q || !MI().ready()) return false; again = over ? JSON.stringify(data()) : null; if (q.who) MI().extra(q.who, null); if (over && data().end0 == null) data().end0 = 'legit'; MI().begin(q, 0, over ? { pay: 0, again: true } : null); return true; }
+  function start(i, over) { const q = LIST[i]; if (!q || !MI().ready()) return false; if (G.voice) { heard = ''; G.voice.want(q.id, next() && next().id); } again = over ? JSON.stringify(data()) : null; if (q.who) MI().extra(q.who, null); if (over && data().end0 == null) data().end0 = 'legit'; MI().begin(q, 0, over ? { pay: 0, again: true } : null); return true; }
   const restore = () => { if (again) { G.living.state.story = JSON.parse(again); again = null; } };
   function passed(q) { if (again) { restore(); return; } const D = data(), i = LIST.indexOf(q); if (i === D.m) D.m++; callT = 7.5; }
   function left() { restore(); callT = 9; }

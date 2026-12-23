@@ -22,7 +22,7 @@ G.marks = (function () {
   function hole(p, n) { if (!n) return; add(HOLE, p, side(n), rnd(.045, .075)); }
   function burn(x, y, z, r) { add(BURN, [x, y, z], [0, 1, 0], r); }
   function update(dt) {
-    for (let i = wait.length - 1; i >= 0; i--) { const w = wait[i], o = w.o; if ((w.t -= dt) > 0) continue; wait.splice(i, 1); const still = o.out === true || o.state === 'out'; if (!still) continue; const c = o._a && o._a.w0 ? o._a.w0 : [o.x, 0, o.z], h = o._a && o._a.nk ? o._a.nk : c, x = c[0] * .35 + h[0] * .65, z = c[2] * .35 + h[2] * .65; if (Math.hypot(x - o.x, z - o.z) < 2) add(POOL, [x, ground(x, z), z], [0, 1, 0], rnd(.46, .72) * Math.min(1.3, w.k), { g: rnd(7, 12) }); }
+    for (let i = wait.length - 1; i >= 0; i--) { const w = wait[i], o = w.o; if ((w.t -= dt) > 0) continue; const g = o._a && o._a.rg; if (g && !g.asleep && g.low < .8 && (w.n = (w.n || 0) + dt) < 4) continue; wait.splice(i, 1); const still = o.out === true || o.state === 'out'; if (!still) continue; const c = o._a && o._a.w0 ? o._a.w0 : [o.x, 0, o.z], h = o._a && o._a.nk ? o._a.nk : c, x = c[0] * .35 + h[0] * .65, z = c[2] * .35 + h[2] * .65; if (Math.hypot(x - o.x, z - o.z) < 2) add(POOL, [x, ground(x, z), z], [0, 1, 0], rnd(.46, .72) * Math.min(1.3, w.k), { g: rnd(7, 12) }); }
     for (let i = L.length - 1; i >= 0; i--) { const m = L[i]; if (m.wait > 0) { m.wait -= dt; continue; } if ((m.t += dt) > LIFE[m.k]) L.splice(i, 1); }
   }
   /* the ones near the camera, ready for the renderer: x y z size | normal, turn | kind + how dry, seed, alpha, stretch */

@@ -221,7 +221,7 @@ G.traffic = (function () {
     if (hw - Math.abs(l) < hl - Math.abs(f)) { const out = Math.sign(l || 1) * (hw - Math.abs(l)); P.x += -co * out; P.z += s * out; }
     else { const out = Math.sign(f || 1) * (hl - Math.abs(f)); P.x += s * out; P.z += co * out; }
     if (rel > 2.6) {
-      G.player.crash(rel * 1.4, 'car'); c.hold = 3.5;
+      G.PEOPLE && G.PEOPLE.jolt && G.PEOPLE.jolt(P, Math.atan2(cvx, cvz) || c.h, Math.min(3.4, rel * .36), 'legs'); G.player.crash(rel * 1.4, 'car'); if (P.rag) { P.rag.vx += cvx * .45; P.rag.vz += cvz * .45; P.rag.vy = Math.min(4.2, P.rag.vy + rel * .12); } c.hold = 3.5;
       if (!c.police) G.hud && G.hud.bubble([c.x, 2.2, c.z], G.pick(Math.random, ['Yo, you good?!', 'My fault, my fault!', 'You came outta nowhere!']), 2.4);
       G.emit && G.emit('carhit', { car: c, rel });
     } else P.v *= .5;

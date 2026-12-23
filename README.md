@@ -12,6 +12,16 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **Drift:** hold BRAKE and steer hard at speed, let go to shoot out.
 - **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, T aim while riding, C duck, Q switch, R reload, Z zoom, M radio, P phone, Enter accept an order. Mouse: hold the right button to aim, left button to fire.
 
+## Update 2026-12-23, voices and falls
+- **Everybody in the story talks.** 24 different voices for more than 800 recordings: you, Rios (one voice as your girl, one as your day one), Vance, Mina, Tre, Kash, Officer Bell, Pastor Reed and the rest. Vance reads you his own letter.
+- **It sounds like where it happens.** Close by in a scene, with an echo in a room, thin and tinny on the phone, quieter and duller with every step on the street, left or right of you. Music and traffic get quieter while somebody talks to you.
+- **Mouths follow the recording** now, sound by sound, instead of the spelling.
+- **The street has a voice too:** people you nearly run over, crews, police, clerks with a gun in their face. Stand next to people who are talking or on the phone and you hear what about.
+- **Settings:** Voices Off, Low or Loud. Lines are still there to read.
+- **Nobody falls the same way twice.** Whoever gets shot, knocked down, run over or blown up falls by the weight of their own body from the pose they were in: knees give way, somebody running falls forward, a wall or a car catches them, bodies stay lying the way they landed. If they are not done, they sit up or push themselves up, get onto a knee and stand.
+- **You too.** Wipe out and you go over the bars, slide, get up and walk back to the scooter. The scooter slides on without you.
+- The recordings are MP3 files in `voice/`, loaded one mission ahead, so the page itself starts as fast as before.
+
 ## Update 2026-12-23, the story: Rent Due
 Fifteen missions in five chapters, with choices that come back later and three endings. It starts for every career, old or new, after the first Runnr delivery: Rios calls, and there is a note under your door.
 - **How it works.** Whoever has work for you calls, is on the map with their first letter, and waits there. Walk or ride up and tap TALK. The Story app on the phone shows what is next, what you owe, what you decided so far, and lets you play finished missions again (that pays nothing and changes nothing). Test Mode can play any of them.
@@ -114,13 +124,17 @@ Locks and theft, more tech, the gang and RICO, races.
 
 ## How it's built
 - `src/*.js` are the modules, joined in the order listed in `build.py`: core (math, mesh builder), tex (surfaces baked on the graphics chip), art (signs, faces, leaves and labels painted at start-up), shaders, sky, gl (the renderer), kit (house and street parts), city, nav (ways around things on foot), cars, people, dogs, scooter, models, rooms (the interiors), tricks, player, traffic, peds, aim (pointing a gun, the lock, bullets), boom (everything that explodes), combat, runnr, lick (house licks), life (scooters you own, the showroom, clothes), audio, music (the radio: every sound and all the songs), fx, hud, shift (street jobs), inside (being in a building: walls, camera, people, the alarm), places (doors, routes, the map, what you can do in each room), living (residents, shops, home), story, main. `src/page.html`, `src/style.css` and `src/fonts.css` are the page.
+- `src/ragdoll.js` is how bodies fall: eighteen points with weight, bones that keep their length and joints that only bend as far as they do.
 - `src/assets_*.js` hold the sculpted cars, people and dogs. They are made by the programs in `tools/sculpt` (C++, no libraries): `g++ -std=c++17 -O3 -march=native -ffast-math -pthread people.cpp -o people && ./people`.
 - `art/rooms.webp` are pictures of every kind of room, for the shop windows. `python3 tools/rooms/capture.py` takes them again after a change to `rooms.js`, `goods.js` or the light.
 - `art/fx_*.webp` are the simulated explosions, fire and smoke. `tools/fx/blast.cpp` is the fluid simulation and `tools/fx/pack.py` packs its frames.
-- `python3 build.py` joins `src/` and `art/` into `index.html`. No other files are needed to play.
+- `voice/*.mp3` and `src/assets_voice.js` are what people say. `tools/voice/render.py` makes them: it reads every line out of the source, works out how it is pronounced, lets [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) say it, and writes down what the mouth does. Who has which voice is in `tools/voice/cast.json`. After changing a line, run it again, or that line is only there to read.
+- `python3 build.py` joins `src/` and `art/` into `index.html`. To play you need that file, and the `voice` folder next to it if you want to hear anybody.
 
 ## Tests
 - `node test/v2.js`, `node test/streets.js`, `node test/places.js` and `node test/living.js` check jobs, saves, traffic, jumping, fighting, routes, rooms and shops without a screen. `node test/story.js` lets a bot play all fifteen story missions with every answer (about eight minutes; `node test/story.js 3 4 0 -v` plays missions 4 and 5 only and tells you what it does).
+- `node test/ragdoll.js` drops bodies in ten ways: bones keep their length, knees and hips bend the right way, everybody comes to rest.
+- `node test/voice.js` checks the recordings against their list. `node test/story.js` says so if a line of the story has none.
 - `node test/inside.js` walks through every kind of building: walls, camera, counters, the way out, and a robbery with the police coming in.
 - `node test/lick.js` plays a lick from the notebook to the pawn shop, quiet and loud.
 - `node test/life.js` buys, swaps and test rides scooters, times them against the speeds in the shop, and checks that saves keep all of it.

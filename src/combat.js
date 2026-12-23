@@ -141,7 +141,7 @@ G.combat = (function () {
   function over(kind) {
     if (st.outcome) return; const p = P(), s = G.runnr.st, bad = kind === 'busted', cash = Math.max(0, s.cash), cost = G.mission && G.mission.lost(kind) ? 0 : Math.round(Math.min(cash, bad ? Math.max(75, cash * .2) : Math.max(50, cash * .1)));
     st.outcome = kind; st.outT = 0; st.outCost = cost; st.aimT = 0; G.aim.reset(); G.lick && G.lick.lost(); p.v *= .4; p.charging = false;
-    if (bad) { p.v = 0; if (p.mode === 'walk') p.cuffed = true; } else if (p.fall <= 0) { p.fall = p.mode === 'walk' ? 2 : 2.4; p.fallDir = 1; p.fallSpeed = p.v; if (G.tricks) G.tricks.lose(); }
+    if (bad) { p.v = 0; if (p.mode === 'walk') p.cuffed = true; } else if (p.fall <= 0) { p.fall = p.mode === 'walk' ? 2 : 2.4; p.fallDir = 1; p.fallSpeed = p.v; if (p.mode === 'ride') G.player.off(p.v, .6); if (G.tricks) G.tricks.lose(); }
     G.hud.outcome(kind, cost > 0 ? (bad ? 'Bail' : 'Hospital bill') + ': −$' + cost : 'Nothing on you to take.'); G.audio && G.audio.over && G.audio.over(bad);
   }
   const arrested = () => over('busted'), knockedOut = () => over('wasted');
@@ -442,6 +442,7 @@ G.combat = (function () {
       if (p.mode === 'ride' && Math.abs(p.v) > 2.5) { G.player.crash(Math.abs(p.v) * .7, 'ped'); f.stagger = 2; if (f.kind === 'cop') { st.heat = Math.min(100, st.heat + 15); st.wanted = true; } else provoke(f, 'hit'); crime('assault', 8, f.x, f.z, { victim: f }); }
       else { const k = (.75 - d) / (d || 1); f.x -= dx * k * .5; f.z -= dz * k * .5; }
     }
+    if (f.rising > G.simT && !(f.knock > 0)) { f.v = 0; return; }   // on the way back up
     if (f.knock > 0) { f.knock -= dt; if (f.knock <= 0) { f.stagger = .3; f.hurt = 3; } return; }
     if (f.scare > 0) { f.scare -= dt; const x = f.x - f.scareX, z = f.z - f.scareZ; move(f, x, z, f.limp > 0 ? 2.6 : 4.8, dt); f.moving = true; f.low *= Math.exp(-dt * 10); f.h += G.angDiff(f.h, Math.atan2(x, z)) * Math.min(1, dt * 12); return; }
     if (f.stagger > 0) return;

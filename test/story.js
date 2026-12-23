@@ -17,6 +17,8 @@ function step() {
   if (!out) { if (!G.lick.open) G.player.update(dt, G.input); G.lick.outside(dt); } G.traffic.update(dt); B.update(dt); G.boom.update(dt); R.update(dt); MI.tick(dt); G.story.tick(dt);
 }
 const { bot, button, press } = require('./bot.js').BOT(G);
+/* everything that is said, to see at the end that all of it has been recorded */
+const heard = new Set(); G.voice = { play(id, t) { heard.add(id + '|' + t); return null; }, bark: () => null, of: () => null, has: () => false, hush() { }, stop() { }, clear() { }, want() { }, waiting: () => false };
 const LIST = G.story.LIST, D = () => G.story.data();
 /* play one from the marker to the end */
 function play(i, pick) {
@@ -45,5 +47,6 @@ if (require.main === module) {
     const was = JSON.stringify(D()), cash = R.st.cash; Object.assign(P, { x: 230, z: 181 }); MI.auto.pick = 1; assert(S.start(0, true)); assert(S.replaying); for (let n = 0; MI.on && n < 60 * 400; n++) { bot(); press(); step(); if (MI.over) MI.over.go(true); } assert(!MI.on); assert.equal(JSON.stringify(D()), was, 'a replay leaves the story alone'); assert.equal(R.st.cash, cash); assert(!S.replaying); G.living.state.story = null; console.log('Pausing, failing, starting over, playing again and old careers passed'); }
   const a = nums[0] != null ? nums[0] : 0, b = nums[1] != null ? nums[1] : LIST.length - 1, picks = nums[2] != null ? [nums[2]] : [0, 1, 2];
   for (const pick of picks) { G.living.state.story = null; const d = D(); d.m = a; if (a > 0) { d.her = pick === 0; d.end0 = ['legit', 'street', 'both'][pick]; } R.st.cash = 60; console.log('--- answer ' + (pick + 1)); for (let i = a; i <= b; i++) play(i, pick); if (b === LIST.length - 1) { assert.equal(D().end, ['legit', 'street', 'both'][pick]); assert.equal(G.story.target(), null); assert.deepEqual([G.story.bonus('coop'), G.story.bonus('solo')], [[3, 0], [0, 10], [2, 6]][pick]); } }
+  { const V = require('node:fs').readFileSync(__dirname + '/../src/assets_voice.js', 'utf8'), all = new Set([...V.matchAll(/(?:"|\\n)([0-9a-z]{4,7}) \d+ /g)].map(m => m[1])), key = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); }, no = [...heard].filter(h => !all.has(key(h))); if (all.size) assert.deepEqual(no, [], 'nobody has recorded this'); console.log(heard.size + ' different lines were said' + (all.size ? ', all of them recorded' : '')); }
   console.log('Every mission can be played to the end');
 }

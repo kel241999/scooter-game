@@ -5,6 +5,7 @@
 G.mission = (function () {
   const cl = G.clamp, lerp = G.lerp, sm = G.smooth, R = Math.random, PI = Math.PI, hyp = Math.hypot, $ = id => document.getElementById(id);
   const P = () => G.player.S, C = () => G.city, S = () => G.runnr.st, snd = (k, ...a) => G.audio && G.audio[k] && G.audio[k](...a), toast = (m, k) => G.hud && G.hud.toast(m, k), money = v => '$' + Math.round(Math.abs(v)).toLocaleString('en-US');
+  const SAID = { of: id => id };   // whose recordings a name uses (Rios has two)
   const LOOKS = {}, NAMES = {}, TINT = {};   // the cast: chapters.js fills these in
   let cur = null, scene = null, over = null, extras = [], fader = { v: 0, to: 0, k: 4 }, seen = {}, hist = [], histS = 0;
   const talk_ = { t: 0, q: [], who: null };   // lines that go by while you play
@@ -158,21 +159,34 @@ G.mission = (function () {
   }
   /* list: [who, 'line', shot, to] | { choice: [...], key, who } | { run: fn } | { wait: seconds, shot, who } */
   function* talk(list, o = {}) {
-    const p = P(), back = p.mode === 'ride'; if (!o.now) { fader.to = 1; fader.k = 4.5; for (let t = 0; t < .28 && !auto.on; t += cur.dt || .016) yield; }
+    const p = P(), back = p.mode === 'ride'; if (!o.now) { fader.to = 1; fader.k = 4.5; for (let t = 0; (t < .28 || (t < 2.5 && G.voice && G.voice.waiting(cur.def.id))) && !auto.on; t += cur.dt || .016) yield; }
     if (p.mode === 'ride') { G.player.ground(); p.mode = 'walk'; const sc = G.player.SC; sc.x = p.x + Math.cos(p.h) * .9; sc.z = p.z - Math.sin(p.h) * .9; sc.h = p.h; sc.y = p.y; } p.v = 0; p.charging = false; G.aim.reset && G.aim.reset(); if (o.me) { p.x = o.me[0]; p.z = o.me[1]; p.y = C().groundY(p.x, p.z); if (o.me[2] != null) p.h = o.me[2]; }
     const first = list.find(q => Array.isArray(q) && q[0] !== 'ME' && q[0][0] !== '@'); scene = { main: o.main || (first ? first[0] : 'ME'), side: o.side || 1, t: 0, cam: null, line: null, go: false, skip: false, opts: null, ans: null, back, hold: !!o.hold }; if (IN()) G.inside.on.view = view; for (const id in cur.cast) { const a = cur.cast[id]; a.v = 0; if (!o.moving && a.to && !a.off) { a.to = null; a.way = null; } if ((a.ride || a.riding) && !a.onBike) a.sb = [a.x + Math.cos(a.h) * .85, a.z - Math.sin(a.h) * .85, a.h]; } const m = who(scene.main); if (m !== p && !o.me) p.h = Math.atan2(m.x - p.x, m.z - p.z); if (m !== p && m.id && !m.ride && !o.hold) m.h = Math.atan2(p.x - m.x, p.z - m.z); document.body.classList.add('scene'); G.input.tapFire = G.input.jump = G.input.enterTap = false; let answer = null;
     shoot(o.open || 'two', scene.main); fader.to = 0; fader.k = 3.2;
     for (const q of list) {
       if (q.run) { q.run(); continue; } if (q.hold != null) { scene.hold = q.hold; continue; } if (q.wait) { if (q.shot) shoot(q.shot, q.who || scene.main, q.to); say(null); scene.t = 0; while (scene.t < q.wait && !scene.skip && !auto.on) yield; continue; }
       if (q.choice) { scene.skip = false; shoot(q.shot || 'over', q.who || scene.main); scene.ans = null; ask(q); if (auto.on) scene.ans = cl(auto.pick, 0, q.choice.length - 1); while (scene.ans == null) { pose(null); yield; } answer = scene.ans; put('mask', ''); snd('chime', 1); if (q.key) cur.kit[q.key] = answer; continue; }
-      const [id, text, shot, to] = typeof q === 'function' ? q(answer) || [] : q; if (!text) continue; const line = typeof text === 'function' ? text(answer) : text; if (!line) continue; if (scene.skip) continue; const far = id[0] === '@', on = () => { pose(far ? 'ME' : id, to); if (far || o.phone) { p.pose = { phone: 2 }; p.talk = far ? 0 : 1; } }; shoot(far ? shot || 'close' : shot, far ? 'ME' : id, to); say(far ? id.slice(1) : id, line, far); on(); scene.t = 0; if (!far) who(id).lips = lips(line, Math.max(1.7, .9 + line.length * .058)); scene.go = false; const T = Math.max(1.7, .9 + line.length * .058); let k = 0; while (!scene.go && !scene.skip && scene.t < T && !auto.on) { if (++k % 40 === 0) on(); yield; }
+      const [id, text, shot, to] = typeof q === 'function' ? q(answer) || [] : q; if (!text || scene.skip) continue; const line = typeof text === 'function' ? text(answer) : text; if (!line) continue;
+      const far = id[0] === '@', on = () => { pose(far ? 'ME' : id, to); if (far || o.phone) { p.pose = { phone: 2 }; p.talk = far ? 0 : 1; } }, long = Math.max(1.7, .9 + line.length * .058), gap = /\.\.\.$/.test(line) ? .55 : /\?$/.test(line) ? .20 : .27;
+      shoot(far ? shot || 'close' : shot, far ? 'ME' : id, to); say(far ? id.slice(1) : id, line, far); on(); scene.t = 0; scene.go = false;
+      let V = speak(id, line, { scene: true, phone: far, who: far ? null : who(id) }), T = V ? V.dur + 2.5 : long, k = 0, rest = 0, cut = 0; if (!far) who(id).lips = V ? V.lips : lips(line, T);
+      // a long line: half way through you see how the other one takes it
+      const D = V ? V.dur : long - .9, ear = far || o.phone || scene.hold || (shot && shot.eye) ? null : to || (id === 'ME' ? scene.main : 'ME'), other = ear && ear !== id && D > 5 && who(ear) && !who(ear).down && !who(ear).off && !who(id).down;
+      while (!scene.go && !scene.skip && scene.t < T && !auto.on) {
+        if (++k % 40 === 0) on();
+        if (other && cut === 0 && scene.t > D * .5) { cut = scene.t; shoot('close', ear, id); } else if (cut > 0 && scene.t > cut + 1.7 && D - scene.t > 1.1) { cut = -1; shoot('close', id, to); }
+        if (V && V.over) { if (V.t0 == null) { V = null; T = scene.t + long; if (!far) who(id).lips = lips(line, long); } else if ((rest += cur.dt || .016) > gap) break; }   // somebody has finished talking when their recording has
+        yield;
+      }
+      if (V) G.voice.stop(V);
     }
     say(null); pose(null); if (!o.stay) { fader.to = 1; fader.k = 4.5; for (let t = 0; t < .26 && !auto.on; t += cur.dt || .016) yield; } endScene(); fader.to = 0; fader.k = 3; G.camJump = true; if (back && o.remount !== false) { G.player.SC.x = p.x; G.player.SC.z = p.z; p.mode = 'ride'; p.v = 0; } return answer;
   }
   /* words on black, and an answer: a note, a phone screen, what happened in between. Leaves the screen dark: a scene or M.light() opens it again */
-  function* card(html, choice, key) {
-    fader.to = 1; fader.k = 3.5; for (let t = 0; t < .32 && !auto.on; t += cur.dt || .016) yield; P().v = 0; scene = { main: 'ME', cam: null, t: 0, go: false, skip: false, ans: null }; document.body.classList.add('scene', 'dark'); put('msub', html); if (choice) ask({ choice, keep: true }); if (auto.on) scene.ans = cl(auto.pick, 0, (choice || [0]).length - 1);
-    while (choice ? scene.ans == null : !scene.go && !scene.skip && scene.t < 9 && !auto.on) yield; const a = scene.ans; document.body.classList.remove('dark'); if (key) cur.kit[key] = a; endScene(); fader.v = fader.to = 1; return a;
+  function* card(html, choice, key, read) {
+    fader.to = 1; fader.k = 3.5; for (let t = 0; (t < .32 || (read && t < 2.5 && G.voice && G.voice.waiting(cur.def.id))) && !auto.on; t += cur.dt || .016) yield; P().v = 0; scene = { main: 'ME', cam: null, t: 0, go: false, skip: false, ans: null }; document.body.classList.add('scene', 'dark'); put('msub', html); if (choice) ask({ choice, keep: true }); if (auto.on) scene.ans = cl(auto.pick, 0, (choice || [0]).length - 1);
+    let V = read ? speak(read[0], read[1], { scene: true }) : null, rest = 0;   // somebody reads it to you
+    while (choice ? scene.ans == null : !scene.go && !scene.skip && scene.t < (V ? 20 : 9) && !auto.on) { if (V && V.over) { if (V.t0 == null) V = null; else if ((rest += cur.dt || .016) > 1.1) break; } yield; } if (V) G.voice.stop(V); const a = scene.ans; document.body.classList.remove('dark'); if (key) cur.kit[key] = a; endScene(); fader.v = fader.to = 1; return a;
   }
   function endScene() { if (!scene) return; scene = null; document.body.classList.remove('scene'); put('msub', ''); put('mask', ''); P().pose = null; if (cur) for (const id in cur.cast) { cur.cast[id].pose = cur.cast[id].sb = null; cur.cast[id].talk = 0; } if (G.inside.on) { G.inside.on.view = null; for (const o of G.inside.on.people) o.talk = 0; } }
   /* the shape of the mouth for every letter: how far open, how round. p, b and m close it, a comma is a short breath */
@@ -184,7 +198,7 @@ G.mission = (function () {
   }
   function say(id, line, far) { put('msub', id ? '<b style="color:' + (TINT[id] || '#cbff52') + '"' + (far ? ' class="far"' : '') + '>' + esc(name(id)) + '</b><span>' + esc(line) + '</span>' : ''); }
   /* who talks and who listens */
-  function pose(id, to) { const p = P(), A = id ? who(id) : null, B = id ? (to ? who(to) : id === 'ME' ? who(scene.main) : p) : null, all = [p, ...Object.values(cur.cast), ...(G.inside.on ? G.inside.on.people.filter(o => o.staff) : [])]; for (const o of all) { o.talk = o === A ? 1 : 0; if (o === A) o.pose = Object.assign({}, o.act || {}, o.act && (o.act.sit || o.act.squat) ? {} : { talk: true }, { look: eyes(B === A ? p : B) }); else if (A && hyp(o.x - A.x, o.z - A.z) < 7) o.pose = Object.assign({}, o.act || {}, { look: eyes(A) }); else o.pose = o === p ? {} : null; } }
+  function pose(id, to) { const p = P(), A = id ? who(id) : null, B = id ? (to ? who(to) : id === 'ME' ? who(scene.main) : p) : null, all = [p, ...Object.values(cur.cast), ...(G.inside.on ? G.inside.on.people.filter(o => o.staff) : [])]; for (const o of all) { o.talk = o === A ? 1 : 0; if (o === A) o.pose = Object.assign({}, o.act || {}, o.act && (o.act.sit || o.act.squat) ? {} : { talk: true }, { look: eyes(B === A ? p : B) }); else if (A && hyp(o.x - A.x, o.z - A.z) < 7) o.pose = Object.assign({}, o.act || {}, { look: eyes(A), hear: true }); else o.pose = o === p ? {} : null; } }
   function ask(q) { if (auto.on) return; put('mask', q.choice.map((c, i) => '<button data-i="' + i + '">' + esc(c) + '</button>').join('')); $('mask').querySelectorAll('button').forEach(b => b.onclick = () => { if (scene) scene.ans = +b.dataset.i; }); if (q.keep) return; if (q.line) say(q.who || scene.main, q.line); else say(null); }
   function sceneTick(dt) { scene.t += dt; scene.ct += dt; if (G.input.tapFire || G.input.enterTap || G.input.jump) { scene.go = true; G.input.tapFire = G.input.enterTap = G.input.jump = false; } }
   /* the camera of the moment, for main.js (street) and inside.js (rooms) */
@@ -197,10 +211,13 @@ G.mission = (function () {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), put = (id, h) => { if (seen[id] !== h) { seen[id] = h; const e = $(id); if (e) { e.innerHTML = h; e.classList.toggle('on', !!h); } } };
   /* a line while you keep playing. They wait for each other */
   function line(id, text, t) { const q = { id, text, t: t || Math.max(2.2, 1 + text.length * .062) }; if (talk_.t > 0) { talk_.q.push(q); return; } show(q); }
-  function show(q) { talk_.t = q.t; talk_.who = q.id; put('mline', '<b style="color:' + (TINT[q.id] || '#cbff52') + '">' + esc(name(q.id)) + '</b> ' + esc(q.text)); mouth(q.id, 1, q); }
-  const mouth = (id, v, q) => { const a = id === 'ME' ? P() : cur && cur.cast[id]; if (a) { a.talk = v; if (q) a.lips = lips(q.text, q.t); } };
+  const speak = (id, text, o) => G.voice ? G.voice.play(SAID.of(id.replace('@', '')), text, o) : null;
+  function show(q) {
+    // next to you: from where they are. Anybody else is on the phone
+    const p = P(), a = q.id === 'ME' ? p : cur ? cur.cast[q.id] : null, by = a && (a === p || (!a.off && hyp(a.x - p.x, a.z - p.z) < 60 && (a.x < -1500) === (p.x < -1500))), V = speak(q.id, q.text, { story: true, who: by ? a : null, phone: !by }); if (V) { q.V = V; q.t = V.dur + .45; } talk_.t = q.t; talk_.who = q.id; put('mline', '<b style="color:' + (TINT[q.id] || '#cbff52') + '">' + esc(name(q.id)) + '</b> ' + esc(q.text)); mouth(q.id, 1, q); }
+  const mouth = (id, v, q) => { const a = id === 'ME' ? P() : cur && cur.cast[id]; if (a) { a.talk = v; if (q) a.lips = q.V ? q.V.lips : lips(q.text, q.t); } };
   function next() { put('mline', ''); mouth(talk_.who, 0); const q = talk_.q.shift(); if (q) show(q); }
-  function hush() { talk_.t = 0; talk_.q.length = 0; put('mline', ''); }
+  function hush() { if (G.voice) G.voice.hush(); talk_.t = 0; talk_.q.length = 0; put('mline', ''); }
   function hud() {
     if (!cur) return; const b = Object.values(cur.bars), t = cur.timer; put('mclock', t && !scene ? (t.t < 10.5 ? '<b class="low">' : '<b>') + Math.floor(Math.max(0, t.t) / 60) + ':' + String(Math.floor(Math.max(0, t.t) % 60)).padStart(2, '0') + '</b>' : ''); put('mbars', scene ? '' : b.map(q => '<div class="' + (q.c || '') + '"><span>' + esc(q.n) + '</span><u><i style="width:' + Math.round(cl(q.v, 0, 1) * 50) * 2 + '%"></i></u></div>').join(''));
   }
@@ -282,5 +299,5 @@ G.mission = (function () {
   const ready = () => !cur && !over && !scene;
   function init() { document.addEventListener && document.addEventListener('pointerdown', e => { if (scene && !(e.target && e.target.closest && e.target.closest('button'))) scene.go = true; }); const b = $('mskip'); if (b) b.onclick = () => { if (scene) scene.skip = true; };
     if (window.addEventListener) window.addEventListener('keydown', e => { if (over && over.go) { if (e.code === 'Enter') { const q = $('mAgain'); if (q) q.click(); } return; } if (!scene) return; const n = '123'.indexOf(e.key), q = $('mask').querySelectorAll ? $('mask').querySelectorAll('button')[n] : null; if (n >= 0 && q) q.click(); else if (e.code === 'Escape') scene.skip = true; }); }
-  return { begin, tick, draw, view, hud, lips, say: line, name, extra, extras: () => extras, target, blips, action, lost, clear, init, ready, M, LOOKS, NAMES, TINT, auto, round, road, get on() { return !!cur; }, get shot() { return scene ? scene.v : null; }, get solids() { return solids; }, get cur() { return cur; }, get scene() { return scene; }, get over() { return over; }, get busy() { return busy(); }, get fade() { return fader.v; }, get wants() { return cur && !scene && cur.goal ? cur.goal : null; } };
+  return { begin, tick, draw, view, hud, lips, SAID, say: line, name, extra, extras: () => extras, target, blips, action, lost, clear, init, ready, M, LOOKS, NAMES, TINT, auto, round, road, get on() { return !!cur; }, get shot() { return scene ? scene.v : null; }, get solids() { return solids; }, get cur() { return cur; }, get scene() { return scene; }, get over() { return over; }, get busy() { return busy(); }, get fade() { return fader.v; }, get wants() { return cur && !scene && cur.goal ? cur.goal : null; } };
 })();

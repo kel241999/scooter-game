@@ -8,6 +8,16 @@ G.peds = (function () {
   const DODGE = ['Watch out!', 'Damn, bro!', 'Slow down!', 'Bruh!', 'You see me?!', 'Whoa!'];
   const HYPE = ['AYYY!', 'Sheesh!', 'Do it again!', 'Yo, you see that?!', 'No way!', 'I got that on video!', 'Okay, scooter!', 'WOOO!'];
   const HIT = ['You blind?!', 'Really?!', 'I\'m calling somebody!', 'Ow, man!'];
+  /* what you hear when you stand next to people who are talking to each other, or to their phone */
+  const TALK = ['So I told her, it’s not the dog. It’s you.', 'You ever eat at Big Mama’s on a Sunday? Get there early.', 'They raised the rent again. Again!', 'My cousin bought one of those scooters. Sold it in a week.', 'Don’t look now. ...Okay, now look.', 'Twelve dollars. For a sandwich.', 'She said seven. It’s nine.', 'If it rains one more time, I’m moving.', 'Who’s watching the kids? ...I thought YOU were watching the kids.', 'You smell that? Somebody’s grilling.', 'He owes me forty bucks, and he waves at me like nothing happened.', 'I’m on my break. I’ve been on my break since ten.', 'Did you see that delivery guy last night? Flew right off the ramp.', 'I don’t trust a man who irons his jeans.', 'It’s not that hot. ...It’s pretty hot.', 'They closed that place? I loved that place.', 'Between you and me, I never liked that couch.', 'Tell your mother I said hello.', 'You can hear the water from here, if everybody shuts up.', 'I’m not saying I believe in ghosts. I’m saying the light was off.'];
+  const CALL = ['No. No. ...No. Okay, yes.', 'I’m five minutes away. ...I haven’t left yet.', 'Can you hear me? ...How about now?', 'I’m outside. Where are you?', 'Did you feed the cat? ...Did you feed it twice?', 'Read me the list again. Slower.', 'Baby, I said I was sorry. I said it twice.', 'I can’t talk right now, I’m busy. ...Nothing. Standing here.'];
+  let gabT = 4; const told = [];
+  function gab(dt) {
+    if ((gabT -= dt) > 0) return; gabT = 3 + Math.random() * 4; const P = G.player.S, c = G.combat && G.combat.st; if (!G.hud || !c || c.wanted || c.heat > 0 || Math.abs(P.v) > 5 || (G.mission && G.mission.scene)) return;
+    const near = list.filter(p => p.active && p.state === 'act' && p.say <= 0 && /^(talk|smoke|call)$/.test(p.act) && Math.hypot(p.x - P.x, p.z - P.z) < 8.5); if (!near.length) return;
+    const p = near[Math.floor(Math.random() * near.length)], v = G.voice && G.voice.of(p), L = (p.act === 'call' ? CALL : TALK).filter(t => !told.includes(t)), K = v ? L.filter(t => G.voice.has(v, t)) : [], t = (K.length ? K : L)[Math.floor(Math.random() * (K.length || L.length))]; if (!t) { told.length = 0; return; }
+    told.push(t); if (told.length > 14) told.shift(); p.say = 6; G.hud.bubble([p.x, 2.05, p.z], t, Math.max(1.8, .8 + t.length * .055), p);
+  }
   function perim(L) { return 2 * ((L[2] - L[0]) + (L[3] - L[1])); }
   function at(L, u) {
     const w = L[2] - L[0], h = L[3] - L[1], p = perim(L); u = ((u % p) + p) % p;
@@ -56,6 +66,7 @@ G.peds = (function () {
       p.say -= dt;
       const ox = p.x, oz = p.z;
       if (p.state === 'out') { p.down = Math.min(1, p.down + dt * 4); continue; }
+      if (p.rising > G.simT && p.state !== 'down' && p.state !== 'out') continue;   // on the way back up
       if (p.state === 'down') { p.down = Math.min(1, p.down + dt * 4); p.t -= dt; if (p.t <= 0) { p.state = p.spot ? 'return' : 'walk'; p.down = 0; if (p.blown) { p.blown = false; p.state = 'flee'; p.t = 9; p.fx = P.x; p.fz = P.z; p.side = R() < .5 ? 1 : -1; } else G.hud.bubble([p.x, 2, p.z], G.pick(R, HIT), 2, p); } continue; }
       if (p.state === 'flee') {
         p.t -= dt; const fx = p.x - p.fx, fz = p.z - p.fz, fd = Math.hypot(fx, fz) || 1;
@@ -78,7 +89,7 @@ G.peds = (function () {
       }
       // collision with the scooter
       if (d < .72 && P.fall <= 0 && P.y < 1.3) {
-        if (Math.abs(P.v) > 2.2 && P.mode === 'ride') { G.player.crash(Math.abs(P.v) * .7, 'ped'); p.state = 'down'; p.t = 3.2; p.down = 0; G.emit && G.emit('pedhit', p); continue; }
+        if (Math.abs(P.v) > 2.2 && P.mode === 'ride') { G.PEOPLE && G.PEOPLE.jolt && G.PEOPLE.jolt(p, P.h + (R() - .5) * .5, Math.min(3, Math.abs(P.v) * .32), 'body'); p.prone = Math.cos(p.h - P.h) > 0; G.player.crash(Math.abs(P.v) * .7, 'ped'); p.state = 'down'; p.t = 3.2; p.down = 0; G.emit && G.emit('pedhit', p); continue; }
         const k = (.72 - d) / (d || 1); p.x += dx * k; p.z += dz * k;
       }
       if (p.state === 'dodge') {
@@ -120,7 +131,7 @@ G.peds = (function () {
       if (mv > .001 && p.state !== 'act' && p.state !== 'gawk' && p.state !== 'hands') { p.h += G.angDiff(p.h, Math.atan2(mx, mz)) * Math.min(1, dt * 10); p.phase += mv * rate(mv / dt); }
       p.moving = mv / dt > .3; p.vel = mv / dt;
     }
-    updateDogs(dt);
+    updateDogs(dt); gab(dt);
   }
   /* corner of a neighbouring block across one street */
   function crossTarget(li, cx, cz) {

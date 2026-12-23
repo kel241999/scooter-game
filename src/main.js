@@ -209,9 +209,9 @@ function ending(dt) {
   if (o.outcome) { fadeIn = 1; return { hurt, gray: G.smooth(0, .8, t) * (o.outcome === 'wasted' ? .95 : .55), fade: G.smooth(3.4, 4.05, t) }; } fadeIn = Math.max(0, fadeIn - dt * 1.7); return { hurt, gray: 0, fade: Math.max(fadeIn, G.mission.fade) };
 }
 function render(dt, view) {
-  const P = G.player.S, C = view || cam; G.frameN = (G.frameN || 0) + 1; G.frameDt = dt; G.clockMs += dt * 1000;
+  const P = G.player.S, C = view || cam; G.frameN = (G.frameN || 0) + 1; G.frameDt = dt * (G.combat.st.outcome ? .55 : 1); G.clockMs += dt * 1000;
   if (G.inside.on && !view) {
-    if (G.camJump) { G.camJump = false; snapCamera(); fadeIn = 1; } G.flashK = 1; C.mb = G.aim.A.on ? .35 : 1; G.inside.render(dt, C, ending(dt)); G.mission.hud(); G.hud.update(dt, C); G.music.tick(); G.audio.ride(0, 0, 'walk'); if (G.audio.rain) G.audio.rain(G.SKY.W.rain * .22); return;
+    if (G.camJump) { G.camJump = false; snapCamera(); fadeIn = 1; } G.flashK = 1; C.mb = G.aim.A.on ? .35 : 1; G.inside.render(dt, C, ending(dt)); G.mission.hud(); G.hud.update(dt, C); G.music.tick(); G.voice.tick(dt); G.audio.ride(0, 0, 'walk'); if (G.audio.rain) G.audio.rain(G.SKY.W.rain * .22); return;
   }
   const env = envNow = atmosphere(dt, view && view.hour != null ? view.hour : G.runnr.hour()); G.flashK = G.lerp(6, 1, env.night); G.night = env.night; if (view && view.look) view.look(env);
   G.lodK = G.clamp(.546 / Math.tan(C.fov / 2), 1, 5);   // looking through a scope brings far things close: draw them as if they were
@@ -220,9 +220,9 @@ function render(dt, view) {
   Object.assign(scene, view ? { hurt: 0, gray: 0, fade: Math.max(fadeIn = Math.max(0, fadeIn - dt * 1.7), G.mission.fade) } : ending(dt));
   if (G.camJump) { G.camJump = false; snapCamera(); }
   C.mb = view ? (view.mb || 0) : G.aim.A.on ? .35 : 1;
-  G.R.frame(env, C, scene, Math.max(dt, .001), G.simT); G.mission.hud(); if (view) { if (view === G.mission.shot) { G.music.tick(); G.audio.ride(0, 0, 'walk'); } return; }
+  G.R.frame(env, C, scene, Math.max(dt, .001), G.simT); G.mission.hud(); if (view) { if (view === G.mission.shot) { G.music.tick(); G.voice.tick(dt); G.audio.ride(0, 0, 'walk'); } return; }
   G.hud.update(dt, cam);
-  G.music.tick(); G.audio.ride(P.mode === 'ride' ? P.v : 0, P.mode === 'ride' ? Math.max(G.input.gas, P.boosting ? 1.4 : 0) : 0, P.surf);
+  G.music.tick(); G.voice.tick(dt); G.audio.ride(P.mode === 'ride' ? P.v : 0, P.mode === 'ride' ? Math.max(G.input.gas, P.boosting ? 1.4 : 0) : 0, P.surf);
   let sd = Infinity; for (const c of G.traffic.cars) if (c.lights) sd = Math.min(sd, Math.hypot(c.x - P.x, c.z - P.z)); G.audio.siren(sd < 220 ? sd : Infinity); if (G.audio.rain) G.audio.rain(G.SKY.W.rain);
 }
 /* one look at the street from a door, for the windows of the room behind it. d: the door, out: which way it faces, back: how far behind where you stand */

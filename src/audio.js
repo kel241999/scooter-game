@@ -1,6 +1,6 @@
 /* audio: everything is synthesised, no sound files. Motor whine, tyre hiss, bumps, horns, barks, app chimes. */
 G.audio = (function () {
-  let ac = null, master, motor, motorG, hissG, sirenO, sirenG, vol = .7, scrT = 0;
+  let ac = null, master, motor, motorG, hissG, sirenO, sirenG, vol = .7, dk = 1, scrT = 0;
   function start() {
     if (ac) { if (ac.state !== 'running') ac.resume(); return; }
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
@@ -76,7 +76,9 @@ G.audio = (function () {
     bark(d, s) { const g = .25 / (1 + d / 6), f = s < .6 ? 900 : 380; tone(f, f * .6, .12, 'sawtooth', g); tone(f, f * .55, .14, 'sawtooth', g, .2); },
     chime(k) { tone(k ? 880 : 660, k ? 880 : 660, .12, 'sine', .15); tone(k ? 1320 : 990, k ? 1320 : 990, .2, 'sine', .12, .12); },
     cash() { tone(1200, 1200, .08, 'square', .06); tone(1600, 1600, .15, 'square', .06, .08); },
-    setVol(v) { vol = v; if (master) master.gain.value = v; },
+    setVol(v) { vol = v; if (master) master.gain.value = v * dk; },
+    /* everything but the voices, quieter for a moment */
+    duck(k) { dk = k; if (master) master.gain.setTargetAtTime(vol * k, ac.currentTime, k < 1 ? .07 : .35); },
     gun(type, d) {
       const g = 1 / (1 + d / 14), far = Math.min(1, d / 45), big = type === 'shotgun' || type === 'revolver' || type === 'scout' || type === 'sniper'; echo(big ? .95 : type === 'smg' ? .28 : .55, big ? .20 : type === 'smg' ? .05 : .10, 1 / (1 + d / 40)); if (far < .5) burst(.018, 6200, .30 * g, 'highpass');
       if (type === 'shotgun') { burst(.32, 1300, .7 * g); tone(95, 32, .3, 'sine', .6 * g); }
