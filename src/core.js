@@ -93,6 +93,8 @@ G.MB = class {
     if (this.nv >= this.cap) this.alloc(this.cap * 2);
     const k = this.nv * 8, h = this.nv * 32, f = this.f, B = this.b, bb = this.bb, t = this.uvs / (G.TILE[this.mat] || 1);
     f[k] = x; f[k + 1] = y; f[k + 2] = z; f[k + 3] = (u + this.uvo[0]) * t; f[k + 4] = (v + this.uvo[1]) * t;
+    // paint mirrors its surroundings, so its normals must be finer than 8 bits: the rest goes into uv and glow, which paint does not use
+    if (this.mat === G.MAT.paint) { const r = c => c / l - Math.round(c / l * 127) / 127; f[k + 3] = r(nx); f[k + 4] = r(ny); e = r(nz) * 100 + .5; }
     this.i8[h + 20] = Math.round(nx / l * 127); this.i8[h + 21] = Math.round(ny / l * 127); this.i8[h + 22] = Math.round(nz / l * 127); B[h + 23] = ao >= 1 ? 255 : ao * 255;
     B[h + 24] = c[0] >= 1 ? 255 : Math.sqrt(c[0]) * 255 + .5; B[h + 25] = c[1] >= 1 ? 255 : Math.sqrt(c[1]) * 255 + .5; B[h + 26] = c[2] >= 1 ? 255 : Math.sqrt(c[2]) * 255 + .5; B[h + 27] = e >= 1 ? 255 : e * 255;
     B[h + 28] = this.mat; B[h + 29] = this.p1; B[h + 30] = this.p2; B[h + 31] = this.p3;

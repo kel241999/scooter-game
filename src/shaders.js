@@ -61,7 +61,19 @@ flat out float vR;
 out vec4 vA,vB;
 #endif
 void main(){` + XF + `
- vW=w;vN=n;vU=aU;vM=aM;vE=aC.a;vL=aP;vec3 c=aC.rgb*aC.rgb;
+ vW=w;vN=n;vU=aU;vM=aM;vE=aC.a;vL=aP;
+#ifdef PAINT
+ if(abs(aM.x-PAINT)<.5){vec3 q=aN+vec3(aU,(aC.a-.5)*.01);
+#ifdef INST
+  vN=R3*q;
+#elif defined(RIGID)
+  vN=vec3(dot(r0.xyz,q),dot(r1.xyz,q),dot(r2.xyz,q));
+#elif !defined(SKIN)
+  vN=q;
+#endif
+  vU=abs(aN.y)>.7?aP.xz:abs(aN.x)>.7?aP.zy:aP.xy;vE=0.;}
+#endif
+vec3 c=aC.rgb*aC.rgb;
 #ifdef INST
  if(aM.w<1.5)c*=iC.rgb;
 #endif
@@ -175,6 +187,9 @@ void main(){
   rough=.05+cur*.02;metal=0.;f0=.8;nx=vec2(nz(vU*3.1+seed)-.5,nz(vU*2.7+seed+9.)-.5)*.014;ao=1.;sh=0.;
   em=sqrt(clamp(em/32.,0.,1.));g0.rgb=vec3(0.);
  }else{
+ if(sh>2.5){ // paint: clear and smooth, dulled by road dust low down; the clear coat ripples very slightly
+  vec2 q=abs(Ng.x)>.6?vL.zy:abs(Ng.y)>.6?vL.xz:vL.xy;float d1=nf(q*vec2(1.7,3.1)+vL.z*.3),du=smoothstep(.52,.12,vL.y+(d1-.5)*.45)*(.25+.75*nf(q*9.+3.));du=max(du*.50,smoothstep(.55,.95,Ng.y)*.05*d1);alb=tx*2.*col*(1.+.10*(nz(q*3.)-.5));alb=mix(alb,vec3(.235,.205,.165),du*.6);rough=.04+.55*du*du*1.6;
+  float ff=smoothstep(7.,1.5,dist);nx=vec2(nz(q*90.)-.5,nz(q*90.+31.)-.5)*.010*ff+vec2(nz(q*5.)-.5,nz(q*5.+13.)-.5)*.004;}
  if(k==9&&abs(Ng.y)<.5){vec2 g=vU*vec2(.42,.31),i=floor(g),f=fract(g);float wn=step(.16,f.x)*step(f.x,.84)*step(.22,f.y)*step(f.y,.86);float r=h1(i+vM.y*7.);alb=mix(alb,vec3(.03,.045,.06),wn*.85);rough=mix(rough,.12,wn);f0=mix(f0,.8,wn);nx*=1.-wn;float on=step(.62,r)*wn;if(on>.5&&uNight>.02){alb=mix(vec3(1.,.72,.42),vec3(.7,.85,1.),step(.93,r))*(.4+.6*fract(r*37.));em=.34;}}
  if(k==10){vec4 X=texture(uTC,vec3(vU,vM.z));alb=X.rgb*X.rgb*4.*col;vec3 b=texture(uTB,vec3(vL.xy*7.,ma.x)).rgb;nx=(b.xy*2.-1.)*.35*smoothstep(6.,2.,dist);rough=.47+.08*b.z;}
  if(k==11){vec4 X=texture(uTC,vec3(vU,vM.z));alb=mix(col,X.rgb*X.rgb,X.a);rough=.82;N=Ng;nx=vec2(0.);}
@@ -399,7 +414,7 @@ void main(){
  vec3 mir;float mk=0.;if(uSsr>.5&&((r<.40&&metal<.95)||sm==3||wt)&&z<90.)mk=ssr(P,N,wt?normalize(vec3(R.x,abs(R.y)+.004,R.z)):R,z,nse,sm==3?.06:r,mir)*(sm==3?1.:1.-smoothstep(.24,.40,r));
  if(wt)ev=skyM(normalize(vec3(R.x,abs(R.y)+.012+r*.16,R.z)));ev=mix(ev,mir,sm==3?0.:mk);
  if(sm==3){ // car paint: colour and metal flakes under a clear coat
-  vec3 B=envm(Rb,.42)*envB(mix(vec3(.05),alb,.55),.5,nv)*so*svr;float cf=.04+.96*p5(1.-nv);vec3 cc=mix(textureLod(uEnv,Rb,.6).rgb*hor*hor*svr,mir,mk);sp=B*(1.-cf)+cc*cf*so;L+=brdf(N,V,uSun,vec3(0.),vec3(.045),.09)*sun;am*=.92;}
+  float cl=1.-.75*smoothstep(.08,.45,r);vec3 B=envm(Rb,.42)*envB(mix(vec3(.05),alb,.55),.5,nv)*so*svr;float cf=(.045+.955*p5(1.-nv))*cl;vec3 cc=mix(textureLod(uEnv,Rb,.35+r*5.).rgb*hor*hor*svr,mir,mk);sp=B*(1.-cf)+cc*cf*so;L+=brdf(N,V,uSun,vec3(0.),vec3(.045)*cl,max(r,.075))*sun;am*=.92;}
  else sp=ev*envB(F0,r,nv)*so;
  // lamps, headlights, police lights, muzzle flashes
  vec3 lm=vec3(0.);
@@ -419,7 +434,7 @@ void main(){
  o=vec4(min(c,vec3(200.)),0.);
 }`;
   /* small mirror of the street around the player, used for reflections in paint, glass and metal */
-  const EVS = `layout(location=0)in vec3 aP;layout(location=2)in vec3 aN;layout(location=3)in vec4 aC;layout(location=4)in vec4 aM;layout(location=12)in float aO;uniform mat4 uVP;out vec3 vN,vC,vW;out float vE;flat out vec4 vM;void main(){vN=aN;vC=aC.rgb*aC.rgb;vE=aC.a;vM=aM;vW=aP;gl_Position=uVP*vec4(aP,1.);}`;
+  const EVS = `layout(location=0)in vec3 aP;layout(location=2)in vec3 aN;layout(location=3)in vec4 aC;layout(location=4)in vec4 aM;layout(location=12)in float aO;uniform mat4 uVP;out vec3 vN,vC,vW;out float vE;flat out vec4 vM;void main(){vN=aN;vC=aC.rgb*aC.rgb;vE=abs(aM.x-PAINT)<.5?0.:aC.a;vM=aM;vW=aP;gl_Position=uVP*vec4(aP,1.);}`;
   const EFS = SKYF + BR + `uniform sampler2DArrayShadow uSA;uniform mat4 uL2;uniform vec4 uMT[NMAT2];uniform sampler2DArray uTA,uTC;uniform vec3 uSun,uSunC,uCam,uGndC,uFogT;uniform float uNight,uFogD,uShOn;uniform sampler2D uCity;uniform vec4 uCM;in vec3 vN,vC,vW;in float vE;flat in vec4 vM;out vec4 o;
 void main(){vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;int m=int(vM.x+.5),k=int(uMT[m*2+1].z+.5);vec4 A=textureLod(uTA,vec3(.5,.5,uMT[m*2].x),9.);vec3 a=A.rgb*A.rgb*mix(vec3(1.),2.*vC,A.a);float s=1.;if(uShOn>.5){vec3 q=(uL2*vec4(vW+N*.25,1.)).xyz*.5+.5;if(max(abs(q.x-.5),abs(q.y-.5))<.49)s=texture(uSA,vec4(q.xy,2.,q.z-.001));}
  vec4 cm=textureLod(uCity,(vW.xz+N.xz*.7-uCM.xy)*uCM.zw,0.);vec3 c=a*(uSunC*max(dot(N,uSun),0.)*s+(shE(N)+uGndC*sat(.5-N.y*.5))*mix(cm.a,1.,smoothstep(1.,11.,vW.y)));

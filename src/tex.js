@@ -3,10 +3,10 @@
      texture arrays: TA = colour + tint mask, TB = normal (xy) + roughness + occlusion.
    - G.MATS: how each material id is drawn: texture layer, tile size in metres, roughness, metalness, shading model. */
 G.TEX = (function () {
-  const LAYERS = ['plain', 'asphalt', 'grass', 'concrete', 'siding', 'brick', 'shingle', 'wood', 'dirt', 'stucco', 'corr', 'roof', 'bark', 'cloth', 'denim', 'skin', 'curl', 'strand', 'block', 'rust', 'chain', 'hedge', 'oldasph', 'sidewalk', 'gravel', 'tile'];
+  const LAYERS = ['plain', 'asphalt', 'grass', 'concrete', 'siding', 'brick', 'shingle', 'wood', 'dirt', 'stucco', 'corr', 'roof', 'bark', 'cloth', 'denim', 'skin', 'curl', 'strand', 'block', 'rust', 'chain', 'hedge', 'oldasph', 'sidewalk', 'gravel', 'tile', 'tread'];
   /* metres covered by one tile of each layer, and height range in metres */
-  const TILE = { plain: 1, asphalt: 2, grass: 2, concrete: 2, siding: 2.16, brick: 1.8, shingle: 2, wood: 1.2, dirt: 2, stucco: 1.5, corr: 1.2, roof: 3, bark: .8, cloth: .55, denim: .55, skin: .25, curl: .16, strand: .3, block: 1.6, rust: 1.5, chain: .4, hedge: 1.2, oldasph: 2.5, sidewalk: 3, gravel: 1.2, tile: 1.2 };
-  const HR = { plain: .001, asphalt: .006, grass: .03, concrete: .003, siding: .016, brick: .014, shingle: .016, wood: .012, dirt: .03, stucco: .008, corr: .05, roof: .008, bark: .04, cloth: .02, denim: .02, skin: .0008, curl: .006, strand: .003, block: .012, rust: .006, chain: .006, hedge: .06, oldasph: .008, sidewalk: .012, gravel: .03, tile: .003 };
+  const TILE = { plain: 1, asphalt: 2, grass: 2, concrete: 2, siding: 2.16, brick: 1.8, shingle: 2, wood: 1.2, dirt: 2, stucco: 1.5, corr: 1.2, roof: 3, bark: .8, cloth: .55, denim: .55, skin: .25, curl: .16, strand: .3, block: 1.6, rust: 1.5, chain: .4, hedge: 1.2, oldasph: 2.5, sidewalk: 3, gravel: 1.2, tile: 1.2, tread: .39269908 };
+  const HR = { plain: .001, asphalt: .006, grass: .03, concrete: .003, siding: .016, brick: .014, shingle: .016, wood: .012, dirt: .03, stucco: .008, corr: .05, roof: .008, bark: .04, cloth: .02, denim: .02, skin: .0008, curl: .006, strand: .003, block: .012, rust: .006, chain: .006, hedge: .06, oldasph: .008, sidewalk: .012, gravel: .03, tile: .003, tread: .03 };
   /* material table. L layer, r roughness scale, m metal, s shading (0 standard, 1 leaf, 2 skin, 3 car paint), n normal strength, f reflectance (.5 = 4%) */
   const MATS = [];
   const def = (name, L, o = {}) => { const id = MATS.length; G.MAT[name] = id; const t = Object.assign({ name, L: LAYERS.indexOf(L), r: 1, m: 0, s: 0, n: 1, f: .5, k: 0 }, o); MATS.push(t); G.TILE[id] = t.tile || TILE[L]; return id; };
@@ -16,7 +16,7 @@ G.TEX = (function () {
   def('roof', 'roof'); def('block', 'block'); def('denim', 'denim', { f: .35 }); def('rubber', 'plain', { r: 1.1, f: .4 }); def('window', 'plain', { r: .1, f: .8, k: 5 }); def('atlas', 'plain', { k: 6, tile: 1 });
   def('gloss', 'plain', { r: .5 }); def('hedge', 'hedge', { s: 1 }); def('oldasph', 'oldasph', { k: 1 }); def('gravel', 'gravel', { k: 2 }); def('rust', 'rust'); def('chain', 'chain', { m: .4, k: 8 }); def('curl', 'curl', { f: .3 });
   def('strand', 'strand', { f: .4, r: 1.05 }); def('steel', 'plain', { r: .75, m: .9 }); def('room', 'plain', { k: 7, r: .1, f: .8, tile: 1 }); def('tile', 'tile', { r: .6 }); def('fabric', 'plain', { r: 1.4, f: .3 }); def('lens', 'plain', { r: .15, f: .8 });
-  def('plastic', 'plain', { r: .8 }); def('curb', 'concrete', { k: 3 }); def('tower', 'plain', { k: 9 }); def('metalrim', 'plain', { r: .62, m: 1 }); def('face', 'skin', { k: 10, s: 2, r: 1, tile: 1 }); def('print', 'plain', { k: 11, f: .35, tile: 1 });
+  def('plastic', 'plain', { r: .8 }); def('curb', 'concrete', { k: 3 }); def('tower', 'plain', { k: 9 }); def('metalrim', 'plain', { r: .62, m: 1 }); def('face', 'skin', { k: 10, s: 2, r: 1, tile: 1 }); def('print', 'plain', { k: 11, f: .35, tile: 1 }); def('tread', 'tread', { f: .4 });
 
   const LIB = `
 float h1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -127,10 +127,12 @@ void hedge(vec2 u){A=vec3(.02,.028,.01);H=0.;Q=.9;float best=0.;for(int L=0;L<9;
   float w=1.-t*t;if(w<=0.)continue;float ad=abs(s)/w;if(ad>1.)continue;float hh=(fl+1.)*.09+(1.-ad)*.05*w+r.y*.05;if(hh>best){best=hh;vec3 g=mix(vec3(.035,.075,.018),vec3(.1,.17,.04),r.y);A=g*(.55+fl*.075)*(.8+.3*(1.-ad))*(s>0.?1.:.86);A*=1.-.2*ss(.08,.0,abs(s));H=hh*.055;Q=.5;}}}A*=1.1;K=1.;}
 void gravel(vec2 u){A=vec3(.07,.06,.05);H=0.;Q=.95;for(int L=0;L<3;L++){float n=L==0?16.:L==1?26.:44.;vec4 v=vor(u*n+float(L)*.3,vec2(n),float(L)*9.,.9);float s=ss(.52,.3,v.x);float hh=(.3+float(2-L)*.2+v.z*.3)*s*(1.-.5*v.x*v.x);if(hh*.02>H){H=hh*.02;A=mix(vec3(.13,.12,.11),vec3(.42,.39,.35),v.w)*(.8+.3*gn(u*90.,vec2(90.),2.));}}K=1.;}
 void tilef(vec2 u){vec2 q=u*4.,i=floor(q),f=fract(q);vec2 e=min(f,1.-f)*.3;float d=min(e.x,e.y),t=ss(.002,.005,d);float c=mod(i.x+i.y,2.);A=mix(vec3(.3),vec3(.5)*(c>.5?1.15:.75)*(.95+.1*h1(i)),t);H=t*.002;Q=mix(.9,.35,t);K=1.;}
+void tread(vec2 u){vec2 q=u*vec2(4.,2.);float r=floor(q.y),f=fract(q.y);q.x+=r*.5+.22*sin((f-.5)*3.1416)+.12*(f-.5);float d=abs(fract(q.x)-.5);float s=ss(.075,.045,d),thin=ss(.03,.012,abs(fract(q.x*2.+.5)-.5))*ss(.1,.2,f)*ss(.9,.8,f)*.7,g=ss(.06,.03,min(f,1.-f));
+ float n=fb(u*40.,vec2(40.),3,2.);A=vec3(.5)*(1.+n*.12)*(1.-.62*max(s,max(g,thin*.7)));A+=vec3(.05,.045,.035)*ss(.0,.5,fb(u*5.,vec2(5.),3,7.));H=.024*(1.-max(max(s,g),thin))+n*.0006;Q=.86+n*.08;K=1.;}
 void main(){vec2 u=vU;float ck;A=vec3(.5);K=1.;H=0.;Q=.8;
  if(uL==0)plain(u);else if(uL==1)asphalt(u,0.);else if(uL==2)grass(u);else if(uL==3)concrete(u,ck);else if(uL==4)siding(u);else if(uL==5)brick(u);else if(uL==6)shingle(u);else if(uL==7)wood(u);else if(uL==8)dirt(u);
  else if(uL==9)stucco(u);else if(uL==10)corr(u);else if(uL==11)roofm(u);else if(uL==12)bark(u);else if(uL==13)cloth(u);else if(uL==14)denim(u);else if(uL==15)skin(u);else if(uL==16)curl(u);else if(uL==17)strand(u);
- else if(uL==18)block(u);else if(uL==19)rust(u);else if(uL==20)chain(u);else if(uL==21)hedge(u);else if(uL==22)asphalt(u,1.);else if(uL==23)sidewalk(u);else if(uL==24)gravel(u);else tilef(u);
+ else if(uL==18)block(u);else if(uL==19)rust(u);else if(uL==20)chain(u);else if(uL==21)hedge(u);else if(uL==22)asphalt(u,1.);else if(uL==23)sidewalk(u);else if(uL==24)gravel(u);else if(uL==25)tilef(u);else tread(u);
  float hh=clamp(H/uH*.8+.15,0.,1.)*65535.;o0=vec4(sqrt(clamp(A,0.,1.)),K);o1=vec4(floor(hh/256.)/255.,mod(floor(hh),256.)/255.,clamp(Q,0.,1.),1.);}`;
   /* second pass: normals and small-scale occlusion from the heights */
   const FS2 = `precision highp float;precision highp int;uniform sampler2D uT;uniform float uH,uTile;uniform int uN;out vec4 o;

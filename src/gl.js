@@ -56,7 +56,7 @@ G.R = (function () {
       if ([gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_CUBE, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_2D_ARRAY_SHADOW].includes(f.type)) { samp[nm] = unit; gl.uniform1i(loc, unit++); } }
     return { p, u, samp };
   }
-  const program = (vs, fs, defs = '') => { const h = defs + `#define NMAT2 ${G.TEX.MATS.length * 2}\n#define UCITY ${UCITY.toFixed(1)}\n` + SH.COM; return raw(h + vs, h + fs); };
+  const program = (vs, fs, defs = '') => { const h = defs + `#define NMAT2 ${G.TEX.MATS.length * 2}\n#define PAINT ${G.MAT.paint}.\n#define UCITY ${UCITY.toFixed(1)}\n` + SH.COM; return raw(h + vs, h + fs); };
   let cur = null;
   const use = P => { if (cur !== P) { gl.useProgram(P.p); cur = P; } return P; };
   const u1 = (n, v) => { const l = cur.u[n]; if (l) gl.uniform1f(l, v); }, ui = (n, v) => { const l = cur.u[n]; if (l) gl.uniform1i(l, v); };
