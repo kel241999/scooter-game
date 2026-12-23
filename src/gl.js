@@ -37,8 +37,8 @@ G.R = (function () {
   /* picture settings: Low, Medium, High */
   const CFG = [
     { dpr: 1.3, scale: .7, sm: 1024, tap: 5, soft: 0, ct: 0, ao: 0, gi: 0, dir: 2, stp: 4, shf: 0, ssr: 0, mb: 0, vol: .6, grass: 0, gr: 0, nl: 8, env: 64, far: .6, tex: 256, lamps: 0, cld: 256 },
-    { dpr: 1.7, scale: .72, sm: 1536, tap: 8, soft: 1, ct: 7, ao: 1, gi: 1, dir: 2, stp: 5, shf: 7, ssr: 12, mb: 6, vol: 1, grass: 104, gr: 17, nl: 12, env: 128, far: .85, tex: 512, lamps: 1, cld: 384 },
-    { dpr: 2, scale: .77, sm: 2048, tap: 12, soft: 1, ct: 10, ao: 1, gi: 1, dir: 3, stp: 6, shf: 12, ssr: 18, mb: 10, vol: 1, grass: 150, gr: 24, nl: 16, env: 256, far: 1, tex: 512, lamps: 1, cld: 512 }
+    { dpr: 1.7, scale: .72, sm: 1536, tap: 8, soft: 1, ct: 7, ao: 1, gi: 1, dir: 2, stp: 5, shf: 7, ssr: 12, mb: 6, vol: 1, grass: 100, gr: 18, gn: 82, gq: 5.6, nl: 12, env: 128, far: .85, tex: 512, lamps: 1, cld: 384 },
+    { dpr: 2, scale: .77, sm: 2048, tap: 12, soft: 1, ct: 10, ao: 1, gi: 1, dir: 3, stp: 6, shf: 12, ssr: 18, mb: 10, vol: 1, grass: 144, gr: 26, gn: 124, gq: 7.6, nl: 16, env: 256, far: 1, tex: 512, lamps: 1, cld: 512 }
   ];
   const HALF = [9, 32, 112], RANGE = 280, UCITY = 1.0;
 
@@ -56,7 +56,7 @@ G.R = (function () {
       if ([gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_CUBE, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_2D_ARRAY_SHADOW].includes(f.type)) { samp[nm] = unit; gl.uniform1i(loc, unit++); } }
     return { p, u, samp };
   }
-  const program = (vs, fs, defs = '') => { const h = defs + `#define NMAT2 ${G.TEX.MATS.length * 2}\n#define PAINT ${G.MAT.paint}.\n#define UCITY ${UCITY.toFixed(1)}\n` + SH.COM; return raw(h + vs, h + fs); };
+  const program = (vs, fs, defs = '') => { const h = defs + `#define NMAT2 ${G.TEX.MATS.length * 2}\n#define PAINT ${G.MAT.paint}.\n#define OLDA ${G.MAT.oldasph}\n#define CONC ${G.MAT.concrete}\n#define UCITY ${UCITY.toFixed(1)}\n` + SH.COM; return raw(h + vs, h + fs); };
   let cur = null;
   const use = P => { if (cur !== P) { gl.useProgram(P.p); cur = P; } return P; };
   const u1 = (n, v) => { const l = cur.u[n]; if (l) gl.uniform1f(l, v); }, ui = (n, v) => { const l = cur.u[n]; if (l) gl.uniform1i(l, v); };
@@ -430,9 +430,10 @@ G.R = (function () {
     G0(PR.giw); for (const d of pr) if (d.cut && d.wind) drawI(d.m, 1, d.off, d.n, S0.cur);
     if (SEA && !sc.indoor) { use(PR.wt); um('uVP', VP); u3('uCam', cam.eye); u4('uRc', SEA.rc); u1('uY', SEA.y); u1('uT', t); u1('uFr', fr); u1('uWd', env.rain || 0); u1('uRain', env.rain || 0); tex('uNz', fixed.nz); gl.bindVertexArray(SEA.vao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 10); stat.draws++; }
     if (cfg.grass && fixed.grass && !sc.indoor) {
-      const n = cfg.grass, cell = cfg.gr * 2 / n * .82, fw = Math.hypot(F[0], F[2]) || 1, gc = [cam.eye[0] + F[0] / fw * cfg.gr * .62, 0, cam.eye[2] + F[2] / fw * cfg.gr * .62];
-      use(PR.gg); um('uVP', VP); u3('uCam', [cam.eye[0], cam.eye[1], cam.eye[2]]); if (cur.u.uGc) gl.uniform2f(cur.u.uGc, gc[0], gc[2]); u1('uT', t); u1('uCell', cell); u1('uN', n); u1('uR', cfg.gr); u4('uGM', fixed.cm); u4('uPl', [cam.focus[0], cam.focus[1], cam.focus[2], 0]); tex('uGrass', fixed.grass); tex('uNz', fixed.nz);
-      gl.bindVertexArray(GM.vao); gl.drawElementsInstanced(gl.TRIANGLES, GM.n, gl.UNSIGNED_SHORT, 0, n * n); stat.draws++; stat.tris += GM.n / 3 * n * n;
+      // twice: sparse blades far out, and a dense short-range lawn round the camera
+      const fw = Math.hypot(F[0], F[2]) || 1; gl.bindVertexArray(GM.vao); for (const [n, gr, nr] of [[cfg.grass, cfg.gr, 0], [cfg.gn, cfg.gq, 1]]) { const cell = gr * 2 / n * .82, gc = [cam.eye[0] + F[0] / fw * gr * .62, 0, cam.eye[2] + F[2] / fw * gr * .62];
+      use(PR.gg); um('uVP', VP); u3('uCam', [cam.eye[0], cam.eye[1], cam.eye[2]]); if (cur.u.uGc) gl.uniform2f(cur.u.uGc, gc[0], gc[2]); u1('uT', t); u1('uCell', cell); u1('uN', n); u1('uNr', nr); u1('uR', gr); u4('uGM', fixed.cm); u4('uPl', [cam.focus[0], cam.focus[1], cam.focus[2], 0]); tex('uGrass', fixed.grass); tex('uNz', fixed.nz);
+      gl.bindVertexArray(GM.vao); gl.drawElementsInstanced(gl.TRIANGLES, GM.n, gl.UNSIGNED_SHORT, 0, n * n); stat.draws++; stat.tris += GM.n / 3 * n * n; }
     }
     // paint, cracks, stains and posters on top of the surfaces
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -6);

@@ -3,10 +3,10 @@
      texture arrays: TA = colour + tint mask, TB = normal (xy) + roughness + occlusion.
    - G.MATS: how each material id is drawn: texture layer, tile size in metres, roughness, metalness, shading model. */
 G.TEX = (function () {
-  const LAYERS = ['plain', 'asphalt', 'grass', 'concrete', 'siding', 'brick', 'shingle', 'wood', 'dirt', 'stucco', 'corr', 'roof', 'bark', 'cloth', 'denim', 'skin', 'curl', 'strand', 'block', 'rust', 'chain', 'hedge', 'oldasph', 'sidewalk', 'gravel', 'tile', 'tread'];
+  const LAYERS = ['plain', 'asphalt', 'grass', 'concrete', 'siding', 'brick', 'shingle', 'wood', 'dirt', 'stucco', 'corr', 'roof', 'bark', 'cloth', 'denim', 'skin', 'curl', 'strand', 'block', 'rust', 'chain', 'hedge', 'oldasph', 'sidewalk', 'gravel', 'tile', 'tread', 'timber'];
   /* metres covered by one tile of each layer, and height range in metres */
-  const TILE = { plain: 1, asphalt: 2, grass: 2, concrete: 2, siding: 2.16, brick: 1.8, shingle: 2, wood: 1.2, dirt: 2, stucco: 1.5, corr: 1.2, roof: 3, bark: .8, cloth: .55, denim: .55, skin: .25, curl: .16, strand: .3, block: 1.6, rust: 1.5, chain: .4, hedge: 1.2, oldasph: 2.5, sidewalk: 3, gravel: 1.2, tile: 1.2, tread: .39269908 };
-  const HR = { plain: .001, asphalt: .006, grass: .03, concrete: .003, siding: .016, brick: .014, shingle: .016, wood: .012, dirt: .03, stucco: .008, corr: .05, roof: .008, bark: .04, cloth: .02, denim: .02, skin: .0008, curl: .006, strand: .003, block: .012, rust: .006, chain: .006, hedge: .06, oldasph: .008, sidewalk: .012, gravel: .03, tile: .003, tread: .03 };
+  const TILE = { plain: 1, asphalt: 2, grass: 2, concrete: 2, siding: 2.16, brick: 1.8, shingle: 2, wood: 1.2, dirt: 2, stucco: 1.5, corr: 1.2, roof: 3, bark: .8, cloth: .55, denim: .55, skin: .25, curl: .16, strand: .3, block: 1.6, rust: 1.5, chain: .4, hedge: 1.2, oldasph: 2.5, sidewalk: 3, gravel: 1.2, tile: 1.2, tread: .39269908, timber: .9 };
+  const HR = { plain: .001, asphalt: .006, grass: .03, concrete: .003, siding: .016, brick: .014, shingle: .016, wood: .012, dirt: .03, stucco: .008, corr: .05, roof: .008, bark: .04, cloth: .02, denim: .02, skin: .0008, curl: .006, strand: .003, block: .012, rust: .006, chain: .006, hedge: .06, oldasph: .008, sidewalk: .012, gravel: .03, tile: .003, tread: .03, timber: .010 };
   /* material table. L layer, r roughness scale, m metal, s shading (0 standard, 1 leaf, 2 skin, 3 car paint), n normal strength, f reflectance (.5 = 4%) */
   const MATS = [];
   const def = (name, L, o = {}) => { const id = MATS.length; G.MAT[name] = id; const t = Object.assign({ name, L: LAYERS.indexOf(L), r: 1, m: 0, s: 0, n: 1, f: .5, k: 0 }, o); MATS.push(t); G.TILE[id] = t.tile || TILE[L]; return id; };
@@ -16,7 +16,7 @@ G.TEX = (function () {
   def('roof', 'roof'); def('block', 'block'); def('denim', 'denim', { f: .35 }); def('rubber', 'plain', { r: 1.1, f: .4 }); def('window', 'plain', { r: .1, f: .8, k: 5 }); def('atlas', 'plain', { k: 6, tile: 1 });
   def('gloss', 'plain', { r: .5 }); def('hedge', 'hedge', { s: 1 }); def('oldasph', 'oldasph', { k: 1 }); def('gravel', 'gravel', { k: 2 }); def('rust', 'rust'); def('chain', 'chain', { m: .4, k: 8 }); def('curl', 'curl', { f: .3 });
   def('strand', 'strand', { f: .4, r: 1.05 }); def('steel', 'plain', { r: .75, m: .9 }); def('room', 'plain', { k: 7, r: .1, f: .8, tile: 1 }); def('tile', 'tile', { r: .6 }); def('fabric', 'plain', { r: 1.4, f: .3 }); def('lens', 'plain', { r: .15, f: .8 });
-  def('plastic', 'plain', { r: .8 }); def('curb', 'concrete', { k: 3 }); def('tower', 'plain', { k: 9 }); def('metalrim', 'plain', { r: .62, m: 1 }); def('face', 'skin', { k: 10, s: 2, r: 1, tile: 1 }); def('print', 'plain', { k: 11, f: .35, tile: 1 }); def('tread', 'tread', { f: .4 });
+  def('plastic', 'plain', { r: .8 }); def('curb', 'concrete', { k: 3 }); def('tower', 'plain', { k: 9 }); def('metalrim', 'plain', { r: .62, m: 1 }); def('face', 'skin', { k: 10, s: 2, r: 1, tile: 1 }); def('print', 'plain', { k: 11, f: .35, tile: 1 }); def('tread', 'tread', { f: .4 }); def('timber', 'timber', { f: .35 });
 
   const LIB = `
 float h1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -45,8 +45,8 @@ void asphalt(vec2 u,float old){
  vec4 a=vor(u*150.,vec2(150.),5.,.95),b=vor(u*88.,vec2(88.),31.,.9);
  float sa=ss(.62,.22,a.x),sb=ss(.5,.2,b.x)*step(.55,b.z);
  vec3 bit=vec3(.030,.030,.032)*(1.+old*.8);
- vec3 st=mix(vec3(.085),vec3(.21,.2,.185),a.z*a.z);st=mix(st,vec3(.17,.135,.105),step(.86,a.w)*.7);
- vec3 s2=mix(vec3(.1),vec3(.3,.29,.27),b.w);
+ vec3 st=mix(vec3(.080),vec3(.165,.158,.146),a.z*a.z);st=mix(st,vec3(.17,.135,.105),step(.86,a.w)*.7);
+ vec3 s2=mix(vec3(.09),vec3(.225,.218,.203),b.w);
  A=mix(bit,st,sa*(.62+.22*wear));A=mix(A,s2,sb*(.5+.2*wear));A*=.96+.12*big;
  H=sa*.0022*(.5+a.w)+sb*.0032+big*.0006;Q=mix(.72,.9,sa)-.08*wear;
  float pit=ss(.16,.05,vor(u*26.,vec2(26.),77.,1.).x)*step(.72,h1(floor(u*26.)));H-=pit*.003;A*=1.-pit*.35;
@@ -54,14 +54,14 @@ void asphalt(vec2 u,float old){
   float ck=ss(.02,.004,c)*ss(-.2,.25,gn(u*4.,vec2(4.),90.)),ck2=ss(.028,.006,c2)*ss(.12,.4,gn(u*3.,vec2(3.),60.));float k=max(ck,ck2*.8);A=mix(A,vec3(.018,.017,.016),k);H-=k*.004;Q=mix(Q,.95,k);A*=1.12;}
  A*=1.3;K=1.;}
 void grass(vec2 u){
- float big=fb(u*3.,vec2(3.),4,2.);A=mix(vec3(.05,.038,.022),vec3(.07,.058,.03),.5+big);H=.0;float best=0.;Q=.95;
- for(int L=0;L<11;L++){float sc=19.+float(L%4)*3.,fl=float(L);vec2 q=u*sc+vec2(fl*.37,fl*.61),i=floor(q);
+ float big=fb(u*3.,vec2(3.),4,2.);A=mix(vec3(.026,.030,.012),vec3(.044,.048,.020),.5+big);H=.0;float best=0.;Q=.95;
+ for(int L=0;L<15;L++){float sc=25.+float(L%4)*4.,fl=float(L);vec2 q=u*sc+vec2(fl*.37,fl*.61),i=floor(q);
   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 c=i+vec2(x,y),id=wr(c,vec2(sc))+fl*41.;vec3 r=h3(id);vec2 r2=h2(id+3.3);
-   float an=r.x*6.2832;vec2 d=vec2(cos(an),sin(an)),e=q-(c+r2);float t=dot(e,d),ln=.7+r.y*.6;if(t<0.||t>ln)continue;
-   float k=t/ln,sd=e.x*d.y-e.y*d.x+(r.z-.5)*.5*k*k,w=mix(.055,.012,k);float ad=abs(sd);if(ad>w)continue;
-   float hh=(fl*.055+.25+k*.4)*(1.-.12*ad/w);if(hh>best){best=hh;
-    vec3 g=mix(vec3(.052,.088,.02),vec3(.13,.185,.05),r.y);g=mix(g,vec3(.23,.2,.09),step(.88,r.z)*.75);A=g*(.55+.75*k)*(.85+.3*ss(w,0.,ad))*(1.+big*.35);H=hh*.026;Q=.72;}}}
- A*=1.15;K=1.;}
+   float an=r.x*6.2832;vec2 d=vec2(cos(an),sin(an)),e=q-(c+r2);float t=dot(e,d),ln=.8+r.y*.55;if(t<0.||t>ln)continue;
+   float k=t/ln,sd=e.x*d.y-e.y*d.x+(r.z-.5)*.5*k*k,w=mix(.070,.014,k);float ad=abs(sd);if(ad>w)continue;
+   float hh=(fl*.050+.25+k*.4)*(1.-.12*ad/w);if(hh>best){best=hh;
+    vec3 g=mix(vec3(.040,.074,.014),vec3(.094,.146,.030),r.y);g=mix(g,vec3(.17,.145,.066),step(.93,r.z)*.7);A=g*(.52+.72*k)*(.88+.24*ss(w,0.,ad))*(1.+big*.30);H=hh*.024;Q=.74;}}}
+ K=1.;}
 void concrete(vec2 u,out float crack){
  float a=fb(u*3.,vec2(3.),6,1.),b=fb(u*24.,vec2(24.),4,8.),c=gn(u*170.,vec2(170.),3.);
  vec4 p=vor(u*46.,vec2(46.),9.,1.);float pit=ss(.17,.06,p.x)*step(.7,p.z);
@@ -70,7 +70,7 @@ void concrete(vec2 u,out float crack){
  H=a*.0006+b*.0005+c*.0002-pit*.0016-crack*.002;Q=.82+b*.1-a*.1;K=1.;}
 void sidewalk(vec2 u){float ck;concrete(u*1.,ck);vec2 g=u*2.,i=floor(g),f=fract(g);vec2 e=min(f,1.-f)*1.5;float d=min(e.x,e.y);
  float r=h1(i+3.);A*=.9+r*.2;A*=mix(vec3(1.),vec3(1.03,1.,.94),h1(i+9.));float j=ss(.0085,.004,d),bd=ss(.07,.05,d);A=mix(A,A*1.06,bd*.6);A*=1.-ss(.03,.0,d)*.2;
- vec4 gum=vor(u*17.,vec2(17.),71.,1.);float gm=ss(.2,.14,gum.x)*step(.87,gum.z);A*=1.-gm*.42;
+ vec4 gum=vor(u*17.,vec2(17.),71.,1.);float gm=ss(.17,.12,gum.x+.05*gn(u*60.,vec2(60.),5.))*step(.95,gum.z);A*=1.-gm*.34;
  A=mix(A,vec3(.12,.11,.09),j*.85);H=H*(1.-bd*.6)-j*.009-ss(.016,.0,d)*.002+(r-.5)*.001;Q=mix(Q,.95,j);}
 void siding(vec2 u){float n=12.,v=u.y*n,r=floor(v),f=fract(v);float bo=h1(vec2(r,4.));float jx=fract(u.x*.75+0.);
  float gr=fb(vec2(u.x*7.,u.y*150.+r*13.),vec2(7.,150.),4,2.),dirt=fb(u*3.,vec2(3.),4,6.);
@@ -108,7 +108,7 @@ void corr(vec2 u){float n=6.,f=fract(u.x*n);float t=ss(.12,.26,f)*ss(.88,.74,f);
 void roofm(vec2 u){float a=fb(u*3.,vec2(3.),5,1.),b=fb(u*30.,vec2(30.),4,3.);float s=min(abs(fract(u.y*2.)-.5),.5);float sm=ss(.006,.002,s);
  float pd=ss(.12,.3,fb(u*2.,vec2(2.),4,33.));A=vec3(.5)*(1.+a*.3+b*.14);A*=1.-pd*.25;A=mix(A,A*vec3(1.04,.98,.88),pd);A*=1.-sm*.35;H=b*.001+a*.0015-sm*.002+ss(.02,.0,s)*.002+.002;Q=.88-pd*.12;K=1.;}
 void bark(vec2 u){vec2 w=u+.035*vec2(fb(u*vec2(5.,3.),vec2(5.,3.),3,1.),0.);float r=1.-abs(fb(vec2(w.x*10.,w.y*2.),vec2(10.,2.),4,4.))*2.4,c=fb(u*vec2(30.,12.),vec2(30.,12.),4,8.);
- float hc=ss(.02,.0,abs(fract(w.y*5.+.35*gn(vec2(w.x*8.,1.),vec2(8.,2.),2.))-.5)-.03);float cr=ss(.45,.95,r);A=mix(vec3(.055,.04,.03),vec3(.215,.17,.13),cr*.85+c*.3);A=mix(A,vec3(.17,.19,.13),ss(.2,.5,fb(u*3.,vec2(3.),4,40.))*.35);A*=1.-hc*.18;
+ float hc=ss(.02,.0,abs(fract(w.y*5.+.35*gn(vec2(w.x*8.,1.),vec2(8.,2.),2.))-.5)-.03);float cr=ss(.30,.95,r),pl=gn(u*vec2(26.,9.),vec2(26.,9.),61.);A=mix(vec3(.070,.055,.043),vec3(.150,.124,.099),cr*.80+c*.34+pl*.10);A*=1.+.22*fb(u*vec2(60.,20.),vec2(60.,20.),3,71.);A=mix(A,vec3(.128,.142,.100),ss(.2,.5,fb(u*3.,vec2(3.),4,40.))*.35);A*=1.-hc*.18;
  H=cr*.022+c*.004-hc*.004+.006;Q=.94;K=1.;}
 float wrk(vec2 u,float s){vec2 w=u+.07*vec2(fb(u*3.,vec2(3.),3,s),fb(u*3.,vec2(3.),3,s+5.));float a=1.-abs(gn(w*vec2(3.,5.),vec2(3.,5.),s+9.))*2.,b=1.-abs(gn(w*vec2(5.,8.),vec2(5.,8.),s+14.))*2.;return max(a,0.)*max(a,0.)*.65+max(b,0.)*.35;}
 void cloth(vec2 u){float w=wrk(u,1.),f=fb(u*60.,vec2(60.),3,3.),y=h1(floor(u*vec2(256.,128.)));A=vec3(.5)*(1.+f*.08+(y-.5)*.1)*(.97+.05*w);H=w*.0026+f*.0005+y*.0002;Q=.92;K=1.;}
@@ -129,10 +129,13 @@ void gravel(vec2 u){A=vec3(.07,.06,.05);H=0.;Q=.95;for(int L=0;L<3;L++){float n=
 void tilef(vec2 u){vec2 q=u*4.,i=floor(q),f=fract(q);vec2 e=min(f,1.-f)*.3;float d=min(e.x,e.y),t=ss(.002,.005,d);float c=mod(i.x+i.y,2.);A=mix(vec3(.3),vec3(.5)*(c>.5?1.15:.75)*(.95+.1*h1(i)),t);H=t*.002;Q=mix(.9,.35,t);K=1.;}
 void tread(vec2 u){vec2 q=u*vec2(4.,2.);float r=floor(q.y),f=fract(q.y);q.x+=r*.5+.22*sin((f-.5)*3.1416)+.12*(f-.5);float d=abs(fract(q.x)-.5);float s=ss(.075,.045,d),thin=ss(.03,.012,abs(fract(q.x*2.+.5)-.5))*ss(.1,.2,f)*ss(.9,.8,f)*.7,g=ss(.06,.03,min(f,1.-f));
  float n=fb(u*40.,vec2(40.),3,2.);A=vec3(.5)*(1.+n*.12)*(1.-.62*max(s,max(g,thin*.7)));A+=vec3(.05,.045,.035)*ss(.0,.5,fb(u*5.,vec2(5.),3,7.));H=.024*(1.-max(max(s,g),thin))+n*.0006;Q=.86+n*.08;K=1.;}
+void timber(vec2 u){vec2 w=u+vec2(.012*fb(vec2(u.x*3.,u.y*4.),vec2(3.,4.),3,5.),0.);float gr=fb(vec2(w.x*70.,w.y*3.),vec2(70.,3.),4,1.),big=fb(vec2(u.x*5.,u.y*2.),vec2(5.,2.),4,9.);
+ float c1=abs(gn(vec2(w.x*13.,w.y*1.),vec2(13.,1.),21.)),c2=abs(gn(vec2(w.x*27.,w.y*2.),vec2(27.,2.),33.));float ck=max(ss(.045,.0,c1)*ss(-.1,.25,gn(u*vec2(4.,3.),vec2(4.,3.),7.)),ss(.03,.0,c2)*ss(.05,.3,gn(u*vec2(6.,4.),vec2(6.,4.),17.))*.7);
+ A=vec3(.5)*(1.+gr*.42+big*.30);A=mix(A,A*vec3(.93,.98,1.06),ss(-.1,.4,big));A*=1.-ck*.72;H=.007+gr*.0012-ck*.0065;Q=.88+gr*.06;K=1.;}
 void main(){vec2 u=vU;float ck;A=vec3(.5);K=1.;H=0.;Q=.8;
  if(uL==0)plain(u);else if(uL==1)asphalt(u,0.);else if(uL==2)grass(u);else if(uL==3)concrete(u,ck);else if(uL==4)siding(u);else if(uL==5)brick(u);else if(uL==6)shingle(u);else if(uL==7)wood(u);else if(uL==8)dirt(u);
  else if(uL==9)stucco(u);else if(uL==10)corr(u);else if(uL==11)roofm(u);else if(uL==12)bark(u);else if(uL==13)cloth(u);else if(uL==14)denim(u);else if(uL==15)skin(u);else if(uL==16)curl(u);else if(uL==17)strand(u);
- else if(uL==18)block(u);else if(uL==19)rust(u);else if(uL==20)chain(u);else if(uL==21)hedge(u);else if(uL==22)asphalt(u,1.);else if(uL==23)sidewalk(u);else if(uL==24)gravel(u);else if(uL==25)tilef(u);else tread(u);
+ else if(uL==18)block(u);else if(uL==19)rust(u);else if(uL==20)chain(u);else if(uL==21)hedge(u);else if(uL==22)asphalt(u,1.);else if(uL==23)sidewalk(u);else if(uL==24)gravel(u);else if(uL==25)tilef(u);else if(uL==26)tread(u);else timber(u);
  float hh=clamp(H/uH*.8+.15,0.,1.)*65535.;o0=vec4(sqrt(clamp(A,0.,1.)),K);o1=vec4(floor(hh/256.)/255.,mod(floor(hh),256.)/255.,clamp(Q,0.,1.),1.);}`;
   /* second pass: normals and small-scale occlusion from the heights */
   const FS2 = `precision highp float;precision highp int;uniform sampler2D uT;uniform float uH,uTile;uniform int uN;out vec4 o;

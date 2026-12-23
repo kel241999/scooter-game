@@ -18,7 +18,7 @@ G.city = (function () {
   /* H/h houses, S strip mall, C corner stores, A your apartments, B apartments, J the projects, G gas, P park,
      L empty lot, X police, M hospital, T motel, R church, W warehouses, K auto shop and junkyard, F fast food */
   const LAYOUT = ['HHCHHRHW', 'HShBGhHW', 'PHCASCHK', 'FGCXMTCL', 'HHhJJhHP', 'LHCHShHW', 'HHhHHCLW'];
-  const asph = [.44, .44, .455], line = C('#e2ddd0'), yel = C('#d8a020'), walkC = C('#a9a59b'), curbC = C('#b2ada2'), drive = C('#b0aba0');
+  const asph = [.45, .445, .438], line = C('#e2ddd0'), yel = C('#d8a020'), walkC = C('#928d83'), curbC = C('#99948a'), drive = C('#9a958b');
   const blockIdx = (arr, v) => { for (let i = 0; i < arr.length - 2; i++) if (v < arr[i + 1]) return i; return arr.length - 2; };
   const nearIdx = (arr, v) => { let b = 0, bd = 1e9; for (let i = 0; i < arr.length; i++) { const d = Math.abs(v - arr[i]); if (d < bd) { bd = d; b = i; } } return b; };
   const chunks = [], chunkMap = {};
@@ -165,9 +165,10 @@ G.city = (function () {
     const along = (t, off) => ns ? [x0 + off, z0 + t] : [x0 + t, z0 + off], ang = ns ? 0 : Math.PI / 2;
     const rect = (t0, t1, o0, o1, fn) => { const a = along(t0, o0), b = along(t1, o1); fn(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])); };
     const tone = .94 + V() * .14, ac = asph.map(v => v * tone), gw = .42;
-    mb.m(MT.asphalt, () => rect(0, len, -hw + gw, hw - gw, (a, b, d, e) => mb.flat(a, b, d, e, .02, ac)));
+    // the shader wears the street where the wheels run, so it is told how far across the street every spot is (in the glow channel)
+    mb.m(MT.asphalt, () => { const W = hw - gw, A = along(0, -W), B = along(0, W), D = along(len, W), E = along(len, -W), o = [mb.p1, mb.p3]; mb.p1 = Math.round(W * 20); mb.p3 = ns ? 0 : 2; const v = (p, e) => mb.vert([p[0], .02, p[1]], [0, 1, 0], ac, e, p[0], p[1]), i = v(A, 0), j = v(B, 1), k = v(D, 1), l = v(E, 0); mb.faceN(i, j, k); mb.faceN(i, k, l); [mb.p1, mb.p3] = o; });
     // gutters
-    mb.m(MT.curb, () => { for (const s of [-1, 1]) rect(0, len, s * hw, s * (hw - gw), (a, b, d, e) => mb.flat(a, b, d, e, .022, C('#8f8b82'))); });
+    mb.m(MT.curb, () => { for (const s of [-1, 1]) rect(0, len, s * hw, s * (hw - gw), (a, b, d, e) => mb.flat(a, b, d, e, .022, C('#7e7a72'))); });
     // repairs, cracks, oil, tyre marks
     for (let k = 0; k < (blvd ? 5 : 3); k++) if (R() < .6) { const t = R() * (len - 8) + 4, o = (R() - .5) * hw * 1.4, a = 2 + R() * 4, w = 1 + R() * 2.5; R(); const [px, pz] = along(t + a / 2, G.clamp(o + w / 2, -hw + 1.4, hw - 1.4)); c.gnd('patch', px, pz, w * 1.15, a * 1.15, ang, { fade: 120, a: .8 }); }
     for (let k = 0; k < (blvd ? 9 : 6); k++) { const [px, pz] = along(4 + V() * (len - 8), (V() - .5) * hw * 1.7); const n = vp(['crack0', 'crack1', 'tar', 'tar', 'stain', 'oil']); c.gnd(n, px, pz, 3 + V() * 3, 3 + V() * 3.5, n === 'tar' ? ang + (V() < .3 ? 1.57 : 0) : V() * 6, { fade: 75, a: n === 'oil' ? .6 : .92 }); }
@@ -354,7 +355,7 @@ G.city = (function () {
   function hoop(t, h) { t.m(MT.steel, () => { t.rod([0, 0, -.5], [0, h - .3, -.4], .05, KC.black, 8); t.bar([0, h - .2, -.4], [0, h, 0], .06, .06, KC.black); }); t.m(MT.gloss, () => { t.bbox(0, h - .15, .02, 1.35, .9, .04, L(.78), .01); for (const [x, y, w, k] of [[0, h + .1, .5, .04], [0, h + .42, .5, .04]]) t.box(x, y, .046, w, k, .006, KC.red); for (const s of [-1, 1]) t.box(s * .25, h + .1, .046, .04, .36, .006, KC.red); }); t.m(MT.steel, () => { const n = 14, r = .225, z0 = .3; for (let i = 0; i < n; i++) { const a = i / n * 6.283, b = (i + 1) / n * 6.283; t.rod([Math.cos(a) * r, h, z0 + Math.sin(a) * r], [Math.cos(b) * r, h, z0 + Math.sin(b) * r], .011, C('#d8541a'), 5); t.rod([Math.cos(a) * r, h, z0 + Math.sin(a) * r], [Math.cos(a + .3) * r * .6, h - .4, z0 + Math.sin(a + .3) * r * .6], .004, L(.75), 3); } t.bar([0, h, .04], [0, h, .09], .1, .02, C('#d8541a')); }); }
 
   /* ---------- parking lots ---------- */
-  function lotFloor(c, x0, z0, x1, z1, mat = MT.oldasph, col = [.5, .5, .5], y = .155) { c.mb.m(mat, () => c.mb.flat(x0, z0, x1, z1, y, col)); const n = (x1 - x0) * (z1 - z0) / 130; for (let k = 0; k < n; k++) { const m = vp(['crack0', 'crack1', 'tar', 'oil', 'oil', 'stain', 'stain', 'litter']); c.gnd(m, x0 + 2 + V() * (x1 - x0 - 4), z0 + 2 + V() * (z1 - z0 - 4), 2 + V() * 3, 2 + V() * 3, V() * 6, { y: y + .006, fade: 60, a: m === 'oil' ? .6 : .85 }); } }
+  function lotFloor(c, x0, z0, x1, z1, mat = MT.oldasph, col = [.5, .5, .5], y = .155) { c.mb.p1 = 1; c.mb.m(mat, () => c.mb.flat(x0, z0, x1, z1, y, col)); c.mb.p1 = 0; const n = (x1 - x0) * (z1 - z0) / 130; for (let k = 0; k < n; k++) { const m = vp(['crack0', 'crack1', 'tar', 'oil', 'oil', 'stain', 'stain', 'litter']); c.gnd(m, x0 + 2 + V() * (x1 - x0 - 4), z0 + 2 + V() * (z1 - z0 - 4), 2 + V() * 3, 2 + V() * 3, V() * 6, { y: y + .006, fade: 60, a: m === 'oil' ? .6 : .85 }); } }
   const stripe = (c, x, z0, z1) => c.paint(x, z0, x + .11, z1, line, .164, .95);
   function stops(c, x, z) { c.prop('pstop', x, .15, z, Math.PI / 2); rail(x - .85, z, x + .85, z, .28, 'curb'); }
 
@@ -773,6 +774,20 @@ G.city = (function () {
     const hz = Z0 - 1500, h = chunk(WX / 2, 1).mb, N = 64, hill = x => Math.max(0, 16 + 34 * Math.sin(x * .0021 + 1) + 20 * Math.sin(x * .0057 + 2) + 9 * Math.sin(x * .013) + 5 * Math.sin(x * .031 + 4)) * G.smooth(1700, 1000, Math.abs(x - WX / 2 + 260)); h.m(MT.grass, () => { let pr = null; for (let i = 0; i <= N; i++) { const x = WX / 2 - 2100 + 3700 * i / N, y = hill(x), cc = [.30, .34, .28], r = [h.vert([x, SEA - 2, hz + 60], [0, .5, .86], cc, 0, 0, 0), h.vert([x, SEA + y * .55, hz], [0, .6, .8], cc, 0, 0, 1), h.vert([x, SEA + y, hz - 90], [0, .8, .6], cc, 0, 0, 2)]; if (pr && (y > .5 || pr.y > .5)) for (let j = 0; j < 2; j++) { h.faceN(pr[j], r[j], r[j + 1]); h.faceN(pr[j], r[j + 1], pr[j + 1]); } pr = r; pr.y = y; } });
   }
 
+  /* more green: street trees in the line of the lamp posts, shade trees, pines and crape myrtles in the yards. Comes last and has
+     dice of its own, so nothing that was placed before it moves */
+  function greenery() {
+    const Y = G.rng(90210), rnd = (a, b) => a + Y() * (b - a), done = cols.filter(b => b.k === 'tree').map(b => [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2]), pit = L(.40);
+    const gap = (x, z, b) => Math.hypot(Math.max(b.x0 - x, x - b.x1, 0), Math.max(b.z0 - z, z - b.z1, 0)), clear = (x, z, wall, low) => { for (const b of query(x, z, wall)) if (gap(x, z, b) < (b.h > 2.4 && b.k !== 'pole' ? wall : low)) return false; return true; }, lone = (x, z, d) => done.every(p => Math.abs(p[0] - x) > d || Math.abs(p[1] - z) > d || Math.hypot(p[0] - x, p[1] - z) > d);
+    const put = (kind, x, z, s) => { const ry = Y() * 6.28, sc = s * rnd(.86, 1.14), t = G.jit(Y, [1, 1, 1], .22), h = Y(); prop(kind + 'W', x, .15, z, ry, sc); prop(kind + 'L', x, .15, z, ry, sc, [t[0] * (h < .16 ? 1.28 : 1), t[1], t[2] * .95]); const w = kind === 'myrtle' ? .5 : kind === 'oakB' ? .75 : .5; solidC(x, z, w, w, 4, 'tree'); done.push([x, z]); };
+    // along the streets
+    const line = (x, z, res) => { if (surface(x, z) !== 'walk' || !clear(x, z, 1.6, 1.3) || !lone(x, z, 7) || cuts.some(c => x > c.x0 - 2.2 && x < c.x1 + 2.2 && z > c.z0 - 2.2 && z < c.z1 + 2.2)) return; const k = Y(); put(k < .42 ? 'maple' : k < .68 ? 'oak' : 'myrtle', x, z, k < .68 ? .84 : .95); const c = chunk(x, z); c.det.m(MT.dirt, () => c.det.flat(x - .5, z - .5, x + .5, z + .5, .1665, pit)); void res; };
+    for (const b of blocks) { const res = 'HhJPRAB'.includes(b.t), p = res ? .74 : .42; for (const [ax, x, a, e, o] of [[0, b.x0 + .85, b.z0, b.z1, b.bi], [0, b.x1 - .85, b.z0, b.z1, NX - 1 - b.bi], [1, b.z0 + .85, b.x0, b.x1, b.bj], [1, b.z1 - .85, b.x0, b.x1, NZ - 1 - b.bj]]) for (let t = a + SW + 3.5 + Y() * 5; t < e - SW - 3.5; t += rnd(10, 16)) if (Y() < p) { if (ax) line(t, x, res); else line(x, t, res); } }
+    // in the yards: small flowering trees in front, big ones behind the houses
+    for (const b of blocks) { const n = { H: 20, h: 20, J: 12, R: 9, L: 7, P: 6 }[b.t]; if (!n) continue; const house = b.t === 'H' || b.t === 'h', zm = (b.z0 + b.z1) / 2; let c = 0;
+      for (let q = 0; q < n * 9 && c < n; q++) { const x = rnd(b.x0 + SW + 1, b.x1 - SW - 1), z = rnd(b.z0 + SW + 1, b.z1 - SW - 1), back = house && Math.abs(z - zm) < 13; if (surface(x, z) !== 'grass' || noGrass.some(g => { const d = Math.hypot(g[0] - x, g[1] - z); return d > g[2] - .8 && d < g[3] + .8; })) continue; if ([[.9, 0], [-.9, 0], [0, .9], [0, -.9]].some(([i, j]) => surface(x + i, z + j) !== 'grass')) continue;
+        const k = Y(), kind = back ? (k < .34 ? 'oakB' : k < .72 ? 'pine' : 'oak') : k < .46 ? 'myrtle' : k < .72 ? 'maple' : k < .86 ? 'oak' : 'pine', wall = kind === 'oakB' ? 2.6 : kind === 'pine' ? 1.5 : kind === 'myrtle' ? 1.5 : 2.2; if (!clear(x, z, wall, .75) || !lone(x, z, kind === 'oakB' ? 7 : 4.6)) continue; put(kind, x, z, kind === 'oakB' ? .92 : kind === 'pine' ? 1.12 : 1); c++; } }
+  }
   function build() {
     roads();
     for (let bj = 0; bj < NZ; bj++) for (let bi = 0; bi < NX; bi++) {
@@ -796,7 +811,7 @@ G.city = (function () {
       else lotBlock(bi, bj, x0, z0, x1, z1, bi === 7 && bj === 3, own);
       const c = chunk(x0 + 1, z0 + 1); walkways(c, x0, z0, x1, z1, own); dressing(c, bi, bj, t, x0, z0, x1, z1);
     }
-    border(); fuel();
+    border(); fuel(); greenery();
   }
   /* red fuel drums standing in the yards, behind the garage and by the gas stations (boom.js draws them and blows them up) */
   function fuel() {
