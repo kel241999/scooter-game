@@ -6,7 +6,7 @@ module.exports = files => {
   const ctx = vm.createContext({ document, window: {}, setTimeout() { }, clearTimeout() { }, performance, console, innerWidth: 844, innerHeight: 390, localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } });
   const run = f => vm.runInContext(fs.readFileSync(__dirname + '/../src/' + f + '.js', 'utf8'), ctx, { filename: f + '.js' });
   run('core'); const G = ctx.window.G; run('tex');
-  G.ART = { uv: () => ({ p: 0, a: 1, uv: [0, 0, 1, 1] }), reg: {} }; G.PEOPLE = { n: 0, draw() { this.n++; return { hand: [0, 1, 0] }; }, randomLook: () => ({}) }; G.SCOOT = { draw() { } };
+  G.ART = { uv: () => ({ p: 0, a: 1, uv: [0, 0, 1, 1] }), reg: {} }; G.GOODS = { side: () => '#888888' }; G.PEOPLE = { n: 0, draw() { this.n++; return { hand: [0, 1, 0] }; }, randomLook: () => ({}) }; G.SCOOT = { draw() { } };
   G.R = { mesh: b => ({ r: 1 }), inView: () => true, frame() { } };
   files.forEach(run); return { G, ctx, document, elements, node, run, store };
 };

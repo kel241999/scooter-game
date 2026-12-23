@@ -47,7 +47,7 @@ G.inside = (function () {
     const p = P(), skip = on ? low : over, cast = G.city.ray, y = cam.base + 1.50, rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw), near = 1 - sm(.9, 2.0, len), sd = (on ? .10 : 0) + .34 * near, o = [p.x, y, p.z];
     if (sd > .01) { const w = cast(o, [rx, 0, rz], sd + .22, skip), s = w ? Math.max(0, w.t - .22) : sd; for (const k of [0, 2]) { const v = (k ? rz : rx) * s; o[k] += v; cam.eye[k] += v; cam.at[k] += v; } }
     let best = 0, dir = null; for (const up of [0, .28, .55]) { const v = [cam.eye[0] - o[0], cam.eye[1] - o[1] + up * 2, cam.eye[2] - o[2]], L = hyp(...v) || 1, d = v.map(q => q / L), h = cast(o, d, L + .3, skip), f = h ? Math.max(.05, h.t - .24) : L; if (f > best + (up ? .25 : 0)) { best = f; dir = d; } if (!h || f > 1.7) break; }
-    len += (best - len) * Math.min(1, dt * (best < len ? 24 : 5)); if (cam.cut || dt > .04) len = best; const k = Math.min(len, best); cam.eye = o.map((v, i) => v + dir[i] * k); if (on) cam.eye[1] = Math.min(cam.eye[1], H - .16); cam.tight = k < .52;
+    len += (best - len) * Math.min(1, dt * (best < len ? 24 : 5)); if (cam.cut || dt > .04) len = best; let k = Math.min(len, best); cam.eye = o.map((v, i) => v + dir[i] * k); if (on) for (const inb = e => on.q.solids.some(b => b.h > 1.6 && e[1] < b.h && e[0] > b.x0 - .02 && e[0] < b.x1 + .02 && e[2] > b.z0 - .02 && e[2] < b.z1 + .02); k > .06 && inb(cam.eye);) { k -= .05; cam.eye = o.map((v, i) => v + dir[i] * k); } if (on) cam.eye[1] = Math.min(cam.eye[1], H - .16); cam.tight = k < .52;
   }
 
   /* ---------- the people in there ---------- */
@@ -102,7 +102,8 @@ G.inside = (function () {
     for (const s of [-.4, .4]) C.cop(X0 + e[0] + (on.type === 'home' ? 0 : s), e[1] - (on.type === 'home' ? s : .1), on.type === 'home' ? PI / 2 : 0);
   }
   function step(dt) {
-    const p = P(), C = G.combat.st; on.t += dt; if (on.tick) on.tick(dt); if (!on) return; crew(dt);
+    const p = P(), C = G.combat.st; p.x = Math.min(X0 + 3.31, Math.max(X0 - 3.31, p.x)); p.z = Math.min(4.12, Math.max(-4.32, p.z));   // squeezed between furniture and a wall you still stay in the room
+    on.t += dt; if (on.tick) on.tick(dt); if (!on) return; crew(dt);
     if (on.bag && (on.bag.t -= dt) < 0 && hyp(p.x - on.bag.x, p.z - on.bag.z) < 1.05) take();
     if (on.police > 0) { on.police -= dt; C.seenT = 0; if (on.police < 9) snd('siren', Math.max(5, on.police * 11)); if (on.police <= 0) { on.police = 0; on.next = 0; } }
     if (on.police === 0 && !C.outcome) { const left = G.combat.fighters.filter(f => f.kind === 'cop' && !f.out && !f.gone && f.x < -1500).length; if (left < 1 && on.came < 4 && (on.next -= dt) <= 0) { raid(); on.next = 9; } }

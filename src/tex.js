@@ -14,7 +14,7 @@ G.TEX = (function () {
   def('shingle', 'shingle'); def('wood', 'wood'); def('dirt', 'dirt', { k: 2 }); def('paint', 'plain', { r: .55, s: 3 }); def('glass', 'plain', { r: .06, f: .75 }); def('chrome', 'plain', { r: .28, m: 1 });
   def('cloth', 'cloth', { f: .35 }); def('skin', 'skin', { s: 2, r: 1 }); def('leaf', 'hedge', { s: 1 }); def('bark', 'bark'); def('metal', 'corr'); def('stucco', 'stucco'); def('sidewalk', 'sidewalk', { k: 3 });
   def('roof', 'roof'); def('block', 'block'); def('denim', 'denim', { f: .35 }); def('rubber', 'grain', { r: 1.15, f: .4 }); def('window', 'plain', { r: .1, f: .8, k: 5 }); def('atlas', 'plain', { k: 6, tile: 1 });
-  def('gloss', 'plain', { r: .5 }); def('hedge', 'hedge', { s: 1 }); def('oldasph', 'oldasph', { k: 1 }); def('gravel', 'gravel', { k: 2 }); def('rust', 'rust'); def('chain', 'chain', { m: .4, k: 8 }); def('curl', 'curl', { f: .3 });
+  def('gloss', 'plain', { r: .5 }); def('waxed', 'plain', { r: .24 }); def('hedge', 'hedge', { s: 1 }); def('oldasph', 'oldasph', { k: 1 }); def('gravel', 'gravel', { k: 2 }); def('rust', 'rust'); def('chain', 'chain', { m: .4, k: 8 }); def('curl', 'curl', { f: .3 });
   def('strand', 'strand', { f: .4, r: 1.05 }); def('steel', 'brushed', { r: 1, m: .9 }); def('room', 'plain', { k: 7, r: .1, f: .8, tile: 1 }); def('tile', 'tile', { r: .6 }); def('fabric', 'weave', { r: 1, f: .3 }); def('lens', 'plain', { r: .15, f: .8 });
   def('plastic', 'grain', { r: .85 }); def('curb', 'concrete', { k: 3 }); def('tower', 'plain', { k: 9 }); def('metalrim', 'brushed', { r: .72, m: 1 }); def('face', 'skin', { k: 10, s: 2, r: 1, tile: 1 }); def('print', 'plain', { k: 11, f: .35, tile: 1 }); def('tread', 'tread', { f: .4 }); def('timber', 'timber', { f: .35 }); def('leather', 'leather', { r: .95, f: .45 }); def('knit', 'knit', { f: .3 });
 
@@ -107,9 +107,9 @@ void corr(vec2 u){float n=6.,f=fract(u.x*n);float t=ss(.12,.26,f)*ss(.88,.74,f);
  vec2 bp=vec2(fract(u.x*n+.5)-.5,fract(u.y*2.)-.5);float bl=ss(.045,.03,length(bp*vec2(.2,.6)*1.6));H=t*.026+bl*.004+b*.0008;A*=1.-.35*ss(.06,.035,length(bp*vec2(.2,.6)*1.6))*(1.-bl);Q=mix(.45,.85,rs)+b*.1;}
 void roofm(vec2 u){float a=fb(u*3.,vec2(3.),5,1.),b=fb(u*30.,vec2(30.),4,3.);float s=min(abs(fract(u.y*2.)-.5),.5);float sm=ss(.006,.002,s);
  float pd=ss(.12,.3,fb(u*2.,vec2(2.),4,33.));A=vec3(.5)*(1.+a*.3+b*.14);A*=1.-pd*.25;A=mix(A,A*vec3(1.04,.98,.88),pd);A*=1.-sm*.35;H=b*.001+a*.0015-sm*.002+ss(.02,.0,s)*.002+.002;Q=.88-pd*.12;K=1.;}
-void bark(vec2 u){vec2 w=u+.035*vec2(fb(u*vec2(5.,3.),vec2(5.,3.),3,1.),0.);float r=1.-abs(fb(vec2(w.x*10.,w.y*2.),vec2(10.,2.),4,4.))*2.4,c=fb(u*vec2(30.,12.),vec2(30.,12.),4,8.);
- float hc=ss(.02,.0,abs(fract(w.y*5.+.35*gn(vec2(w.x*8.,1.),vec2(8.,2.),2.))-.5)-.03);float cr=ss(.30,.95,r),pl=gn(u*vec2(26.,9.),vec2(26.,9.),61.);A=mix(vec3(.070,.055,.043),vec3(.150,.124,.099),cr*.80+c*.34+pl*.10);A*=1.+.22*fb(u*vec2(60.,20.),vec2(60.,20.),3,71.);A=mix(A,vec3(.128,.142,.100),ss(.2,.5,fb(u*3.,vec2(3.),4,40.))*.35);A*=1.-hc*.18;
- H=cr*.022+c*.004-hc*.004+.006;Q=.94;K=1.;}
+void bark(vec2 u){vec2 w=u+vec2(.030*fb(u*vec2(5.,3.),vec2(5.,3.),3,1.)+.010*gn(u*vec2(24.,10.),vec2(24.,10.),6.),.05*gn(u*vec2(9.,3.),vec2(9.,3.),5.));float d1=vb(w*vec2(13.,4.),vec2(13.,4.),4.,.95),d2=vb(w*vec2(29.,11.),vec2(29.,11.),14.,.95),c=fb(u*vec2(40.,18.),vec2(40.,18.),4,8.);vec4 id=vor(w*vec2(13.,4.),vec2(13.,4.),4.,.95);
+ float f1=ss(.24,.02,d1),f2=ss(.13,.0,d2)*.45,fl=max(f1,f2),pl=sqrt(clamp(d1*2.4,0.,1.));
+ A=mix(vec3(.150,.126,.103),vec3(.060,.048,.039),fl)*(1.+c*.42+(id.z-.5)*.22);A=mix(A,vec3(.120,.134,.094),ss(.2,.5,fb(u*3.,vec2(3.),4,40.))*.32);H=pl*.016+(1.-f2)*.003+c*.004+.002;Q=.94;K=1.;}
 float wrk(vec2 u,float s){vec2 w=u+.07*vec2(fb(u*3.,vec2(3.),3,s),fb(u*3.,vec2(3.),3,s+5.));float a=1.-abs(gn(w*vec2(3.,5.),vec2(3.,5.),s+9.))*2.,b=1.-abs(gn(w*vec2(5.,8.),vec2(5.,8.),s+14.))*2.;return max(a,0.)*max(a,0.)*.65+max(b,0.)*.35;}
 void cloth(vec2 u){float w=wrk(u,1.),f=fb(u*60.,vec2(60.),3,3.),y=h1(floor(u*vec2(256.,128.)));A=vec3(.5)*(1.+f*.08+(y-.5)*.1)*(.97+.05*w);H=w*.0026+f*.0005+y*.0002;Q=.92;K=1.;}
 void denim(vec2 u){float w=wrk(u,7.),t=sin((u.x*170.+u.y*170.)*6.2832)*.5+.5,vs=fb(vec2(u.x*150.,u.y*8.),vec2(150.,8.),3,3.),f=fb(u*4.,vec2(4.),4,6.);
@@ -119,7 +119,7 @@ void curl(vec2 u){vec2 w=u+.03*vec2(gn(u*12.,vec2(12.),1.),gn(u*12.,vec2(12.),2.
 void strand(vec2 u){float a=fb(vec2(u.x*90.,u.y*3.),vec2(90.,3.),4,1.),b=fb(vec2(u.x*24.,u.y*2.),vec2(24.,2.),3,5.);A=vec3(.5)*(1.+a*.8+b*.5);H=a*.0014+b*.0018+.0015;Q=.5+a*.2;K=1.;}
 void block(vec2 u){float n=8.,m=4.,v=u.y*n,r=floor(v),x=u.x*m+.5*mod(r,2.);vec2 id=vec2(wr(vec2(floor(x),0.),vec2(m,1.)).x,r),f=vec2(fract(x)*.4,fract(v)*.2),e=min(f,vec2(.4,.2)-f);float d=min(e.x,e.y),bk=ss(.004,.008,d);
  float g=fb(u*60.,vec2(60.),4,3.),p=ss(.2,.08,vor(u*70.,vec2(70.),5.,1.).x)*step(.6,h1(floor(u*70.))),big=fb(u*2.,vec2(2.),5,9.);A=vec3(.5)*(1.+(h1(id)-.5)*.14+g*.16+big*.24)*mix(.84,1.,bk);A*=1.-p*.25*bk;H=bk*.006+g*.0012-p*.002+.002;Q=.9;K=1.;}
-void rust(vec2 u){float a=fb(u*4.,vec2(4.),6,1.),b=fb(u*22.,vec2(22.),4,5.),s=fb(vec2(u.x*16.,u.y*2.),vec2(16.,2.),4,8.);float r=ss(.16,.3,a+s*.4+b*.16);
+void rust(vec2 u){float a=fb(u*4.,vec2(4.),6,1.),b=fb(u*22.,vec2(22.),4,5.),s=fb(vec2(u.x*16.,u.y*2.),vec2(16.,2.),4,8.);float r=ss(.34,.46,a*.8+s*.55+b*.20);
  vec3 rc=mix(vec3(.1,.04,.02),vec3(.3,.14,.06),.5+b*1.2+a*.4);vec3 p=vec3(.5)*(1.+a*.16+b*.06);p*=1.-ss(.05,.2,a+s*.4)*.25;A=mix(p,rc,r);K=1.-r;float sc=ss(.004,.001,abs(fract(u.y*3.+u.x*.7+h1(vec2(floor(u.x*3.),1.)))-.5))*step(.7,h1(floor(u*vec2(3.,2.))+4.));H=(1.-r)*.0008+b*.0009*r-sc*.0004;Q=mix(.5,.92,r)+b*.06;}
 void chain(vec2 u){vec2 q=u*8.;float a=abs(fract(q.x+q.y)-.5),b=abs(fract(q.x-q.y)-.5);float w=.5-.062;float la=ss(w-.02,w+.02,a),lb=ss(w-.02,w+.02,b);float o=mod(floor(q.x+q.y+.5)+floor(q.x-q.y+.5),2.);float k=max(la,lb);A=vec3(.42)*(.8+.3*gn(u*40.,vec2(40.),1.));H=(o>.5?la*.004+lb*.002:lb*.004+la*.002);Q=.5;K=k;}
 void hedge(vec2 u){A=vec3(.02,.028,.01);H=0.;Q=.9;float best=0.;for(int L=0;L<9;L++){float sc=11.+float(L%3)*2.,fl=float(L);vec2 q=u*sc+vec2(fl*.43,fl*.27),i=floor(q);

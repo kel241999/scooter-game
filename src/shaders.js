@@ -104,7 +104,7 @@ layout(location=3)out vec4 g3;
 #ifdef SKIN
 flat in float vR;uniform sampler2D uBones;
 #endif
-uniform sampler2DArray uTA,uTB,uTC;uniform vec4 uMT[NMAT2];uniform vec3 uCam,uDayC;uniform float uT,uNight,uWet,uRain,uFr,uFar;
+uniform sampler2DArray uTA,uTB,uTC;uniform sampler2D uRo;uniform vec4 uMT[NMAT2];uniform vec3 uCam,uDayC;uniform float uT,uNight,uWet,uRain,uFr,uFar;
 vec2 dgx,dgy;
 /* tile with no visible repeat: two offset copies chosen by a slow noise */
 void two(vec2 u,float L,out vec4 A,out vec4 B){float l=nz(u*.31)*7.,i=floor(l),f=fract(l);vec2 a=h2(vec2(i,3.)),b=h2(vec2(i+1.,3.));dgx=dFdx(u);dgy=dFdy(u);
@@ -161,6 +161,7 @@ void main(){
    alb*=1.-oil*(.16+.20*fine)*mix(.5,1.,mac);alb*=1.+whl*(.10-.10*fine);rough-=whl*.09+oil*.05;nx*=1.-whl*.45;
    // dust and grit that collects along the kerb
    float ed=smoothstep(1.5,.0,W-ao)*(.45+.55*mic)*smoothstep(.2,.62,tr+.2);alb=mix(alb,vec3(.165,.148,.122),ed*.55);rough=mix(rough,.95,ed*.6);
+#if QL>0
    // the seam between two passes of the paver, and cracks across the street every few metres, some of them sealed with tar
    float wb=(nz(vec2(q*.7,sg))-.5)*.10+(nz(vec2(q*3.1,sg+3.))-.5)*.035,sm=abs(o-(W>7.?4.72*sign(o):.32)-wb),px=fwidth(o)*.8;float sl=smoothstep(.022+px,.008,sm)*.75;
    float cl=q/7.3+sg*.37,ci=floor(cl),cr=h1(vec2(ci,sg+floor(vW.x*.013+vW.z*.013*0.)));float cw=(nz(vec2(o*.55,ci*3.7+sg))-.5)*1.5+(nz(vec2(o*2.7,ci*9.1))-.5)*.34,cd=abs(cl-ci-.5-(cr-.5)*.55)*7.3-0.;cd=abs((cl-ci-.5-(cr-.5)*.55)*7.3-cw);float cx=step(.34,cr)*smoothstep(W*mix(.3,1.5,fract(cr*7.)),W*mix(.2,1.2,fract(cr*7.)),abs(ao-W*fract(cr*13.)*.6));
@@ -168,11 +169,15 @@ void main(){
    float dk=max(sl*step(.25,mac+.1),k1);alb=mix(alb,mix(vec3(.030),vec3(.024,.024,.026),tar),dk*.86);rough=mix(rough,mix(.9,.42,tar),dk);nx*=1.-dk*.7;
    // where a pipe was dug up: a darker, smoother square with sealed edges
    vec2 pc=vec2(floor(q/23.),o<0.?1.:2.);vec3 pr=h3(pc*3.1+floor(vW.xz/80.));if(pr.x>.52){vec2 pq=vec2(fract(q/23.)*23.-(5.+pr.y*13.),ao-W*(.30+.36*pr.z)),ph=vec2(1.1+pr.z*2.6,.55+pr.y*.75);vec2 pe=abs(pq)-ph;float pd=max(pe.x,pe.y)+(nz(vW.xz*4.)-.5)*.03;float in0=smoothstep(.02,-.02,pd),rg=smoothstep(.035,.012,abs(pd));alb=mix(alb,alb*vec3(.62,.62,.64),in0*.8);alb=mix(alb,vec3(.022),rg*.8);rough=mix(rough,.5,rg*.8);nx*=1.-in0*.35;}
+#endif
   }else if(m==OLDA){ // parking lots: bleached, blotched, with long sealed joints
    float b2=nf(vW.xz*.045+11.);alb*=mix(.80,1.22,b2);alb=mix(alb,alb*vec3(1.08,1.02,.92),smoothstep(.45,.7,tr));vec2 jq=vW.xz/vec2(9.3,11.7),jf=abs(fract(jq+.25)-.5)*vec2(9.3,11.7);float jw=(nz(vW.xz*1.7)-.5)*.10+(nz(vW.xz*.31)-.5)*.35;float jd=min(abs(jf.x-4.65+4.65*0.+jw),abs(jf.y-5.85+jw));float jl=smoothstep(.040+fwidth(vW.x+vW.z)*.5,.014,jd)*step(.42,nf(vW.xz*.21+5.));alb=mix(alb,vec3(.024),jl*.8);rough=mix(rough,.5,jl);}
  }
  else if(k==2){alb*=mix(.76,1.20,mac)*mix(.90,1.10,mic);alb=mix(alb,alb*vec3(1.30,1.04,.72),smoothstep(.52,.80,nf(vW.xz*.05+30.))*.45);nx*=.62;}
  else if(k==0||k==3){alb*=mix(.86,1.12,mac);
+#if QL>0
+  if(abs(Ng.y)<.4&&ma.x>.5&&vC.a>.2&&vW.x>-1500.){float sk=nf(vec2(wp.x*1.7,vW.y*.16+wp.x*.13))*.7+nz(vec2(wp.x*5.3,vW.y*.33))*.3;alb*=1.-.26*smoothstep(.50,.86,sk);} // rain has run down the walls
+#endif
   if(k==3){float s1=nf(vW.xz*.55+20.),s2=nz(vW.xz*6.3+vW.zx*1.7);alb*=1.-.22*smoothstep(.50,.78,s1)-.10*smoothstep(.55,.95,s2);alb=mix(alb,alb*vec3(1.05,.97,.84),smoothstep(.35,.7,mic));rough=min(rough*1.02,1.);}
   else if(m==CONC&&vM.y>.5&&Ng.y>.7){ // a poured yard: joints, darkened slabs, drips and tyre marks
    vec2 jq=vW.xz/4.6,ji=floor(jq),jf=(.5-abs(fract(jq)-.5))*4.6;float jd=min(jf.x,jf.y),jp=fwidth(vW.x+vW.z)*.5;alb*=mix(.84,1.10,h1(ji))*mix(.80,1.06,nf(vW.xz*.42+30.));alb=mix(alb,vec3(lum(alb))*vec3(1.03,1.,.95),.45);float jl=smoothstep(.016+jp,.004,jd);alb*=1.-jl*.72;nx*=1.-jl;float os=smoothstep(.60,.82,nf(vW.xz*.85+50.));alb=mix(alb,alb*.42,os*.75);rough=mix(rough,.55,os*.6);}if(abs(Ng.y)<.5){float g=smoothstep(1.1,0.,vW.y-.15+mic*.5);alb*=mix(vec3(1.),vec3(.72,.68,.62),g*.6*step(.5,ma.x));}}
@@ -186,27 +191,26 @@ void main(){
  }
  if(k==5||k==7){
   // glass with a room behind it
-  vec3 rd=-vec3(dot(V,normalize(T)),dot(V,normalize(Bt)),dot(V,Ng));vec2 seed=k==5?floor(vC.rg*253.)+1.:vec2(vM.y,vM.z);float lit=(k==5?vC.b:vM.w)>.5?uNight:0.,isL;vec3 room;float cur=0.;vec3 cc=vec3(0.);float mir=0.;
+  vec3 rd=-vec3(dot(V,normalize(T)),dot(V,normalize(Bt)),dot(V,Ng));vec2 wq=vU;float rvl=0.;vec3 rvc=vec3(0.);
+  if(k==5&&vM.w>9.){vec2 hs=vec2(vM.y,vM.z)*vec2(.01,.02);float dp=(vM.w-10.)*.01,tz=dp/max(-rd.z,.04);wq=vU+rd.xy*tz;vec2 o=vec2(abs(wq.x)-hs.x,max(-wq.y,wq.y-hs.y));if(max(o.x,o.y)>0.){rvl=1.;float side=o.x/max(abs(rd.x),.001),vert=o.y/max(abs(rd.y),.001);bool sd=side>vert;float fr=1.-(sd?side:vert)/tz;rvc=vec3(.40,.385,.355)*(sd?.62:wq.y>0.?.34:.95)*mix(1.,.55,fr);}}
+  vec2 seed=k==5?floor(vC.rg*253.)+1.:vec2(vM.y,vM.z);float lit=(k==5?vC.b:vM.w)>.5?uNight:0.,isL;vec3 room;float cur=0.;vec3 cc=vec3(0.);float mir=0.;
   if(k==5){
-   float ct=fract(seed.x*.37+seed.y*.11);vec2 q=vU;vec3 hh=h3(seed+3.);cc=mix(vec3(.72,.68,.6),mix(vec3(.4,.2,.18),vec3(.3,.36,.42),hh.y),step(.55,hh.x));
+   float ct=fract(seed.x*.37+seed.y*.11);vec2 q=wq;vec3 hh=h3(seed+3.);cc=mix(vec3(.72,.68,.6),mix(vec3(.4,.2,.18),vec3(.3,.36,.42),hh.y),step(.55,hh.x));
    if(ct<.34){cur=smoothstep(.0,.02,abs(q.x)-(.24+.1*hh.z));cc*=.72+.28*sin(q.x*46.+sin(q.y*2.)*1.2);}
    else if(ct<.72){float dn=ct<.55?.25+.6*hh.z:0.;cur=step(dn*1.3,q.y);float s=fract(q.y*26.);cc=vec3(.7,.68,.62)*(.55+.45*smoothstep(0.,.5,s));cur*=.96;}
-   room=roomCol(vec3(vU.x,vU.y+.95,0.),rd,seed,lit,isL);
+   room=roomCol(vec3(wq.x,wq.y+.95,0.),rd,seed,lit,isL);
    vec3 thr=mix(vec3(1.,.72,.44),vec3(1.),step(.72,h3(seed).y)*.6)*lit*.55*cc;room=mix(room,thr,cur);df=cur;alb=mix(vec3(0.),cc*.5,cur);
   }else{
-   // shop interiors: a deep box with a painted back wall, shelves on the sides and light strips overhead
-   vec3 ro=vec3((fract(vU.x)-.5)*float(int(vM.z)&15),vU.y*3.,0.);float W=float(int(vM.z)&15)*.5,D=6.5,H=3.15;vec3 inv=1./(rd+vec3(1e-5)),t1=(mix(vec3(-W,0.,-D),vec3(W,H,0.),step(0.,rd))-ro)*inv;float t=min(t1.x,min(t1.y,t1.z));vec3 p=ro+rd*t;float dz=-p.z;vec3 c;float glow=0.;int ty=int(vM.y+.5);
-   vec2 at=vec2(float(ty&3),float((ty>>2)&3))*.25;
-   if(t==t1.z){vec2 q=vec2((p.x/W*.5+.5),1.-p.y/H);vec4 b=textureLod(uTC,vec3(at+clamp(q,.01,.99)*.25,6.),clamp(log2(dist*.12),0.,4.));c=b.rgb*b.rgb;glow=b.a<.75?1.4:0.;}
-   else if(t==t1.y){if(rd.y>0.){vec2 g=abs(fract(vec2(p.x*.42,dz*.36))-.5);glow=step(.36,g.x+.13)*step(g.y,.12)*3.2;c=vec3(.72);}else{vec2 g=floor(p.xz*2.2);c=mix(vec3(.42,.4,.37),vec3(.26,.25,.24),mod(g.x+g.y,2.))*.8;}}
-   else{vec2 q=vec2(fract(dz*.38),1.-p.y/H);vec4 b=textureLod(uTC,vec3(vec2(float(ty&3),.75)*vec2(.25,1.)+clamp(q,.01,.99)*.25,6.),clamp(log2(dist*.12),0.,4.));c=b.rgb*b.rgb*.85;}
-   float on=mix(.55,1.,uNight)*(vM.w>.5?1.:.12);vec3 lc=vec3(1.,.93,.8);float e=.5+.5/(1.+dz*.25);room=c*lc*on*e*1.15+lc*glow*c*on+c*uDayC*(.36*exp(-dz*.4)+.04);
-   // things standing in the shop
-   {float zz=2.1;vec3 q=ro+rd*(zz/max(-rd.z,.05));if(zz<dz){float cx=floor(q.x*.72)+.5;float h=h1(vec2(cx,vM.y))*.65+.5;vec2 b=abs(vec2(q.x-cx/.72,q.y-h*.5))-vec2(.46,h*.5);if(max(b.x,b.y)<0.&&h>.62&&abs(q.x)<W-.4){vec3 bc=mix(vec3(.34,.22,.13),vec3(.2,.21,.23),step(.5,h1(vec2(cx,3.))));room=bc*(lc*on*(q.y>h-.05?.9:.42)+uDayC*.16);}}}
+   // shop interiors: a picture of the real room, taken from just outside its front (tools/rooms), folded onto a box, so it moves
+   // the right way when you walk past. The picture is squeezed toward its edges to keep the far wall sharp
+   float Wb=float(int(vM.z)&15),W=Wb*.5,D=8.2,H=3.;vec3 ro=vec3((fract(vU.x)-.5)*Wb,min(vU.y*3.,2.98),0.);vec3 inv=1./(rd+vec3(1e-5)),t1=(mix(vec3(-W,0.,-D),vec3(W,H,0.),step(0.,rd))-ro)*inv;float t=min(t1.x,min(t1.y,t1.z));vec3 p=ro+rd*t;float dz=-p.z;int ty=int(vM.y+.5);
+   vec2 q=vec2(p.x/W*3.6,p.y-1.55)/(dz/D*9.+.45);q=sign(q)*sqrt(min(abs(q)/vec2(2.4,1.5),1.));vec2 uv=(vec2(float(ty&3),float(ty>>2))+clamp(vec2(.5+q.x*.5,.5-q.y*.5),.006,.994))*.25;
+   vec3 c=textureLod(uRo,uv,clamp(log2(dist*.10),0.,4.)).rgb;c*=c;float on=mix(.62,1.,uNight)*(vM.w>.5?1.:.10);room=c*on*1.12+c*uDayC*(.34*exp(-dz*.35)+.05);
    alb=vec3(0.);df=0.;
   }
   float mx=max(room.r,max(room.g,max(room.b,1e-4)));alb=df>.5?alb:room/mx;em=df>.5?0.:mx;if(df>.5){float mx2=max(room.r,max(room.g,room.b));if(lit>.05){alb=room/max(mx2,1e-4);em=mx2;df=.5;}}
   rough=.05+cur*.02;metal=0.;f0=.8;nx=vec2(nz(vU*3.1+seed)-.5,nz(vU*2.7+seed+9.)-.5)*.014;ao=1.;sh=0.;
+  if(rvl>.5){alb=rvc;em=0.;df=1.;rough=.85;f0=.35;nx=vec2(0.);ao=.8;}
   em=sqrt(clamp(em/32.,0.,1.));g0.rgb=vec3(0.);
  }else{
  if(sh>2.5){ // paint: clear and smooth, dulled by road dust low down; the clear coat ripples very slightly
@@ -284,7 +288,7 @@ void main(){}
   const GVS = `layout(location=0)in vec4 aB;uniform mat4 uVP;uniform vec3 uCam;uniform vec2 uGc;uniform float uT,uCell,uN,uR,uNr;uniform vec4 uGM;uniform sampler2D uGrass;uniform vec4 uPl;out vec3 vC,vN,vW;out float vH;` + NZ + `
 void main(){float id=float(gl_InstanceID),ix=mod(id,uN),iy=floor(id/uN);vec2 g=vec2(ix,iy)-uN*.5+floor(uGc/uCell);vec2 r=h2(g+uNr*17.3),r2=h2(g+91.7+uNr*5.1);float an=r2.y*6.283+aB.w*2.4;vec2 dr=vec2(cos(an),sin(an)),sd=vec2(-dr.y,dr.x);vec2 p=(g+r)*uCell;p+=(dr*aB.z+sd*(fract(aB.w*3.7)-.5)*1.6)*uCell*.55;float d=length(p-uCam.xz);
  vec2 gu=(p-uGM.xy)*uGM.zw;float gr=textureLod(uGrass,gu,0.).r;float far=smoothstep(uR,uR*.72,d);float hh=gr*far;
- if(hh<.04||gu.x<0.||gu.y<0.||gu.x>1.||gu.y>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+ if(gr<.185||hh<.04||gu.x<0.||gu.y<0.||gu.x>1.||gu.y>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
  float dry=smoothstep(.5,.8,nf(p*.05+30.));float r3=fract(r2.x+aB.w*1.31);float hgt=(.040+.36*gr*gr)*(.55+.85*r3)*far;
  float t=aB.y;float bend=(.35+.5*r.x)*hgt;vec3 w=vec3(p.x,.15,p.y);w.xz+=dr*bend*t*t+sd*aB.x*(.0030+.0045*gr)*(1.-t*.82)*(1.+d*.10);w.y+=hgt*t*(1.-.18*t);
  float ph=uT*1.6+p.x*.35+p.y*.27;w.xz+=vec2(sin(ph),cos(ph*.8))*t*t*hgt*.16;
@@ -442,7 +446,7 @@ void main(){
  // reflections
  vec3 R=reflect(rd,N);R=normalize(mix(R,N,r*r*.6));vec3 sp=vec3(0.);float so=sat(pow(nv+occ,exp2(-14.*r-1.))-1.+occ);
  float svr=mix(mix(1.,sv,.6*(1.-abs(R.y)*.5)),1.,wp);vec3 Rb=boxed(P,R);vec3 ev=envm(Rb,r)*svr;float hor=sat(1.+1.2*dot(R,N));ev*=hor*hor;
- vec3 mir;float mk=0.;if(uSsr>.5&&((r<.40&&metal<.95)||sm==3||wt)&&z<90.)mk=ssr(P,N,wt?normalize(vec3(R.x,abs(R.y)+.004,R.z)):R,z,nse,sm==3?.06:r,mir)*(sm==3?1.:1.-smoothstep(.24,.40,r));
+ vec3 mir;float mk=0.;if(uSsr>.5&&((r<.40&&metal<.95)||sm==3||wt)&&z<90.)mk=ssr(f0>.058&&sm==0?P+N*.07:P,N,wt?normalize(vec3(R.x,abs(R.y)+.004,R.z)):R,z,nse,sm==3?.06:r,mir)*(sm==3?1.:1.-smoothstep(.24,.40,r));
  if(wt)ev=skyM(normalize(vec3(R.x,abs(R.y)+.012+r*.16,R.z)));ev=mix(ev,mir,sm==3?0.:mk);
  if(sm==3){ // car paint: colour and metal flakes under a clear coat
   float cl=1.-.75*smoothstep(.08,.45,r);vec3 B=envm(Rb,.42)*envB(mix(vec3(.05),alb,.55),.5,nv)*so*svr;float cf=(.045+.955*p5(1.-nv))*cl;vec3 cc=mix(textureLod(uEnv,Rb,.35+r*5.).rgb*hor*hor*svr,mir,mk);sp=B*(1.-cf)+cc*cf*so;L+=brdf(N,V,uSun,vec3(0.),vec3(.045)*cl,max(r,.075))*sun;am*=.92;}
@@ -489,7 +493,7 @@ void main(){vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 V=normalize(uCam-v
   const FVS = `layout(location=0)in vec3 aP;layout(location=1)in vec2 aU;layout(location=3)in vec4 aC;uniform mat4 uVP,uM;out vec3 vC;out vec2 vU;out float vY;void main(){vC=aC.rgb*aC.rgb;vU=aU;vY=aP.y;gl_Position=uVP*uM*vec4(aP,1.);}`;
   const FFS = `in vec3 vC;in vec2 vU;in float vY;uniform vec3 uCol;uniform float uA,uBeam,uT;out vec4 o;void main(){float f=uA;if(uBeam>.5)f*=pow(max(1.-vY/30.,0.),1.6)*(.65+.35*sin(uT*5.-vY*.5));o=vec4(vC*uCol*f,0.);}`;
   const PVS = `layout(location=0)in vec2 aQ;layout(location=1)in vec4 iP;layout(location=2)in vec4 iC;layout(location=3)in vec4 iX;uniform mat4 uVP;uniform vec3 uCr,uCu;out vec2 vQ;out vec4 vC;flat out float vK;void main(){float c=cos(iX.x),s=sin(iX.x);vec2 q=vec2(aQ.x*c-aQ.y*s,aQ.x*s+aQ.y*c);vec3 w=iX.w>2.5?iP.xyz+(vec3(c,0.,-s)*aQ.x*iX.y+vec3(s,0.,c)*aQ.y*iX.z)*iP.w:iP.xyz+(uCr*q.x*iX.y+uCu*q.y*iX.z)*iP.w;vQ=aQ;vC=iC;vK=iX.w;gl_Position=uVP*vec4(w,1.);}`;
-  const PFS = NZ + `in vec2 vQ;in vec4 vC;flat in float vK;uniform vec3 uAmb;out vec4 o;void main(){float d=length(vQ);if(vK<.5){float a=sat(1.-d);a*=a;o=vec4(vC.rgb*a*vC.a,0.);}else if(vK<1.5){float n=nf(vQ*2.2+vC.xy*30.);float a=smoothstep(1.,.15,d+(.5-n)*.9)*vC.a;o=vec4(vC.rgb*uAmb*a,a);}else if(vK>3.5){vec2 q=vQ*2.6+vC.xy*0.+vK*7.;float n=nf(q+floor(vC.r*999.))*.7+nf(q*4.)*.3,a=smoothstep(1.02,.30,d+(n-.5)*.95)*(.55+.45*smoothstep(.9,.1,d))*vC.a;o=vec4(vC.rgb*uAmb*a,a);}else if(vK>2.5){float n=nf(gl_FragCoord.xy*.35);float a=smoothstep(1.,.55,abs(vQ.x))*vC.a*(.75+.5*n);o=vec4(vC.rgb*uAmb*a,a);}else{float a=sat(1.-abs(vQ.x))*sat(1.-abs(vQ.y));o=vec4(vC.rgb*uAmb*a*vC.a,a*vC.a*.6);}}`;
+  const PFS = NZ + `in vec2 vQ;in vec4 vC;flat in float vK;uniform vec3 uAmb;out vec4 o;void main(){float d=length(vQ);if(vK<.5){float a=sat(1.-d);a*=a;if(vK>.3){vec2 q=abs(vQ),r=abs(vec2(vQ.x+vQ.y,vQ.x-vQ.y))*.7071;a=exp(-d*d*150.)+exp(-d*9.5)*.20+a*a*(.016+.10*exp(-q.y*42.)+.05*exp(-min(r.x,r.y)*60.));}o=vec4(vC.rgb*a*vC.a,0.);}else if(vK<1.5){float n=nf(vQ*2.2+vC.xy*30.);float a=smoothstep(1.,.15,d+(.5-n)*.9)*vC.a;o=vec4(vC.rgb*uAmb*a,a);}else if(vK>3.5){vec2 q=vQ*2.6+vC.xy*0.+vK*7.;float n=nf(q+floor(vC.r*999.))*.7+nf(q*4.)*.3,a=smoothstep(1.02,.30,d+(n-.5)*.95)*(.55+.45*smoothstep(.9,.1,d))*vC.a;o=vec4(vC.rgb*uAmb*a,a);}else if(vK>2.5){float n=nf(gl_FragCoord.xy*.35);float a=smoothstep(1.,.55,abs(vQ.x))*vC.a*(.75+.5*n);o=vec4(vC.rgb*uAmb*a,a);}else{float a=sat(1.-abs(vQ.x))*sat(1.-abs(vQ.y));o=vec4(vC.rgb*uAmb*a*vC.a,a*vC.a*.6);}}`;
   /* fire and smoke cut out of simulated explosions (tools/fx). A frame holds heat, light from above, light from the side and
      cover, so the same smoke is lit by this moment's sun. iP: x y z half-width (minus: mirrored) | iF: frame, sheet (0 blast,
      1 flames, 2 puff), turn, alpha | iX: heat, soot (0 black .. 1 dusty), height / width, how much of it is left */
@@ -529,7 +533,7 @@ void main(){vec3 a=S(-2.,2.),b=S(0.,2.),c=S(2.,2.),d=S(-2.,0.),e=S(0.,0.),f=S(2.
 /* film: AgX. Bright colours lose their colour on the way to white like they do on film, instead of clipping, so fire goes red, orange, yellow, white.
    Then a small grade: a bit more contrast and colour than the flat base */
 vec3 agx(vec3 v){v=mat3(.842479062,.0423282423,.0423756549,.0784336,.878468636,.0784336,.0792237451,.0791661275,.879142974)*v;v=clamp((log2(max(v,1e-10))+12.47393)/16.5,0.,1.);vec3 x=v*v,y=x*x;v=15.5*y*x-40.14*y*v+31.96*y-6.868*x*v+.4298*x+.1191*v-.00232;
- float l=dot(v,vec3(.2126,.7152,.0722));v=pow(max(v,0.),vec3(1.30));l=pow(max(l,0.),1.30);v=l+(v-l)*1.18;v=mat3(1.196879005,-.0528968518,-.0529716355,-.0980208811,1.15190313,-.0980434501,-.0990297441,-.0989611768,1.151073673)*v;return sat3(v);}
+ float l=dot(v,vec3(.2126,.7152,.0722));v=pow(max(v,0.),vec3(1.42));l=pow(max(l,0.),1.42);v=l+(v-l)*1.15;v=mat3(1.196879005,-.0528968518,-.0529716355,-.0980208811,1.15190313,-.0980434501,-.0990297441,-.0989611768,1.151073673)*v;return sat3(v);}
 vec3 aces(vec3 c){c=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*c;vec3 a=c*(c+.0245786)-.000090537,b=c*(.983729*c+.4329510)+.238081;return sat3(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*(a/b));}
 void main(){float ex=texelFetch(uE,ivec2(0),0).r;vec2 cq=vU-.5;vec2 ca=cq*dot(cq,cq)*.0045;vec3 c;c.r=textureLod(uC,vU+ca,0.).r;c.g=textureLod(uC,vU,0.).g;c.b=textureLod(uC,vU-ca,0.).b;
  if(uShp>0.){float l=lum(c),a=lum(textureLod(uC,vU+vec2(uPx.x,0.),0.).rgb),b=lum(textureLod(uC,vU-vec2(uPx.x,0.),0.).rgb),d=lum(textureLod(uC,vU+vec2(0.,uPx.y),0.).rgb),e=lum(textureLod(uC,vU-vec2(0.,uPx.y),0.).rgb),mn=min(l,min(min(a,b),min(d,e))),mx=max(l,max(max(a,b),max(d,e)));float k=sqrt(sat(min(mn,1./ex*2.-mx)/max(mx,1e-3)))*uShp;c*=max(l*(1.+4.*k)-(a+b+d+e)*k,mn*.7)/max(l,1e-5);}   // sharpen brightness only, or strong colours turn grey

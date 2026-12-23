@@ -54,6 +54,7 @@ G.CARS = (function () {
     const D = G.CARDATA[type], sp = Object.assign({}, SPEC[type], o.rim ? { rim: o.rim } : null), L0 = unpack(D.lod[0]), L1 = unpack(D.lod[1]), L2 = unpack(D.lod[2]), pol = o.police, amb = o.amb, cab = o.cab, out = { L: D.L, W: D.W, wr: D.wr, zf: D.zf, zr: D.zr, fixed: !!(pol || amb || cab) };
     const white = C('#eef0f2'), black = C('#0b0c0f'), pc = pol ? black : amb ? white : cab ? C('#e0a010') : WHITE, pp = pol || amb || cab ? 2 : 0;
     const main = new MB(), glass = new MB(), brake = new MB(), brakeF = new MB(), mid = new MB(), far = new MB();
+    const mid3 = (...k) => { const b = k.map(q => L1.b[q] || L0.b[q]).find(q => q); return b ? [0, 1, 2].map(i => (b[i] + b[i + 3]) / 2) : null; }; out.lf = mid3(HEAD, LENS) || [D.W * .36, .74, D.L * .49]; out.lr = mid3(TAIL, BRAKE) || [D.W * .36, .86, -D.L * .49]; out.lf[2] = (L1.b[HEAD] || L0.b[LENS])[5]; out.lr[2] = (L1.b[TAIL] || L0.b[BRAKE])[2];   // the middle of each lamp, for its glare
     const lamp = C('#8f969d'), how = (mb, lo) => k => {
       switch (k) {
         case PAINT: case BEV: case GONE: return { mb, mat: MT.paint, c: pc, p3: pp };

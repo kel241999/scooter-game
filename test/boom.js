@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { G } = require('./stubs.js')(['kit', 'city', 'nav', 'tricks', 'player', 'traffic', 'peds', 'aim', 'boom', 'combat']);
 const C = G.city, P = G.player.S, B = G.combat, A = G.aim.A, X = G.boom, dt = 1 / 60, said = [];
-G.models = { cars: new Proxy({}, { get: (t, k) => t[k] || (t[k] = { L: 4.6, W: 1.9, wr: .33, zf: 1.4, zr: -1.3, wx: .8, wheel: [{}, {}] }) }), randomLook: () => ({ s: 1, sty: .3, skin: [.1, .1, .1], shirt: [0, 0, 0] }) };
+G.models = { cars: new Proxy({}, { get: (t, k) => t[k] || (t[k] = { L: 4.6, W: 1.9, wr: .33, zf: 1.4, zr: -1.3, wx: .8, rims: [{ near: {}, far: {}, hub: {} }] }) }), randomLook: () => ({ s: 1, sty: .3, skin: [.1, .1, .1], shirt: [0, 0, 0] }) };
 Object.assign(G, { TIME_SCALE: 15, input: {}, simT: 0, on() { }, emit() { }, look: { dx: 0, dy: 0, active: false }, settings: { lock: 1 }, save() { }, SKY: { W: { rain: 0 } }, places: { room: null }, lick: { inside: null, lost() { } }, hud: { toast: m => said.push(m), bubble() { }, outcome() { } }, runnr: { onCrash() { }, st: { cash: 5000, log: [] }, isHome: () => true, clock: () => '', day: () => 1, hour: () => 13 } });
 C.build(); G.extraSolids = () => X.solids; B.init(); B.setTest(true); G.traffic.spawn(46, 5); G.peds.spawn(60);
 const step = (t, inp = {}) => { for (let i = 0, n = Math.round(t / dt); i < n; i++) { G.input = { fire: false, tapFire: false, run: false, steer: 0, gas: 0, brake: 0, mx: 0, my: 0, lean: 0, ...inp, ...(i ? { aimTap: false, tapFire: false } : {}) }; G.simT += dt; if (!B.st.outcome) G.player.update(dt, G.input); G.traffic.update(dt); G.peds.update(dt, 13); B.update(dt); X.update(dt); } };

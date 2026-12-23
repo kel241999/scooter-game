@@ -56,7 +56,7 @@ G.R = (function () {
       if ([gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_CUBE, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_2D_ARRAY_SHADOW].includes(f.type)) { samp[nm] = unit; gl.uniform1i(loc, unit++); } }
     return { p, u, samp };
   }
-  const program = (vs, fs, defs = '') => { const h = defs + `#define NMAT2 ${G.TEX.MATS.length * 2}\n#define PAINT ${G.MAT.paint}.\n#define OLDA ${G.MAT.oldasph}\n#define CONC ${G.MAT.concrete}\n#define CLOTH ${G.MAT.cloth}\n#define KNIT ${G.TEX.MATS[G.MAT.knit].L}.\n#define CLOTHL ${G.TEX.MATS[G.MAT.cloth].L}.\n#define UCITY ${UCITY.toFixed(1)}\n` + SH.COM; return raw(h + vs, h + fs); };
+  const program = (vs, fs, defs = '') => { const h = defs + `#define NMAT2 ${G.TEX.MATS.length * 2}\n#define PAINT ${G.MAT.paint}.\n#define QL ${q}\n#define OLDA ${G.MAT.oldasph}\n#define CONC ${G.MAT.concrete}\n#define CLOTH ${G.MAT.cloth}\n#define KNIT ${G.TEX.MATS[G.MAT.knit].L}.\n#define CLOTHL ${G.TEX.MATS[G.MAT.cloth].L}.\n#define UCITY ${UCITY.toFixed(1)}\n` + SH.COM; return raw(h + vs, h + fs); };
   let cur = null;
   const use = P => { if (cur !== P) { gl.useProgram(P.p); cur = P; } return P; };
   const u1 = (n, v) => { const l = cur.u[n]; if (l) gl.uniform1f(l, v); }, ui = (n, v) => { const l = cur.u[n]; if (l) gl.uniform1i(l, v); };
@@ -214,6 +214,8 @@ G.R = (function () {
   }
   /* the simulated explosions, fire and smoke (tools/fx). Each picture is four grey ones; put back together here as soon as it has loaded */
   function sheets() {
+    // what you see through the shop windows. A dim grey until it has loaded
+    fixed.ro = mkTex(1, 1, gl.RGBA8, 0, 0, gl.LINEAR); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([70, 64, 56, 255])); { const im = new Image(); im.onload = () => { if (!ok || gl.isContextLost()) return; let s = im, w = im.width, h = im.height; if (G.settings.gfx < 1) { s = document.createElement('canvas'); s.width = w >>= 1; s.height = h >>= 1; s.getContext('2d').drawImage(im, 0, 0, w, h); } const t = mkTex(w, h, gl.RGBA8, 0, 0, gl.LINEAR, null, 6); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, s); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.generateMipmap(gl.TEXTURE_2D); gl.deleteTexture(fixed.ro); fixed.ro = t; cur = null; }; im.src = (window.FXSHEET || {}).rooms || ''; }
     fixed.moon = null; { const im = new Image(); im.onload = () => { if (!ok || gl.isContextLost()) return; const t = mkTex(im.width, im.height, gl.RGBA8, 0, 0, gl.LINEAR); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, im); fixed.moon = t; cur = null; }; im.src = (window.FXSHEET || {}).moon; }
     fixed.fs = ['boom', 'fire'].map(n => { const o = { t: null }, im = new Image(); im.onload = () => {
       if (!ok || gl.isContextLost()) return; const W = im.width >> 1, H = im.height >> 1, a = mkTex(im.width, im.height, gl.RGBA8, 0, 0, gl.NEAREST);
@@ -376,7 +378,7 @@ G.R = (function () {
 
   /* ---------- one frame ---------- */
   const hal = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
-  const TUNE = { probe: .85, bounce: 1, blur: 1, local: .15 };
+  const TUNE = { probe: .85, bounce: 1, blur: 1, local: .10 };
   let PVP = null, partV = null;
   const lp = new Float32Array(64), lc = new Float32Array(64), ld = new Float32Array(64), LSM = [M4.I(), M4.I()], lsm = new Float32Array(32);
   function frame(env, cam, sc, dt, t) {
@@ -388,7 +390,7 @@ G.R = (function () {
     const { iw, ih } = TG; stat.iw = iw; stat.ih = ih; stat.ow = ow; stat.oh = oh; fno++;
     if (cam.cut) { rst = 2; cam.cut = false; LPV = null; fixed.smAge = [99, 99, 99]; }
     // camera
-    const near = .1, farZ = 2700, asp = ow / oh, ty = Math.tan(cam.fov / 2), tx = ty * asp, P = M4.persp(cam.fov, asp, near, farZ), up = cam.up || [0, 1, 0], V = M4.look(cam.eye, cam.at, up), VN = M4.mul(P, V);
+    const near = cam.near || .1, farZ = 2700, asp = ow / oh, ty = Math.tan(cam.fov / 2), tx = ty * asp, P = M4.persp(cam.fov, asp, near, farZ), up = cam.up || [0, 1, 0], V = M4.look(cam.eye, cam.at, up), VN = M4.mul(P, V);
     const ns = Math.max(8, Math.ceil(8 * sq(ow / iw))), jx = hal(fno % ns + 1, 2) - .5, jy = hal(fno % ns + 1, 3) - .5, PJ = P.slice(); PJ[8] -= 2 * jx / iw; PJ[9] -= 2 * jy / ih; const VP = M4.mul(PJ, V), IV = M4.inv(VN);
     if (!PVP) PVP = VN; cam.VP = VN; cam.w = cv.clientWidth; cam.h = cv.clientHeight;
     const R = [V[0], V[4], V[8]], U = [V[1], V[5], V[9]], F = [-V[2], -V[6], -V[10]]; cam.fwd = F; const fr = fno % 64;
@@ -418,7 +420,7 @@ G.R = (function () {
     const Pl = LPV = planes(VP), S0 = ST[0]; S0.begin(); const pr = sc.indoor ? [] : cullProps(S0, Pl, cam.eye, -1, 330), rg = groupRigid(S0, sc.items, Pl, it => !it.mesh.glass && !it.so), gls = groupRigid(S0, sc.items, Pl, it => it.mesh.glass), sk = groupSkin(S0, sc.chars, Pl, -1); S0.end();
     gl.bindFramebuffer(gl.FRAMEBUFFER, TG.gF); gl.viewport(0, 0, iw, ih); gl.depthMask(true); gl.clearDepth(1); gl.clearBufferfv(gl.DEPTH, 0, [1]); for (let i = 0; i < 3; i++) gl.clearBufferfv(gl.COLOR, i, [0, 0, 0, 0]); if (hf) gl.clearBufferfv(gl.COLOR, 3, [9, 9, 0, 1]);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
-    const G0 = p => { use(p); um('uVP', VP); um('uVN', VN); um('uPV', PVP); u3('uCam', cam.eye); u1('uT', t); u1('uNight', env.night); u1('uWet', env.wet || 0); u1('uRain', env.rain || 0); u1('uFr', fr); u3('uDayC', env.dayC); u4('uMT', matTab); tex('uTA', TX.TA, gl.TEXTURE_2D_ARRAY); tex('uTB', TX.TB, gl.TEXTURE_2D_ARRAY); tex('uTC', TC, gl.TEXTURE_2D_ARRAY); tex('uNz', fixed.nz); };
+    const G0 = p => { use(p); um('uVP', VP); um('uVN', VN); um('uPV', PVP); u3('uCam', cam.eye); u1('uT', t); u1('uNight', env.night); u1('uWet', env.wet || 0); u1('uRain', env.rain || 0); u1('uFr', fr); u3('uDayC', env.dayC); u4('uMT', matTab); tex('uRo', fixed.ro); tex('uTA', TX.TA, gl.TEXTURE_2D_ARRAY); tex('uTB', TX.TB, gl.TEXTURE_2D_ARRAY); tex('uTC', TC, gl.TEXTURE_2D_ARRAY); tex('uNz', fixed.nz); };
     if (sk.length) { G0(PR.gk); tex('uBones', boneT); for (const d of sk) drawI(d.m, 3, d.off, d.n, S0.cur); }
     if (rg.length) { G0(PR.gr); for (const d of rg) drawI(d.m, 2, d.off, d.n, S0.cur); }
     const vis = sc.chunks.filter(c => boxIn(Pl, c.bb)).map(c => ({ c, d: Math.max(0, Math.hypot(Math.max(c.bb[0] - cam.eye[0], 0, cam.eye[0] - c.bb[3]), Math.max(c.bb[2] - cam.eye[2], 0, cam.eye[2] - c.bb[5]))) })).filter(v => v.d < 420 * cfg.far * Math.min(G.lodK || 1, 1.7)).sort((a, b) => a.d - b.d);
@@ -480,7 +482,7 @@ G.R = (function () {
     // how bright the eye settles
     const en = fixed.exp[fno & 1], ep = fixed.exp[(fno + 1) & 1]; use(PR.exp); tex('uC', D[D.length - 1].t); tex('uP', ep.t); u1('uDt', dt); u1('uRst', rst > 0 ? 1 : 0); u1('uLo', env.expo * .55); u1('uHi', env.expo * 1.7); u1('uKey', env.key); full(en.f, 1, 1);
     // finish
-    use(PR.fin); tex('uC', pic); tex('uB', last.t); tex('uLe', Up[2].t); u1('uLoc', TUNE.local); tex('uE', en.t); u2('uPx', 1 / ow, 1 / oh); u1('uBl', env.bloom); u1('uT', t % 97); u1('uVig', .42); u1('uAg', window.AGX || 1.7); u1('uShp', .11); u3('uTint', env.tint); u3('uShad', env.shad); u1('uSat', env.sat); u1('uHurt', sc.hurt || 0); u1('uGray', sc.gray || 0); u1('uFade', sc.fade || 0); full(null, ow, oh);
+    use(PR.fin); tex('uC', pic); tex('uB', last.t); tex('uLe', Up[2].t); u1('uLoc', TUNE.local); tex('uE', en.t); u2('uPx', 1 / ow, 1 / oh); u1('uBl', env.bloom); u1('uT', t % 97); u1('uVig', window.NOVIG ? 0 : .42); u1('uAg', window.AGX || 1.95); u1('uShp', .11); u3('uTint', env.tint); u3('uShad', env.shad); u1('uSat', env.sat); u1('uHurt', sc.hurt || 0); u1('uGray', sc.gray || 0); u1('uFade', sc.fade || 0); full(null, ow, oh);
     PVP = VN; if (rst > 0) rst--; gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
   }
   /* soft sprites: x y z size | r g b a | turn, stretch x, stretch y, kind (0 light, 1 smoke, 2 streak) */

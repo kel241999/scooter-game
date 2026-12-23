@@ -97,7 +97,11 @@ with sync_playwright() as p:
     # night, rain
     ev("G.settings.weather='rain';GAME.setHour(21.5);G.traffic.spawn(30,3);G.player.place(44,2.6,Math.PI/2);P.mode='ride';for(let i=0;i<30;i++)GAME.frame();G.SKY.weather(1,21.5,99);G.SKY.W.wet=1;GAME.run(1.2,{...idle,gas:1})"); shot('19-night-rain'); ev("G.settings.weather='auto'")
     # save, load, second slot stays its own
-    ev('G.save()'); s0 = ev('return [Math.round(T.st.score),R.st.cash,G.living.state.campaign.beat]'); load(); pg.evaluate('GAME.launch(1,false)')
+    ev('G.save()'); s0 = ev('return [Math.round(T.st.score),R.st.cash,G.living.state.campaign.beat]'); raw = pg.evaluate("localStorage.getItem('scoot.save1')"); load()
+    for _ in range(3):   # this browser sometimes hands a page opened from a file an old copy of its storage for a moment
+        if pg.evaluate("localStorage.getItem('scoot.save1')") == raw: break
+        print('     storage not there yet'); load()
+    pg.evaluate('GAME.launch(1,false)')
     r = ev('return [Math.round(T.st.score),R.st.cash,G.living.state.campaign.beat]'); check('score, money and story survive a reload', r == s0 and s0[0] > 0, r)
     load(); r = ev("GAME.launch(2,true);GAME.sim(1,idle);return {cash:R.st.cash,order:R.st.order&&R.st.order.stage,score:T.st.score,one:JSON.parse(localStorage.getItem('scoot.save1')).cash}"); check('a new career starts with the first order', r['cash'] == 23 and r['order'] == 'pickup' and r['score'] == 0 and abs(r['one'] - s0[1]) < .01, r); shot('20-first-shift')
     r = ev("GAME.sim(60,idle);return {x:isFinite(P.x),cars:G.traffic.cars.length,peds:G.peds.list.length}"); check('a minute standing still', r['x'] and r['cars'] > 20, r)

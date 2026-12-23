@@ -44,7 +44,7 @@ G.SKY = (function () {
     const y = sv[1], night = 1 - ss(-.09, .05, y), cover = W.cover, dull = ss(.6, .92, cover), az = Math.atan2(sv[0], sv[2]);
     const T = look(sunT, y, lerp3), vis = ss(-.02, .03, y) * (1 - .93 * dull); let sun = sv, sunC = T.map(v => v * E0 / PI * vis);
     // the moon takes over once the sun is well down
-    const moon = moonAt(hour, G.runnr && G.runnr.day ? G.runnr.day() - (hour < 12 ? 1 : 0) : 0), lit = .5 - .5 * (sv[0] * moon[0] + sv[1] * moon[1] + sv[2] * moon[2]), mk = ss(-.06, -.16, y) * (1 - .8 * dull) * ss(.0, .16, moon[1]) * lit;
+    const moon = moonAt(hour, G.runnr && G.runnr.day ? G.runnr.day() - (hour < 12 ? 1 : 0) : 0), lit = .5 - .5 * (sv[0] * moon[0] + sv[1] * moon[1] + sv[2] * moon[2]), mk = ss(-.06, -.16, y) * (1 - .8 * dull) * ss(.05, .26, moon[1]) * lit;
     if (y < -.045) { sun = moon; sunC = [.34 * mk * .24, .45 * mk * .24, .70 * mk * .24]; }
     const mT = look(sunT, Math.max(moon[1], -.02), lerp3), mUp = ss(-.03, .01, moon[1]), mx = [-moon[2], 0, moon[0]], ml = Math.hypot(...mx), mr = mx.map(v => v / ml), mu = [mr[1] * moon[2] - mr[2] * moon[1], mr[2] * moon[0] - mr[0] * moon[2], mr[0] * moon[1] - mr[1] * moon[0]], dt3 = a => a[0] * sv[0] + a[1] * sv[1] + a[2] * sv[2];
     // clouds are high up: they keep the sun a while after it has left the street, and burn pink
@@ -65,7 +65,7 @@ G.SKY = (function () {
       moon, moonV: mUp * (1 - .75 * dull) * G.lerp(.16, 1, night), moonC: mT.map((v, i) => Math.pow(Math.max(v, 1e-4), .75) * [1, .97, .90][i] * G.lerp(.42, .50, night) * mUp), moonS: G.lerp(.064, .046, ss(.0, .4, moon[1])), moonP: [dt3(mr), dt3(mu), -dt3(moon)], moonK: y < -.045 ? mk * night : 0,
       cldC: aft ? cT.map(v => v * E0 / PI * (1.15 - .6 * dull)) : [.03 * mk, .04 * mk, .06 * mk], cldL: aft ? sv : moon, cldA: up.map((v, i) => (v * .6 + (up[0] + up[1] + up[2]) * .27) * (1.9 - .9 * dull) + night * [.009, .0095, .012][i]), cover: .3 + cover * .5,
       fogD: G.lerp(.0011, .0019, night) + gold * .0009 + dull * .0009 + W.rain * .0018, fogT: [1, 1, 1].map(v => v * G.lerp(1, .85, night) * (1 - .4 * night * dull)), dayC: up.map((v, i) => v * 1.0 + sunC[i] * .06), star: night * (1 - dull),
-      expo: Math.exp(G.lerp(Math.log(.44), Math.log(5.4), night)), key: G.lerp(.33, .155, night), bloom: G.lerp(.035, .085, night) + W.rain * .02, spread: .7, air: G.lerp(.002, .0026, night) + W.rain * .01 + W.wet * .003,
+      expo: Math.exp(G.lerp(Math.log(.44), Math.log(3.5), night)), key: G.lerp(.33, .125, night), bloom: G.lerp(.035, .085, night) + W.rain * .02, spread: .7, air: G.lerp(.002, .0018, night) + W.rain * .0035 + W.wet * .0012,
       tint: G.mixc(G.mixc([1, 1, 1], [1.05, 1, .93], gold), [.97, 1, 1.05], night * .5), shad: G.mixc([.05, .2, .35], [.05, .18, .5], night), shaft: y > -.045 ? G.lerp(.14, .60, gold) * (1 - .8 * dull) + W.rain * .1 : .5 * (1 - .7 * dull), sat: G.lerp(1.08, 1.12, night) + gold * .13 - dull * .1, wet: W.wet, rain: W.rain, partC: up.map((v, i) => v * 1.4 + sunC[i] * .35 + night * .03), day, gold, up
     };
   }
