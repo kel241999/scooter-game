@@ -36,7 +36,7 @@ G.combat = (function () {
   const P = () => G.player.S;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const toast = (m, k) => G.hud && G.hud.toast(m, k);
-  const say = (f, text, t = 1.8) => { if (f.say > 0) return; G.hud && G.hud.bubble([f.x, 2.05, f.z], text, t); f.say = 3.5; };
+  const say = (f, text, t = 1.8) => { if (f.say > 0) return; G.hud && G.hud.bubble([f.x, 2.05, f.z], text, t, f); f.say = 3.5; };
 
   /* ---------- people ---------- */
   function lookFor(team) {
@@ -534,7 +534,7 @@ G.combat = (function () {
     if (seen) { st.seenT = 0; if (st.heat >= 15 && !st.wanted) { st.wanted = true; dispatch(); } } else st.seenT += dt;
     // walking around with a gun out near the police
     if (!st.calm && (p.mode === 'walk' ? armed() : A.on) && policeSees(p.x, p.z, 22)) { st.heat = Math.min(100, Math.max(st.heat, 0) + dt * 5); st.seenT = 0; if (st.heat >= 20 && !st.wanted) { st.wanted = true; dispatch(); } if ((st.brandishSay -= dt) <= 0) { st.brandishSay = 4; const cop = fighters.find(f => f.kind === 'cop' && !f.out && dist(f, p) < 22); if (cop) say(cop, 'Drop the weapon!'); } }
-    if (st.seenT > 10) st.heat = Math.max(0, st.heat - dt * 2.5);
+    if (st.seenT > 10 || (!st.wanted && st.heat < 15 && st.callT < 0)) st.heat = Math.max(0, st.heat - dt * 2.5);   // a little that nobody called in is forgotten, even with the police around
     if (st.wanted && st.heat < 8) { st.wanted = false; releaseUnits(); toast('You lost the police.', 'good'); }
     if (st.heat <= 0) st.camT = 0;
     for (const c of G.traffic.cars) if (c.flat && (c.fume = (c.fume || 0) - dt) < 0 && dist(c, p) < 70) { c.fume = .1; G.fx && G.fx.fume && G.fx.fume(c.x + Math.sin(c.h) * c.L * .4, .95, c.z + Math.cos(c.h) * c.L * .4); }

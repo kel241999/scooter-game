@@ -98,7 +98,7 @@ G.story = (function () {
           ['RIOS', her() ? 'There you are. I’ve been out here ten minutes, baby.' : 'There he is. I’ve been out here ten minutes, bro.', 'wide'],
           ['ME', 'You see what Vance slid under my door?'],
           ['RIOS', 'Twenty-five hundred by Sunday? He slid one just like it under half this building.'],
-          ['ME', 'I’ve got sixty bucks and a scooter.', 'close'],
+          ['ME', 'I’ve got a scooter. That’s about it.', 'close'],
           ['RIOS', 'Then it’s a good thing you’ve got me.' + (her() ? '' : ' Day one, remember?')],
           ['RIOS', 'Days, you deliver. Nights, we’ll figure something out. But you ride like you’re scared of that thing.'],
           ['RIOS', 'Come on. I’ll show you how people get around out here. Keep up.', 'close']
@@ -214,7 +214,7 @@ G.story = (function () {
       function* (M, k) {
         const s = this.spot(); M.at(s.x, s.z + 2.4, PI); M.hour(1.5); const r = M.actor('RIOS', { x: s.x, z: s.z, h: 0, kind: 'dash', bike: [s.x + 1.7, s.z - .5, 2.8] });
         yield* M.talk([
-          ['RIOS', 'He works Tuesdays. Nobody home till six.', 'two'], ['ME', 'And if somebody is home?'], ['RIOS', 'Then we’re two people who got the wrong address.'],
+          ['RIOS', 'He works nights this week. Nobody home till six.', 'two'], ['ME', 'And if somebody is home?'], ['RIOS', 'Then we’re two people who got the wrong address.'],
           ['RIOS', 'The watches are in a case in the bedroom. Quiet hands. If you hear me, you leave.', 'close'], ['ME', 'And if I don’t hear you?'], ['RIOS', 'Then it’s going great.', 'close']
         ], { me: [s.x, s.z + 1.7, PI], remount: true });
         const h = house(); r.bike = null; M.trail(r, 3.4, .8); P().mode = 'ride'; k.bag = G.lick.st.bag.slice(); G.lick.st.bag = [];
@@ -263,7 +263,7 @@ G.story = (function () {
       function* (M) {
         const s = this.spot(); M.at(s.x + 2.4, s.z, -HP); M.hour(21); M.actor('TRE', { x: s.x, z: s.z, h: HP, kind: 'street', bike: [s.x - 1.2, s.z + 1.4, .6] });
         yield* M.talk([
-          ['TRE', 'Kash keeps his cars in a yard on Maple, out past Ninth. Purple. Every one of them.', 'two'], ['ME', 'So?'], ['TRE', 'So tonight they’re going to be black.', 'close'],
+          ['TRE', 'Kash keeps his cars in a yard on Maple, out past Eighth. Purple. Every one of them.', 'two'], ['ME', 'So?'], ['TRE', 'So tonight they’re going to be black.', 'close'],
           ['TRE', 'Here’s the other thing. I’ve got room for one more. You ride with us, you’re never alone at three in the morning again.'],
           { choice: ['“I’m in.”', '“I ride for myself.”'], key: 'join' }, a => ['TRE', a ? 'Respect. Then I pay you like a stranger, up front.' : 'Then stand up straight. You’re Northside now.', 'close'],
           ['TRE', 'Six of these. Count to two and be somewhere else.']
@@ -305,7 +305,7 @@ G.story = (function () {
       }
     ] },
 
-    { id: 'stormrun', name: 'Storm Run', chapter: 'THREE · COLORS', who: 'DEE', spot: () => ({ x: 338.4, z: 272.4, h: 0 }), hour: 22, pay: 220, call: [['DEE', 'Hi, this is Dee, a nurse at the hospital on Harbor. Mina gave me your number. Please hurry.']], brief: 'Nurse Dee needs a rider who doesn’t mind the weather. The hospital, on Oak.', stages: [
+    { id: 'stormrun', name: 'Storm Run', chapter: 'THREE · COLORS', who: 'DEE', spot: () => ({ x: 338.4, z: 272.4, h: 0 }), hour: 22, pay: 220, call: [['DEE', 'Hi, this is Dee, a nurse at the hospital on Oak. Mina gave me your number. Please hurry.']], brief: 'Nurse Dee needs a rider who doesn’t mind the weather. The hospital, on Oak.', stages: [
       function* (M, k) {
         const s = this.spot(); M.at(s.x, s.z + 2.4, PI); M.hour(22); M.sky({ cover: 1, rain: 1, wet: 1 }); M.actor('DEE', { x: s.x, z: s.z, h: 0 });
         yield* M.talk([
@@ -330,7 +330,7 @@ G.story = (function () {
           ['BELL', 'You ride past this building eleven times a day. I counted.', 'two'], ['ME', 'Is that a crime?'], ['BELL', 'No. Three burning cars is a crime. A man on a roof with a rifle is a crime. You want to see the pictures?', 'close'],
           ['BELL', 'It’s called RICO. It means I don’t have to catch you doing anything. I just have to catch you standing next to them.'], ['ME', 'What do you want?', 'close'],
           ['BELL', 'Not you. Vance. He keeps a red book. Everybody who owes him, everybody he sells to. Wear this for one night, and your folder gets lost.'],
-          { choice: ['“Give me the wire.”', '“I just deliver food.”'], key: 'wire' }, a => ['BELL', a ? 'Then your folder goes to the courthouse tonight, in a van, with everybody else’s. Drive safe.' : 'Nine o’clock, the yard on Birch, past Ninth. He’s meeting Kash. Get close, and don’t get seen.', 'close']
+          { choice: ['“Give me the wire.”', '“I just deliver food.”'], key: 'wire' }, a => ['BELL', a ? 'Then your folder goes to the courthouse tonight, in a van, with everybody else’s. Drive safe.' : 'Nine o’clock, the yard on Birch, past Eighth. He’s meeting Kash. Get close, and don’t get seen.', 'close']
         ], { me: [s.x, s.z + 1.8, PI] }); data().wire = k.wire === 0;
       },
       function* (M, k) {
@@ -368,7 +368,7 @@ G.story = (function () {
         yield* M.talk([['@KASH', 'Is this the delivery guy? I picked something up for you.'], ['ME', 'Where is ' + (her() ? 'she' : 'he') + '?', 'close'], ['@KASH', 'In the back of my van, being very rude to me.'], ['@KASH', 'Vance says you’d do anything for this one. He gave me the address and everything. Two hundred dollars.'], ['ME', 'Kash. Listen to me very carefully.', 'low'], ['@KASH', 'Look up. I’m going past your building right now.', 'close']], { phone: true, main: 'ME' });
       },
       function* (M, k) {
-        M.at(240, 222, HP, 'ride', true); M.calm(); need(M, 'pistol', 60); const c = M.car({ type: 'van', color: '#3a1660', from: [3, 3], to: [4, 3], t: 44, speed: 5, mark: 'van', route: [[4, 3], [5, 3], [5, 1], [3, 1], [3, 4], [1, 4], [1, 6], [4, 6], [4, 4], [6, 4], [6, 6], [2, 6], [2, 2], [6, 2], [6, 5]] }); let hp = 1, gone = 0, said = 0;
+        M.at(240, 222, HP, 'ride', true); M.calm(); need(M, 'pistol', 60); G.combat.inv.cur = 'pistol'; const c = M.car({ type: 'van', color: '#3a1660', from: [3, 3], to: [4, 3], t: 44, speed: 5, mark: 'van', route: [[4, 3], [5, 3], [5, 1], [3, 1], [3, 4], [1, 4], [1, 6], [4, 6], [4, 4], [6, 4], [6, 6], [2, 6], [2, 2], [6, 2], [6, 5]] }); let hp = 1, gone = 0, said = 0;
         c.onHit = dmg => { if (dmg > 120) return M.fail('Rios was in that van.'); hp = Math.max(0, hp - dmg / 250); c.fume = 3; if (said < 1 && hp < .62) { said = 1; M.line('RIOS', 'HEY! I’m IN here!'); } if (said < 2 && hp < .3) { said = 2; M.line('RIOS', 'Keep going! The tire’s gone!'); } };
         M.line('ME', 'I see it. Purple van.'); M.toast('Shoot the tires: AIM locks on while you ride, FIRE shoots.', 'info');
         yield* M.until(() => hp <= 0 && c.v < 9, { o: c, label: 'Stop the van', col: [1, .4, .2], info: () => hyp(c.x - P().x, c.z - P().z) > 75 ? 'Getting away!' : 'Shoot the tires', bad: () => gone >= 1 ? 'The van got away.' : null, each(dt) { const d = hyp(c.x - P().x, c.z - P().z), my = M.pace(); c.flee = 5; c.max = my * (d < 12 ? 1.02 : d < 26 ? .95 : d < 48 ? .82 : .62) * (.55 + .45 * hp) / 1.384; gone = d > 120 ? gone + dt / 8 : Math.max(0, gone - dt / 3); M.bar('van', 'TIRES', hp, 'hot'); if (c.story.arrived) { c.story.arrived = false; c.story.at = 0; c.mode = 'patrol'; G.traffic.send(c, c.story.route[0]); } } });
@@ -411,7 +411,7 @@ G.story = (function () {
       }
     ] },
 
-    { id: 'last', name: 'Last Payment', chapter: 'FIVE · LAST PAYMENT', who: 'VANCE', label: 'MEET VANCE', spot: () => ({ x: 543, z: 519.6, h: 0 }), hour: 23.9, pay: 0, call: [['VANCE', 'Midnight. The yard on Ash. Come alone, and bring what’s mine.']], brief: 'Vance wants his book back. The yard on Ash, past Ninth.', stages: [
+    { id: 'last', name: 'Last Payment', chapter: 'FIVE · LAST PAYMENT', who: 'VANCE', label: 'MEET VANCE', spot: () => ({ x: 543, z: 519.6, h: 0 }), hour: 23.9, pay: 0, call: [['VANCE', 'Midnight. The yard on Ash. Come alone, and bring what’s mine.']], brief: 'Vance wants his book back. The yard on Ash, past Eighth.', stages: [
       function* (M, k) {
         M.at(543, 517.5, PI); M.hour(23.9); M.calm(); vest(); need(M, 'pistol', 90); const va = M.actor('VANCE', { x: 552, z: 497, h: 0 });
         yield* M.talk([['VANCE', 'There he is. Page forty-one.', 'wide'], ['ME', 'You sold Rios for two hundred dollars.'], ['VANCE', 'I sell everything. That’s what a shop is.', 'close'], ['VANCE', 'You know what that book is? It’s the only thing holding this neighborhood together. People behave when they owe.'], ['ME', data().mother ? 'Your mother keeps a plate warm for you.' : 'Then I guess they’re about to stop behaving.', 'close'], data().mother ? ['VANCE', '...You don’t talk about my mother.', 'close'] : null, ['VANCE', 'Take it off him.', 'low']].filter(Boolean), { me: [551, 502.6, PI + .2], main: 'VANCE', remount: false });
@@ -488,9 +488,9 @@ G.story = (function () {
   function* phones(M, k) {
     M.at(235, 191, PI); M.hour(19); M.calm(); const r = M.actor('RIOS', { x: 235, z: 188, h: 0, kind: 'dash', bike: [236.6, 187.4, .2] });
     yield* M.talk([['RIOS', 'Why do you have two phones?', 'two'], ['ME', 'One’s for food.'], ['RIOS', 'And the other one?', 'close'], ['ME', 'Also food.'], ['RIOS', data().out ? 'You told me you were out. This is what out looks like?' : 'You’re the worst liar I ever met.', 'close'], { run: () => M.snd('chime', 0) }, ['@MINA', 'Two trays for the church, and they’re getting cold!'], { run: () => M.snd('chime', 1) }, ['@TRE', 'Vance’s man from the port, he’s at the lot on Ash. He leaves in four minutes.'], ['RIOS', 'Which one are you going to pick up?', 'close'], ['ME', 'Both.', 'low']], { me: [235, 190, PI], remount: true });
-    P().mode = 'ride'; r.bike = null; M.trail(r, 3.6, 1.1); const m = mama(); yield* M.go(m.x + 1, m.z + 6, 'Phone one · Pick up the trays', { r: 7, info: 'Big Mama’s' }); M.clock(215, 'One of them got tired of waiting.'); M.line('MINA', 'What’s in the other bag? ...I didn’t ask that.'); let hot = 1; const food = dt => { hot -= dt / 190; M.bar('food', 'FOOD', hot, hot < .3 ? 'bad' : 'hot'); }, bad = () => hot <= 0 ? 'The food is ruined.' : null;
+    P().mode = 'ride'; r.bike = null; M.trail(r, 3.6, 1.1); const m = mama(); yield* M.go(m.x + 1, m.z + 6, 'Phone one · Pick up the trays', { r: 7, info: 'Big Mama’s' }); M.clock(240, 'One of them got tired of waiting.'); M.line('MINA', 'What’s in the other bag? ...I didn’t ask that.'); let hot = 1; const food = dt => { hot -= dt / 190; M.bar('food', 'FOOD', hot, hot < .3 ? 'bad' : 'hot'); }, bad = () => hot <= 0 ? 'The food is ruined.' : null;
     const b = free(248, 142); const it = M.item({ x: b.x, z: b.z, mesh: 'bag' }); yield* M.take(it, 'Phone two · Grab the bag', { each: food, bad, r: 3.4, info: 'By the lot on Cedar' }); M.calm(false); M.heat(64); M.line('RIOS', 'There’s a police car. There’s a police car RIGHT there!');
-    M.actor('PASTOR', { x: 398.6, z: 51.4, h: 0 }); yield* M.go(398.6, 54.5, 'Phone one · The church', { r: 6, each: food, bad, info: 'Do not bring the police to church' }); M.bar('food'); M.line('PASTOR', 'Bless you, son. Is that siren for you?'); M.line('ME', 'It’s for the other guy.'); if (hot > .4) M.pay(60); M.more(20);
+    M.actor('PASTOR', { x: 398.6, z: 51.4, h: 0 }); yield* M.go(398.6, 54.5, 'Phone one · The church', { r: 6, each: food, bad, info: 'Do not bring the police to church' }); M.bar('food'); M.line('PASTOR', 'Bless you, son. Is that siren for you?'); M.line('ME', 'It’s for the other guy.'); if (hot > .4) M.pay(60); M.more(45);
     const e = free(467, 498); M.actor('G1', { x: e.x, z: e.z, h: 0, look: Object.assign({}, G.PEOPLE.randomLook(G.rng(77), { fem: false }), { top: 'puff', shirt: col('#1c1d20') }) }); yield* M.go(e.x + 1.4, e.z + 2.6, 'Phone two · The lot on Ash', { r: 7, clean: true, info: 'He’s waiting' }); M.clock(null); M.calm(); const p = P(); M.still(r); Object.assign(p, { x: 476, z: 500.4 }); Object.assign(r, { x: 474.2, z: 500.8, h: HP });
     yield* M.talk([['RIOS', 'Church, then a gun runner. In one trip.', 'two'], ['ME', 'He’s a supplier.'], ['RIOS', 'You smell like chicken and gasoline.', 'close'], { run: () => M.snd('chime', 0) }, { run: () => M.snd('chime', 1) }, ['RIOS', 'They’re both ringing.', 'close'], { wait: 1.6, shot: 'close', who: 'ME' }, ['ME', 'Hello?', 'low']], { me: [476, 500.4, -HP], main: 'RIOS' });
     yield* M.card('<h4>TWO PHONES</h4><p>By day, nobody on Harbor Boulevard gets their food faster. By night, nobody asks what else is in the bag.</p><p>Rios bets you’ll drop one of them before spring.</p><p><em>Deliveries pay $2 extra, and paid street jobs $6 extra.</em></p>');

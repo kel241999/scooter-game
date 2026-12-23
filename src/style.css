@@ -162,6 +162,7 @@ svg .f,symbol .f{fill:currentColor;stroke:none}
 #scope{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#0000 0,#0000 min(43vh,43vw),#05070aee calc(min(43vh,43vw) + 2px),#05070a calc(min(43vh,43vw) + 9px))}
 #scope span{position:absolute;left:50%;top:calc(50% + min(34vh,34vw));transform:translateX(-50%);font-weight:700;font-size:11px;letter-spacing:.6px;color:#101318;background:#dfe4dcb0;padding:1px 8px;border-radius:9px;white-space:nowrap}
 #zoom{right:calc(26px + var(--sr));bottom:calc(112px + var(--sb));width:60px;height:60px}#zoom.lit{background:#fffdf4;color:#101522}
+#hud.scoped #task,#hud.scoped #mbars{z-index:1;left:calc(12px + var(--sl));transform:none;max-width:calc(50vw - min(43vh,43vw) - 26px - var(--sl))}#hud.scoped #task{top:calc(10px + var(--st));background:none;box-shadow:none}#hud.scoped #mbars{top:calc(66px + var(--st));flex-wrap:wrap}
 #scope:before,#scope:after{content:"";position:absolute;background:#0a0c10c0}#scope:before{left:50%;top:0;bottom:0;width:1px}#scope:after{top:50%;left:0;right:0;height:1px}
 /* ---------- the phone ---------- */
 #phone{position:fixed;z-index:5;right:calc(12px + var(--sr));top:50%;transform:translateY(-50%);width:min(330px,92vw);height:min(610px,95vh);height:min(610px,95dvh);background:#05060a;border-radius:34px;padding:7px;box-shadow:0 14px 50px #000d,inset 0 0 0 1.5px #4a5262,inset 0 0 0 4px #11141c;animation:rise .28s ease-out}
@@ -317,5 +318,5 @@ body:not(.inlick) #lickbar{display:none}.inlick #phoneBtn,.inlick #radioBtn,.inl
 #mask{position:absolute;left:0;right:0;bottom:calc(1.6vh + var(--sb));display:none;gap:10px;justify-content:center;z-index:2;flex-wrap:wrap;padding:0 14px}#mask.on{display:flex}
 #mask button{font:800 16px/1.15 var(--fat);padding:12px 18px;border-radius:9px;border:1px solid #ffffff2e;background:#10141df2;color:var(--cream);max-width:44vw}#mask button:active{background:var(--lime);color:#10130a}
 #mskip{position:absolute;right:calc(12px + var(--sr));top:calc(1.4vh + var(--st));z-index:2;border:0;background:none;color:#ffffffb0;font:800 13px/1 var(--fat);letter-spacing:1px;padding:10px 12px}
-@media (orientation:portrait){#mclock{top:calc(196px + var(--st))}#mbars{top:calc(226px + var(--st))}#mline{bottom:calc(400px + var(--sb));max-width:86vw}#msub{max-width:90vw}#mask{flex-direction:column;align-items:center}#mask button{max-width:86vw;width:86vw}}
+@media (orientation:portrait){#hud.scoped #task,#hud.scoped #mbars{left:50%;transform:translateX(-50%);max-width:88vw}#hud.scoped #task{top:calc(132px + var(--st))}#hud.scoped #mbars{top:calc(196px + var(--st))}#mclock{top:calc(196px + var(--st))}#mbars{top:calc(226px + var(--st))}#mline{bottom:calc(400px + var(--sb));max-width:86vw}#msub{max-width:90vw}#mask{flex-direction:column;align-items:center}#mask button{max-width:86vw;width:86vw}}
 

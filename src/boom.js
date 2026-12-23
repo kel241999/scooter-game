@@ -191,7 +191,7 @@ G.boom = (function () {
   }
   const YELL = ['GRENADE!', 'Oh sh—', 'MOVE MOVE!', 'Get back!', 'RUN!'];
   /* whoever sees it land gets away from it, if there is time */
-  function scatter(q) { for (const f of G.combat.fighters) if (!f.out && !f.gone && hyp(f.x - q.x, f.z - q.z) < 8.5 && !(f.scare > 0)) { f.scare = Math.max(.9, q.t + .35); f.scareX = q.x; f.scareZ = q.z; f.tac = null; if (R() < .5) G.hud.bubble([f.x, 2.05, f.z], G.pick(R, YELL), 1.2); } G.peds.panic(q.x, q.z, 9); }
+  function scatter(q) { for (const f of G.combat.fighters) if (!f.out && !f.gone && hyp(f.x - q.x, f.z - q.z) < 8.5 && !(f.scare > 0)) { f.scare = Math.max(.9, q.t + .35); f.scareX = q.x; f.scareZ = q.z; f.tac = null; if (R() < .5) G.hud.bubble([f.x, 2.05, f.z], G.pick(R, YELL), 1.2, f); } G.peds.panic(q.x, q.z, 9); }
   /* where it would go if you let go now: points along the way, for the dotted line */
   function path(o, v) { const q = { x: o[0], y: o[1], z: o[2], vx: v[0], vy: v[1], vz: v[2] }, pts = []; for (let i = 0; i < 46; i++) { if (bounce(q, 1 / 24)) { pts.push([q.x, q.y, q.z]); break; } pts.push([q.x, q.y, q.z]); } return pts; }
 
@@ -202,7 +202,7 @@ G.boom = (function () {
     stepCars(dt); stepWrecks(dt); stepFires(dt); stepItems(dt); stepBits(dt); stepPeople(dt); stepRockets(dt); stepNades(dt); stepSprites(dt);
     for (let i = alarms.length - 1; i >= 0; i--) { const a = alarms[i]; a.t -= dt; a.b += dt; if (a.t <= 0 || a.c.gone) { a.c.blink = false; drop(alarms, i); continue; } const on = a.b % .62 < .31; if (on && !a.c.blink) play('alarm', far(a.c.x, a.c.z)); a.c.blink = on; }
     // people who stop to look at a burning car, and film it
-    if ((gawkT -= dt) < 0) { gawkT = 1.1; for (const w of wrecks) if (w.age > 5 && w.age < 45 && w.heat > .1) for (const p of G.peds.list) if (p.active && (p.state === 'walk' || p.state === 'idle') && R() < .3) { const d = hyp(p.x - w.x, p.z - w.z); if (d > 11 && d < 30) { p.state = 'gawk'; p.t = rnd(4, 8); p.gawk = R() < .6 ? 'film' : 'talk'; p.gx = w.x; p.gz = w.z; if (p.say <= 0 && R() < .3) { G.hud.bubble([p.x, 2.05, p.z], G.pick(R, ['Yo that car just blew up!', 'Somebody call the fire department!', 'Nah, I\'m filming this.', 'What is going ON out here?!']), 2.2); p.say = 9; } } } }
+    if ((gawkT -= dt) < 0) { gawkT = 1.1; for (const w of wrecks) if (w.age > 5 && w.age < 45 && w.heat > .1) for (const p of G.peds.list) if (p.active && (p.state === 'walk' || p.state === 'idle') && R() < .3) { const d = hyp(p.x - w.x, p.z - w.z); if (d > 11 && d < 30) { p.state = 'gawk'; p.t = rnd(4, 8); p.gawk = R() < .6 ? 'film' : 'talk'; p.gx = w.x; p.gz = w.z; if (p.say <= 0 && R() < .3) { G.hud.bubble([p.x, 2.05, p.z], G.pick(R, ['Yo that car just blew up!', 'Somebody call the fire department!', 'Nah, I\'m filming this.', 'What is going ON out here?!']), 2.2, p); p.say = 9; } } } }
   }
   /* ---------- drawing ---------- */
   const mat = (b, s) => { const r = b.r; return new Float32Array([r[0] * s, r[3] * s, r[6] * s, 0, r[1] * s, r[4] * s, r[7] * s, 0, r[2] * s, r[5] * s, r[8] * s, 0, b.x, b.y, b.z, 1]); };

@@ -178,6 +178,7 @@ svg .f,symbol .f{fill:currentColor;stroke:none}
 #scope{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#0000 0,#0000 min(43vh,43vw),#05070aee calc(min(43vh,43vw) + 2px),#05070a calc(min(43vh,43vw) + 9px))}
 #scope span{position:absolute;left:50%;top:calc(50% + min(34vh,34vw));transform:translateX(-50%);font-weight:700;font-size:11px;letter-spacing:.6px;color:#101318;background:#dfe4dcb0;padding:1px 8px;border-radius:9px;white-space:nowrap}
 #zoom{right:calc(26px + var(--sr));bottom:calc(112px + var(--sb));width:60px;height:60px}#zoom.lit{background:#fffdf4;color:#101522}
+#hud.scoped #task,#hud.scoped #mbars{z-index:1;left:calc(12px + var(--sl));transform:none;max-width:calc(50vw - min(43vh,43vw) - 26px - var(--sl))}#hud.scoped #task{top:calc(10px + var(--st));background:none;box-shadow:none}#hud.scoped #mbars{top:calc(66px + var(--st));flex-wrap:wrap}
 #scope:before,#scope:after{content:"";position:absolute;background:#0a0c10c0}#scope:before{left:50%;top:0;bottom:0;width:1px}#scope:after{top:50%;left:0;right:0;height:1px}
 /* ---------- the phone ---------- */
 #phone{position:fixed;z-index:5;right:calc(12px + var(--sr));top:50%;transform:translateY(-50%);width:min(330px,92vw);height:min(610px,95vh);height:min(610px,95dvh);background:#05060a;border-radius:34px;padding:7px;box-shadow:0 14px 50px #000d,inset 0 0 0 1.5px #4a5262,inset 0 0 0 4px #11141c;animation:rise .28s ease-out}
@@ -333,7 +334,7 @@ body:not(.inlick) #lickbar{display:none}.inlick #phoneBtn,.inlick #radioBtn,.inl
 #mask{position:absolute;left:0;right:0;bottom:calc(1.6vh + var(--sb));display:none;gap:10px;justify-content:center;z-index:2;flex-wrap:wrap;padding:0 14px}#mask.on{display:flex}
 #mask button{font:800 16px/1.15 var(--fat);padding:12px 18px;border-radius:9px;border:1px solid #ffffff2e;background:#10141df2;color:var(--cream);max-width:44vw}#mask button:active{background:var(--lime);color:#10130a}
 #mskip{position:absolute;right:calc(12px + var(--sr));top:calc(1.4vh + var(--st));z-index:2;border:0;background:none;color:#ffffffb0;font:800 13px/1 var(--fat);letter-spacing:1px;padding:10px 12px}
-@media (orientation:portrait){#mclock{top:calc(196px + var(--st))}#mbars{top:calc(226px + var(--st))}#mline{bottom:calc(400px + var(--sb));max-width:86vw}#msub{max-width:90vw}#mask{flex-direction:column;align-items:center}#mask button{max-width:86vw;width:86vw}}
+@media (orientation:portrait){#hud.scoped #task,#hud.scoped #mbars{left:50%;transform:translateX(-50%);max-width:88vw}#hud.scoped #task{top:calc(132px + var(--st))}#hud.scoped #mbars{top:calc(196px + var(--st))}#mclock{top:calc(196px + var(--st))}#mbars{top:calc(226px + var(--st))}#mline{bottom:calc(400px + var(--sb));max-width:86vw}#msub{max-width:90vw}#mask{flex-direction:column;align-items:center}#mask button{max-width:86vw;width:86vw}}
 
 
 </style>
@@ -1425,6 +1426,10 @@ layout(location=5)in vec4 aJ;layout(location=6)in vec4 aW;layout(location=7)in f
 mat4 bone(int j,int row){int x=j*3;vec4 a=texelFetch(uBones,ivec2(x,row),0),b=texelFetch(uBones,ivec2(x+1,row),0),c=texelFetch(uBones,ivec2(x+2,row),0);return transpose(mat4(a,b,c,vec4(0.,0.,0.,1.)));}
 mat4 skinM(int row){return bone(int(aJ.x+.5),row)*aW.x+bone(int(aJ.y+.5),row)*aW.y+bone(int(aJ.z+.5),row)*aW.z+bone(int(aJ.w+.5),row)*aW.w;}
 #endif
+#ifdef SKIN
+/* the jaw hangs from a point below the ears: an open mouth takes the lower lip and the chin with it */
+vec3 jaw(vec3 p,int row){if(p.y>1.612||p.y<1.50||p.z<.0||abs(p.x)>.085)return p;float o=texelFetch(uBones,ivec2(67,row),0).x;if(o<.3)return p;float k=smoothstep(1.6115,1.600,p.y)*smoothstep(1.50,1.55,p.y)*smoothstep(.085,.066,abs(p.x))*o*.0027;return p-vec3(0.,k*p.z,k*(1.630-p.y)*.6);}
+#endif
 uniform float uT;
 #ifdef WIND
 vec3 wind(vec3 w,float k){float t=uT*1.15,a=sin(t+w.x*.21+w.z*.17)*.6+sin(t*2.3+w.x*.53+w.z*.41)*.25,f=sin(t*5.1+w.x*3.1+w.y*2.7+w.z*2.9)*.35;return vec3(a*.055+f*.018,f*.012,a*.04-f*.018)*k;}
@@ -1436,7 +1441,7 @@ vec3 wind(vec3 w,float k){float t=uT*1.15,a=sin(t+w.x*.21+w.z*.17)*.6+sin(t*2.3+
 #elif defined(RIGID)
  vec3 ap=aP;if(iC.a<-.5)ap+=vec3(sin(ap.y*7.3+ap.z*4.1),sin(ap.x*5.1+ap.z*3.7)-.9*smoothstep(.55,1.4,ap.y),sin(ap.x*6.1+ap.y*8.3))*.045;vec4 p4=vec4(ap,1.);vec3 w=vec3(dot(r0,p4),dot(r1,p4),dot(r2,p4)),n=vec3(dot(r0.xyz,aN),dot(r1.xyz,aN),dot(r2.xyz,aN));vec3 pw=vec3(dot(q0,p4),dot(q1,p4),dot(q2,p4));
 #elif defined(SKIN)
- int row=int(iS+.5)*2;mat4 B=skinM(row);vec3 w=(B*vec4(aP,1.)).xyz,n=mat3(B)*aN;vec3 pw=(skinM(row+1)*vec4(aP,1.)).xyz;
+ int row=int(iS+.5)*2;mat4 B=skinM(row);vec3 ap=jaw(aP,row),w=(B*vec4(ap,1.)).xyz,n=mat3(B)*aN;vec3 pw=(skinM(row+1)*vec4(ap,1.)).xyz;
 #else
  vec3 w=aP,n=aN;
 #endif
@@ -1610,11 +1615,13 @@ void main(){
   vec2 q=abs(Ng.x)>.6?vL.zy:abs(Ng.y)>.6?vL.xz:vL.xy;float d1=nf(q*vec2(1.7,3.1)+vL.z*.3),du=smoothstep(.52,.12,vL.y+(d1-.5)*.45)*(.25+.75*nf(q*9.+3.));du=max(du*.50,smoothstep(.55,.95,Ng.y)*.05*d1);alb=tx*2.*col*(1.+.10*(nz(q*3.)-.5));alb=mix(alb,vec3(.235,.205,.165),du*.6);rough=.04+.55*du*du*1.6;
   float ff=smoothstep(7.,1.5,dist);nx=vec2(nz(q*90.)-.5,nz(q*90.+31.)-.5)*.010*ff+vec2(nz(q*5.)-.5,nz(q*5.+13.)-.5)*.004;}
  if(k==9&&abs(Ng.y)<.5){vec2 g=vU*vec2(.42,.31),i=floor(g),f=fract(g);float wn=step(.16,f.x)*step(f.x,.84)*step(.22,f.y)*step(f.y,.86);float r=h1(i+vM.y*7.);alb=mix(alb,vec3(.03,.045,.06),wn*.85);rough=mix(rough,.12,wn);f0=mix(f0,.8,wn);nx*=1.-wn;float on=step(.62,r)*wn;if(on>.5&&uNight>.02){alb=mix(vec3(1.,.72,.42),vec3(.7,.85,1.),step(.93,r))*(.4+.6*fract(r*37.));em=.34;}}
- if(k==10){vec2 fc=vU*2.,ff=fract(fc)*512.,fw=ff,dUx=dFdx(vU),dUy=dFdy(vU);float gap=0.,lid=1.;
+ if(k==10){vec2 fc=vU*2.,ff=fract(fc)*512.,fw=ff,dUx=dFdx(vU),dUy=dFdy(vU);float gap=0.,lid=1.,opn=0.;
 #ifdef SKIN
-  {vec2 Fc=texelFetch(uBones,ivec2(67,int(vR+.5)),0).xy; // how far the mouth is open (dots), how far the eyes are shut
-   float mx=(ff.x-256.)/51.;if(Fc.x>.4&&abs(mx)<1.){float o=Fc.x*sqrt(1.-mx*mx),yt=376.-.24*o,yb=377.5+.76*o;
-    if(ff.y<yt)fw.y+=.24*o*smoothstep(338.,yt,ff.y);else if(ff.y>yb)fw.y-=.76*o*(1.-smoothstep(yb,478.,ff.y));else{gap=smoothstep(0.,1.6,min(ff.y-yt,yb-ff.y));fw.y=377.;lid=(ff.y-yt)/max(yb-yt,1.);}}
+  {vec4 Fc=texelFetch(uBones,ivec2(67,int(vR+.5)),0); // how far the mouth is open (dots), how far the eyes are shut, how round the lips are, how far the brows are up
+   if(Fc.z>.02){float q=Fc.z*exp(-sq((ff.y-378.)/33.))*smoothstep(96.,56.,abs(ff.x-256.));fw.x=256.+(ff.x-256.)*(1.+.34*q);fw.y+=(ff.y-378.)*-.10*q;}
+   if(abs(Fc.w)>.02)fw.y+=6.5*Fc.w*exp(-sq((ff.y-186.)/19.));
+   float mx=(ff.x-256.)/(51.*(1.-.30*Fc.z));if(Fc.x>.4&&abs(mx)<1.){float o=Fc.x*(1.-mx*mx)*(1.+.18*mx*mx),yt=376.-.24*o,yb=377.+.50*o;opn=o;
+    if(ff.y<yt)fw.y+=.24*o*smoothstep(338.,yt,ff.y);else if(ff.y>yb)fw.y-=.50*o*(1.-smoothstep(yb,478.,ff.y));else{gap=smoothstep(0.,1.6,min(ff.y-yt,yb-ff.y));fw.y=377.;lid=(ff.y-yt)/max(yb-yt,1.);}}
    if(Fc.y>.02){float ex=(ff.x>256.?1.:-1.)*(ff.x-256.)-69.6,t=(ex+33.)/67.;if(t>-.04&&t<1.04){float s=clamp(t,0.,1.),q=1.-s,yo=q*q*235.+2.*s*q*207.+s*s*229.,yu=q*q*235.+2.*s*q*250.+s*s*229.,yl=mix(yo,yu,Fc.y);
     if(ff.y>yo-3.5&&ff.y<yl+1.6){fw=vec2(ff.x,286.+(ff.y-yo)*.4);gap=-smoothstep(3.2,1.0,abs(ff.y-yl))*.9-.12;}}}
   }
@@ -1623,7 +1630,7 @@ void main(){
   alb=mix(X.rgb*X.rgb*4.*col,X.rgb*X.rgb,Mk.g);float nf0=smoothstep(4.5,1.2,dist);vec3 b=texture(uTB,vec3(vL.xy*9.,ma.x)).rgb;nx=(b.xy*2.-1.)*nf0*(1.-Mk.b);float tz=exp(-sq(vL.x/.024))*smoothstep(1.60,1.66,vL.y);rough=.56-.10*tz+.10*(b.z-.5);rough=mix(rough,Mk.g>.5?.07:.36,Mk.b);f0=mix(f0,.55,Mk.g);
   // beard: a smooth map of where it grows, turned into hairs by a noise that lives in space, so it never smears round the jaw
   if(vE>.05){float bt=floor(vE+.01)*.1,ba=fract(vE+.01)/.95,den=smoothstep(bt,bt+.24,Mk.r)*ba;if(den>.005){float hs=1250.,fa=smoothstep(.9,.25,length(fwidth(vL))*hs*.35),hn=n3(vL*vec3(hs,hs*.42,hs))*.62+n3(vL*vec3(hs*2.1,hs*.8,hs*2.1)+7.)*.38;float cv=mix(den*.62,smoothstep(1.-den*.92-.10,1.-den*.92+.20,hn),fa);alb*=1.-.40*den;alb=mix(alb,vec3(.0125,.0095,.0080),cv*.90);rough=mix(rough,.72,cv*.8);nx+=vec2(hn-.5,n3(vL.zyx*vec3(hs,hs*.42,hs)+3.)-.5)*den*fa*.9;}}
-  if(gap>0.){float tw=smoothstep(37.,29.,abs(ff.x-256.)),th=smoothstep(.40,.30,lid)*tw,tn=smoothstep(.62,.8,lid);vec3 mc=mix(vec3(.020,.007,.006),vec3(.15,.045,.040),tn*.8);mc=mix(mc,vec3(.52,.48,.42)*(.55+.45*tw),th);alb=mix(alb,mc,gap);rough=mix(rough,.30,gap);nx*=1.-gap;}else if(gap<0.)alb*=1.+gap;
+  if(gap>0.){float tw=smoothstep(37.,29.,abs(ff.x-256.)),th=smoothstep(.46,.36,lid)*tw*smoothstep(6.,13.,opn),tn=smoothstep(.60,.85,lid)*smoothstep(9.,16.,opn);vec3 mc=mix(vec3(.012,.004,.004),vec3(.085,.022,.020),tn);mc=mix(mc,vec3(.34,.31,.27)*(.45+.55*tw)*(.72+.28*lid),th);alb=mix(alb,mc,gap);rough=mix(rough,.86,gap);f0=mix(f0,.10,gap);ao*=1.-.62*gap*(1.-th*.6);nx*=1.-gap;}else if(gap<0.)alb*=1.+gap;
   em=0.;}
 #ifdef SKIN
  if(m==CLOTH||(k==11&&vM.w<.5)){ // sweatshirts and tees: stitches up close, and the soft bright rim that loose fibres give cloth
@@ -4526,6 +4533,7 @@ G.PEOPLE = (function () {
         if (act.cross && a.v < .3) { ik = { L: { local: true, p: [-.085, 1.205, .165], pole: [.8, -.7, .1], palm: [0, 1, 0], curl: .5 }, R: { local: true, p: [.075, 1.235, .195], pole: [-.8, -.7, .1], palm: [0, 1, 0], curl: .4 } }; p[K.s2] += 3; p[K.hd] -= 2; }
         else if (act.pocket && a.v < 2) { ik = { L: { local: true, b: 0, p: [.205, .985, .045], pole: [.55, .1, -.9], palm: [-.3, .1, 1], curl: .5 }, R: { local: true, b: 0, p: [-.205, .985, .045], pole: [-.55, .1, -.9], palm: [.3, .1, 1], curl: .5 } }; }
         if (act.phone) { (ik = ik || {}).R = { local: true, p: [-.075, 1.215, .235], pole: [-.55, -.85, -.1], hd: [.22, .70, .66], hz: [-.93, .23, .10], curl: .75 }; p[K.hd] = 22; p[K.nk] = 12; p[K.hdy] = -4; p[K.nky] = -3; if (act.phone === 2) { ik.R = { local: true, b: 4, p: [-.116, 1.528, .062], pole: [-.42, -.90, .04], hd: [.16, .96, -.20], hz: [-.1, -.1, -.95], curl: .7 }; p[K.hd] = 2; p[K.nk] = 2; p[K.hdy] = 6; } }
+        if (who.talk) { p[K.hd] += (a.mo || 0) * .10; p[K.hdy] += Math.sin(T * 1.3) * 2.5; }   // the head goes with the words
         if (act.talk && !act.phone && a.v < .3) { const q = T * 2.1, u = sin(q) * .5 + sin(q * 1.7 + 1) * .5, w = Math.max(0, sin(q * .43)); (ik = ik || {}).R = { local: true, p: [-.19 - u * .05, 1.13 + w * .12 + u * .05, .25 + w * .05], pole: [-.5, -.8, -.3], palm: [.5, .8, .2], curl: .35 }; p[K.hd] += u * 4; p[K.s2y] += u * 4; if (w > .4) ik.L = { local: true, p: [.2 + u * .04, 1.12 + w * .1 - u * .04, .22], pole: [.5, -.8, -.3], palm: [-.5, .8, .2], curl: .35 }; }
         if (act.flee) { p[K.s1] += 6; p[K.hd] -= 4; if ((L.sty || 0) > .55) { ik = { L: { local: true, b: 4, p: [.12, 1.72 + sin(T * 9) * .02, -.02], pole: [.9, .1, .3], palm: [-.6, .2, .5], curl: .5 }, R: { local: true, b: 4, p: [-.12, 1.72 - sin(T * 9) * .02, -.02], pole: [-.9, .1, .3], palm: [.6, .2, .5], curl: .5 } }; } }
         if (act.dodge) { p[K.s1] = -12; p[K.s2] = -8; p[K.lf] = 22; p[K.lk] = 34; ik = { L: { local: true, p: [.26, 1.44, .34], pole: [.9, -.5, 0], palm: [-.2, 1, 0], curl: .15 }, R: { local: true, p: [-.26, 1.40, .36], pole: [-.9, -.5, 0], palm: [.2, 1, 0], curl: .15 } }; }
@@ -4578,8 +4586,9 @@ G.PEOPLE = (function () {
     const e = sc.cam.eye, d = Math.hypot(x - e[0], z - e[2]) / (G.lodK || 1), q = LODD[G.settings.gfx] || LODD[1], l = d < q[0] ? 0 : d < q[1] ? 1 : 2, ph = (act.phone || act.film) && d < 30;
     { const e = sc.cam && sc.cam.eye; if (e && Math.abs(x - e[0]) < .5 && Math.abs(z - e[2]) < .5 && e[1] < y + 2 && hypot2(x - e[0], z - e[2]) < .21) return a; }   // the camera is inside them
     // the face is alive up close: it blinks every few seconds, and the mouth moves with what is said (the shader bends the painted face)
-    if (l === 0) { const T = G.simT + a.seed * 9, per = 2.7 + a.seed % 2.4, u = (T % per) / .19, on = who.talk || (act.talk && who.talk !== 0) ? 1 : 0, w = Math.max(0, .55 * Math.sin(T * 15.7 + 1.3 * Math.sin(T * 3.9)) + .45 * Math.sin(T * 6.1 + .7) + .28) * G.smooth(-.5, .15, Math.sin(T * 1.9) + .9 * Math.sin(T * 3.3)); a.bl = act.down > .5 ? 1 : u < 1 ? Math.sin(u * PI) : 0; a.mo = act.down > .5 ? 3 : (a.mo || 0) + (on * w * 17 - (a.mo || 0)) * Math.min(1, dt * 22); }
-    const pal = palette(L), A = a; sc.chars.push({ x, y, z, parts: setOf(L, l, ph), sparts: setOf(L, Math.min(2, l + 1), false), write(arr, c, pv) { arr.set(A.m, c); arr.set(A.pm, pv); arr.set(pal, c + 288); arr.set(pal, pv + 288); const w = G.settings.blood === 0 ? null : who._w; for (let i = 0; i < 4; i++) { const o = c + 252 + i * 4, q = w && w[i]; arr[o + 3] = q ? q.r * (.22 + .78 * (1 - Math.exp(-(G.simT - q.t) / 2.4))) : 0; if (q) { arr[o] = q.p[0]; arr[o + 1] = q.p[1]; arr[o + 2] = q.p[2]; } } arr[c + 268] = A.mo || 0; arr[c + 269] = A.bl || 0; } });
+    if (l === 0) { const T = G.simT + a.seed * 9, per = 2.7 + a.seed % 2.4, u = (T % per) / .19, said = who.talk || who.tt > G.simT, on = said || (act.talk && who.talk !== 0) ? 1 : 0, w = Math.max(0, .55 * Math.sin(T * 15.7 + 1.3 * Math.sin(T * 3.9)) + .45 * Math.sin(T * 6.1 + .7) + .28) * G.smooth(-.5, .15, Math.sin(T * 1.9) + .9 * Math.sin(T * 3.3)); a.bl = act.down > .5 ? 1 : u < 1 ? Math.sin(u * PI) : 0;
+      const V = said && who.lips ? who.lips(G.simT) : null, mo = act.down > .5 ? 3 : V ? V[0] * 27 : on * w * 17, k = Math.min(1, dt * (mo > (a.mo || 0) ? 38 : 27)); a.mo = (a.mo || 0) + (mo - (a.mo || 0)) * k; a.rd = (a.rd || 0) + ((V ? V[1] : 0) - (a.rd || 0)) * k; a.bw = (a.bw || 0) + ((V ? V[2] : 0) - (a.bw || 0)) * Math.min(1, dt * 7); }
+    const pal = palette(L), A = a; sc.chars.push({ x, y, z, parts: setOf(L, l, ph), sparts: setOf(L, Math.min(2, l + 1), false), write(arr, c, pv) { arr.set(A.m, c); arr.set(A.pm, pv); arr.set(pal, c + 288); arr.set(pal, pv + 288); const w = G.settings.blood === 0 ? null : who._w; for (let i = 0; i < 4; i++) { const o = c + 252 + i * 4, q = w && w[i]; arr[o + 3] = q ? q.r * (.22 + .78 * (1 - Math.exp(-(G.simT - q.t) / 2.4))) : 0; if (q) { arr[o] = q.p[0]; arr[o + 1] = q.p[1]; arr[o + 2] = q.p[2]; } } arr[c + 268] = arr[pv + 268] = A.mo || 0; arr[c + 269] = A.bl || 0; arr[c + 270] = A.rd || 0; arr[c + 271] = A.bw || 0; } });
     const wk = act.bare ? act.weapon + 'E' : act.weapon; if (act.weapon && a.wm && !(act.down > 0) && G.models.weapons[wk]) { sc.items.push({ mesh: G.models.weapons[wk], m: a.wm, pm: fresh ? a.wm : a.wpm || a.wm }); a.wpm = a.wm; }
     return a;
   }
@@ -6068,7 +6077,7 @@ G.peds = (function () {
     for (const b of C.blocks) if (b.t === 'P' || b.t === 'J') for (let k = 0; k < 3; k++) { const x = (b.x0 + b.x1) / 2 + (R() - .5) * 26, z = (b.z0 + b.z1) / 2 + 14 + R() * 6; if (![...C.query(x, z, 1)].some(q => x > q.x0 - .5 && x < q.x1 + .5 && z > q.z0 - .5 && z < q.z1 + .5)) actor(k === 0 ? 'dance' : 'talk', x, z, R() * 6); }
   }
   /* someone just saw you land a combo: nearby people turn, cheer and film. Returns how many */
-  function watch(x, z, total) { let n = 0; for (const p of list) { if (!p.active || !['walk', 'idle', 'act'].includes(p.state) || Math.hypot(p.x - x, p.z - z) > 28) continue; n++; if (total < 350) continue; p.state = 'gawk'; p.t = 2.2 + R() * 1.6; p.gawk = R() < .5 ? 'film' : 'cheer'; if (n < 4 && p.say <= 0) { G.hud.bubble([p.x, 2.05, p.z], G.pick(R, HYPE), 1.8); p.say = 3; } } return n; }
+  function watch(x, z, total) { let n = 0; for (const p of list) { if (!p.active || !['walk', 'idle', 'act'].includes(p.state) || Math.hypot(p.x - x, p.z - z) > 28) continue; n++; if (total < 350) continue; p.state = 'gawk'; p.t = 2.2 + R() * 1.6; p.gawk = R() < .5 ? 'film' : 'cheer'; if (n < 4 && p.say <= 0) { G.hud.bubble([p.x, 2.05, p.z], G.pick(R, HYPE), 1.8, p); p.say = 3; } } return n; }
   function carNear(x, z, r) { for (const c of G.traffic.cars) if (Math.abs(c.x - x) < r && Math.abs(c.z - z) < r) return true; return false; }
   let recycleT = 0;
   const rate = () => 3.4;
@@ -6089,7 +6098,7 @@ G.peds = (function () {
       p.say -= dt;
       const ox = p.x, oz = p.z;
       if (p.state === 'out') { p.down = Math.min(1, p.down + dt * 4); continue; }
-      if (p.state === 'down') { p.down = Math.min(1, p.down + dt * 4); p.t -= dt; if (p.t <= 0) { p.state = p.spot ? 'return' : 'walk'; p.down = 0; if (p.blown) { p.blown = false; p.state = 'flee'; p.t = 9; p.fx = P.x; p.fz = P.z; p.side = R() < .5 ? 1 : -1; } else G.hud.bubble([p.x, 2, p.z], G.pick(R, HIT), 2); } continue; }
+      if (p.state === 'down') { p.down = Math.min(1, p.down + dt * 4); p.t -= dt; if (p.t <= 0) { p.state = p.spot ? 'return' : 'walk'; p.down = 0; if (p.blown) { p.blown = false; p.state = 'flee'; p.t = 9; p.fx = P.x; p.fz = P.z; p.side = R() < .5 ? 1 : -1; } else G.hud.bubble([p.x, 2, p.z], G.pick(R, HIT), 2, p); } continue; }
       if (p.state === 'flee') {
         p.t -= dt; const fx = p.x - p.fx, fz = p.z - p.fz, fd = Math.hypot(fx, fz) || 1;
         let nx = p.x + fx / fd * 4.6 * dt, nz = p.z + fz / fd * 4.6 * dt;
@@ -6106,7 +6115,7 @@ G.peds = (function () {
         if (f > 0 && Math.abs(l) < 1.4 && R() < dt * 6) {
           p.state = 'dodge'; p.t = .55; const side = l >= 0 ? 1 : -1;
           p.dx = Math.cos(P.h) * side; p.dz = -Math.sin(P.h) * side;
-          if (p.say <= 0) { G.hud.bubble([p.x, 2, p.z], G.pick(R, DODGE), 1.6); p.say = 5; G.emit && G.emit('scare', p); }
+          if (p.say <= 0) { G.hud.bubble([p.x, 2, p.z], G.pick(R, DODGE), 1.6, p); p.say = 5; G.emit && G.emit('scare', p); }
         }
       }
       // collision with the scooter
@@ -6209,11 +6218,11 @@ G.peds = (function () {
       if (!p.active || p.state === 'down' || p.state === 'out') continue;
       if (Math.hypot(p.x - x, p.z - z) > r) continue;
       p.state = 'flee'; p.t = 6 + R() * 5; p.fx = x; p.fz = z; p.side = R() < .5 ? 1 : -1; p.cross = null;
-      if (p.say <= 0 && R() < .35) { G.hud.bubble([p.x, 2, p.z], G.pick(R, SCREAM), 1.4); p.say = 4; }
+      if (p.say <= 0 && R() < .35) { G.hud.bubble([p.x, 2, p.z], G.pick(R, SCREAM), 1.4, p); p.say = 4; }
     }
   }
   const BEG = ['Okay, okay!', 'Don\'t shoot!', 'Take it easy!', 'Please, man!', 'I don\'t want trouble!'];
-  function holdUp(p) { if (p.state === 'hands') { p.t = Math.max(p.t, .5); return; } if (['out', 'down', 'flee'].includes(p.state)) return; p.state = 'hands'; p.t = 1.1; p.cross = null; if (p.say <= 0) { G.hud.bubble([p.x, 2.1, p.z], G.pick(R, BEG), 1.6); p.say = 5; } }
+  function holdUp(p) { if (p.state === 'hands') { p.t = Math.max(p.t, .5); return; } if (['out', 'down', 'flee'].includes(p.state)) return; p.state = 'hands'; p.t = 1.1; p.cross = null; if (p.say <= 0) { G.hud.bubble([p.x, 2.1, p.z], G.pick(R, BEG), 1.6, p); p.say = 5; } }
   function hurt(p, dmg, fx, fz) {
     if (p.state === 'out') return false;
     p.hp -= dmg;
@@ -6224,7 +6233,7 @@ G.peds = (function () {
   function bail(x, z, look, fx, fz) {
     const P = G.player.S, p = list.find(q => !q.spot && (q.state === 'walk' || q.state === 'idle') && Math.hypot(q.x - P.x, q.z - P.z) > 75 && Math.hypot(q.x - x, q.z - z) > 60); if (!p) return null;
     const loops = G.city.loops; let bd = 1e9; for (let li = 0; li < loops.length; li++) { const L = loops[li], n = perim(L); for (let u = 0; u < n; u += 6) { const [a, b] = at(L, u), d = Math.hypot(a - x, b - z); if (d < bd) { bd = d; p.li = li; p.u = u; } } }
-    if (look) p.look = Object.assign({}, look, { s: Math.max(look.s || 1, .96) }); Object.assign(p, { x, z, state: 'flee', t: 9, fx, fz, side: R() < .5 ? 1 : -1, cross: null, hp: 60, down: 0, active: true, night: true, say: 0, _a: null }); G.hud.bubble([x, 2, z], G.pick(R, ['My car!', 'It\'s gonna blow!', 'GET BACK!', 'Nooo, my whip!']), 1.8); return p;
+    if (look) p.look = Object.assign({}, look, { s: Math.max(look.s || 1, .96) }); Object.assign(p, { x, z, state: 'flee', t: 9, fx, fz, side: R() < .5 ? 1 : -1, cross: null, hp: 60, down: 0, active: true, night: true, say: 0, _a: null }); G.hud.bubble([x, 2, z], G.pick(R, ['My car!', 'It\'s gonna blow!', 'GET BACK!', 'Nooo, my whip!']), 1.8, p); return p;
   }
   /* how many people could see something happen here */
   function witnesses(x, z, r) { let n = 0; for (const p of list) if (p.active && p.state !== 'out' && p.state !== 'down' && Math.hypot(p.x - x, p.z - z) < r) n++; return n; }
@@ -6604,7 +6613,7 @@ G.boom = (function () {
   }
   const YELL = ['GRENADE!', 'Oh sh—', 'MOVE MOVE!', 'Get back!', 'RUN!'];
   /* whoever sees it land gets away from it, if there is time */
-  function scatter(q) { for (const f of G.combat.fighters) if (!f.out && !f.gone && hyp(f.x - q.x, f.z - q.z) < 8.5 && !(f.scare > 0)) { f.scare = Math.max(.9, q.t + .35); f.scareX = q.x; f.scareZ = q.z; f.tac = null; if (R() < .5) G.hud.bubble([f.x, 2.05, f.z], G.pick(R, YELL), 1.2); } G.peds.panic(q.x, q.z, 9); }
+  function scatter(q) { for (const f of G.combat.fighters) if (!f.out && !f.gone && hyp(f.x - q.x, f.z - q.z) < 8.5 && !(f.scare > 0)) { f.scare = Math.max(.9, q.t + .35); f.scareX = q.x; f.scareZ = q.z; f.tac = null; if (R() < .5) G.hud.bubble([f.x, 2.05, f.z], G.pick(R, YELL), 1.2, f); } G.peds.panic(q.x, q.z, 9); }
   /* where it would go if you let go now: points along the way, for the dotted line */
   function path(o, v) { const q = { x: o[0], y: o[1], z: o[2], vx: v[0], vy: v[1], vz: v[2] }, pts = []; for (let i = 0; i < 46; i++) { if (bounce(q, 1 / 24)) { pts.push([q.x, q.y, q.z]); break; } pts.push([q.x, q.y, q.z]); } return pts; }
 
@@ -6615,7 +6624,7 @@ G.boom = (function () {
     stepCars(dt); stepWrecks(dt); stepFires(dt); stepItems(dt); stepBits(dt); stepPeople(dt); stepRockets(dt); stepNades(dt); stepSprites(dt);
     for (let i = alarms.length - 1; i >= 0; i--) { const a = alarms[i]; a.t -= dt; a.b += dt; if (a.t <= 0 || a.c.gone) { a.c.blink = false; drop(alarms, i); continue; } const on = a.b % .62 < .31; if (on && !a.c.blink) play('alarm', far(a.c.x, a.c.z)); a.c.blink = on; }
     // people who stop to look at a burning car, and film it
-    if ((gawkT -= dt) < 0) { gawkT = 1.1; for (const w of wrecks) if (w.age > 5 && w.age < 45 && w.heat > .1) for (const p of G.peds.list) if (p.active && (p.state === 'walk' || p.state === 'idle') && R() < .3) { const d = hyp(p.x - w.x, p.z - w.z); if (d > 11 && d < 30) { p.state = 'gawk'; p.t = rnd(4, 8); p.gawk = R() < .6 ? 'film' : 'talk'; p.gx = w.x; p.gz = w.z; if (p.say <= 0 && R() < .3) { G.hud.bubble([p.x, 2.05, p.z], G.pick(R, ['Yo that car just blew up!', 'Somebody call the fire department!', 'Nah, I\'m filming this.', 'What is going ON out here?!']), 2.2); p.say = 9; } } } }
+    if ((gawkT -= dt) < 0) { gawkT = 1.1; for (const w of wrecks) if (w.age > 5 && w.age < 45 && w.heat > .1) for (const p of G.peds.list) if (p.active && (p.state === 'walk' || p.state === 'idle') && R() < .3) { const d = hyp(p.x - w.x, p.z - w.z); if (d > 11 && d < 30) { p.state = 'gawk'; p.t = rnd(4, 8); p.gawk = R() < .6 ? 'film' : 'talk'; p.gx = w.x; p.gz = w.z; if (p.say <= 0 && R() < .3) { G.hud.bubble([p.x, 2.05, p.z], G.pick(R, ['Yo that car just blew up!', 'Somebody call the fire department!', 'Nah, I\'m filming this.', 'What is going ON out here?!']), 2.2, p); p.say = 9; } } } }
   }
   /* ---------- drawing ---------- */
   const mat = (b, s) => { const r = b.r; return new Float32Array([r[0] * s, r[3] * s, r[6] * s, 0, r[1] * s, r[4] * s, r[7] * s, 0, r[2] * s, r[5] * s, r[8] * s, 0, b.x, b.y, b.z, 1]); };
@@ -6692,7 +6701,7 @@ G.combat = (function () {
   const P = () => G.player.S;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const toast = (m, k) => G.hud && G.hud.toast(m, k);
-  const say = (f, text, t = 1.8) => { if (f.say > 0) return; G.hud && G.hud.bubble([f.x, 2.05, f.z], text, t); f.say = 3.5; };
+  const say = (f, text, t = 1.8) => { if (f.say > 0) return; G.hud && G.hud.bubble([f.x, 2.05, f.z], text, t, f); f.say = 3.5; };
 
   /* ---------- people ---------- */
   function lookFor(team) {
@@ -7190,7 +7199,7 @@ G.combat = (function () {
     if (seen) { st.seenT = 0; if (st.heat >= 15 && !st.wanted) { st.wanted = true; dispatch(); } } else st.seenT += dt;
     // walking around with a gun out near the police
     if (!st.calm && (p.mode === 'walk' ? armed() : A.on) && policeSees(p.x, p.z, 22)) { st.heat = Math.min(100, Math.max(st.heat, 0) + dt * 5); st.seenT = 0; if (st.heat >= 20 && !st.wanted) { st.wanted = true; dispatch(); } if ((st.brandishSay -= dt) <= 0) { st.brandishSay = 4; const cop = fighters.find(f => f.kind === 'cop' && !f.out && dist(f, p) < 22); if (cop) say(cop, 'Drop the weapon!'); } }
-    if (st.seenT > 10) st.heat = Math.max(0, st.heat - dt * 2.5);
+    if (st.seenT > 10 || (!st.wanted && st.heat < 15 && st.callT < 0)) st.heat = Math.max(0, st.heat - dt * 2.5);   // a little that nobody called in is forgotten, even with the police around
     if (st.wanted && st.heat < 8) { st.wanted = false; releaseUnits(); toast('You lost the police.', 'good'); }
     if (st.heat <= 0) st.camT = 0;
     for (const c of G.traffic.cars) if (c.flat && (c.fume = (c.fume || 0) - dt) < 0 && dist(c, p) < 70) { c.fume = .1; G.fx && G.fx.fume && G.fx.fume(c.x + Math.sin(c.h) * c.L * .4, .95, c.z + Math.cos(c.h) * c.L * .4); }
@@ -8230,7 +8239,8 @@ G.hud = (function () {
 
   /* ---------- messages ---------- */
   function toast(msg, kind = 'info') { const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = msg; const box = $('toasts'); box.appendChild(el); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => el.remove(), kind === 'scout' ? 5200 : 3400); }
-  function bubble(pos, text, dur) { for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; if (Math.hypot(b.pos[0] - pos[0], b.pos[2] - pos[2]) < .6) { b.el.remove(); bubbles.splice(i, 1); } } const el = document.createElement('div'); el.className = 'bub'; el.textContent = text; $('bubbles').appendChild(el); bubbles.push({ pos, el, t: dur }); }
+  /* what somebody on the street says. With who it stays over their head, and their mouth says it */
+  function bubble(pos, text, dur, who) { if (who) { who.lips = G.mission.lips(text, dur); who.tt = G.simT + dur; } for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; if (Math.hypot(b.pos[0] - pos[0], b.pos[2] - pos[2]) < .6) { b.el.remove(); bubbles.splice(i, 1); } } const el = document.createElement('div'); el.className = 'bub'; el.textContent = text; $('bubbles').appendChild(el); bubbles.push({ pos, el, t: dur, who }); }
   /* big moment across the middle of the screen */
   function banner(title, sub = '', hot = false) { const b = $('banner'); b.innerHTML = `<div class="${hot ? 'hot' : ''}"><b>${esc(title)}</b><span>${esc(sub)}</span></div>`; clearTimeout(banner.t); banner.t = setTimeout(() => { b.innerHTML = ''; }, 3500); }
   function tune(a, b) { $('tune').innerHTML = `${esc(a)}<small>${esc(b)}</small>`; $('tune').classList.add('on'); clearTimeout(tune.t); tune.t = setTimeout(() => $('tune').classList.remove('on'), 4200); }
@@ -8383,7 +8393,7 @@ G.hud = (function () {
   /* the crosshair sits in the middle of the screen, brackets and health on whoever you are locked on to, a mark for every hit */
   let markN = 0, tipT = 0;
   function drawAim(gun, up, w, cam) {
-    const CB = G.combat, A = G.aim.A, st = CB.st, live = q => q && G.aim.live(q), see = up && (A.ride ? A.up > .6 : A.k > .55), who = A.who; cls('aim', 'hide', !see); { const sc = gun && A.scope > .5; cls('scope', 'hide', !sc); cls('zoom', 'hide', !sc || !w.zooms); cls('zoom', 'lit', !!A.z2); if (sc) { const t = Math.round(46 / (A.fov * 57.3)) + '×  ·  ' + (A.far > 230 ? '—' : Math.round(A.far) + ' m'); if (seen.sct !== t) { seen.sct = t; $('scope').querySelector('span').textContent = t; } } }
+    const CB = G.combat, A = G.aim.A, st = CB.st, live = q => q && G.aim.live(q), see = up && (A.ride ? A.up > .6 : A.k > .55), who = A.who; cls('aim', 'hide', !see); { const sc = gun && A.scope > .5; cls('scope', 'hide', !sc); cls('hud', 'scoped', sc); cls('zoom', 'hide', !sc || !w.zooms); cls('zoom', 'lit', !!A.z2); if (sc) { const t = Math.round(46 / (A.fov * 57.3)) + '×  ·  ' + (A.far > 230 ? '—' : Math.round(A.far) + ' m'); if (seen.sct !== t) { seen.sct = t; $('scope').querySelector('span').textContent = t; } } }
     // on foot the crosshair is the middle of the picture, on the scooter it sits where the gun points
     if (see) { const q = A.ride ? G.R.project(cam, A.point) : null, k = q ? q.map(Math.round).join() : ''; if (seen.at !== k) { seen.at = k; const e = $('aim').style; e.left = q ? q[0] + 'px' : ''; e.top = q ? q[1] + 'px' : ''; } if (A.ride && !q) cls('aim', 'hide', true); const g = Math.round(G.clamp(G.aim.gap(cam), 4, 90)); if (seen.gap !== g) { seen.gap = g; $('aim').style.setProperty('--g', g + 'px'); } cls('aim', 'shot', w.pellets > 1); cls('aim', 'foe', live(who) && G.aim.foe(who)); cls('aim', 'head', live(who) && A.part === 'head'); cls('aim', 'stop', A.blocked || st.reload > 0); }
     if (st.mark && st.mark.n !== markN) { markN = st.mark.n; const x = $('aim').querySelector('s'); x.className = st.mark.kind; void x.offsetWidth; x.classList.add('on'); if (st.mark.head) { const e = $('aim').querySelector('em'); e.textContent = 'HEADSHOT'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); } }
@@ -8429,7 +8439,7 @@ G.hud = (function () {
     if (IN) { road = ''; const h = IN.police >= 0 ? IN.police > 0 ? 'POLICE IN ' + Math.ceil(IN.police) : 'POLICE' : ''; cls('venue', 'bad', !!h); txt('venue', h || IN.name || ''); }
     if (!IN && (roadT -= dt) <= 0) { roadT = .4; const nm = G.city.streetAt(P.x, P.z); if (nm && nm !== road) { road = nm; $('street').innerHTML = `${esc(nm)}<small>${esc(ZONE(P.x, P.z))}</small>`; $('street').classList.add('on'); clearTimeout(update.t); update.t = setTimeout(() => $('street').classList.remove('on'), 3800); } }
     if (G.settings.fps) { fpsN++; if ((fpsT += dt) > .5) { $('street').classList.add('on'); $('street').innerHTML = Math.round(fpsN / fpsT) + ' fps · ' + Math.round(G.R.scaleK * 100) + '%'; fpsN = fpsT = 0; } }
-    for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.t -= dt; const p = G.R.project(cam, b.pos); if (b.t <= 0) { b.el.remove(); bubbles.splice(i, 1); continue; } if (!p || Math.hypot(b.pos[0] - P.x, b.pos[2] - P.z) > 45) { b.el.style.display = 'none'; continue; } b.el.style.display = ''; b.el.style.left = p[0] + 'px'; b.el.style.top = p[1] + 'px'; }
+    for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.t -= dt; if (b.who) { b.pos[0] = b.who.x; b.pos[2] = b.who.z; } const p = G.R.project(cam, b.pos); if (b.t <= 0) { b.el.remove(); bubbles.splice(i, 1); continue; } if (!p || Math.hypot(b.pos[0] - P.x, b.pos[2] - P.z) > 45) { b.el.style.display = 'none'; continue; } b.el.style.display = ''; b.el.style.left = p[0] + 'px'; b.el.style.top = p[1] + 'px'; }
     if (!IN) drawMap(cam.yaw + Math.PI, dt); if (phoneOpen && (lastPhone += dt) > 1) { lastPhone = 0; if (tab === 'runnr' || tab === 'bank') renderPhone(); else $('phTime').textContent = r.clock(); }
   }
   return { get phoneOpen() { return phoneOpen; }, get tab() { return tab; }, initControls, toast, bubble, banner, tune, trick, combo, level, update, buildMap, togglePhone, renderPhone, openApp, openShop, outcome, photo, get mapBase() { return mapBase; } };
@@ -8606,7 +8616,7 @@ G.inside = (function () {
 
   /* ---------- the people in there ---------- */
   const person = o => Object.assign({ room: true, x: X0, z: 0, y: 0, h: 0, state: 'act', act: 'stand', t: 0, phase: R() * 6, seed: R() * 6, active: true, say: 1 + R() * 3, down: 0, hp: 60, limp: 0, low: 0, cross: null }, o);
-  const talk = (o, s, t = 1.9) => { if (o.say > 0) return; G.hud.bubble([o.x, 2.05, o.z], s, t); o.say = 3; };
+  const talk = (o, s, t = 1.9) => { if (o.say > 0) return; G.hud.bubble([o.x, 2.05, o.z], s, t, o); o.say = 3; };
   const pick = a => a[Math.floor(R() * a.length)], up = () => on.people.filter(o => o.active && o.state !== 'out');
   const AIM = ['Okay! Okay!', 'Take it easy, man!', 'Don’t shoot!', 'Please, I got kids!'], BACK = ['Hey! Staff only back here.', 'You can’t be back here.'], OUT = ['You again? Get OUT!', 'I’m calling the cops right now!'];
   function crew(dt) {
@@ -8992,7 +9002,7 @@ G.mission = (function () {
   function pack() { const c = G.combat, p = P(); return { cash: S().cash, inv: copy(c.inv), armor: c.st.armor, inj: p.inj, batt: p.batt, t: S().t, bag: copy(G.lick ? G.lick.st.bag : []), log: S().log.slice() }; }
   function unpack(s) { const c = G.combat, p = P(); S().cash = s.cash; S().log = s.log.slice(); Object.assign(c.inv, copy(s.inv)); c.st.armor = s.armor; p.inj = Math.min(s.inj, 40); p.batt = Math.max(s.batt, .35); if (G.lick) G.lick.st.bag = copy(s.bag); }
   function begin(def, i = 0, kit = null) {
-    if (cur) clear(); if (i === 0) { P()._w = null; P().inj = Math.min(P().inj, 15); P().batt = Math.max(P().batt, .45); fetch_(); } extras = extras.filter(a => a.keep); const s = S(); s.online = false; s.offer = null; G.shift && G.shift.cancel(); G.places && G.places.clearPin && G.places.clearPin();
+    if (cur) clear(); if (i === 0) { P()._w = null; P().inj = Math.min(P().inj, 15); P().batt = Math.max(P().batt, .45); fetch_(); if (G.combat.calm) G.combat.calm(); } extras = extras.filter(a => a.keep); const s = S(); s.online = false; s.offer = null; G.shift && G.shift.cancel(); G.places && G.places.clearPin && G.places.clearPin();
     cur = { def, i: -1, t: 0, st: 0, cast: {}, foes: [], cars: [], items: [], props: [], bars: {}, timer: null, goal: null, button: null, dt: 0, snap: pack(), quiet: !!def.quiet, got: 0, kit: kit || {} }; cur.first = cur.snap; hush(); if (!auto.on) { fader.v = 1; fader.to = 0; fader.k = 2.4; } document.body.classList.add('onjob'); stage(i);
     if (!auto.on && i === 0) cur.title = .5;
   }
@@ -9017,7 +9027,7 @@ G.mission = (function () {
   function lost(kind) { if (!cur) return false; cur.why = null; lose(kind === 'busted' ? 'You got arrested.' : 'You went down.'); cur.dead = true; return true; }
   function passed() {
     const def = cur.def, k = cur.kit, pay = k.again ? 0 : Math.round(k.pay != null ? k.pay : def.pay || 0), lines = [], first = cur.first; const s = S(); if (pay) { s.cash += pay; s.earned += Math.max(0, pay); s.log.unshift([G.runnr.clock(), def.name, pay]); lines.push('+' + money(pay)); } if (!k.again) for (const q of k.lines || []) lines.push(q);
-    G.combat.st.calm = false; clear(); if (k.again) { const t = S().t, i = P().inj; unpack(first); S().t = t; P().inj = i; } if (def.after) def.after(k); if (G.story) G.story.passed(def, k); snd('passed'); document.body.classList.remove('onjob');
+    G.combat.st.calm = false; clear(); if (k.again) { const t = S().t, i = P().inj; unpack(first); S().t = t; P().inj = i; } if (def.after) def.after(k); if (G.story) G.story.passed(def, k); snd('passed'); clearTimeout(begin.t); put('mtitle', ''); document.body.classList.remove('onjob');
     if (!auto.on) { put('mpass', '<b>MISSION PASSED</b><i>' + esc(def.name) + '</i>' + lines.map(q => '<span>' + esc(q) + '</span>').join('')); clearTimeout(passed.t); passed.t = setTimeout(() => put('mpass', ''), 6500); } G.save();
   }
   /* put the player somewhere: on foot with the scooter next to them, or on it */
@@ -9112,20 +9122,26 @@ G.mission = (function () {
   /* a camera for somebody who is talking. over: past the shoulder of whoever listens, close: just the face, two: both of them, wide: from farther off */
   function frame(kind, A, B, side) {
     const a = eyes(A), b = B && B !== A ? eyes(B) : null, h = b ? Math.atan2(b[0] - a[0], b[2] - a[2]) : A.h, d = b ? hyp(b[0] - a[0], b[2] - a[2]) : 1.5, f = [Math.sin(h), 0, Math.cos(h)], r = [Math.cos(h) * side, 0, -Math.sin(h) * side], at = (o, x, y, z) => [o[0] + r[0] * x + f[0] * z, o[1] + y, o[2] + r[2] * x + f[2] * z];
-    if (kind === 'over' && b && d < 4) return { eye: at(a, .62, .06, d + .62), at: at(a, -.08, -.08, 0), fov: cl(1.24 / (d + .62), .30, .56) }; if (kind === 'two' && b) { const m = [(a[0] + b[0]) / 2, a[1], (a[2] + b[2]) / 2]; return { eye: at(m, 1.7 + d * .75, -.12, -.25), at: at(m, 0, -.24, 0), fov: .84 }; }
-    if (kind === 'wide') return { eye: at(a, 3.4, .55, d * .6 + 3.6), at: at(a, -.2, -.5, d * .4), fov: .82 }; if (kind === 'low') return { eye: at(a, .7, -.95, 1.9), at: at(a, 0, -.12, 0), fov: .72 }; return { eye: at(a, .42, -.02, 1.42), at: at(a, -.04, -.03, 0), fov: .46 };
+    if (kind === 'over' && b && d < 4) return { eye: at(a, .62, .06, d + .62), at: at(a, -.08, -.08, 0), fov: cl(1.04 / (d + .62), .28, .50) }; if (kind === 'two' && b) { const m = [(a[0] + b[0]) / 2, a[1], (a[2] + b[2]) / 2]; return { eye: at(m, 1.7 + d * .75, -.12, -.25), at: at(m, 0, -.24, 0), fov: .84 }; }
+    if (kind === 'wide') return { eye: at(a, 3.4, .55, d * .6 + 3.6), at: at(a, -.2, -.5, d * .4), fov: .82 }; if (kind === 'low') return { eye: at(a, .7, -.95, 1.9), at: at(a, 0, -.12, 0), fov: .72 }; return { eye: at(a, .40, -.03, 1.34), at: at(a, -.035, -.045, 0), fov: .40 };
   }
   function clip(q) { if (!IN()) { q.eye[1] = Math.max(q.eye[1], C().groundY(q.eye[0], q.eye[2]) + .35); return q; } const X = G.inside.X0; q.eye[0] = cl(q.eye[0], X - 3.4, X + 3.4); q.eye[2] = cl(q.eye[2], -4.4, 4.2); q.eye[1] = cl(q.eye[1], .35, 2.8); return q; }
   const turn = (a, b) => { if (!a || !b || a === b || a.down || a.ride || a.onBike || (a.act && a.act.sit) || hyp(b.x - a.x, b.z - a.z) > 12) return; a.h = Math.atan2(b.x - a.x, b.z - a.z); };
   function shoot(kind, id, to) {
+    if (!kind) kind = scene.last === id + 'over' ? 'close' : 'over'; scene.last = id + kind;   // the same person twice in a row: go nearer
     const A = who(id), B = to ? who(to) : id === 'ME' ? who(scene.main) : P(); if (!scene.hold) { turn(A, B); if (B !== P() || to) turn(B, A); } const list = [kind || 'over', 'over', 'close', 'two']; if (!scene.side) scene.side = 1; let q = null;
     if (kind && kind.eye) q = kind; else if (A.down) { const a = [A.x, (A.y || .16) + .22, A.z], b = eyes(B === A ? P() : B), l = hyp(a[0] - b[0], a[2] - b[2]) || 1, s = [(a[2] - b[2]) / l, (b[0] - a[0]) / l]; q = { eye: [b[0] + (a[0] - b[0]) * .25 + s[0] * .35, b[1] - .12, b[2] + (a[2] - b[2]) * .25 + s[1] * .35], at: a, fov: .62 }; }
     if (!q) for (const k of list) { for (const s of [scene.side * (id === 'ME' ? -1 : 1), scene.side * (id === 'ME' ? 1 : -1)]) { const c = clip(frame(k, A, B, s)); if (free(eyes(A), c.eye) && !crowd(c, A, B, k)) { q = c; break; } } if (q) break; } q = q || clip(frame('close', A, B, 1));
     if (innerHeight > innerWidth && (kind === 'wide' || kind === 'two' || (kind && kind.eye))) q.fov = Math.min(1.25, q.fov * 1.5);   // a phone held upright sees less to the sides
-    scene.cam = { eye: q.eye, at: q.at, fov: q.fov, yaw: 0, up: [0, 1, 0], focus: [A.x, A.y || 0, A.z], cut: true, mb: 0 }; scene.ct = 0; scene.drift = (R() < .5 ? -1 : 1) * .035;
+    /* the lens is in focus on whoever talks: the nearer the shot, the softer what is behind them */
+    const e = eyes(A), D = hyp(e[0] - q.eye[0], e[1] - q.eye[1], e[2] - q.eye[2]), soft = cl(5.2 * (.46 / q.fov) * (1.5 / Math.max(D, .9)), .6, 7.5);
+    scene.cam = { eye: q.eye, at: q.at, fov: q.fov, dof: [D, .14 + D * .07, soft, soft * 1.15], yaw: 0, up: [0, 1, 0], focus: [A.x, A.y || 0, A.z], cut: true, mb: 0 }; scene.ct = 0; scene.drift = (R() < .5 ? -1 : 1) * .035;
   }
-  /* somebody else's head right in front of the lens */
-  function crowd(c, A, B, k) { for (const o of [P(), ...Object.values(cur.cast)]) { if (o.off || o === A) continue; const d = hyp(o.x - c.eye[0], o.z - c.eye[2]); if (d < (o === B && k === 'over' ? .45 : .75)) return true; } return false; }
+  /* somebody standing between the lens and whoever talks, or right where the lens is. Whoever stands behind the camera is not in the way */
+  function crowd(c, A, B, k) {
+    const e = c.eye, f = [c.at[0] - e[0], c.at[2] - e[2]], l = hyp(...f) || 1, far = hyp(A.x - e[0], A.z - e[2]);
+    for (const o of [P(), ...Object.values(cur.cast)]) { if (o.off || o === A || o.down) continue; const x = o.x - e[0], z = o.z - e[2], on = (x * f[0] + z * f[1]) / l, side = Math.abs(x * f[1] - z * f[0]) / l; if (hyp(x, z) < .30) return true; if (o === B && k === 'over') continue; if (on > .05 && on < far - .25 && side < .34 + on * .10) return true; } return false;
+  }
   /* list: [who, 'line', shot, to] | { choice: [...], key, who } | { run: fn } | { wait: seconds, shot, who } */
   function* talk(list, o = {}) {
     const p = P(), back = p.mode === 'ride'; if (!o.now) { fader.to = 1; fader.k = 4.5; for (let t = 0; t < .28 && !auto.on; t += cur.dt || .016) yield; }
@@ -9135,7 +9151,7 @@ G.mission = (function () {
     for (const q of list) {
       if (q.run) { q.run(); continue; } if (q.hold != null) { scene.hold = q.hold; continue; } if (q.wait) { if (q.shot) shoot(q.shot, q.who || scene.main, q.to); say(null); scene.t = 0; while (scene.t < q.wait && !scene.skip && !auto.on) yield; continue; }
       if (q.choice) { scene.skip = false; shoot(q.shot || 'over', q.who || scene.main); scene.ans = null; ask(q); if (auto.on) scene.ans = cl(auto.pick, 0, q.choice.length - 1); while (scene.ans == null) { pose(null); yield; } answer = scene.ans; put('mask', ''); snd('chime', 1); if (q.key) cur.kit[q.key] = answer; continue; }
-      const [id, text, shot, to] = typeof q === 'function' ? q(answer) || [] : q; if (!text) continue; const line = typeof text === 'function' ? text(answer) : text; if (!line) continue; if (scene.skip) continue; const far = id[0] === '@', on = () => { pose(far ? 'ME' : id, to); if (far || o.phone) { p.pose = { phone: 2 }; p.talk = far ? 0 : 1; } }; shoot(far ? shot || 'close' : shot, far ? 'ME' : id, to); say(far ? id.slice(1) : id, line, far); on(); scene.t = 0; scene.go = false; const T = Math.max(1.7, .9 + line.length * .058); let k = 0; while (!scene.go && !scene.skip && scene.t < T && !auto.on) { if (++k % 40 === 0) on(); yield; }
+      const [id, text, shot, to] = typeof q === 'function' ? q(answer) || [] : q; if (!text) continue; const line = typeof text === 'function' ? text(answer) : text; if (!line) continue; if (scene.skip) continue; const far = id[0] === '@', on = () => { pose(far ? 'ME' : id, to); if (far || o.phone) { p.pose = { phone: 2 }; p.talk = far ? 0 : 1; } }; shoot(far ? shot || 'close' : shot, far ? 'ME' : id, to); say(far ? id.slice(1) : id, line, far); on(); scene.t = 0; if (!far) who(id).lips = lips(line, Math.max(1.7, .9 + line.length * .058)); scene.go = false; const T = Math.max(1.7, .9 + line.length * .058); let k = 0; while (!scene.go && !scene.skip && scene.t < T && !auto.on) { if (++k % 40 === 0) on(); yield; }
     }
     say(null); pose(null); if (!o.stay) { fader.to = 1; fader.k = 4.5; for (let t = 0; t < .26 && !auto.on; t += cur.dt || .016) yield; } endScene(); fader.to = 0; fader.k = 3; G.camJump = true; if (back && o.remount !== false) { G.player.SC.x = p.x; G.player.SC.z = p.z; p.mode = 'ride'; p.v = 0; } return answer;
   }
@@ -9145,6 +9161,13 @@ G.mission = (function () {
     while (choice ? scene.ans == null : !scene.go && !scene.skip && scene.t < 9 && !auto.on) yield; const a = scene.ans; document.body.classList.remove('dark'); if (key) cur.kit[key] = a; endScene(); fader.v = fader.to = 1; return a;
   }
   function endScene() { if (!scene) return; scene = null; document.body.classList.remove('scene'); put('msub', ''); put('mask', ''); P().pose = null; if (cur) for (const id in cur.cast) { cur.cast[id].pose = cur.cast[id].sb = null; cur.cast[id].talk = 0; } if (G.inside.on) { G.inside.on.view = null; for (const o of G.inside.on.people) o.talk = 0; } }
+  /* the shape of the mouth for every letter: how far open, how round. p, b and m close it, a comma is a short breath */
+  const LIP = { a: [1, 0], e: [.58, 0], i: [.46, 0], o: [.86, .85], u: [.5, 1], y: [.36, 0], w: [.22, 1], r: [.30, .35], l: [.38, 0], h: [.42, 0], k: [.34, 0], g: [.34, 0], c: [.30, .1], x: [.3, 0], q: [.25, .8], j: [.3, .5], f: [.10, 0], v: [.12, 0], m: [0, .1], b: [0, .1], p: [0, .1] };
+  function lips(text, time) {
+    const K = [], q = String(text).toLowerCase(); let t = .06; for (let i = 0; i < q.length; i++) { const c = q[i], v = LIP[c]; if (v) K.push([t += c === q[i - 1] ? .02 : 'aeiou'.includes(c) ? .080 : .052, v[0], v[1]]); else if (/[a-z0-9]/.test(c)) K.push([t += .050, .20, 0]); else if (c === ' ') K.push([t += .040, .14, 0]); else if (/[.!?…:]/.test(c)) K.push([t += .07, 0, 0], [t += .22, 0, 0]); else if (c === ',') K.push([t += .05, 0, 0], [t += .11, 0, 0]); }
+    const s = Math.min(1.15, Math.max(.6, (time - .3) / Math.max(.3, t))), t0 = G.simT, up = /\?/.test(q) ? .75 : /!/.test(q) ? .55 : .15, loud = /[A-Z]{3}|!/.test(text) ? 1.2 : 1; let n = 0;
+    return now => { const u = (now - t0) / s; if (u < 0 || u > t + .1) return [0, 0, 0]; if (n >= K.length || K[Math.max(0, n - 1)][0] > u) n = 0; while (n < K.length - 1 && K[n][0] < u) n++; const k = K[n] || [0, 0, 0]; return [Math.min(1, k[1] * loud), k[2], up * (.5 + .5 * Math.sin(u * 2.3))]; };
+  }
   function say(id, line, far) { put('msub', id ? '<b style="color:' + (TINT[id] || '#cbff52') + '"' + (far ? ' class="far"' : '') + '>' + esc(name(id)) + '</b><span>' + esc(line) + '</span>' : ''); }
   /* who talks and who listens */
   function pose(id, to) { const p = P(), A = id ? who(id) : null, B = id ? (to ? who(to) : id === 'ME' ? who(scene.main) : p) : null, all = [p, ...Object.values(cur.cast), ...(G.inside.on ? G.inside.on.people.filter(o => o.staff) : [])]; for (const o of all) { o.talk = o === A ? 1 : 0; if (o === A) o.pose = Object.assign({}, o.act || {}, o.act && (o.act.sit || o.act.squat) ? {} : { talk: true }, { look: eyes(B === A ? p : B) }); else if (A && hyp(o.x - A.x, o.z - A.z) < 7) o.pose = Object.assign({}, o.act || {}, { look: eyes(A) }); else o.pose = o === p ? {} : null; } }
@@ -9153,15 +9176,15 @@ G.mission = (function () {
   /* the camera of the moment, for main.js (street) and inside.js (rooms) */
   function view() {
     if (!scene || !scene.cam) { if (fader.v > .002) return null; return null; } const c = scene.cam, t = scene.ct, r = [Math.cos(Math.atan2(c.at[0] - c.eye[0], c.at[2] - c.eye[2])), -Math.sin(Math.atan2(c.at[0] - c.eye[0], c.at[2] - c.eye[2]))], k = scene.drift * t, v = scene.v || (scene.v = {}); Object.assign(v, c, { eye: [c.eye[0] + r[0] * k, c.eye[1] + Math.sin(t * .7) * .004, c.eye[2] + r[1] * k], cut: c.cut }); c.cut = false; v.yaw = Math.atan2(v.at[0] - v.eye[0], v.at[2] - v.eye[2]);
-    const n = G.night || 0; v.light = n > .15 && !IN() ? [{ x: v.eye[0] + r[0] * 1.3, y: v.at[1] + 1.2, z: v.eye[2] + r[1] * 1.3, r: 8, cr: 6 * n, cg: 4.7 * n, cb: 3.5 * n, dx: 0, dy: 0, dz: 0, cone: null }] : null; return v;
+    const n = G.night || 0, q = (1 - n) * (1 - n) * 6.5; v.light = !IN() ? [{ x: v.eye[0] + r[0] * 1.3, y: v.at[1] + 1.0, z: v.eye[2] + r[1] * 1.3, r: 8, cr: 6 * n + q, cg: 4.7 * n + q * .94, cb: 3.5 * n + q * .84, dx: 0, dy: 0, dz: 0, cone: null }] : null; return v;   // a soft light next to the camera: faces never disappear in the shade
   }
 
   /* ---------- on the screen ---------- */
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), put = (id, h) => { if (seen[id] !== h) { seen[id] = h; const e = $(id); if (e) { e.innerHTML = h; e.classList.toggle('on', !!h); } } };
   /* a line while you keep playing. They wait for each other */
   function line(id, text, t) { const q = { id, text, t: t || Math.max(2.2, 1 + text.length * .062) }; if (talk_.t > 0) { talk_.q.push(q); return; } show(q); }
-  function show(q) { talk_.t = q.t; talk_.who = q.id; put('mline', '<b style="color:' + (TINT[q.id] || '#cbff52') + '">' + esc(name(q.id)) + '</b> ' + esc(q.text)); mouth(q.id, 1); }
-  const mouth = (id, v) => { const a = cur && cur.cast[id]; if (a) a.talk = v; };
+  function show(q) { talk_.t = q.t; talk_.who = q.id; put('mline', '<b style="color:' + (TINT[q.id] || '#cbff52') + '">' + esc(name(q.id)) + '</b> ' + esc(q.text)); mouth(q.id, 1, q); }
+  const mouth = (id, v, q) => { const a = id === 'ME' ? P() : cur && cur.cast[id]; if (a) { a.talk = v; if (q) a.lips = lips(q.text, q.t); } };
   function next() { put('mline', ''); mouth(talk_.who, 0); const q = talk_.q.shift(); if (q) show(q); }
   function hush() { talk_.t = 0; talk_.q.length = 0; put('mline', ''); }
   function hud() {
@@ -9245,7 +9268,7 @@ G.mission = (function () {
   const ready = () => !cur && !over && !scene;
   function init() { document.addEventListener && document.addEventListener('pointerdown', e => { if (scene && !(e.target && e.target.closest && e.target.closest('button'))) scene.go = true; }); const b = $('mskip'); if (b) b.onclick = () => { if (scene) scene.skip = true; };
     if (window.addEventListener) window.addEventListener('keydown', e => { if (over && over.go) { if (e.code === 'Enter') { const q = $('mAgain'); if (q) q.click(); } return; } if (!scene) return; const n = '123'.indexOf(e.key), q = $('mask').querySelectorAll ? $('mask').querySelectorAll('button')[n] : null; if (n >= 0 && q) q.click(); else if (e.code === 'Escape') scene.skip = true; }); }
-  return { begin, tick, draw, view, hud, say: line, name, extra, extras: () => extras, target, blips, action, lost, clear, init, ready, M, LOOKS, NAMES, TINT, auto, round, road, get on() { return !!cur; }, get shot() { return scene ? scene.v : null; }, get solids() { return solids; }, get cur() { return cur; }, get scene() { return scene; }, get over() { return over; }, get busy() { return busy(); }, get fade() { return fader.v; }, get wants() { return cur && !scene && cur.goal ? cur.goal : null; } };
+  return { begin, tick, draw, view, hud, lips, say: line, name, extra, extras: () => extras, target, blips, action, lost, clear, init, ready, M, LOOKS, NAMES, TINT, auto, round, road, get on() { return !!cur; }, get shot() { return scene ? scene.v : null; }, get solids() { return solids; }, get cur() { return cur; }, get scene() { return scene; }, get over() { return over; }, get busy() { return busy(); }, get fade() { return fader.v; }, get wants() { return cur && !scene && cur.goal ? cur.goal : null; } };
 })();
 
 /* chapters: the story, "Rent Due". Fifteen missions in five chapters with choices and three endings, written with the tools in
@@ -9348,7 +9371,7 @@ G.story = (function () {
           ['RIOS', her() ? 'There you are. I’ve been out here ten minutes, baby.' : 'There he is. I’ve been out here ten minutes, bro.', 'wide'],
           ['ME', 'You see what Vance slid under my door?'],
           ['RIOS', 'Twenty-five hundred by Sunday? He slid one just like it under half this building.'],
-          ['ME', 'I’ve got sixty bucks and a scooter.', 'close'],
+          ['ME', 'I’ve got a scooter. That’s about it.', 'close'],
           ['RIOS', 'Then it’s a good thing you’ve got me.' + (her() ? '' : ' Day one, remember?')],
           ['RIOS', 'Days, you deliver. Nights, we’ll figure something out. But you ride like you’re scared of that thing.'],
           ['RIOS', 'Come on. I’ll show you how people get around out here. Keep up.', 'close']
@@ -9464,7 +9487,7 @@ G.story = (function () {
       function* (M, k) {
         const s = this.spot(); M.at(s.x, s.z + 2.4, PI); M.hour(1.5); const r = M.actor('RIOS', { x: s.x, z: s.z, h: 0, kind: 'dash', bike: [s.x + 1.7, s.z - .5, 2.8] });
         yield* M.talk([
-          ['RIOS', 'He works Tuesdays. Nobody home till six.', 'two'], ['ME', 'And if somebody is home?'], ['RIOS', 'Then we’re two people who got the wrong address.'],
+          ['RIOS', 'He works nights this week. Nobody home till six.', 'two'], ['ME', 'And if somebody is home?'], ['RIOS', 'Then we’re two people who got the wrong address.'],
           ['RIOS', 'The watches are in a case in the bedroom. Quiet hands. If you hear me, you leave.', 'close'], ['ME', 'And if I don’t hear you?'], ['RIOS', 'Then it’s going great.', 'close']
         ], { me: [s.x, s.z + 1.7, PI], remount: true });
         const h = house(); r.bike = null; M.trail(r, 3.4, .8); P().mode = 'ride'; k.bag = G.lick.st.bag.slice(); G.lick.st.bag = [];
@@ -9513,7 +9536,7 @@ G.story = (function () {
       function* (M) {
         const s = this.spot(); M.at(s.x + 2.4, s.z, -HP); M.hour(21); M.actor('TRE', { x: s.x, z: s.z, h: HP, kind: 'street', bike: [s.x - 1.2, s.z + 1.4, .6] });
         yield* M.talk([
-          ['TRE', 'Kash keeps his cars in a yard on Maple, out past Ninth. Purple. Every one of them.', 'two'], ['ME', 'So?'], ['TRE', 'So tonight they’re going to be black.', 'close'],
+          ['TRE', 'Kash keeps his cars in a yard on Maple, out past Eighth. Purple. Every one of them.', 'two'], ['ME', 'So?'], ['TRE', 'So tonight they’re going to be black.', 'close'],
           ['TRE', 'Here’s the other thing. I’ve got room for one more. You ride with us, you’re never alone at three in the morning again.'],
           { choice: ['“I’m in.”', '“I ride for myself.”'], key: 'join' }, a => ['TRE', a ? 'Respect. Then I pay you like a stranger, up front.' : 'Then stand up straight. You’re Northside now.', 'close'],
           ['TRE', 'Six of these. Count to two and be somewhere else.']
@@ -9555,7 +9578,7 @@ G.story = (function () {
       }
     ] },
 
-    { id: 'stormrun', name: 'Storm Run', chapter: 'THREE · COLORS', who: 'DEE', spot: () => ({ x: 338.4, z: 272.4, h: 0 }), hour: 22, pay: 220, call: [['DEE', 'Hi, this is Dee, a nurse at the hospital on Harbor. Mina gave me your number. Please hurry.']], brief: 'Nurse Dee needs a rider who doesn’t mind the weather. The hospital, on Oak.', stages: [
+    { id: 'stormrun', name: 'Storm Run', chapter: 'THREE · COLORS', who: 'DEE', spot: () => ({ x: 338.4, z: 272.4, h: 0 }), hour: 22, pay: 220, call: [['DEE', 'Hi, this is Dee, a nurse at the hospital on Oak. Mina gave me your number. Please hurry.']], brief: 'Nurse Dee needs a rider who doesn’t mind the weather. The hospital, on Oak.', stages: [
       function* (M, k) {
         const s = this.spot(); M.at(s.x, s.z + 2.4, PI); M.hour(22); M.sky({ cover: 1, rain: 1, wet: 1 }); M.actor('DEE', { x: s.x, z: s.z, h: 0 });
         yield* M.talk([
@@ -9580,7 +9603,7 @@ G.story = (function () {
           ['BELL', 'You ride past this building eleven times a day. I counted.', 'two'], ['ME', 'Is that a crime?'], ['BELL', 'No. Three burning cars is a crime. A man on a roof with a rifle is a crime. You want to see the pictures?', 'close'],
           ['BELL', 'It’s called RICO. It means I don’t have to catch you doing anything. I just have to catch you standing next to them.'], ['ME', 'What do you want?', 'close'],
           ['BELL', 'Not you. Vance. He keeps a red book. Everybody who owes him, everybody he sells to. Wear this for one night, and your folder gets lost.'],
-          { choice: ['“Give me the wire.”', '“I just deliver food.”'], key: 'wire' }, a => ['BELL', a ? 'Then your folder goes to the courthouse tonight, in a van, with everybody else’s. Drive safe.' : 'Nine o’clock, the yard on Birch, past Ninth. He’s meeting Kash. Get close, and don’t get seen.', 'close']
+          { choice: ['“Give me the wire.”', '“I just deliver food.”'], key: 'wire' }, a => ['BELL', a ? 'Then your folder goes to the courthouse tonight, in a van, with everybody else’s. Drive safe.' : 'Nine o’clock, the yard on Birch, past Eighth. He’s meeting Kash. Get close, and don’t get seen.', 'close']
         ], { me: [s.x, s.z + 1.8, PI] }); data().wire = k.wire === 0;
       },
       function* (M, k) {
@@ -9618,7 +9641,7 @@ G.story = (function () {
         yield* M.talk([['@KASH', 'Is this the delivery guy? I picked something up for you.'], ['ME', 'Where is ' + (her() ? 'she' : 'he') + '?', 'close'], ['@KASH', 'In the back of my van, being very rude to me.'], ['@KASH', 'Vance says you’d do anything for this one. He gave me the address and everything. Two hundred dollars.'], ['ME', 'Kash. Listen to me very carefully.', 'low'], ['@KASH', 'Look up. I’m going past your building right now.', 'close']], { phone: true, main: 'ME' });
       },
       function* (M, k) {
-        M.at(240, 222, HP, 'ride', true); M.calm(); need(M, 'pistol', 60); const c = M.car({ type: 'van', color: '#3a1660', from: [3, 3], to: [4, 3], t: 44, speed: 5, mark: 'van', route: [[4, 3], [5, 3], [5, 1], [3, 1], [3, 4], [1, 4], [1, 6], [4, 6], [4, 4], [6, 4], [6, 6], [2, 6], [2, 2], [6, 2], [6, 5]] }); let hp = 1, gone = 0, said = 0;
+        M.at(240, 222, HP, 'ride', true); M.calm(); need(M, 'pistol', 60); G.combat.inv.cur = 'pistol'; const c = M.car({ type: 'van', color: '#3a1660', from: [3, 3], to: [4, 3], t: 44, speed: 5, mark: 'van', route: [[4, 3], [5, 3], [5, 1], [3, 1], [3, 4], [1, 4], [1, 6], [4, 6], [4, 4], [6, 4], [6, 6], [2, 6], [2, 2], [6, 2], [6, 5]] }); let hp = 1, gone = 0, said = 0;
         c.onHit = dmg => { if (dmg > 120) return M.fail('Rios was in that van.'); hp = Math.max(0, hp - dmg / 250); c.fume = 3; if (said < 1 && hp < .62) { said = 1; M.line('RIOS', 'HEY! I’m IN here!'); } if (said < 2 && hp < .3) { said = 2; M.line('RIOS', 'Keep going! The tire’s gone!'); } };
         M.line('ME', 'I see it. Purple van.'); M.toast('Shoot the tires: AIM locks on while you ride, FIRE shoots.', 'info');
         yield* M.until(() => hp <= 0 && c.v < 9, { o: c, label: 'Stop the van', col: [1, .4, .2], info: () => hyp(c.x - P().x, c.z - P().z) > 75 ? 'Getting away!' : 'Shoot the tires', bad: () => gone >= 1 ? 'The van got away.' : null, each(dt) { const d = hyp(c.x - P().x, c.z - P().z), my = M.pace(); c.flee = 5; c.max = my * (d < 12 ? 1.02 : d < 26 ? .95 : d < 48 ? .82 : .62) * (.55 + .45 * hp) / 1.384; gone = d > 120 ? gone + dt / 8 : Math.max(0, gone - dt / 3); M.bar('van', 'TIRES', hp, 'hot'); if (c.story.arrived) { c.story.arrived = false; c.story.at = 0; c.mode = 'patrol'; G.traffic.send(c, c.story.route[0]); } } });
@@ -9661,7 +9684,7 @@ G.story = (function () {
       }
     ] },
 
-    { id: 'last', name: 'Last Payment', chapter: 'FIVE · LAST PAYMENT', who: 'VANCE', label: 'MEET VANCE', spot: () => ({ x: 543, z: 519.6, h: 0 }), hour: 23.9, pay: 0, call: [['VANCE', 'Midnight. The yard on Ash. Come alone, and bring what’s mine.']], brief: 'Vance wants his book back. The yard on Ash, past Ninth.', stages: [
+    { id: 'last', name: 'Last Payment', chapter: 'FIVE · LAST PAYMENT', who: 'VANCE', label: 'MEET VANCE', spot: () => ({ x: 543, z: 519.6, h: 0 }), hour: 23.9, pay: 0, call: [['VANCE', 'Midnight. The yard on Ash. Come alone, and bring what’s mine.']], brief: 'Vance wants his book back. The yard on Ash, past Eighth.', stages: [
       function* (M, k) {
         M.at(543, 517.5, PI); M.hour(23.9); M.calm(); vest(); need(M, 'pistol', 90); const va = M.actor('VANCE', { x: 552, z: 497, h: 0 });
         yield* M.talk([['VANCE', 'There he is. Page forty-one.', 'wide'], ['ME', 'You sold Rios for two hundred dollars.'], ['VANCE', 'I sell everything. That’s what a shop is.', 'close'], ['VANCE', 'You know what that book is? It’s the only thing holding this neighborhood together. People behave when they owe.'], ['ME', data().mother ? 'Your mother keeps a plate warm for you.' : 'Then I guess they’re about to stop behaving.', 'close'], data().mother ? ['VANCE', '...You don’t talk about my mother.', 'close'] : null, ['VANCE', 'Take it off him.', 'low']].filter(Boolean), { me: [551, 502.6, PI + .2], main: 'VANCE', remount: false });
@@ -9738,9 +9761,9 @@ G.story = (function () {
   function* phones(M, k) {
     M.at(235, 191, PI); M.hour(19); M.calm(); const r = M.actor('RIOS', { x: 235, z: 188, h: 0, kind: 'dash', bike: [236.6, 187.4, .2] });
     yield* M.talk([['RIOS', 'Why do you have two phones?', 'two'], ['ME', 'One’s for food.'], ['RIOS', 'And the other one?', 'close'], ['ME', 'Also food.'], ['RIOS', data().out ? 'You told me you were out. This is what out looks like?' : 'You’re the worst liar I ever met.', 'close'], { run: () => M.snd('chime', 0) }, ['@MINA', 'Two trays for the church, and they’re getting cold!'], { run: () => M.snd('chime', 1) }, ['@TRE', 'Vance’s man from the port, he’s at the lot on Ash. He leaves in four minutes.'], ['RIOS', 'Which one are you going to pick up?', 'close'], ['ME', 'Both.', 'low']], { me: [235, 190, PI], remount: true });
-    P().mode = 'ride'; r.bike = null; M.trail(r, 3.6, 1.1); const m = mama(); yield* M.go(m.x + 1, m.z + 6, 'Phone one · Pick up the trays', { r: 7, info: 'Big Mama’s' }); M.clock(215, 'One of them got tired of waiting.'); M.line('MINA', 'What’s in the other bag? ...I didn’t ask that.'); let hot = 1; const food = dt => { hot -= dt / 190; M.bar('food', 'FOOD', hot, hot < .3 ? 'bad' : 'hot'); }, bad = () => hot <= 0 ? 'The food is ruined.' : null;
+    P().mode = 'ride'; r.bike = null; M.trail(r, 3.6, 1.1); const m = mama(); yield* M.go(m.x + 1, m.z + 6, 'Phone one · Pick up the trays', { r: 7, info: 'Big Mama’s' }); M.clock(240, 'One of them got tired of waiting.'); M.line('MINA', 'What’s in the other bag? ...I didn’t ask that.'); let hot = 1; const food = dt => { hot -= dt / 190; M.bar('food', 'FOOD', hot, hot < .3 ? 'bad' : 'hot'); }, bad = () => hot <= 0 ? 'The food is ruined.' : null;
     const b = free(248, 142); const it = M.item({ x: b.x, z: b.z, mesh: 'bag' }); yield* M.take(it, 'Phone two · Grab the bag', { each: food, bad, r: 3.4, info: 'By the lot on Cedar' }); M.calm(false); M.heat(64); M.line('RIOS', 'There’s a police car. There’s a police car RIGHT there!');
-    M.actor('PASTOR', { x: 398.6, z: 51.4, h: 0 }); yield* M.go(398.6, 54.5, 'Phone one · The church', { r: 6, each: food, bad, info: 'Do not bring the police to church' }); M.bar('food'); M.line('PASTOR', 'Bless you, son. Is that siren for you?'); M.line('ME', 'It’s for the other guy.'); if (hot > .4) M.pay(60); M.more(20);
+    M.actor('PASTOR', { x: 398.6, z: 51.4, h: 0 }); yield* M.go(398.6, 54.5, 'Phone one · The church', { r: 6, each: food, bad, info: 'Do not bring the police to church' }); M.bar('food'); M.line('PASTOR', 'Bless you, son. Is that siren for you?'); M.line('ME', 'It’s for the other guy.'); if (hot > .4) M.pay(60); M.more(45);
     const e = free(467, 498); M.actor('G1', { x: e.x, z: e.z, h: 0, look: Object.assign({}, G.PEOPLE.randomLook(G.rng(77), { fem: false }), { top: 'puff', shirt: col('#1c1d20') }) }); yield* M.go(e.x + 1.4, e.z + 2.6, 'Phone two · The lot on Ash', { r: 7, clean: true, info: 'He’s waiting' }); M.clock(null); M.calm(); const p = P(); M.still(r); Object.assign(p, { x: 476, z: 500.4 }); Object.assign(r, { x: 474.2, z: 500.8, h: HP });
     yield* M.talk([['RIOS', 'Church, then a gun runner. In one trip.', 'two'], ['ME', 'He’s a supplier.'], ['RIOS', 'You smell like chicken and gasoline.', 'close'], { run: () => M.snd('chime', 0) }, { run: () => M.snd('chime', 1) }, ['RIOS', 'They’re both ringing.', 'close'], { wait: 1.6, shot: 'close', who: 'ME' }, ['ME', 'Hello?', 'low']], { me: [476, 500.4, -HP], main: 'RIOS' });
     yield* M.card('<h4>TWO PHONES</h4><p>By day, nobody on Harbor Boulevard gets their food faster. By night, nobody asks what else is in the bag.</p><p>Rios bets you’ll drop one of them before spring.</p><p><em>Deliveries pay $2 extra, and paid street jobs $6 extra.</em></p>');

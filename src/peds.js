@@ -35,7 +35,7 @@ G.peds = (function () {
     for (const b of C.blocks) if (b.t === 'P' || b.t === 'J') for (let k = 0; k < 3; k++) { const x = (b.x0 + b.x1) / 2 + (R() - .5) * 26, z = (b.z0 + b.z1) / 2 + 14 + R() * 6; if (![...C.query(x, z, 1)].some(q => x > q.x0 - .5 && x < q.x1 + .5 && z > q.z0 - .5 && z < q.z1 + .5)) actor(k === 0 ? 'dance' : 'talk', x, z, R() * 6); }
   }
   /* someone just saw you land a combo: nearby people turn, cheer and film. Returns how many */
-  function watch(x, z, total) { let n = 0; for (const p of list) { if (!p.active || !['walk', 'idle', 'act'].includes(p.state) || Math.hypot(p.x - x, p.z - z) > 28) continue; n++; if (total < 350) continue; p.state = 'gawk'; p.t = 2.2 + R() * 1.6; p.gawk = R() < .5 ? 'film' : 'cheer'; if (n < 4 && p.say <= 0) { G.hud.bubble([p.x, 2.05, p.z], G.pick(R, HYPE), 1.8); p.say = 3; } } return n; }
+  function watch(x, z, total) { let n = 0; for (const p of list) { if (!p.active || !['walk', 'idle', 'act'].includes(p.state) || Math.hypot(p.x - x, p.z - z) > 28) continue; n++; if (total < 350) continue; p.state = 'gawk'; p.t = 2.2 + R() * 1.6; p.gawk = R() < .5 ? 'film' : 'cheer'; if (n < 4 && p.say <= 0) { G.hud.bubble([p.x, 2.05, p.z], G.pick(R, HYPE), 1.8, p); p.say = 3; } } return n; }
   function carNear(x, z, r) { for (const c of G.traffic.cars) if (Math.abs(c.x - x) < r && Math.abs(c.z - z) < r) return true; return false; }
   let recycleT = 0;
   const rate = () => 3.4;
@@ -56,7 +56,7 @@ G.peds = (function () {
       p.say -= dt;
       const ox = p.x, oz = p.z;
       if (p.state === 'out') { p.down = Math.min(1, p.down + dt * 4); continue; }
-      if (p.state === 'down') { p.down = Math.min(1, p.down + dt * 4); p.t -= dt; if (p.t <= 0) { p.state = p.spot ? 'return' : 'walk'; p.down = 0; if (p.blown) { p.blown = false; p.state = 'flee'; p.t = 9; p.fx = P.x; p.fz = P.z; p.side = R() < .5 ? 1 : -1; } else G.hud.bubble([p.x, 2, p.z], G.pick(R, HIT), 2); } continue; }
+      if (p.state === 'down') { p.down = Math.min(1, p.down + dt * 4); p.t -= dt; if (p.t <= 0) { p.state = p.spot ? 'return' : 'walk'; p.down = 0; if (p.blown) { p.blown = false; p.state = 'flee'; p.t = 9; p.fx = P.x; p.fz = P.z; p.side = R() < .5 ? 1 : -1; } else G.hud.bubble([p.x, 2, p.z], G.pick(R, HIT), 2, p); } continue; }
       if (p.state === 'flee') {
         p.t -= dt; const fx = p.x - p.fx, fz = p.z - p.fz, fd = Math.hypot(fx, fz) || 1;
         let nx = p.x + fx / fd * 4.6 * dt, nz = p.z + fz / fd * 4.6 * dt;
@@ -73,7 +73,7 @@ G.peds = (function () {
         if (f > 0 && Math.abs(l) < 1.4 && R() < dt * 6) {
           p.state = 'dodge'; p.t = .55; const side = l >= 0 ? 1 : -1;
           p.dx = Math.cos(P.h) * side; p.dz = -Math.sin(P.h) * side;
-          if (p.say <= 0) { G.hud.bubble([p.x, 2, p.z], G.pick(R, DODGE), 1.6); p.say = 5; G.emit && G.emit('scare', p); }
+          if (p.say <= 0) { G.hud.bubble([p.x, 2, p.z], G.pick(R, DODGE), 1.6, p); p.say = 5; G.emit && G.emit('scare', p); }
         }
       }
       // collision with the scooter
@@ -176,11 +176,11 @@ G.peds = (function () {
       if (!p.active || p.state === 'down' || p.state === 'out') continue;
       if (Math.hypot(p.x - x, p.z - z) > r) continue;
       p.state = 'flee'; p.t = 6 + R() * 5; p.fx = x; p.fz = z; p.side = R() < .5 ? 1 : -1; p.cross = null;
-      if (p.say <= 0 && R() < .35) { G.hud.bubble([p.x, 2, p.z], G.pick(R, SCREAM), 1.4); p.say = 4; }
+      if (p.say <= 0 && R() < .35) { G.hud.bubble([p.x, 2, p.z], G.pick(R, SCREAM), 1.4, p); p.say = 4; }
     }
   }
   const BEG = ['Okay, okay!', 'Don\'t shoot!', 'Take it easy!', 'Please, man!', 'I don\'t want trouble!'];
-  function holdUp(p) { if (p.state === 'hands') { p.t = Math.max(p.t, .5); return; } if (['out', 'down', 'flee'].includes(p.state)) return; p.state = 'hands'; p.t = 1.1; p.cross = null; if (p.say <= 0) { G.hud.bubble([p.x, 2.1, p.z], G.pick(R, BEG), 1.6); p.say = 5; } }
+  function holdUp(p) { if (p.state === 'hands') { p.t = Math.max(p.t, .5); return; } if (['out', 'down', 'flee'].includes(p.state)) return; p.state = 'hands'; p.t = 1.1; p.cross = null; if (p.say <= 0) { G.hud.bubble([p.x, 2.1, p.z], G.pick(R, BEG), 1.6, p); p.say = 5; } }
   function hurt(p, dmg, fx, fz) {
     if (p.state === 'out') return false;
     p.hp -= dmg;
@@ -191,7 +191,7 @@ G.peds = (function () {
   function bail(x, z, look, fx, fz) {
     const P = G.player.S, p = list.find(q => !q.spot && (q.state === 'walk' || q.state === 'idle') && Math.hypot(q.x - P.x, q.z - P.z) > 75 && Math.hypot(q.x - x, q.z - z) > 60); if (!p) return null;
     const loops = G.city.loops; let bd = 1e9; for (let li = 0; li < loops.length; li++) { const L = loops[li], n = perim(L); for (let u = 0; u < n; u += 6) { const [a, b] = at(L, u), d = Math.hypot(a - x, b - z); if (d < bd) { bd = d; p.li = li; p.u = u; } } }
-    if (look) p.look = Object.assign({}, look, { s: Math.max(look.s || 1, .96) }); Object.assign(p, { x, z, state: 'flee', t: 9, fx, fz, side: R() < .5 ? 1 : -1, cross: null, hp: 60, down: 0, active: true, night: true, say: 0, _a: null }); G.hud.bubble([x, 2, z], G.pick(R, ['My car!', 'It\'s gonna blow!', 'GET BACK!', 'Nooo, my whip!']), 1.8); return p;
+    if (look) p.look = Object.assign({}, look, { s: Math.max(look.s || 1, .96) }); Object.assign(p, { x, z, state: 'flee', t: 9, fx, fz, side: R() < .5 ? 1 : -1, cross: null, hp: 60, down: 0, active: true, night: true, say: 0, _a: null }); G.hud.bubble([x, 2, z], G.pick(R, ['My car!', 'It\'s gonna blow!', 'GET BACK!', 'Nooo, my whip!']), 1.8, p); return p;
   }
   /* how many people could see something happen here */
   function witnesses(x, z, r) { let n = 0; for (const p of list) if (p.active && p.state !== 'out' && p.state !== 'down' && Math.hypot(p.x - x, p.z - z) < r) n++; return n; }

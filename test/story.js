@@ -12,7 +12,7 @@ C.build(); C.raycast = (...a) => a[0] < -1500 ? G.inside.raycast(...a) : null; B
 
 /* one step of the game, the way main.js does it */
 function step() {
-  const hour = R.hour(), out = B.st.outcome; G.simT += dt; if (MI.busy) { MI.tick(dt); return; }
+  const hour = R.hour(), out = B.st.outcome; if (out) B.overStep(dt); G.simT += dt; if (MI.busy) { MI.tick(dt); return; }
   if (G.inside.on) { if (!out) G.player.update(dt, G.input); if (G.inside.on) { G.inside.step(dt); B.update(dt); G.boom.update(dt); } MI.tick(dt); return; }
   if (!out) { if (!G.lick.open) G.player.update(dt, G.input); G.lick.outside(dt); } G.traffic.update(dt); B.update(dt); G.boom.update(dt); R.update(dt); MI.tick(dt); G.story.tick(dt);
 }

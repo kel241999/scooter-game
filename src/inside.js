@@ -52,7 +52,7 @@ G.inside = (function () {
 
   /* ---------- the people in there ---------- */
   const person = o => Object.assign({ room: true, x: X0, z: 0, y: 0, h: 0, state: 'act', act: 'stand', t: 0, phase: R() * 6, seed: R() * 6, active: true, say: 1 + R() * 3, down: 0, hp: 60, limp: 0, low: 0, cross: null }, o);
-  const talk = (o, s, t = 1.9) => { if (o.say > 0) return; G.hud.bubble([o.x, 2.05, o.z], s, t); o.say = 3; };
+  const talk = (o, s, t = 1.9) => { if (o.say > 0) return; G.hud.bubble([o.x, 2.05, o.z], s, t, o); o.say = 3; };
   const pick = a => a[Math.floor(R() * a.length)], up = () => on.people.filter(o => o.active && o.state !== 'out');
   const AIM = ['Okay! Okay!', 'Take it easy, man!', 'Don’t shoot!', 'Please, I got kids!'], BACK = ['Hey! Staff only back here.', 'You can’t be back here.'], OUT = ['You again? Get OUT!', 'I’m calling the cops right now!'];
   function crew(dt) {
