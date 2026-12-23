@@ -10,12 +10,13 @@ G.simT = 0; G.clockMs = 0;
 
 /* ---------- weather: the sky module works it out from the day; Settings can pin it. Lightning in heavy rain ---------- */
 G.wet = 0;
-let bolt = 0, boltT = 6;
+let bolt = -1, boltT = 6;
 function atmosphere(dt, hour) {
   const W = G.SKY.W, w = G.settings.weather; if (!W.fixed) W.force = w === 'rain' ? { cover: .95, rain: .85 } : w === 'clear' ? { cover: .3, rain: 0 } : null;
   G.SKY.weather(G.runnr.day(), hour, Math.max(dt, .0001)); G.wet = W.wet; const env = G.SKY.env(hour);
   if (W.rain > .6 && dt > .001 && (boltT -= dt) < 0) { boltT = 9 + Math.random() * 22; bolt = .5; const d = .4 + Math.random() * 2.6; setTimeout(() => G.audio.thunder && G.audio.thunder(d), d * 1000); }
-  if (bolt > 0) { bolt -= dt; const k = Math.max(0, Math.sin(bolt * 34)) * bolt * G.lerp(1.6, .5, env.night); for (let i = 0; i < 3; i++) { const c = [.6, .72, 1][i] * k; env.sh[i] += c * .28; env.cldA[i] += c * .5; env.cldC[i] += c * .4; env.dayC[i] += c * .5; } }
+  env.bolt = bolt > -.4; if (bolt > -.4) bolt -= dt;
+  if (bolt > 0) { const k = Math.max(0, Math.sin(bolt * 34)) * bolt * G.lerp(1.6, .5, env.night); for (let i = 0; i < 3; i++) { const c = [.6, .72, 1][i] * k; env.sh[i] += c * .28; env.cldA[i] += c * .5; env.cldC[i] += c * .4; env.dayC[i] += c * .5; } }
   return env;
 }
 G.atmos = atmosphere;
@@ -25,20 +26,25 @@ const cam = G.cam = { eye: [0, 3, -5], at: [0, 1, 0], fov: 1.0, yaw: 0, pitch: 0
 function updateCamera(dt) {
   const P = G.player.S, walk = P.mode === 'walk', tall = innerHeight > innerWidth, AM = G.aim.A;
   if (AM.on && (walk || AM.lock)) { if (G.look.dx || G.look.dy) G.aim.look(G.look.dx, G.look.dy); G.look.dx = G.look.dy = 0; if (walk) { cam.yaw = AM.yaw; cam.pitch += (G.clamp(-AM.pitch * .5, -.3, .5) - cam.pitch) * Math.min(1, dt * 6); cam.lookT = 0; } else cam.lookT = 9; }
-  if (G.look.dx || G.look.dy) { cam.yaw -= G.look.dx * .0065; cam.pitch = G.clamp(cam.pitch + G.look.dy * .004, -.34, .62); G.look.dx = G.look.dy = 0; cam.lookT = 0; }
-  cam.lookT += dt; if (G.photo) cam.lookT = 0; const air = !walk && P.air, fell = P.fall > 0 && P.rag;
+  // aiming by yourself from the scooter: the picture stays where you point it, and turns with the scooter
+  const own = AM.on && !walk && !AM.lock; if (own) cam.yaw += G.angDiff(cam.ph == null ? P.h : cam.ph, P.h); cam.ph = P.h;
+  if (!own) cam.level = .6; else if (cam.level > 0) { cam.level = G.look.dx || G.look.dy ? 0 : cam.level - dt; cam.pitch += (-.13 - cam.pitch) * Math.min(1, dt * 8); }   // it starts out level, not on the road in front of the wheel
+  if (G.look.dx || G.look.dy) { const k = own ? .6 * (G.settings.aimSpeed || 1) : 1; cam.yaw -= G.look.dx * .0065 * k; cam.pitch = G.clamp(cam.pitch + G.look.dy * .004 * k, -.34, .62); G.look.dx = G.look.dy = 0; cam.lookT = 0; }
+  cam.lookT += dt; if (G.photo) cam.lookT = 0; const air = !walk && P.air, fell = !walk && P.fall > 0 ? P.rag : null;
   if (!G.look.active && cam.lookT > (walk ? 1.0 : .5)) {
     let target = null;
-    if (walk) { if (P.aiming) target = P.aimH; else if (Math.abs(P.v) > .6) target = P.h; }
-    else target = AM.on && AM.lock ? P.h + G.clamp(G.angDiff(P.h, AM.yaw), -1.25, 1.25) * .66 : P.v < -.2 ? null : P.drift ? P.th - P.slip * .35 : P.h;   // shooting from the scooter: look between the road and the target
-    if (target != null) cam.yaw += G.angDiff(cam.yaw, target) * Math.min(1, dt * (walk ? (P.aiming ? 7 : 1.7) : (fell ? .3 : air ? 2 : P.drift ? 3.4 : 4.8)));
-    cam.pitch += (0 - cam.pitch) * Math.min(1, dt * 1.2);
+    if (walk) { if (P.aiming) target = P.aimH; else if (Math.abs(P.v) > .6 && !P.hip) target = P.h; }
+    else target = own ? null : AM.on && AM.lock ? P.h + G.clamp(G.angDiff(P.h, AM.yaw), -1.25, 1.25) * .66 : P.v < -.2 ? null : P.drift ? P.th - P.slip * .35 : P.h;   // shooting from the scooter: look between the road and the target
+    if (target != null) cam.yaw += G.angDiff(cam.yaw, target) * Math.min(1, dt * (walk ? (P.aiming ? 7 : 1.7) : (fell ? fell.ph > 2 ? 2.2 : .3 : air ? 2 : P.drift ? 3.4 : 4.8)));
+    if (!own) cam.pitch += (0 - cam.pitch) * Math.min(1, dt * 1.2);
   }
   G.camYaw = cam.yaw;
   const sp = Math.max(0, P.v), k = Math.min(1, sp / 16);
-  const IN = G.inside.on; let dist = walk ? (P.aiming ? 2.7 : 3.4) : 4.25 + k * 1.15 + (air ? .8 : 0) + (P.boosting ? .5 : 0), hgt = walk ? 1.86 : 2.02 - k * .30 + (air ? .4 : 0); if (IN) { dist = P.aiming ? 2.0 : 2.5; hgt = 1.74; } if (tall) { dist *= IN ? 1.12 : 1.22; hgt *= IN ? 1.05 : 1.12; }
-  const c = fell ? P.rag : P, px = fell ? G.lerp(P.x, c.x, .7) : P.x, pz = fell ? G.lerp(P.z, c.z, .7) : P.z, fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
-  { const o = AM.on && AM.lock ? G.angDiff(P.h, AM.yaw) : 0; cam.sg = o > .08 ? -1 : o < .02 ? 1 : cam.sg || 1; }   // shooting from the scooter: stay on the side where you are not in front of the target
+  const IN = G.inside.on; let dist = walk ? (P.aiming ? 2.7 : 3.4) : 4.25 + k * 1.15 + (air ? .8 : 0) + (P.boosting ? .5 : 0) - (AM.on ? .7 : 0), hgt = walk ? 1.86 : 2.02 - k * .30 + (air ? .4 : 0); if (IN) { dist = P.aiming ? 2.0 : 2.5; hgt = 1.74; } if (tall) { dist *= IN ? 1.12 : 1.22; hgt *= IN ? 1.05 : 1.12; }
+  // off the scooter: keep you and the scooter in the picture, and come back to it with you
+  const c = fell || P, gap = fell ? Math.min(12, Math.hypot(c.x - P.x, c.z - P.z)) : 0; cam.fk = fell ? (cam.fk || 0) + ((fell.ph > 2 ? 0 : .64) - (cam.fk || 0)) * Math.min(1, dt * (fell.ph > 2 ? 5 : 4)) : 0; if (fell) { dist += gap * .42; hgt += gap * .13; }
+  const px = G.lerp(P.x, c.x, cam.fk), pz = G.lerp(P.z, c.z, cam.fk), fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
+  { const o = AM.on ? G.angDiff(P.h, AM.yaw) : 0; cam.sg = o > .08 ? -1 : o < .02 ? 1 : cam.sg || 1; }   // shooting from the scooter: stay on the side where you are not in front of the target
   cam.side += ((walk && P.aiming ? .62 : IN ? 0 : walk ? .12 : -P.steer * .32 * k + (AM.on ? .66 * cam.sg : 0)) - cam.side) * Math.min(1, dt * 5);
   if (!walk) for (let q = .2; q <= 1.001; q += .08) {
     const x = px - fx * dist * q + rx * cam.side, z = pz - fz * dist * q + rz * cam.side;
@@ -51,7 +57,7 @@ function updateCamera(dt) {
   const ey = [px - fx * cam.dist + rx * cam.side + rnd(), Math.max(cam.base + hgt + py + rnd(), .45), pz - fz * cam.dist + rz * cam.side + rnd()];
   for (let q = 0; q < 3; q++) cam.fol[q] += (ey[q] - cam.fol[q]) * Math.min(1, dt * (q === 1 ? 9 : 14));
   cam.eye = cam.fol.slice(); cam.at = [px + fx * 4.4 + rx * cam.side, cam.base + (walk ? 1.22 : 1.04) - py * .34, pz + fz * 4.4 + rz * cam.side]; if (walk && G.inside.lens) G.inside.lens(cam, dt); else cam.tight = false;
-  let f = walk ? (P.aiming ? 48 : 54 + sp * .6) : 54 + k * 13 + (P.boosting ? 9 : 0); if (tall) f = Math.min(86, 2 * Math.atan(Math.tan(f * Math.PI / 360) * 1.36) * 180 / Math.PI);
+  let f = walk ? (P.aiming ? 48 : 54 + sp * .6) : 54 + k * 13 + (P.boosting ? 9 : 0) - (AM.on ? 6 : 0); if (tall) f = Math.min(86, 2 * Math.atan(Math.tan(f * Math.PI / 360) * 1.36) * 180 / Math.PI);
   if (AM.k > 0 && walk) { const v = G.aim.view(dt), q = G.smooth(0, 1, AM.k), j = P.shake * .035, jx = (Math.random() - .5) * j, jy = (Math.random() - .5) * j; for (let i = 0; i < 3; i++) { const s = i === 1 ? jy : jx; cam.eye[i] = G.lerp(cam.fol[i], v.eye[i] + s, q); cam.at[i] = G.lerp(cam.at[i], v.at[i] + s, q); } if (AM.on) { cam.fov += (v.fov - cam.fov) * Math.min(1, dt * 14); f = null; } }
   if (f != null) cam.fov += (f * Math.PI / 180 - cam.fov) * Math.min(1, dt * (AM.k > 0 ? 8 : 3.4));
   // the ground jumps when something blows up nearby: a few fast swings that die down
@@ -179,33 +185,33 @@ function lights(env, C) {
 }
 
 /* ---------- loop ---------- */
-let last = 0, acc = 0, running = false, saveT = 0, title = null, envNow = null, fadeIn = 0;
+let last = 0, running = false, saveT = 0, title = null, envNow = null, fadeIn = 0;
 const DT = 1 / 60;
 const REST = { gas: 0, brake: 0, steer: 0, mx: 0, my: 0 };
-function step() {
-  if (G.living.paused) return;
+/* h: how much time this step is. Cars and people on the street move once per picture (last), by all of its time at once */
+function step(h = DT, last = true, all = h) {
+  if (G.living.paused) return; const street = () => { if (last) { G.traffic.update(all); G.peds.update(all, G.runnr.hour()); } };
   if (G.hud.phoneOpen || G.life.show) { G.input.jump = G.input.tapFire = G.input.enterTap = false; return; }
-  if (G.photo) { cam.lookT = 0; updateCamera(DT); return; }
+  if (G.photo) { cam.lookT = 0; updateCamera(h); return; }
   if (G.mission.busy) {   // people are talking: the street goes on, you listen
-    G.mission.tick(DT); if (!G.inside.on) { G.traffic.update(DT); G.peds.update(DT, G.runnr.hour()); } G.player.S.shake = 0; updateCamera(DT); G.simT += DT; return;
+    G.mission.tick(h); if (!G.inside.on) street(); G.player.S.shake = 0; updateCamera(h); G.simT += h; return;
   }
-  const hour = G.runnr.hour(), out = G.combat.st.outcome;
+  const out = G.combat.st.outcome;
   if (G.inside.on) {   // in a building: the street waits, you and whoever is in there with you do not
-    if (!out) { G.player.update(DT, G.input); actions(DT); } else if (out === 'wasted') G.player.update(DT, REST);
-    if (G.inside.on) { G.inside.step(DT); G.combat.update(DT); G.boom.update(DT); } G.mission.tick(DT); updateCamera(DT); G.simT += DT; return;
+    if (!out) { G.player.update(h, G.input); actions(h); } else if (out === 'wasted') G.player.update(h, REST);
+    if (G.inside.on) { G.inside.step(h); G.combat.update(h); G.boom.update(h); } G.mission.tick(h); updateCamera(h); G.simT += h; return;
   }
-  if (!out) { const o = G.lick.open, P = G.player.S; if (o) { P.v = 0; P.shake = Math.max(0, P.shake - .03); P.y += (o.h.ways[o.way].y - P.y) * .2; } else G.player.update(DT, G.input); actions(DT); G.lick.outside(DT); } else if (out === 'wasted') G.player.update(DT, REST);
-  G.traffic.update(DT);
-  G.peds.update(DT, hour);
-  G.combat.update(DT); G.boom.update(DT);
-  G.runnr.update(DT); G.shift.step(DT); G.life.tick(DT); G.mission.tick(DT); G.story.tick(DT);
-  if ((dwT -= DT) <= 0) { dwT = 2; refreshDriveways(); }
-  updateCamera(DT);
-  G.simT += DT;
+  if (!out) { const o = G.lick.open, P = G.player.S; if (o) { P.v = 0; P.shake = Math.max(0, P.shake - .03); P.y += (o.h.ways[o.way].y - P.y) * .2; } else G.player.update(h, G.input); actions(h); G.lick.outside(h); } else if (out === 'wasted') G.player.update(h, REST);
+  street();
+  G.combat.update(h); G.boom.update(h);
+  G.runnr.update(h); G.shift.step(h); G.life.tick(h); G.mission.tick(h); G.story.tick(h);
+  if ((dwT -= h) <= 0) { dwT = 2; refreshDriveways(); }
+  updateCamera(h);
+  G.simT += h;
 }
 /* red at the edges when you are hurt, gray and then black when it is over, and up from black when something new begins */
 function ending(dt) {
-  const P = G.player.S, o = G.combat.st, t = o.outT || 0, hurt = P.fall > 0 ? .22 : Math.max(o.hurtFlash * 1.5, Math.min(.55, Math.max(0, P.inj - 25) / 130));
+  const P = G.player.S, o = G.combat.st, t = o.outT || 0, hurt = P.fall > 0 && !(P.rag && P.rag.ph) ? .22 : Math.max(o.hurtFlash * 1.5, Math.min(.55, Math.max(0, P.inj - 25) / 130));
   if (o.outcome) { fadeIn = 1; return { hurt, gray: G.smooth(0, .8, t) * (o.outcome === 'wasted' ? .95 : .55), fade: G.smooth(3.4, 4.05, t) }; } fadeIn = Math.max(0, fadeIn - dt * 1.7); return { hurt, gray: 0, fade: Math.max(fadeIn, G.mission.fade) };
 }
 function render(dt, view) {
@@ -242,10 +248,9 @@ let leaving = false;
 G.on('gfxlost', () => { if (document.hidden || leaving) return; const t = Date.now(); if (t - note('lost') < 3e5) lower(); note('lost', t); });
 function loop(now) {
   if (!running) return;
-  const ms = now - last, dt = Math.min(.1, ms / 1000 || DT); last = now;
-  const oc = G.combat.st.outcome; if (oc) G.combat.overStep(dt); acc += dt * (oc ? .3 : 1); let n = 0;
-  while (acc >= DT && n < 6) { step(); acc -= DT; n++; }
-  if (n === 6) acc = 0;
+  const ms = now - last; let dt = Math.min(.1, ms / 1000 || DT); last = now; { const f = Math.round(dt * 60) / 60; if (f && Math.abs(dt - f) < .0016) dt = f; }   // browsers round the time to whole milliseconds
+  // the world moves on by exactly the time that has passed, in one step or a few. Steps of one fixed size would give some pictures none and others two: a stutter
+  const oc = G.combat.st.outcome; if (oc) G.combat.overStep(dt); const all = dt * (oc ? .3 : 1), n = G.clamp(Math.round(all / DT), 1, 4); for (let i = 1; i <= n; i++) step(all / n, i === n, all);
   if ((saveT += dt) > 20) { saveT = 0; if (!oc) G.save(); }
   pace(ms); render(dt, G.inside.on ? undefined : G.mission.view() || undefined); requestAnimationFrame(loop);
 }
@@ -277,7 +282,7 @@ async function boot() {
   await at('Parking the cars'); G.models.init();
   await at('Building the block'); G.city.build();
   await at('Planting trees');
-  scene.chunks = G.city.chunks().map(c => { const o = { cx: c.cx, cz: c.cz, bb: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const [k, mb] of [['big', c.mb], ['det', c.det], ['dec', c.dec], ['cut', c.cut]]) if (mb && mb.nv) { o[k] = G.R.mesh(mb); for (let i = 0; i < 3; i++) { o.bb[i] = Math.min(o.bb[i], mb.bb[i]); o.bb[i + 3] = Math.max(o.bb[i + 3], mb.bb[i + 3]); } } c.mb = c.det = c.dec = c.cut = null; return o; });
+  scene.chunks = G.city.chunks().map(c => { const o = { cx: c.cx, cz: c.cz, bb: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const [k, mb] of [['big', c.mb], ['det', c.det], ['dec', c.dec], ['cut', c.cut]]) if (mb && mb.nv) { o[k] = k === 'big' || k === 'det' ? G.R.tiled(mb, 22) : G.R.mesh(mb); for (let i = 0; i < 3; i++) { o.bb[i] = Math.min(o.bb[i], mb.bb[i]); o.bb[i + 3] = Math.max(o.bb[i + 3], mb.bb[i + 3]); } } c.mb = c.det = c.dec = c.cut = null; return o; });
   G.R.setProps(G.city.props()); G.R.bakeCity(scene.chunks, G.city.bounds(), G.city.lampMap(), G.city.grassMap());
   await at('Waking the neighbors');
   G.R.sea(G.city.coast); G.traffic.spawn(46, 5); G.peds.spawn(110); G.combat.init(); G.life.init(); G.mission.init();

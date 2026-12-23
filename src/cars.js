@@ -46,6 +46,14 @@ G.CARS = (function () {
     });
     pic(mb, 'dash', .38, o.h + .34, o.d - .04, .3, .1, .3, -1, .5);
   }
+  /* a coarser copy for cars far down the street: corners of the same surface that sit in the same 40 cm and face the same way become one */
+  function coarse(src, g = .40) {
+    const d = src.data(), F = new Float32Array(d.buf), I8 = new Int8Array(d.buf), U = new Uint32Array(d.buf), n = d.buf.byteLength / 32, map = new Map(), to = new Uint32Array(n), P = [], K = [], q = v => Math.round(v / g);
+    for (let i = 0; i < n; i++) { const o = i * 8, b = i * 32, nx = I8[b + 20], ny = I8[b + 21], nz = I8[b + 22], ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz), face = ay > ax && ay > az ? ny > 0 ? 0 : 1 : ax > az ? nx > 0 ? 2 : 3 : nz > 0 ? 4 : 5, m = I8[b + 28], e = d.buf.byteLength && new Uint8Array(d.buf, b + 27, 1)[0], k = q(F[o]) + ',' + q(F[o + 1]) + ',' + q(F[o + 2]) + ',' + face + ',' + (m === MT.paint ? 'p' + U[o + 6] : m === MT.atlas || m === MT.lens ? 'l' + U[o + 7] : 'd' + (e >> 4)); let c = map.get(k); if (c === undefined) { map.set(k, c = P.length); P.push([0, 0, 0, 0]); K.push(i); } to[i] = c; const p = P[c]; p[0] += F[o]; p[1] += F[o + 1]; p[2] += F[o + 2]; p[3]++; }
+    const buf = new ArrayBuffer(P.length * 32), B = new Uint8Array(buf), O = new Float32Array(buf), S = new Uint8Array(d.buf), idx = [], seen = new Set(); P.forEach((p, i) => { B.set(S.subarray(K[i] * 32, K[i] * 32 + 32), i * 32); for (let j = 0; j < 3; j++) O[i * 8 + j] = p[j] / p[3]; });
+    for (let i = 0; i < d.idx.length; i += 3) { const a = to[d.idx[i]], b = to[d.idx[i + 1]], c = to[d.idx[i + 2]]; if (a === b || b === c || a === c) continue; const k = [a, b, c].sort((x, y) => x - y).join(); if (seen.has(k)) continue; seen.add(k); idx.push(a, b, c); }
+    return G.R.mesh({ buf, idx: new Uint16Array(idx), bb: d.bb });
+  }
   const SPEC = {
     sedan: { rim: ['multi', 'cover', 'turbine'], h: .5, s: -.12, d: .62, rear: -.86 }, hatch: { rim: ['alloy', 'cover', 'multi'], h: .52, s: -.14, d: .56, rear: -.84 }, suv: { rim: ['alloy', 'multi', 'dark'], h: .68, s: -.1, d: .62, rear: -.98, rails: true, cloth: C('#6a5a48') },
     pickup: { rim: ['dark', 'alloy', 'steel'], h: .74, s: .1, d: .74, rear: -.52, cloth: C('#4a4438') }, van: { rim: ['steel', 'cover'], h: .95, s: .84, d: 1.52 }
@@ -113,36 +121,39 @@ G.CARS = (function () {
       if (pol) for (const m of [main, mid, far]) fix(m, MT.gloss, () => { // push bar
         const z = D.L / 2 + .07; for (const s of [-1, 1]) { m.tube([[s * .34, .3, z - .16], [s * .34, .34, z], [s * .34, .66, z + .015], [s * .34, .74, z - .05]], .024, C('#121315'), 6); } m.rod([-.36, .66, z + .01], [.36, .66, z + .01], .022, C('#121315'), 6); m.rod([-.36, .42, z], [.36, .42, z], .022, C('#121315'), 6); m.rod([.62, 1.03, .92], [.66, 1.13, .98], .02, C('#121315'), 6); });
     }
-    out.main = G.R.mesh(main); out.glass = G.R.mesh(glass, { glass: true }); out.brake = G.R.mesh(brake); out.brakeF = G.R.mesh(brakeF); out.mid = G.R.mesh(mid); out.far = G.R.mesh(far);
+    out.main = G.R.mesh(main); out.glass = G.R.mesh(glass, { glass: true }); out.brake = G.R.mesh(brake); out.brakeF = G.R.mesh(brakeF); out.mid = G.R.mesh(mid); out.far = G.R.mesh(far); out.dot = coarse(far);
     out.rims = (pol || amb ? ['steel'] : [].concat(sp.rim)).map(n => G.WHEELS.get(n)); out.wx = D.ax - .145;
     out.seat = { x: .38, y: sp.h, z: sp.s }; out.wheelZ = sp.d - .16;
     return out;
   }
   function build() { const o = {}; for (const t of ['sedan', 'suv', 'pickup', 'hatch', 'van']) o[t] = make(t); o.police = make('sedan', { police: true }); o.amb = make('van', { amb: true }); o.cab = make('sedan', { cab: true, rim: 'cover' }); o.coupe = make('sedan', { coupe: true, rim: 'sport' }); o.box = make('pickup', { box: true, rim: 'steel' }); G.CARDATA = null; return o; }
-  /* one car into the draw list. c.id keeps what it needs between frames */
-  const T = G.M4;
+  /* one car into the draw list. c.id keeps what it needs between frames.
+     How far away each version is used, for Low, Medium and High: the full body, the simple body, the full wheel (it has more corners than
+     the simple body), the middle one, any wheel at all, wheels in the shadow, and from where on only the coarse body is drawn */
+  const T = G.M4, LOD = [[12, 26, 5, 12, 62, 16, 52], [14, 34, 7, 18, 90, 24, 74], [15, 38, 9, 24, 100, 30, 95]];
+  const lod = () => LOD[G.R.q == null ? 1 : G.R.q], closer = () => (G.lodK || 1) * (1 - .12 * (G.R.thin || 0));
   function draw(out, c, braking, cam, night, sc) {
     const k = G.models.cars[c.type], key = c.id || c, m = T.trs(c.x, c.y || 0, c.z, c.ry != null ? c.ry : c.h, c.pitch || 0, c.roll || 0), F = G.frameN || 0, st = key._d || (key._d = { f: -9, spin: 0, x: c.x, z: c.z, h: 0, steer: 0 });
     const parked = c.v == null, h = c.ry != null ? c.ry : c.h, ds = parked ? 0 : (c.x - st.x) * Math.sin(h) + (c.z - st.z) * Math.cos(h);
     if (Math.abs(ds) < 3) { st.spin = (st.spin + ds / k.wr) % 6.2832; if (Math.abs(ds) > .004) st.steer += (G.clamp(G.angDiff(st.h, h) / ds * 2.6, -.46, .46) - st.steer) * .15; }
     const pm = st.f === F - 1 ? st.m : m, pw = st.f === F - 1 ? st.w : null; st.x = c.x; st.z = c.z; st.h = h; st.f = F; st.m = m;
-    const dx = c.x - cam.eye[0], dz = c.z - cam.eye[2], d = Math.hypot(dx, dz), far = d > (G.R.farCar || 36) * (G.lodK || 1), emi = parked || c.hold < 0 ? 0 : 1, mul = k.fixed ? WHITE : key._c === c.mul ? key._t : (key._c = c.mul, key._t = c.mul.map(v => v * (.5 + .22 * Math.min(1, c.mul[0] + c.mul[1] + c.mul[2]))));
-    const near = !far && d < (G.R.nearCar || 15) * (G.lodK || 1);
-    out.push({ mesh: far ? k.far : near ? k.main : k.mid, m, pm, mul, emi: parked ? 0 : emi, ns: !far });
+    const dx = c.x - cam.eye[0], dz = c.z - cam.eye[2], d = Math.hypot(dx, dz), Q = lod(), K1 = closer(), far = d > (G.R.farCar || Q[1]) * K1, emi = parked || c.hold < 0 ? 0 : 1, mul = k.fixed ? WHITE : key._c === c.mul ? key._t : (key._c = c.mul, key._t = c.mul.map(v => v * (.5 + .22 * Math.min(1, c.mul[0] + c.mul[1] + c.mul[2]))));
+    const near = !far && d < (G.R.nearCar || Q[0]) * K1;
+    out.push({ mesh: d > Q[6] * K1 ? k.dot : far ? k.far : near ? k.main : k.mid, m, pm, mul, emi: parked ? 0 : emi, ns: !far });
     if (near) out.push({ mesh: k.glass, m, pm }); if (!far) out.push({ mesh: k.far, m, so: true });   // the simple body is enough for the shadow
     if (braking) out.push({ mesh: near ? k.brake : k.brakeF, m, pm, ns: true });
     if (k.lbR && c.lights) { const ph = (G.clockMs / 110 | 0) % 3, f = G.flashK || 1; out.push({ mesh: k.lbR, m, pm, emi: ph === 0 ? 1.4 * f : .05, ns: true }, { mesh: k.lbB, m, pm, emi: ph === 1 ? 1.4 * f : .05, ns: true }); }
-    if (d < 90) { const w = [], rr = k.rims[(key._r == null ? key._r = Math.abs(Math.round(Math.sin(c.x * 12.9 + c.z * 78.2) * 997)) : key._r) % k.rims.length], me = far ? rr.far : rr.near; let i = 0;
-      for (const sz of [1, -1]) for (const sx of [1, -1]) { const s = k.wr, q = T.mul(m, T.mul(T.trs(sx * k.wx, k.wr, sz > 0 ? k.zf : k.zr, (sz > 0 ? st.steer : 0) + (sx > 0 ? 0 : Math.PI)), T.mul(T.Rx(sx * st.spin), SC(s)))); w.push(q); out.push({ mesh: me, m: q, pm: pw ? pw[i] : q, s }); if (d < 14) { const b = T.mul(m, T.mul(T.trs(sx * k.wx, k.wr, sz > 0 ? k.zf : k.zr, (sz > 0 ? st.steer : 0) + (sx > 0 ? 0 : Math.PI)), SC(s))); out.push({ mesh: rr.hub, m: b, pm: b, s, ns: true }); } i++; } st.w = w; } else st.w = null;
-    if (sc && !parked && d < 26 && !c.empty) driver(sc, c, k, m, st, h);
+    if (d < Q[4] * K1) { const w = [], rr = k.rims[(key._r == null ? key._r = Math.abs(Math.round(Math.sin(c.x * 12.9 + c.z * 78.2) * 997)) : key._r) % k.rims.length], me = d < Q[2] * K1 ? rr.near : d < Q[3] * K1 ? rr.mid : rr.far, dark = d < Q[5] * K1; let i = 0;
+      for (const sz of [1, -1]) for (const sx of [1, -1]) { const s = k.wr, q = T.mul(m, T.mul(T.trs(sx * k.wx, k.wr, sz > 0 ? k.zf : k.zr, (sz > 0 ? st.steer : 0) + (sx > 0 ? 0 : Math.PI)), T.mul(T.Rx(sx * st.spin), SC(s)))); w.push(q); out.push({ mesh: me, m: q, pm: pw ? pw[i] : q, s, ns: true }); if (dark) out.push({ mesh: rr.shade, m: q, s, so: true }); if (d < Q[3] * K1) { const b = T.mul(m, T.mul(T.trs(sx * k.wx, k.wr, sz > 0 ? k.zf : k.zr, (sz > 0 ? st.steer : 0) + (sx > 0 ? 0 : Math.PI)), SC(s))); out.push({ mesh: rr.hub, m: b, pm: b, s, ns: true }); } i++; } st.w = w; } else st.w = null;
+    if (sc && !parked && d < [15, 20, 26][G.R.q == null ? 1 : G.R.q] * K1 && !c.empty) driver(sc, c, k, m, st, h);
     return { k, m, pm, far, d };
   }
   /* what is left of a car after it blew up: the bare body, crumpled and burnt (the shader does that below emi -1), on the wheels it still has */
   function wreck(out, w, cam) {
-    const k = G.models.cars[w.type], F = G.frameN || 0, c = .72, d = Math.hypot(w.x - cam.eye[0], w.z - cam.eye[2]), far = d > (G.R.farCar || 30) * (G.lodK || 1), over = Math.cos(w.roll) < 0, lift = w.turn ? .05 * Math.abs(Math.sin(w.roll / 2)) - .32 * Math.abs(Math.sin(w.roll)) * 0 : -.05;
+    const k = G.models.cars[w.type], F = G.frameN || 0, c = .72, d = Math.hypot(w.x - cam.eye[0], w.z - cam.eye[2]), Q = lod(), K1 = closer(), far = d > (G.R.farCar || Q[1]) * K1, over = Math.cos(w.roll) < 0, lift = w.turn ? .05 * Math.abs(Math.sin(w.roll / 2)) - .32 * Math.abs(Math.sin(w.roll)) * 0 : -.05;
     const m = T.mul(T.mul(T.trs(w.x, w.y + c + lift, w.z, w.h, w.pit), T.Rz(w.roll)), T.mul(T.T(0, -c, 0), new Float32Array([1, 0, 0, 0, 0, .95, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]))), pm = w._f === F - 1 ? w._m : m, emi = -1 - w.heat; w._f = F; w._m = m; void over;
-    out.push({ mesh: far ? k.far : d < 15 ? k.main : k.mid, m, pm, mul: WHITE, emi, ns: !far }); if (!far) out.push({ mesh: k.far, m, so: true, mul: WHITE, emi }); if (d > 90) return; let i = 0;
-    for (const sz of [1, -1]) for (const sx of [1, -1]) { if (w.lost[i++]) continue; const s = k.wr * .9, q = T.mul(m, T.mul(T.trs(sx * k.wx, k.wr * .92, sz > 0 ? k.zf : k.zr, sx > 0 ? .12 : Math.PI - .1, 0, 0), T.mul(T.Rx(i * 1.3), SC(s)))); out.push({ mesh: far ? k.rims[0].far : k.rims[0].near, m: q, mul: WHITE, emi: -1 - w.heat * .6, s }); }
+    out.push({ mesh: far ? k.far : d < Q[0] * K1 ? k.main : k.mid, m, pm, mul: WHITE, emi, ns: !far }); if (!far) out.push({ mesh: k.far, m, so: true, mul: WHITE, emi }); if (d > 90) return; let i = 0;
+    for (const sz of [1, -1]) for (const sx of [1, -1]) { if (w.lost[i++]) continue; const s = k.wr * .9, q = T.mul(m, T.mul(T.trs(sx * k.wx, k.wr * .92, sz > 0 ? k.zf : k.zr, sx > 0 ? .12 : Math.PI - .1, 0, 0), T.mul(T.Rx(i * 1.3), SC(s)))); out.push({ mesh: d < Q[2] * K1 ? k.rims[0].near : d < Q[3] * K1 ? k.rims[0].mid : k.rims[0].far, m: q, mul: WHITE, emi: -1 - w.heat * .6, s, ns: true }); }
   }
   /* whoever is driving: same people as on the street, sitting down with both hands on the wheel */
   const SEAT = { yaw: 0, pit: -17, s1: 4, s2: 5, nk: 5, hd: 7, lf: 78, rf: 78, lk: 62, rk: 58, la: 4, ra: 4 };

@@ -74,7 +74,7 @@ G.player = (function () {
 
   /* ---------- going down ---------- */
   /* off the scooter: the rider keeps going the way they were going, the scooter slides on its side */
-  function off(spd, up) { const s = Math.sin(S.h), c = Math.cos(S.h); S.rag = { x: S.x, y: S.y + .35, z: S.z, vx: s * spd * .80 + c * S.fallDir * 1.2, vy: up, vz: c * spd * .80 - s * S.fallDir * 1.2, yaw: S.h, yv: S.fallDir * (1 + Math.random() * 2) * Math.min(1, spd / 5), t: 0 }; S.sled = { roll: 0, yaw: 0, yv: S.fallDir * (1.5 + spd * .28) }; }
+  function off(spd, up) { const s = Math.sin(S.h), c = Math.cos(S.h); S.rag = { x: S.x, y: S.y + .35, z: S.z, vx: s * spd * .80 + c * S.fallDir * 1.2, vy: up, vz: c * spd * .80 - s * S.fallDir * 1.2, yaw: S.h, yv: S.fallDir * (1 + Math.random() * 2) * Math.min(1, spd / 5), t: 0, ph: 0, pt: 0, v: 0 }; S.sled = { roll: 0, yaw: 0, yv: S.fallDir * (1.5 + spd * .28) }; }
   function crash(sev, why) {
     if (S.fall > 0) return; const spd = S.v, inAir = S.air;
     if (!riding()) { ground(); S.fall = 2.0; S.v = 0; S.inj = clamp(S.inj + clamp(sev * 2.5, 5, 40), 0, 100); S.shake = 1; sound('thud', 1);
@@ -93,10 +93,54 @@ G.player = (function () {
   }
   function tumble(dt) {
     const r = S.rag, d = S.sled; if (!r) return; r.t += dt; d.roll += (1.38 * S.fallDir - d.roll) * Math.min(1, dt * 9); d.yaw += d.yv * dt; d.yv *= Math.exp(-2.6 * dt); if (S.v > 2 && G.fx && G.fx.spark) G.fx.spark(S.x, S.y + .08, S.z, dt * .5);
-    if (r.doll) { r.y = heightAt(r.x, r.z); return; }   // on screen: the body falls by its own weight (people.js, ragdoll.js)
+    if (r.ph) return; if (r.doll) { r.y = heightAt(r.x, r.z); return; }   // on screen: the body falls by its own weight (people.js, ragdoll.js)
     r.vy -= 13 * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt; r.yaw += r.yv * dt; edge(r, .9); const g = heightAt(r.x, r.z);
     if (r.y < g) { r.y = g; if (r.vy < -1.6) { r.vy *= -.28; sound('thud', .35); if (G.fx && G.fx.dust) G.fx.dust(r.x, g, r.z, 3, .6); } else r.vy = 0; const k = Math.exp(-4.2 * dt); r.vx *= k; r.vz *= k; r.yv *= k; }
     for (const b of [...G.city.query(r.x, r.z, 1), ...G.extraSolids()]) if (b.h > .5 && r.y < b.h && r.x > b.x0 - .3 && r.x < b.x1 + .3 && r.z > b.z0 - .3 && r.z < b.z1 + .3) { r.vx *= -.25; r.vz *= -.25; r.x += r.vx * dt * 2; r.z += r.vz * dt * 2; }
+  }
+  /* ---------- getting back on, all by itself ---------- */
+  /* S.rag.ph: 0 tumbling and lying there, 1 getting up, 2 running back to the scooter, 3 picking it up, 4 stepping on. pt: how long already.
+     Holding GAS or BOOST hurries you up */
+  const UP = .82, LIFT = .50, STEP = .32, SPOT = [.46, -.06];
+  /* a point next to the scooter the way it lies. a: metres toward the side its bars fell to, b: metres forward */
+  function by(a, b) { const h = S.h + S.sled.yaw, s = Math.sin(h), c = Math.cos(h), k = -a * S.fallDir; return [S.x + c * k + s * b, S.z - s * k + c * b]; }
+  const byCar = (x, z, r) => !!G.traffic && G.traffic.cars.some(q => { const dx = x - q.x, dz = z - q.z; if (q.v > 3 || Math.abs(dx) > 5 || Math.abs(dz) > 5) return false; const s = Math.sin(q.h), c = Math.cos(q.h); return Math.abs(dx * s + dz * c) < q.L / 2 + r && Math.abs(dx * c - dz * s) < q.W / 2 + r; });
+  function free(x, z, r = .3, low = .45) { const c = G.city.coast; if (c && c.x1 && (x < c.x0 + .9 || x > c.x1 - .9 || z < c.z0 + .9 || z > c.z1 - .9)) return false; for (const L of [G.city.query(x, z, 1), G.extraSolids()]) for (const b of L) if (b.h > low && x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) return false; return !byCar(x, z, r); }
+  /* the way back: straight there, or around whichever end of the scooter is closer, or around whatever else is in the way. null: there is none */
+  function wayBack(r) {
+    const h = S.h + S.sled.yaw, s = Math.sin(h), c = Math.cos(h), at = p => { const x = p[0] - S.x, z = p[1] - S.z; return [-(x * c - z * s) * S.fallDir, x * s + z * c]; }, me = [r.x, r.z], spot = by(...SPOT);
+    const open = (p, q) => { const A = at(p), B = at(q), n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / .2); for (let i = 1; i <= n; i++) { const t = i / n, a = lerp(A[0], B[0], t), b = lerp(A[1], B[1], t); if ((b > -.7 && b < .78 && a > -.25 && a < (b > .12 ? .98 : .2)) || !free(lerp(p[0], q[0], t), lerp(p[1], q[1], t), .26)) return false; } return true; };
+    let best = null, len = 11; for (const v of [[], [[1.2, .55]], [[.42, -1]], [[-.35, 1.15], [1.15, .95]], [[-.35, -1.05], [.42, -1]]]) { const L = [me, ...v.map(q => by(...q)), spot]; let l = 0; for (let i = 1; i < L.length && l < len; i++) l += open(L[i - 1], L[i]) ? Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]) : 99; if (l < len) { len = l; best = L.slice(1); } }
+    if (!best && G.nav && Math.hypot(r.x - S.x, r.z - S.z) < 10) { const w = G.nav.find(r.x, r.z, spot[0], spot[1]), e = w && w[w.length - 1]; if (e && Math.hypot(e[0] - spot[0], e[1] - spot[1]) < .8) { let l = 0, q = me; for (const p of w) { l += Math.hypot(p[0] - q[0], p[1] - q[1]); q = p; } if (l < 11) { best = w.slice(0, -1); best.push(spot); } } }
+    return best;
+  }
+  /* too far away, or no way to get there: the scooter is right next to you by the time you are up */
+  function bring(r) { for (let i = 0; i < 16; i++) { const a = r.yaw + (i % 2 ? -1 : 1) * i * .4, q = 1.15 + (i > 9 ? .5 : 0), x = r.x + Math.sin(a) * q, z = r.z + Math.cos(a) * q; if (free(x, z, .42) || i === 15) { S.x = x; S.z = z; S.y = heightAt(x, z); S.v = S.vy = 0; break; } } r.way = [by(...SPOT)]; }
+  /* which way to go on: the way you were going, unless something is right in front of you there */
+  function onward() {
+    const room = h => { const s = Math.sin(h), c = Math.cos(h); let t = .9; for (; t < 5; t += .45) { const x = S.x + s * t, z = S.z + c * t; if (!free(x, z, .44, .21)) break; } return Math.min(t, 5); };
+    let best = S.h, bs = -9; for (const o of [0, .45, -.45, .9, -.9, 1.5, -1.5, 2.2, -2.2, PI]) { const k = room(S.h + o) - Math.abs(o) * .9; if (k > bs + .01) { bs = k; best = S.h + o; } if (!o && k >= 5) break; } return best;
+  }
+  function remount(dt, inp) {
+    const r = S.rag, d = S.sled, next = () => { r.ph++; r.pt = 0; };
+    if (G.combat && G.combat.st.outcome) { if (r.ph) { r.ph = 0; r.t = .5; r.doll = null; } return; }   // not this time
+    r.k = inp.gas > 0 || inp.boost ? 1.35 : 1; r.pt += dt * r.k;
+    if (r.ph === 0) {   // lying there until everything has stopped moving
+      const q = r.doll, v = q ? q.asleep ? 0 : Math.hypot(q.v[0], q.v[1], q.v[2]) : r.y > heightAt(r.x, r.z) + .03 ? 9 : Math.hypot(r.vx, r.vz);
+      if (r.t > .75 / r.k && (v < 1 || r.t > 1.55)) { next(); if (!q) { r.y = heightAt(r.x, r.z); r.vx = r.vz = 0; } }
+    } else if (r.ph === 1) {
+      const t = by(...SPOT); if (r.pt > UP * .7) r.yaw += G.angDiff(r.yaw, Math.atan2(t[0] - r.x, t[1] - r.z)) * Math.min(1, dt * 9);
+      if (r.pt >= UP) { next(); d.yv = 0; r.way = wayBack(r); if (!r.way) bring(r); }
+    } else if (r.ph === 2) {
+      let t = r.way[0], dx = t[0] - r.x, dz = t[1] - r.z, q = Math.hypot(dx, dz), left = q; for (let i = 1; i < r.way.length; i++) left += Math.hypot(r.way[i][0] - r.way[i - 1][0], r.way[i][1] - r.way[i - 1][1]);
+      const m = Math.min(q, (r.v += clamp(Math.min(5.4 * r.k, 1.6 + left * 2.1) - r.v, -16 * dt, 10 * dt)) * dt); if (q > 1e-4) { r.x += dx / q * m; r.z += dz / q * m; r.yaw += G.angDiff(r.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 12); }
+      r.y += (heightAt(r.x, r.z) - r.y) * Math.min(1, dt * 12); if ((r.foot = (r.foot || 0) + m) > .85) { r.foot = 0; sound('step', r.v); }
+      if (q - m < (r.way.length > 1 ? .3 : .02)) { r.way.shift(); if (!r.way.length) { next(); const h = onward(); d.yaw0 = G.angDiff(h, S.h + d.yaw); S.h = S.th = h; d.yaw = d.yaw0; d.roll0 = d.roll; r.t3 = 0; sound('thud', .12); } } else if (r.pt > 3.6) { bring(r); r.pt = 2; }
+    } else {
+      r.t3 += dt; const u = r.ph > 3 ? 1 : clamp(r.pt / LIFT, 0, 1), q = sm(.10, .95, u); d.roll = d.roll0 * (1 - q); d.yaw = d.yaw0 * (1 - sm(.12, .95, u)); r.u = u; r.w = r.ph > 3 ? clamp(r.pt / STEP, 0, 1) : 0;
+      const p = by(...SPOT), w = sm(0, 1, r.w); r.x = lerp(p[0], S.x, w); r.z = lerp(p[1], S.z, w); r.y = heightAt(r.x, r.z); r.yaw = S.h + d.yaw;
+      if (r.ph === 3 && u >= 1) { next(); sound('thud', .2); } else if (r.w >= 1) { S.fall = 0; S.v = 0; S.lean = 0; S.steer = 0; S.foot = 0; S.rag = S.sled = null; sound('thud', .15); }
+    }
   }
   /* let go of a power slide: hold it longer and you shoot out faster */
   function endDrift(reward) {
@@ -114,9 +158,9 @@ G.player = (function () {
     if (flying(dt)) return;
     if (!riding()) return walk(dt, inp);
     if (S.fall > 0) {
-      S.fall -= dt; S.v *= Math.pow(.10, dt); { const gy = support(S.x, S.z, S.y + .1); S.vy -= 11 * dt; S.y = Math.max(gy, S.y + S.vy * dt); if (S.y <= gy) S.vy = 0; }
-      S.x += Math.sin(S.h) * S.v * dt; S.z += Math.cos(S.h) * S.v * dt; collide(true); tumble(dt);
-      if (S.fall <= 0) { S.v = 0; S.lean = 0; S.rag = null; if (S.sled) S.h += S.sled.yaw; S.sled = null; }
+      S.fall = S.rag ? Math.max(.05, S.fall - dt) : Math.max(0, S.fall - dt); S.v *= Math.pow(.13, dt); if (S.v < .08 || (S.rag && S.rag.ph > 1)) S.v = 0; { const gy = support(S.x, S.z, S.y + .1); S.vy -= 11 * dt; S.y = Math.max(gy, S.y + S.vy * dt); if (S.y <= gy) S.vy = 0; }
+      S.x += Math.sin(S.h) * S.v * dt; S.z += Math.cos(S.h) * S.v * dt; if (!(S.rag && S.rag.ph > 1)) collide(true); edge(S, .98);
+      if (S.rag) { tumble(dt); remount(dt, inp); } else if (S.fall <= 0) { S.v = 0; S.lean = 0; S.sled = null; }
       return;
     }
     if (T()) { T().update(dt, S, inp); if (S.fall > 0) return; }
@@ -218,9 +262,9 @@ G.player = (function () {
     const injK = 1 - S.inj / 300, mx = inp.mx || 0, my = inp.my || 0, m = Math.min(1, Math.hypot(mx, my)), yaw = G.camYaw != null ? G.camYaw : S.h;
     let dx = 0, dz = 0;
     if (m > .12) { dx = Math.sin(yaw) * my - Math.cos(yaw) * mx; dz = Math.cos(yaw) * my + Math.sin(yaw) * mx; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
-    const run = !!inp.run && m > .12 && !S.aiming, pace = G.inside && G.inside.on && G.inside.on.pace, want = m > .12 ? (pace ? pace(m, run) : run ? 5.6 : (1.1 + 1.0 * m) * (1 - .45 * (S.low || 0))) * injK : 0;
+    const run = !!inp.run && m > .12 && !S.aiming && !S.hip, pace = G.inside && G.inside.on && G.inside.on.pace, want = m > .12 ? (pace ? pace(m, run) : run ? 5.6 : (1.1 + 1.0 * m) * (1 - .45 * (S.low || 0))) * injK : 0;
     S.v += clamp(want - S.v, -14 * dt, (run ? 7 : 5) * dt);
-    if (S.aiming) S.h += G.angDiff(S.h, S.aimH) * Math.min(1, dt * 18); else if (m > .12) S.h += G.angDiff(S.h, Math.atan2(dx, dz)) * Math.min(1, dt * 11);
+    if (S.aiming || S.hip) S.h += G.angDiff(S.h, S.aimH) * Math.min(1, dt * 18); else if (m > .12) S.h += G.angDiff(S.h, Math.atan2(dx, dz)) * Math.min(1, dt * 11);
     if (m > .12) { S.mvx = dx; S.mvz = dz; }
     const mvx = S.mvx != null ? S.mvx : Math.sin(S.h), mvz = S.mvz != null ? S.mvz : Math.cos(S.h), ox = S.x, oz = S.z;
     S.x += mvx * S.v * dt; S.z += mvz * S.v * dt; if (heightAt(S.x, S.z) - S.y > .55) { S.x = ox; S.z = oz; }
@@ -259,17 +303,17 @@ G.player = (function () {
     const M = G.M4, SCO = G.SCOOT;
     if (!riding()) {
       if (S.x > -1500) drawParked(out); let act = S.fall > .95 || S.fall > 0 && G.combat.st.outcome ? { down: S.toss ? clamp(S.toss.t * 5, .01, 1) : clamp((2 - S.fall) * 3, 0, 1), prone: S.fallDir > 0, air: S.toss ? S.toss.air || (S.toss.air = { p: 0, v: [S.toss.vx, S.toss.vy, S.toss.vz] }) : null } : S.fall > 0 ? { v: 0, up: .92 } : Object.assign({ v: S.v }, G.combat ? G.combat.playerAct() : {});
-      { const q = G.lick && G.lick.pose(); if (q) act = q; } if (S.phoneUp && !act.weapon) act.phone = 1; if (S.cuffed) act = { hands: true }; if (S.aiming && act.weapon) act.pitch = S.aimP || 0;
+      { const q = G.lick && G.lick.pose(); if (q) act = q; } if (S.phoneUp && !act.weapon) act.phone = 1; if (S.cuffed) act = { hands: true }; if ((S.aiming || S.hip) && act.weapon) act.pitch = S.aimP || 0;
       if (S.pose) act = S.pose;   // talking, in a scene
       if (S.flight) act = { hop: S.flight.t / S.flight.duration, vault: !!S.flight.vault }; else if (S.land > 0) act.squat = S.land / .16;
       if (((G.aim && G.aim.hidden) || (G.cam && G.cam.tight) || G.unseen) && S.fall <= 0) { S._a = null; return; }   // looking down a scope, or the camera is backed right up against a wall
       const a = G.PEOPLE.draw(sc, S, S.x, S.y + S.lift, S.z, S.h, G.combat && (G.combat.armed() || (G.inside && G.inside.on) || (S.bagT = G.combat.brawling() ? 3.5 : Math.max(0, (S.bagT || 0) - (G.frameDt || .016))) > 0) ? bagless() : look, act); S.handPos = a.hand; return;
     }
     if (S.fall > 0 && S.rag) {
-      const d = S.sled, r = S.rag; S.sco = SCO.draw(out, M.mul(M.trs(S.x, S.y + .06 * clamp(r.t * 4, 0, 1), S.z, S.h + d.yaw), M.Rz(d.roll)), { steer: .3, spin: S.wheel, kind: kind() }, S);
-      const up = sm(.68, .05, S.fall), bx = S.x - Math.cos(S.h) * .5, bz = S.z + Math.sin(S.h) * .5;   // back on your feet, over to the scooter
-      if (up > 0) G.PEOPLE.draw(sc, S, lerp(r.x, bx, up), heightAt(r.x, r.z), lerp(r.z, bz, up), up < .98 ? Math.atan2(bx - r.x, bz - r.z) : S.h, look, {});
-      else if (S.fall < 1.6 && !G.combat.st.outcome) G.PEOPLE.draw(sc, S, r.x, heightAt(r.x, r.z), r.z, r.yaw, look, { v: 0, up: .92, body: r });
+      const d = S.sled, r = S.rag, ph = r.ph, u = ph > 2 ? sm(0, 1, r.u || 0) : 0, sco = S.sco = SCO.draw(out, M.mul(M.trs(S.x, S.y + .06 * clamp(r.t * 4, 0, 1) * (1 - u), S.z, S.h + d.yaw), M.Rz(d.roll)), { steer: .3 * (1 - u), spin: S.wheel, kind: kind() }, S);
+      if (ph > 2) { if (!r.from) { const a = S._a; r.from = a && a.ank && a.f >= (G.frameN || 0) - 2 ? { hip: a.w0, yaw: a.h, ank: a.ank } : null; } G.PEOPLE.draw(sc, S, r.x, r.y, r.z, r.yaw, look, SCO.pickup(sco, { g: S.fallDir, u: r.u || 0, v: r.w || 0, t: r.t3, x: S.x, y: heightAt(S.x, S.z), z: S.z, yaw: S.h + d.yaw, yaw0: S.h + d.yaw0, yaw1: S.h, from: r.from, spot: SPOT }, look.s)); }
+      else if (ph === 2) G.PEOPLE.draw(sc, S, r.x, r.y, r.z, r.yaw, look, { up: .2 });
+      else if (ph === 1) G.PEOPLE.draw(sc, S, r.x, heightAt(r.x, r.z), r.z, r.yaw, look, { v: 0, up: UP / (r.k || 1), body: r });
       else G.PEOPLE.draw(sc, S, r.x, r.y, r.z, r.yaw, look, { down: clamp(r.t * 5, .01, 1), prone: S.fallSpeed > 4, body: r, air: r.air || (r.air = { p: 0, v: [r.vx, r.vy, r.vz] }) });
       return;
     }

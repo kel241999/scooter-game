@@ -8,10 +8,11 @@ G.traffic = (function () {
   const TYPES = ['sedan', 'coupe', 'suv', 'suv', 'pickup', 'hatch', 'sedan', 'van', 'sedan', 'cab', 'box', 'hatch'];
   const COLORS = ['#e9e9e6', '#151619', '#9ea3a8', '#5a5e63', '#6e1b1b', '#1b2a4a', '#4b1e26', '#2f4a3a', '#2c5a8a', '#8c3a1a', '#c8b02a'];
   const key = (i, j) => i * 100 + j;
+  const hyp = (x, z) => Math.sqrt(x * x + z * z);   // Math.hypot is many times slower
   const C = () => G.city;
 
   function geo(a, b, lane) {
-    const A = C().node(a[0], a[1]), B = C().node(b[0], b[1]), l = Math.hypot(B[0] - A[0], B[1] - A[1]), d = [(B[0] - A[0]) / l, (B[1] - A[1]) / l];
+    const A = C().node(a[0], a[1]), B = C().node(b[0], b[1]), l = hyp(B[0] - A[0], B[1] - A[1]), d = [(B[0] - A[0]) / l, (B[1] - A[1]) / l];
     const hw = C().edgeHW(a, b), lanes = hw > 7 ? [2.5, 6.5] : [3];
     return { A, B, d, r: [-d[1], d[0]], lo: lanes[Math.min(lane, lanes.length - 1)], startOut: C().crossHW(b, a) + 1, endOut: C().crossHW(a, b) + 1, stop: C().crossHW(a, b) + 6.4, blvd: hw > 7 };
   }
@@ -40,7 +41,7 @@ G.traffic = (function () {
   }
   function place(c, a, b, t, lane) {
     const g = geo(a, b, lane);
-    t = Math.min(t, Math.hypot(g.B[0]-g.A[0],g.B[1]-g.A[1])-g.stop-2);
+    t = Math.min(t, hyp(g.B[0]-g.A[0],g.B[1]-g.A[1])-g.stop-2);
     const x = g.A[0] + g.d[0] * t + g.r[0] * g.lo, z = g.A[1] + g.d[1] * t + g.r[1] * g.lo;
     Object.assign(c, { x, z, h: Math.atan2(g.d[0], g.d[1]), a, b, lane, pts: [{ x, z }], k: 0, s: 0, wait: 0, passed: new Set(), claim: null, queued: null, hold: 0 });
     edgePts(c); extend(c); extend(c);
@@ -65,7 +66,7 @@ G.traffic = (function () {
       const a = [Math.floor(R() * (NX + 1)), Math.floor(R() * (NZ + 1))], b = G.pick(R, C().neighbors(a[0], a[1]));
       const g = geo(a, b, 0), t = g.startOut + 4 + R() * 30;
       const x = g.A[0] + g.d[0] * t, z = g.A[1] + g.d[1] * t;
-      if (cars.some(c => Math.hypot(c.x - x, c.z - z) < 16)) continue;
+      if (cars.some(c => hyp(c.x - x, c.z - z) < 16)) continue;
       const c = isCop ? make('police', '#ffffff', true) : make(G.pick(R, TYPES), G.pick(R, COLORS));
       place(c, a, b, t, C().edgeHW(a, b) > 7 ? (R() < .5 ? 0 : 1) : 0);
       cars.push(c);
@@ -80,9 +81,9 @@ G.traffic = (function () {
     for (let tries = 0; tries < 40; tries++) {
       const a = [G.clamp(pi + Math.floor(R() * 7) - 3, 0, NX), G.clamp(pj + Math.floor(R() * 7) - 3, 0, NZ)];
       const b = G.pick(R, C().neighbors(a[0], a[1])), g = geo(a, b, 0), t = g.startOut + 4 + R() * 26;
-      const x = g.A[0] + g.d[0] * t, z = g.A[1] + g.d[1] * t, pd = Math.hypot(x - P.x, z - P.z);
+      const x = g.A[0] + g.d[0] * t, z = g.A[1] + g.d[1] * t, pd = hyp(x - P.x, z - P.z);
       if (pd < near || pd > far) continue;
-      if (cars.some(o => o !== c && Math.hypot(o.x - x, o.z - z) < 16)) continue;
+      if (cars.some(o => o !== c && hyp(o.x - x, o.z - z) < 16)) continue;
       place(c, a, b, t, C().edgeHW(a, b) > 7 ? (R() < .5 ? 0 : 1) : 0); c.v = 6; return true;
     }
     return false;
@@ -125,17 +126,30 @@ G.traffic = (function () {
     c.passed.add(i); c.wait=0; c.queued=null;
     c.claim={node:c.pts[i].stop,path:c.pts.slice(i+1,i+8)};
   }
+  /* where all cars are right now, and everybody on foot sorted into squares of 24 m. Nearly all of them are too far apart to matter to each
+     other, and this finds that out quickly. HEAD: the first one in a square, NEXT: the one after somebody */
+  let CX = new Float64Array(128), CZ = new Float64Array(128), WX = new Float64Array(512), WZ = new Float64Array(512), NEXT = new Int32Array(512), nw = 0; const HEAD = new Int32Array(1 << 14).fill(-1), cell = v => Math.floor(v / 24) & 127;
+  function census() {
+    const n = cars.length; if (n > CX.length) { CX = new Float64Array(n * 2); CZ = new Float64Array(n * 2); } for (let i = 0; i < n; i++) { CX[i] = cars[i].x; CZ[i] = cars[i].z; }
+    for (let i = 0; i < nw; i++) HEAD[cell(WX[i]) * 128 + cell(WZ[i])] = -1; nw = 0;
+    const L = G.peds.list, F = G.combat ? G.combat.fighters : [], m = L.length + F.length + 1; if (m > WX.length) { WX = new Float64Array(m * 2); WZ = new Float64Array(m * 2); NEXT = new Int32Array(m * 2); }
+    const add = (x, z) => { const k = cell(x) * 128 + cell(z); WX[nw] = x; WZ[nw] = z; NEXT[nw] = HEAD[k]; HEAD[k] = nw++; };
+    for (const p of L) if (p.active && p.state !== 'down' && p.state !== 'out') add(p.x, p.z); for (const f of F) if (!f.gone && !f.out) add(f.x, f.z);
+    return n;
+  }
   function update(dt) {
     const P = G.player.S, T = G.simT || 0;
-    if ((recycleT -= dt) <= 0) { recycleT = .5; for (let i = cars.length - 1; i >= 0; i--) if (cars[i].extra && !cars[i].story && Math.hypot(cars[i].x - P.x, cars[i].z - P.z) > 130) cars.splice(i, 1); for (const c of cars) if (c.mode === 'patrol' && !c.story && Math.hypot(c.x - P.x, c.z - P.z) > 200) { respawn(c); break; } }
-    for (const c of cars) {
+    if ((recycleT -= dt) <= 0) { recycleT = .5; for (let i = cars.length - 1; i >= 0; i--) if (cars[i].extra && !cars[i].story && hyp(cars[i].x - P.x, cars[i].z - P.z) > 130) cars.splice(i, 1); for (const c of cars) if (c.mode === 'patrol' && !c.story && hyp(c.x - P.x, c.z - P.z) > 200) { respawn(c); break; } }
+    let n = census();
+    for (let ci = 0; ci < cars.length; ci++) {
+      const c = cars[ci]; if (cars.length !== n) n = census();   // a mission took one away or brought one
       if(c.claim && c.k>=c.pts.indexOf(c.claim.path[6])) c.claim=null;
       if (c.pts.length - c.k < 12) extend(c);
       const rushing = c.mode === 'pursue' || c.flee > 0;
       const lim = (c.pts[c.k + 1] && c.pts[c.k + 1].limit) || 10.5;
       let vDes = lim * (c.max / 11) * (rushing ? 1.45 : 1), dist = 0, px = c.x, pz = c.z, braking = false;
       for (let i = c.k + 1; i < c.pts.length && dist < 45; i++) {
-        const p = c.pts[i]; dist += Math.hypot(p.x - px, p.z - pz); px = p.x; pz = p.z;
+        const p = c.pts[i]; dist += hyp(p.x - px, p.z - pz); px = p.x; pz = p.z;
         if (p.turn && dist < 18) vDes = Math.min(vDes, (rushing ? 7.5 : 4.8) + dist * .3);
         if (p.stop != null && !c.passed.has(i)) {
           const sig = C().signalFor(p.stop);
@@ -157,26 +171,23 @@ G.traffic = (function () {
       }
       if (c.hold > 0) { c.hold -= dt; vDes = 0; }
       if (c.mode === 'parked') vDes = 0;
-      // look ahead for cars, people and the scooter
-      let blockedByPlayer = false;
+      // look ahead for cars, people and the scooter: f metres in front, l to the side
+      let blockedByPlayer = false; const cx = c.x, cz = c.z, hs = Math.sin(c.h), hc = Math.cos(c.h);
       const look = (x, z, lat, gapOff) => {
-        const [f, l] = local(c, x, z);
-        if (f > 0 && f < 30 && Math.abs(l) < lat) { const v = Math.sqrt(2 * 5 * Math.max(0, f - gapOff - .6)); if (v < vDes) { vDes = v; return true; } }
-        return false;
+        const dx = x - cx, dz = z - cz, f = dx * hs + dz * hc; if (f <= 0 || f >= 30 || Math.abs(dz * hs - dx * hc) >= lat) return false;
+        const v = Math.sqrt(10 * Math.max(0, f - gapOff - .6)); if (v < vDes) { vDes = v; return true; } return false;
       };
-      for (const o of cars) if (o !== c && Math.abs(o.x-c.x)<31 && Math.abs(o.z-c.z)<31) {
+      for (let j = 0; j < n; j++) {
+        const dx = CX[j] - cx, dz = CZ[j] - cz; if (dx > 31 || dx < -31 || dz > 31 || dz < -31 || j === ci) continue;
+        const f = dx * hs + dz * hc; if (f <= 0 || f >= 30 || Math.abs(dz * hs - dx * hc) >= 2.05) continue; const o = cars[j];
         // A turning car's tangent can point straight at an unrelated queue.
         if (c.claim && c.pts[c.k+1].stop==null && !o.claim && !c.claim.path.some(q=>(q.x-o.x)**2+(q.z-o.z)**2<13)) {
           const end=c.claim.path[6];
-          if (Math.hypot(end.x-c.x,end.z-c.z)>5) continue;
+          if (hyp(end.x-c.x,end.z-c.z)>5) continue;
         }
-        const gap=(c.L+o.L)*.5+.95;
-        look(o.x,o.z,2.05,gap);
+        look(o.x,o.z,2.05,(c.L+o.L)*.5+.95);
       }
-      if (!rushing) {
-        for (const p of G.peds.list) if (p.active && p.state !== 'down' && p.state !== 'out' && Math.abs(p.x - c.x) < 24 && Math.abs(p.z - c.z) < 24) look(p.x, p.z, 1.7, c.L / 2 + 1.6);
-        if (G.combat) for (const f of G.combat.fighters) if (!f.gone && !f.out && Math.abs(f.x - c.x) < 24 && Math.abs(f.z - c.z) < 24) look(f.x, f.z, 1.7, c.L / 2 + 1.6);
-      }
+      if (!rushing) { const qx = cell(cx), qz = cell(cz); for (let i = -1; i < 2; i++) for (let k = -1; k < 2; k++) for (let j = HEAD[(qx + i & 127) * 128 + (qz + k & 127)]; j >= 0; j = NEXT[j]) { const dx = WX[j] - cx, dz = WZ[j] - cz; if (dx < 24 && dx > -24 && dz < 24 && dz > -24) look(WX[j], WZ[j], 1.7, c.L / 2 + 1.6); } }
       // a burnt-out car in the way: pull out around it if nobody is coming, or wait behind it
       { let want = 0; const o0 = c.off || 0, s = Math.sin(c.h), k = Math.cos(c.h), bx = c.x + k * o0, bz = c.z - s * o0;
         if (G.boom) for (const w of G.boom.wrecks) { const dx = w.x - bx, dz = w.z - bz; if (Math.abs(dx) > 30 || Math.abs(dz) > 30) continue; const f = dx * s + dz * k, l = -dx * k + dz * s, side = Math.abs(Math.sin(w.h - c.h)) > .7 ? w.L / 2 : w.W / 2, need = side + c.W / 2 + .5; if (f < -c.L - 1.5 || f > 24 || Math.abs(l) > need) continue;
@@ -184,23 +195,24 @@ G.traffic = (function () {
           c.held = come && f > c.L * .5 + 3 ? (c.held || 0) + dt : 0; if (come && c.held > 0 && c.held < 7) { vDes = Math.min(vDes, Math.sqrt(8 * Math.max(0, f - c.L / 2 - side - 2.2))); continue; }
           want = o; vDes = Math.min(vDes, rushing ? 9 : 5.5); }
         c.want = want; }
-      if (Math.abs(P.x - c.x) < 24 && Math.abs(P.z - c.z) < 24) blockedByPlayer = look(P.x, P.z, 1.8, c.L / 2 + (c.police ? 4 : 1.5));
+      if (Math.abs(P.x - cx) < 24 && Math.abs(P.z - cz) < 24) blockedByPlayer = look(P.x, P.z, 1.8, c.L / 2 + (c.police ? 4 : 1.5));
+      if (P.rag && P.fall > 0) look(P.rag.x, P.rag.z, 1.9, c.L / 2 + 1.6);   // you, next to your scooter
       if (c.v < vDes) c.v = Math.min(vDes, c.v + (rushing ? 4.5 : 2.8) * dt); else { c.v = Math.max(vDes, c.v - 10 * dt); braking = c.v > .05 || vDes < .1; }
       c.braking = braking || c.v < .2;
       c.flee = Math.max(0, c.flee - dt);
-      if (blockedByPlayer && c.v < .3 && !c.police) { c.blockT += dt; if (c.blockT > 2.8 && c.honk <= 0) { c.honk = 5; G.audio && G.audio.honk(Math.hypot(P.x - c.x, P.z - c.z)); G.hud && G.hud.bubble([c.x, 2.2, c.z], G.pick(Math.random, ['MOVE!', 'Come on, man!', 'Get out the road!', '*HONK*']), 1.6); } } else c.blockT = 0;
+      if (blockedByPlayer && c.v < .3 && !c.police) { c.blockT += dt; if (c.blockT > 2.8 && c.honk <= 0) { c.honk = 5; G.audio && G.audio.honk(hyp(P.x - c.x, P.z - c.z)); G.hud && G.hud.bubble([c.x, 2.2, c.z], G.pick(Math.random, ['MOVE!', 'Come on, man!', 'Get out the road!', '*HONK*']), 1.6); } } else c.blockT = 0;
       c.honk -= dt;
       let step = c.v * dt;
       while (step > 0 && c.k < c.pts.length - 1) {
-        const a = c.pts[c.k], b = c.pts[c.k + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || .001;
+        const a = c.pts[c.k], b = c.pts[c.k + 1], L = hyp(b.x - a.x, b.z - a.z) || .001;
         if (c.s + step < L) { c.s += step; step = 0; } else { step -= L - c.s; c.s = 0; c.k++; }
       }
-      const a = c.pts[c.k], b = c.pts[c.k + 1] || a, L = Math.hypot(b.x - a.x, b.z - a.z) || .001, t = c.s / L;
+      const a = c.pts[c.k], b = c.pts[c.k + 1] || a, L = hyp(b.x - a.x, b.z - a.z) || .001, t = c.s / L;
       c.x = a.x + (b.x - a.x) * t; c.z = a.z + (b.z - a.z) * t; const off0 = c.off || 0; if (c.want || off0) c.off = off0 + G.clamp((c.want || 0) - off0, -dt * .42 * c.v, dt * .42 * c.v);
       if (L > .01) c.h += G.angDiff(c.h, Math.atan2(b.x - a.x, b.z - a.z) - (c.off && c.v > .4 ? Math.atan2(c.off - off0, c.v * dt) : 0)) * Math.min(1, dt * 8);
       if (c.off) { const y = Math.atan2(b.x - a.x, b.z - a.z); if (L > .01) { c.oy = y; } const q = c.oy == null ? c.h : c.oy; c.x -= Math.cos(q) * c.off; c.z += Math.sin(q) * c.off; if (Math.abs(c.off) < .01 && !c.want) c.off = 0; }
       if (c.k > 30) { const cut = c.k - 2; c.pts.splice(0, cut); c.k -= cut; const np = new Set(); for (const i of c.passed) if (i - cut >= 0) np.add(i - cut); c.passed = np; }
-      hitPlayer(c);
+      CX[ci] = c.x; CZ[ci] = c.z; hitPlayer(c);
     }
   }
   /* police: head toward a spot with lights on; park with lights on; go back to patrol */
@@ -216,7 +228,7 @@ G.traffic = (function () {
     const [f, l] = local(c, P.x, P.z), hl = c.L / 2 + .42, hw = c.W / 2 + .42;
     if (Math.abs(f) > hl || Math.abs(l) > hw) return;
     const cvx = Math.sin(c.h) * c.v, cvz = Math.cos(c.h) * c.v, pvx = Math.sin(P.h) * P.v, pvz = Math.cos(P.h) * P.v;
-    const rel = Math.hypot(cvx - pvx, cvz - pvz);
+    const rel = hyp(cvx - pvx, cvz - pvz);
     const s = Math.sin(c.h), co = Math.cos(c.h);
     if (hw - Math.abs(l) < hl - Math.abs(f)) { const out = Math.sign(l || 1) * (hw - Math.abs(l)); P.x += -co * out; P.z += s * out; }
     else { const out = Math.sign(f || 1) * (hl - Math.abs(f)); P.x += s * out; P.z += co * out; }

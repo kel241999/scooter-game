@@ -28,19 +28,32 @@ with sync_playwright() as p:
     touch('touchStart', [(2, sx, sy)])
     for k in range(1, 5): touch('touchMove', [(2, sx, sy + k * 11)]); pg.wait_for_timeout(16)
     pg.wait_for_timeout(420); r = st(); check('pull down loads', r['load'] > .4, r)
-    for k in range(1, 9): touch('touchMove', [(2, sx, sy + 44 - k * 11)]); pg.wait_for_timeout(8)
-    pg.wait_for_timeout(60); r = st(); check('flick up hops', r['air'], r)
-    for k in range(1, 6): touch('touchMove', [(2, sx - k * 8, sy - 44 + k * 16)]); pg.wait_for_timeout(8)
-    pg.wait_for_timeout(60); r = st(); check('flick down and left whips', r['whip'] != 0, r)
+    for k in range(1, 5): touch('touchMove', [(2, sx, sy + 44 - k * 22)])   # every move waits for the page, so a few big ones: about as quick as a thumb
+    pg.wait_for_timeout(50); r = st(); check('flick up hops', r['air'], r)
+    for k in range(1, 4): touch('touchMove', [(2, sx - k * 13, sy - 44 + k * 27)])
+    pg.wait_for_timeout(50); r = st(); check('flick down and left whips', r['whip'] != 0, r)
     touch('touchEnd', []); pg.wait_for_timeout(3500); r = st(); check('landed and paid', r['score'] > 0 and not r['air'], r)
+    # an iPhone shows its magnifying glass on a tap and a half unless the page keeps the touch to itself. The buttons that wait for a click must not
+    keeps = pg.evaluate("(l=>Object.fromEntries(l.map(i=>{const e=new Event('touchstart',{bubbles:true,cancelable:true});document.getElementById(i).dispatchEvent(e);return [i,e.defaultPrevented]})))(['look','stick','pad','gas','guard','fire','jump','act','mount','wpn','phoneBtn','radioBtn'])")
+    check('double taps stay in the game', all(v == (k not in ('wpn', 'phoneBtn', 'radioBtn')) for k, v in keeps.items()), keeps)
     # on foot
     pg.evaluate("GAME.G.player.place(150,130.5,0);GAME.G.player.S.v=0"); pg.wait_for_timeout(400); pg.tap('#mount'); pg.wait_for_timeout(400); r = st(); check('hop off', r['mode'] == 'walk', r)
     jx, jy = box('#jump'); touch('touchStart', [(0, jx, jy)]); pg.wait_for_timeout(260); r = st(); touch('touchEnd', []); check('jump', r['lift'] > .1, r); pg.wait_for_timeout(900)
-    # aiming: AIM locks on without firing, FIRE is one shot a tap, a drag goes up to the head, DUCK, RELOAD, a tap on somebody, RUN
+    # aiming: AIM is free aim, two taps on it are auto aim, FIRE by itself shoots from the hip. Then FIRE is one shot a tap, a drag goes up to the head, DUCK, RELOAD, a tap on somebody, RUN
     pg.evaluate("(()=>{const G=GAME.G,C=G.combat,P=G.player.S;C.setTest(true);C.inv.cur='pistol';const m=C.fighters.find(f=>f.kind==='crew');window.KEEPF=C.fighters.splice(0);const a=Object.assign({},m,{state:'hostile',weapon:'knife',hp:1e6,maxHp:1e6,_a:null}),b=Object.assign({},m,{state:'hostile',weapon:'knife',hp:1e6,maxHp:1e6,_a:null});C.fighters.push(a,b);window.PIN=setInterval(()=>{a.x=P.x;a.z=P.z+13;b.x=P.x-4;b.z=P.z+13;a.cool=b.cool=99;a.state=b.state='hostile';P.inj=0;C.st.wanted=false;C.st.heat=0;const c=GAME.cam,M=G.M4;c.w=innerWidth;c.h=innerHeight;c.VP=M.mul(M.persp(c.fov,c.w/c.h,.1,700),M.look(c.eye,c.at,[0,1,0]))},8);P.h=0;GAME.cam.yaw=0;window.FA=a;window.FB=b})()")
-    am = lambda: pg.evaluate("(()=>{const A=GAME.G.aim.A,C=GAME.G.combat;return {on:A.on,lock:A.lock===FA?'a':A.lock===FB?'b':A.lock?'?':'',part:A.part,mag:C.inv.mag.pistol,duck:A.duck,low:+A.low.toFixed(2),txt:document.querySelector('#guard em').textContent}})()")
+    am = lambda: pg.evaluate("(()=>{const A=GAME.G.aim.A,C=GAME.G.combat;return {on:A.on,auto:A.auto,hip:A.hip>0,yaw:+A.yaw.toFixed(2),pitch:+A.pitch.toFixed(2),cam:+GAME.cam.yaw.toFixed(3),lock:A.lock===FA?'a':A.lock===FB?'b':A.lock?'?':'',part:A.part,mag:C.inv.mag.pistol,duck:A.duck,low:+A.low.toFixed(2),txt:document.querySelector('#guard em').textContent}})()")
     pg.wait_for_timeout(300); ax, ay = box('#guard'); fx, fy = box('#fire'); lx, ly = 600, 130
-    touch('touchStart', [(0, ax, ay)]); pg.wait_for_timeout(70); touch('touchEnd', []); pg.wait_for_timeout(1200); r = am(); check('AIM locks on and does not fire', r['on'] and r['lock'] in 'ab' and r['lock'] and r['mag'] == 15 and r['part'] == 'body' and r['txt'] == 'AIM', r); first = r['lock']
+    def tap(x, y, ms=60): touch('touchStart', [(0, x, y)]); pg.wait_for_timeout(ms); touch('touchEnd', [])
+    c0 = am()['cam']; tap(fx, fy); pg.wait_for_timeout(350); r = am(); check('FIRE by itself shoots from the hip', not r['on'] and not r['lock'] and r['hip'] and r['mag'] == 14 and abs(r['cam'] - c0) < .01, r); pg.wait_for_timeout(1300); r = am(); check('and the gun goes down again', not r['on'] and not r['hip'] and r['mag'] == 14, r); pg.evaluate("GAME.G.combat.inv.mag.pistol=15")
+    tap(ax, ay); pg.wait_for_timeout(900); r = am(); check('AIM is free aim: no lock, no shot', r['on'] and not r['auto'] and not r['lock'] and r['mag'] == 15 and r['txt'] == 'AIM', r); y0 = r
+    touch('touchStart', [(0, lx, ly)])
+    for k in range(1, 9): touch('touchMove', [(0, lx - k * 9, ly - k * 4)]); pg.wait_for_timeout(12)
+    touch('touchEnd', []); pg.wait_for_timeout(500); r = am(); check('a drag points the gun, and it stays there', r['yaw'] > y0['yaw'] + .1 and r['pitch'] > y0['pitch'] + .03 and not r['lock'], [y0, r]); y0 = r
+    touch('touchStart', [(0, ax, ay)])
+    for k in range(1, 9): touch('touchMove', [(0, ax + k * 9, ay)]); pg.wait_for_timeout(12)
+    touch('touchEnd', []); pg.wait_for_timeout(600); r = am(); check('a drag that starts on AIM turns, the gun stays up', r['on'] and r['yaw'] < y0['yaw'] - .1, [y0, r])
+    tap(ax, ay); pg.wait_for_timeout(700); r = am(); check('AIM again puts the gun down', not r['on'], r)
+    tap(ax, ay); pg.wait_for_timeout(90); tap(ax, ay); pg.wait_for_timeout(1200); r = am(); check('two taps on AIM: auto aim', r['on'] and r['auto'] and r['lock'] and r['lock'] in 'ab' and r['mag'] == 15 and r['part'] == 'body' and r['txt'] == 'AUTO', r); first = r['lock']
     touch('touchStart', [(0, fx, fy)]); pg.wait_for_timeout(60); touch('touchEnd', []); pg.wait_for_timeout(700); r = am(); check('one tap on FIRE, one shot', r['mag'] == 14, r)
     touch('touchStart', [(0, fx, fy)]); pg.wait_for_timeout(1000); touch('touchEnd', []); pg.wait_for_timeout(400); r = am(); check('holding FIRE keeps shooting', 8 <= r['mag'] <= 11, r); m = r['mag']; pg.wait_for_timeout(500); check('and stops when let go', am()['mag'] == m)
     touch('touchStart', [(0, lx, ly)])
@@ -57,10 +70,13 @@ with sync_playwright() as p:
     pg.evaluate("(()=>{const G=GAME.G,C=G.combat,P=G.player.S;clearInterval(PIN);C.inv.mag.pistol=15;C.st.reload=0;G.aim.lower();G.player.place(150,130.5,0);P.mode='ride';P.v=5;FB.x=FB.z=-900;window.PIN=setInterval(()=>{const P=G.player.S;FA.x=P.x+Math.sin(P.h)*13-Math.cos(P.h)*3;FA.z=P.z+Math.cos(P.h)*13+Math.sin(P.h)*3;FA.state='hostile';FA.hp=1e6;P.hp=100;C.st.heat=0;C.st.wanted=false},30);C.setTest(true);C.inv.cur='pistol'})()"); pg.wait_for_timeout(500)
     vis = pg.evaluate("['#guard','#fire','#gas','#boost'].map(s=>{const e=document.querySelector(s),r=e.getBoundingClientRect();return [s,getComputedStyle(e).display!=='none',r.x,r.y,r.width]})"); check('AIM and FIRE show on the scooter', all(v[1] for v in vis), vis)
     ax, ay = box('#guard'); fx, fy = box('#fire'); gx, gy = box('#gas'); kx, ky = box('#knob')
-    touch('touchStart', [(0, gx, gy)]); pg.wait_for_timeout(300); touch('touchStart', [(0, gx, gy), (1, ax, ay)]); pg.wait_for_timeout(70); touch('touchEnd', [(1, ax, ay)]); pg.wait_for_timeout(700); r = am(); check('AIM while riding locks on, no shot', r['on'] and r['lock'] == 'a' and r['mag'] == 15, [r, st()])
+    touch('touchStart', [(0, gx, gy)]); pg.wait_for_timeout(300); touch('touchStart', [(0, gx, gy), (1, ax, ay)]); pg.wait_for_timeout(70); touch('touchEnd', [(1, ax, ay)]); pg.wait_for_timeout(700); r = am(); check('AIM while riding: free aim', r['on'] and not r['lock'] and r['mag'] == 15, [r, st()])
+    for i in (0, 1): touch('touchStart', [(0, gx, gy), (1, ax, ay)]); pg.wait_for_timeout(60); touch('touchEnd', [(1, ax, ay)]); pg.wait_for_timeout(80)
+    pg.wait_for_timeout(600); r = am(); check('two taps while riding lock on, no shot', r['on'] and r['lock'] == 'a' and r['mag'] == 15, [r, st()])
     touch('touchStart', [(0, gx, gy), (1, fx, fy)]); pg.wait_for_timeout(60); touch('touchEnd', [(1, fx, fy)]); pg.wait_for_timeout(500); r = am(); check('FIRE while riding, one shot a tap', r['mag'] == 14 and st()['v'] > 3, [r, st()])
     h0 = st()['h']; touch('touchStart', [(0, gx, gy), (1, kx, ky)]); touch('touchMove', [(0, gx, gy), (1, kx - 30, ky)]); pg.wait_for_timeout(500); r = st(); touch('touchEnd', [(1, kx - 30, ky)]); check('still steers with the gun up', r['h'] != h0 and am()['on'], [h0, r])
-    touch('touchStart', [(0, gx, gy), (1, ax, ay)]); pg.wait_for_timeout(70); touch('touchEnd', [(1, ax, ay)]); pg.wait_for_timeout(300); r = am(); touch('touchEnd', []); check('AIM again puts it away', not r['on'] and r['mag'] == 14, r)
+    touch('touchStart', [(0, gx, gy), (1, ax, ay)]); pg.wait_for_timeout(70); touch('touchEnd', [(1, ax, ay)]); pg.wait_for_timeout(600); r = am(); check('AIM again puts it away', not r['on'] and r['mag'] == 14, r)
+    touch('touchStart', [(0, gx, gy), (1, fx, fy)]); pg.wait_for_timeout(60); touch('touchEnd', [(1, fx, fy)]); pg.wait_for_timeout(350); r = am(); touch('touchEnd', []); check('FIRE by itself while riding: from the hip', not r['on'] and r['hip'] and r['mag'] == 13 and st()['v'] > 3, [r, st()])
     pg.evaluate("clearInterval(PIN);GAME.G.combat.fighters.length=0;GAME.G.combat.fighters.push(...KEEPF);GAME.G.combat.setTest(false);GAME.G.combat.inv.cur='fists';GAME.G.combat.st.heat=0;GAME.G.player.S.v=0"); pg.wait_for_timeout(300); pg.tap('#mount'); pg.wait_for_timeout(400)
     pg.tap('#phoneBtn'); pg.wait_for_timeout(500); check('phone opens', pg.evaluate("!document.getElementById('phone').classList.contains('hide')")); pg.tap('[data-app=tricks]'); pg.wait_for_timeout(200); t = pg.evaluate("document.getElementById('phBody').innerText.slice(0,120)"); check('Tricks app', 'Rookie' in t or 'Local' in t, repr(t))
     pg.tap('#phBack'); pg.tap('[data-app=maps]'); pg.wait_for_timeout(300); check('map', pg.evaluate("!!document.getElementById('atlas')")); pg.tap('#phClose')

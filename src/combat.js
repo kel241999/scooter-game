@@ -284,10 +284,10 @@ G.combat = (function () {
   function tow() { const p = P(); for (const c of G.traffic.cars) if (c.flat && dist(c, p) > 125) { for (const f of fighters) if (f.car === c) f.gone = true; Object.assign(c, { flat: false, unit: false, deployed: false, hp: null }); G.traffic.respawn(c, 150, 280); G.traffic.release(c); } }
   /* the trigger. A press while the gun is still coming up, or between two shots, is kept and goes off as soon as it can */
   function pull(p, k, w) {
-    const A = G.aim.A; if (!A.on) G.aim.raise(true); if (!A.on) return;
+    const A = G.aim.A; if (!A.on && !G.aim.hip()) { A.pend = false; return; }   // gun down: from the hip
     if (st.reload > 0) { A.pend = false; return; }
-    if (A.tuck || A.pop > 0) { A.pop = .6; if (A.low > .1) { if (G.input.tapFire) A.pend = true; return; } }   // behind cover: up, shoot, and back down
-    if (A.up < .9 || st.cool > 0 || (A.auto && A.lock && A.lockT < .34 && A.who !== A.lock)) { if (G.input.tapFire) A.pend = true; return; }
+    if (A.on && (A.tuck || A.pop > 0)) { A.pop = .6; if (A.low > .1) { if (G.input.tapFire) A.pend = true; return; } }   // behind cover: up, shoot, and back down
+    if ((A.on ? A.up : A.hu) < .9 || st.cool > 0 || (A.auto && A.lock && A.lockT < .34 && A.who !== A.lock)) { if (G.input.tapFire) A.pend = true; return; }
     A.pend = false;
     if (inv.mag[k] <= 0) { if (inv.ammo[k] > 0) startReload(); else if (st.now > st.dryT) { st.dryT = st.now + .4; G.audio && (G.audio.dry || G.audio.click)(); if (G.input.tapFire) toast('Out of ammo.', 'bad'); } return; }
     if (w.thrown) { if (st.throwT > 0) return; st.throwT = THROW; st.cool = 1 / w.rate; G.audio && G.audio.swing(); return; }   // the arm has to come around first (see letGo)
@@ -575,13 +575,13 @@ G.combat = (function () {
     if (st.guard) return k === 'knife' ? { block: true, blade: true } : { block: true };
     if (k === 'fists') return on ? (st.move === 'kick' ? { boot: t, at: st.at } : { punch: t, fist: st.move, at: st.at }) : st.chainUntil > st.now || rivals() ? { guard: true } : {};
     if (w.melee) return { weapon: k, swing: on ? t : undefined, stab: on && st.combo === 1 };
-    const A = G.aim.A, hide = A.tuck && A.pop <= 0, bare = w.mag && inv.mag[k] <= 0 && (w.thrown || w.rocket); return { bare, toss: w.thrown && st.throwT > 0 ? 1 - st.throwT / THROW : undefined, weapon: k, aim: A.on && !hide, low: A.low, tuck: hide, kick: Math.max(0, 1 - (st.now - st.lastShot) / .16), reload: st.reload > 0 ? Math.sin(Math.PI * G.clamp(1 - st.reload / (st.reloadN || w.reload), 0, 1)) : 0 };
+    const A = G.aim.A, hide = A.tuck && A.pop <= 0, bare = w.mag && inv.mag[k] <= 0 && (w.thrown || w.rocket); return { bare, toss: w.thrown && st.throwT > 0 ? 1 - st.throwT / THROW : undefined, weapon: k, aim: A.on && !hide || A.hip > 0, hip: A.hip > 0 && !A.on, low: A.low, tuck: hide, kick: Math.max(0, 1 - (st.now - st.lastShot) / .16), reload: st.reload > 0 ? Math.sin(Math.PI * G.clamp(1 - st.reload / (st.reloadN || w.reload), 0, 1)) : 0 };
   }
   /* on the scooter: the gun hand comes off the bars while aiming */
   const rivals = () => { const p = P(); for (const f of fighters) if (!f.out && !f.gone && f.state === 'hostile' && !f.weapon && dist(f, p) < 3.6) return true; return false; };
   /* in a fight, or just out of one: the bag comes off */
   const brawling = () => st.guard || st.swing > 0 || st.chainUntil > st.now || rivals();
-  function rideAct() { if (!oneHand()) return null; const A = G.aim.A, p = P(), w = W[inv.cur]; return { bare: w.thrown && inv.mag[inv.cur] <= 0, weapon: inv.cur, aim: A.on && A.ride && st.reload <= 0, yaw: p.aimH, pitch: p.aimP || 0, kick: Math.max(0, 1 - (st.now - st.lastShot) / .16) }; }
+  function rideAct() { if (!oneHand()) return null; const A = G.aim.A, p = P(), w = W[inv.cur]; return { bare: w.thrown && inv.mag[inv.cur] <= 0, weapon: inv.cur, aim: (A.on || A.hip > 0) && A.ride && st.reload <= 0, yaw: p.aimH, pitch: p.aimP || 0, kick: Math.max(0, 1 - (st.now - st.lastShot) / .16) }; }
   function draw(out, shadow, cam, fxOut, sc) { shadow = [];
     const fc = cam.focus;
     for (const f of fighters) {

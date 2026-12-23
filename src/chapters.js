@@ -371,7 +371,7 @@ G.story = (function () {
       function* (M, k) {
         M.at(240, 222, HP, 'ride', true); M.calm(); need(M, 'pistol', 60); G.combat.inv.cur = 'pistol'; const c = M.car({ type: 'van', color: '#3a1660', from: [3, 3], to: [4, 3], t: 44, speed: 5, mark: 'van', route: [[4, 3], [5, 3], [5, 1], [3, 1], [3, 4], [1, 4], [1, 6], [4, 6], [4, 4], [6, 4], [6, 6], [2, 6], [2, 2], [6, 2], [6, 5]] }); let hp = 1, gone = 0, said = 0;
         c.onHit = dmg => { if (dmg > 120) return M.fail('Rios was in that van.'); hp = Math.max(0, hp - dmg / 250); c.fume = 3; if (said < 1 && hp < .62) { said = 1; M.line('RIOS', 'HEY! I’m IN here!'); } if (said < 2 && hp < .3) { said = 2; M.line('RIOS', 'Keep going! The tire’s gone!'); } };
-        M.line('ME', 'I see it. Purple van.'); M.toast('Shoot the tires: AIM locks on while you ride, FIRE shoots.', 'info');
+        M.line('ME', 'I see it. Purple van.'); M.toast('Shoot the tires: tap AIM twice to lock on while you ride, FIRE shoots.', 'info');
         yield* M.until(() => hp <= 0 && c.v < 9, { o: c, label: 'Stop the van', col: [1, .4, .2], info: () => hyp(c.x - P().x, c.z - P().z) > 75 ? 'Getting away!' : 'Shoot the tires', bad: () => gone >= 1 ? 'The van got away.' : null, each(dt) { const d = hyp(c.x - P().x, c.z - P().z), my = M.pace(); c.flee = 5; c.max = my * (d < 12 ? 1.02 : d < 26 ? .95 : d < 48 ? .82 : .62) * (.55 + .45 * hp) / 1.384; gone = d > 120 ? gone + dt / 8 : Math.max(0, gone - dt / 3); M.bar('van', 'TIRES', hp, 'hot'); if (c.story.arrived) { c.story.arrived = false; c.story.at = 0; c.mode = 'patrol'; G.traffic.send(c, c.story.route[0]); } } });
         M.bar('van'); c.flee = 0; c.mode = 'parked'; c.onHit = d => { if (d > 120) M.fail('Rios was in that van.'); }; c.mark = null; k.van = c; M.snd('crash', 1); yield* M.wait(.8);
       },
@@ -460,7 +460,7 @@ G.story = (function () {
   }
   /* the folder never gets to the courthouse */
   function* evidence(M, k) {
-    M.at(262, 280, PI, 'ride'); M.calm(); M.hour(21); M.line('TRE', 'I heard. There’s a long box behind the station, by the fence. You’re welcome.'); const q = free(222, 268), it = M.item({ x: q.x, z: q.z, mesh: 'bag' }); yield* M.take(it, 'The long box'); lend(M, 'rpg', 3); M.toast('RPG: AIM locks on to the van, FIRE sends it. Stand back.', 'info');
+    M.at(262, 280, PI, 'ride'); M.calm(); M.hour(21); M.line('TRE', 'I heard. There’s a long box behind the station, by the fence. You’re welcome.'); const q = free(222, 268), it = M.item({ x: q.x, z: q.z, mesh: 'bag' }); yield* M.take(it, 'The long box'); lend(M, 'rpg', 3); M.toast('RPG: tap AIM twice to lock on to the van, FIRE sends it. Stand back.', 'info');
     let hit = false; const c = M.car({ type: 'van', color: '#e6e6e2', from: [3, 4], to: [4, 4], t: 30, speed: 6.4, mark: 'van', route: [[4, 4], [4, 3], [5, 3], [6, 3], [6, 1], [7, 1], [7, 0]] }); c.onBoom = () => { hit = true; }; M.line('TRE', 'White van, just pulled out onto Oak. Everything they have on us is in the back.');
     yield* M.until(() => hit || c.gone, { o: c, label: 'Blow up the evidence van', col: [1, .4, .1], info: () => Math.max(0, c.story ? c.story.route.length - c.story.at : 0) + ' corners to the courthouse', bad: () => c.story && c.story.arrived ? 'The van made it to the courthouse.' : null, each() { const I = G.combat.inv; if (!(I.ammo.rpg > 0) && !(I.mag.rpg > 0) && !G.boom.rockets.length) M.give('rpg', 1); } }); yield* M.wait(1.4); back(M, 'rpg'); M.calm(false); M.heat(92);
   }

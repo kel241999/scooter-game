@@ -86,14 +86,14 @@ G.SCOOT = (function () {
       if (o.motor) w.m(MT.paint, () => { for (const q of [1, -1]) w.lathe([[.050, q * W * .83], [.052, q * W * .86], [.060, q * W * .86], [.062, q * W * .83]], acc, 26); }); });
     const n = o.five ? 5 : o.motor ? 9 : 6; w.m(o.five || o.slim ? MT.paint : MT.steel, () => { for (let k = 0; k < n; k++) { const a = k / n * 2 * PI; w.xform(T.Rx(a), () => w.bbox(0, sr - .006, 0, o.five ? .030 : .020, r0 - sr + .004, o.five ? .024 : .013, rm, .004)); } });
     w.m(MT.rubber, () => { const N = o.knob ? 26 : 40; for (let k = 0; k < N; k++) { const a = k / N * 2 * PI; w.xform(T.Rx(a), () => o.knob ? w.box((k & 1 ? 1 : -1) * W * .42, wr - .0022, 0, W * .72, .0052, .013, C('#17181a')) : w.box((k & 1 ? 1 : -1) * W * .32, wr - .0008, 0, W * .52, .0018, .006, C('#1a1b1c'))); } });
-    K.wheel = G.R.mesh(w); return K;
+    K.wheel = G.R.mesh(w); const sw = new MB(); sw.xform(T.Rz(-PI / 2), () => sw.m(MT.rubber, () => sw.lathe([[0, W], [wr, W], [wr, -W], [0, -W]], rub, 10))); K.shade = G.R.mesh(sw); return K;
   }
   /* put it in the frame. base: ground frame under the deck; o: kind, steer, spin (wheel turn), whip (deck round the stem), bar (bars round the stem), brake */
   function draw(out, base, o = {}, id = S) {
     const Q = of(o.kind), spin = (o.spin || 0) * WR / Q.wr;
     const whip = o.whip ? T.mul(T.mul(toSteer, T.Ry(o.whip)), fromSteer) : null, D = whip ? T.mul(base, whip) : base, B = T.mul(T.mul(base, toSteer), T.Ry((o.steer || 0) + (o.bar || 0))), H = L(Q.hub), M = [D, B, T.mul(D, T.mul(T.T(...Q.rear), T.Rx(spin))), T.mul(B, T.mul(T.T(H[0], H[1], H[2]), T.Rx(spin + TILT)))];
     const F = G.frameN || 0, st = id._sc || (id._sc = {}), pm = st.f === F - 1 && st.k === Q ? st.M : M; st.f = F; st.M = M; st.k = Q;
-    out.push({ mesh: Q.deck, m: M[0], pm: pm[0] }, { mesh: Q.bars, m: M[1], pm: pm[1], emi: o.off ? 0 : 1 }, { mesh: Q.wheel, m: M[2], pm: pm[2] }, { mesh: Q.wheel, m: M[3], pm: pm[3] }); if (o.brake) out.push({ mesh: Q.brake, m: M[0], pm: pm[0], ns: true });
+    out.push({ mesh: Q.deck, m: M[0], pm: pm[0] }, { mesh: Q.bars, m: M[1], pm: pm[1], emi: o.off ? 0 : 1 }, { mesh: Q.wheel, m: M[2], pm: pm[2], ns: true }, { mesh: Q.wheel, m: M[3], pm: pm[3], ns: true }, { mesh: Q.shade, m: M[2], so: true }, { mesh: Q.shade, m: M[3], so: true }); if (o.brake) out.push({ mesh: Q.brake, m: M[0], pm: pm[0], ns: true });
     return { deck: D, bars: B, base };
   }
   const xf = (m, p) => { const q = T.xf(m, p); return [q[0], q[1], q[2]]; }, dir = (m, v) => [m[0] * v[0] + m[4] * v[1] + m[8] * v[2], m[1] * v[0] + m[5] * v[1] + m[9] * v[2], m[2] * v[0] + m[6] * v[1] + m[10] * v[2]], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -114,6 +114,26 @@ G.SCOOT = (function () {
       ik[R ? 'R' : 'L'] = { p, H: hf > .5 ? null : H, pole, curl }; }
     return { ride: { rot, hip, feet, pose: Object.assign(pose, r.pose) }, ik };
   }
+  /* picking the scooter up and stepping on. sc: the scooter as it is drawn now. o: { g: 1 it lies on its right side, -1 on its left. The bars are on that
+     side, so that is where you stand. u: 0 lying .. 1 upright, v: 0 next to it .. 1 on the deck, t: seconds since the run ended, x y z yaw: where it is,
+     yaw0 and yaw1: how it lay and which way it will point, from: { hip, yaw, ank } how the run ended, spot: where you stand } */
+  function pickup(sc, o, s) {
+    const P = G.PEOPLE, sm = G.smooth, lp = G.lerp, sd = -o.g, q = sm(.10, .95, o.u), e = o.from ? sm(0, .22, o.t) : 1, w = sm(0, 1, o.v), at = yaw => T.trs(o.x, o.y, o.z, yaw), F = at(o.yaw), on = rider(sc, { body: sc.base, flat: F }, s), twist = k => sd * lp(.36, -.50, k), arc = (k, m) => Math.sin(Math.PI * k) * m;
+    const [sx, sz] = o.spot, h0 = o.yaw + twist(q), h1 = o.from ? o.from.yaw + G.angDiff(o.from.yaw, h0) * e : h0, hd = h1 + G.angDiff(h1, o.yaw) * w, f = [Math.sin(hd), 0, Math.cos(hd)], l = [Math.cos(hd), 0, -Math.sin(hd)], low = 1 - q;
+    // hips: down low to reach the bars, up with them, then over the deck
+    let hip = xf(F, [sd * sx, 0, sz]); hip = [hip[0] - Math.sin(h0) * .15 * low, o.y + lp(.60, .93, q) * s, hip[2] - Math.cos(h0) * .15 * low]; if (o.from) hip = mix(o.from.hip, hip, e); hip = mix(hip, on.ride.hip, w); hip[1] += arc(w, .045);
+    const tw = sd * lp(16, -19, q), A = { yaw: 0, pit: lp(36, 5, q), rol: 0, s1: lp(27, 6, q), s1y: tw * .4, s2: lp(18, 5, q), s2y: tw * .6, nk: lp(-14, -5, q), nky: tw * .2, hd: lp(-16, -6, q), hdy: tw * .3, hdr: 0 }, pose = {}; for (const k in A) pose[k] = lp(A[k], on.ride.pose[k] || 0, w);
+    const feet = [0, 1].map(i => {   // small steps around with the scooter, then one foot after the other onto the deck
+      const stand = (yaw, k) => { const a = twist(k), x = i ? -.12 : .12, z = i ? -.07 : .06, p = xf(at(yaw), [sd * sx + Math.cos(a) * x + Math.sin(a) * z, .09, sz - Math.sin(a) * x + Math.cos(a) * z]); return { p, a: yaw + a + (i ? -.22 : .18) }; };
+      const first = i === (sd > 0 ? 0 : 1), a = stand(o.yaw0, 0), b = stand(o.yaw1, 1), k = first ? sm(.10, .50, o.u) : sm(.46, .88, o.u), go = Math.min(1, Math.hypot(b.p[0] - a.p[0], b.p[2] - a.p[2]) / .3); let p = mix(a.p, b.p, k), y = a.a + G.angDiff(a.a, b.a) * k; p[1] += arc(k, .06 * go);
+      if (o.from) { const c = first ? sm(0, .15, o.t) : sm(.07, .24, o.t), g0 = o.from.ank[i], far = Math.min(1, Math.hypot(p[0] - g0[0], p[2] - g0[2]) / .3); p = mix(g0, p, c); p[1] += arc(c, .05 * far); y = o.from.yaw + G.angDiff(o.from.yaw, y) * c; }
+      const m = first ? sm(.34, 1, o.v) : sm(0, .64, o.v), d = on.ride.feet[i], z = o.yaw + (i ? -.62 : .16); p = mix(p, d.p, m); p[1] += arc(m, .10); y += G.angDiff(y, z) * m; const out = hd + (i ? -.35 : .35);
+      return { p, F: P.yxz3(P.m9(), y, arc(m, .30), 0), pole: mix([Math.sin(out), .15, Math.cos(out)], d.pole, m) }; });
+    // hands: the one on the high side takes its grip first and pulls, the other follows once it can reach
+    const ik = {}; for (const R of ['L', 'R']) { const g = R === 'L' ? 1 : -1, G0 = on.ik[R], k = g === o.g ? sm(0, .20, o.t) : Math.max(sm(.38, .74, o.u), w), rest = [0, 1, 2].map(i => hip[i] + l[i] * g * .25 + f[i] * lp(.16, .26, low) + (i === 1 ? -.04 : 0)), pole = [0, 1, 2].map(i => l[i] * g * .75 - f[i] * .35 + (i === 1 ? -.55 : 0));
+      ik[R] = { p: mix(rest, G0.p, k), H: k > .5 ? G0.H : null, pole: mix(pole, G0.pole, w), curl: lp(.5, G0.curl, k) }; }
+    return { ride: { rot: P.yxz3(P.m9(), hd, 0, 0), hip, feet, pose }, ik };
+  }
   const nrm3 = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
-  return { build, draw, rider, of, LOOKS, DECK, xf, dir };
+  return { build, draw, rider, pickup, of, LOOKS, DECK, xf, dir };
 })();

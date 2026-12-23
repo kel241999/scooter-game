@@ -13,7 +13,7 @@
 - Buy different scooters through story mode.
 - Lock it up or it gets stolen, unless it has a wired-in lock.
 - It beats cars in alleys, parking lots and shortcuts, but loses on open roads.
-- Potholes and hitting things cause falls and injuries that hurt your character until they heal. Being hurt slows you on foot, never on the scooter. (Asked for 2026-12-23.)
+- Potholes and hitting things cause falls and injuries that hurt your character until they heal. Being hurt slows you on foot, never on the scooter. After a fall you get back on by yourself, without a button. (Asked for 2026-12-23.)
 - Grass and dirt are slower than pavement, but not by much: about four fifths. (Asked for 2026-12-23.)
 - Buy clothes, jewelry and tech (like AirPods) for your character.
 - No unlimited loadout: only what fits in your backpack or on your person.
@@ -47,7 +47,7 @@
 ## Gameplay priorities
 1. Graphics and scooter driving (the main focus).
 2. NPCs with real AI logic.
-3. Shooting and combat: good, but not the focus. You aim and choose when to shoot: AIM locks on, FIRE is the only thing that fires. (Asked for 2026-12-22.)
+3. Shooting and combat: good, but not the focus. You aim and choose when to shoot: AIM is free aim, two taps on it are auto aim, FIRE by itself shoots from the hip, and FIRE is the only thing that fires. (Asked for 2026-12-22 and 2026-12-23.)
 
 ---
 

@@ -135,7 +135,8 @@ G.models = (function () {
     b.box(0, -.03, -.14, .46, 1.06, .02, C('#c8a020'));
     for (let k = 0; k < 3; k++) { const y = .82 - k * .32; b.sphere(0, y, .13, .11, .11, .02, C('#141414'), 10, 5); b.box(0, y + .12, .2, .26, .02, .14, body); }
     const bulb = col => { const m = new MB(); m.sphere(0, 0, 0, .11, .11, .03, C(col), 10, 5, 1); return G.R.mesh(m); };
-    return { head: G.R.mesh(b), red: bulb('#ff2a1a'), yellow: bulb('#ffb31a'), green: bulb('#2aff7a') };
+    const f = new MB(); f.m(MT.paint, () => { f.box(0, 0, 0, .34, 1.0, .26, body); for (let k = 0; k < 3; k++) f.box(0, .71 - k * .32, .125, .2, .2, .02, C('#141414')); }); f.box(0, -.03, -.14, .46, 1.06, .02, C('#c8a020'));
+    return { head: G.R.mesh(b), plain: G.R.mesh(f), red: bulb('#ff2a1a'), yellow: bulb('#ffb31a'), green: bulb('#2aff7a') };
   }
   function fxMeshes() {
     const F = {}, t = new MB(); t.box(0, -.012, .5, .025, .025, 1, WHITE, 0, 0, true); F.tracer = G.R.mesh(t);
@@ -159,7 +160,7 @@ G.models = (function () {
     M.weapons = weapons(); M.signal = signal(); M.fx = fxMeshes();
     const K = G.KIT.props(), seen = new Map(), up = m => { if (!seen.has(m)) seen.set(m, G.R.mesh(m)); return seen.get(m); };
     for (const k in K) { const [lods, o] = K[k]; G.R.kind(k, lods.filter(l => l[0].nv).map(([m, d]) => [up(m), d]), o); }
-    G.R.kind('sig', [[M.signal.head, 300]]);
+    G.R.kind('sig', [[M.signal.head, 45], [M.signal.plain, 300]]);
   };
   M.randomLook = (r, o) => G.PEOPLE.randomLook(r, o);
   return M;

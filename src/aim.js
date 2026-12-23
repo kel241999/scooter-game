@@ -1,14 +1,17 @@
-/* aim: pointing a gun, on foot or with one hand from the scooter. AIM raises it and locks on to somebody, FIRE shoots, and
-   nothing ever shoots by itself.
+/* aim: pointing a gun, on foot or with one hand from the scooter. AIM raises it and you aim by yourself (free aim). Two quick taps on AIM:
+   auto aim, it locks on to somebody, stays with them and goes on to the next one after you. FIRE shoots. With the gun down it shoots from the
+   hip: no aiming, straight ahead of the camera and a lot less exact. Nothing ever shoots by itself.
    Keeps where you point, the lock, how far shots spread and kick, puts the camera over your shoulder, and works out what
    a bullet really runs into: a head, a body, legs, a wall, a car or the ground.
-   A drag up or down moves the aim between head, body and legs; a pull to the side goes to the next person or breaks the lock. */
+   Locked on, a drag up or down moves the aim between head, body and legs; a pull to the side goes to the next person or breaks the lock. */
 G.aim = (function () {
   const cl = G.clamp, sm = G.smooth, lerp = G.lerp, PI = Math.PI, RAD = PI / 180, R = Math.random;
   const P = () => G.player.S, gun = () => { const c = G.combat, w = c.W[c.inv.cur]; return w.mag ? w : null; };
   const held = () => !!(G.look && G.look.active);   // a finger is on the look pad
   const skill = () => G.tricks && G.tricks.st && G.tricks.st.sk.aim != null ? G.tricks.L('aim') : 0;
-  const A = { on: false, auto: 0, k: 0, up: 0, t: 0, yaw: 0, pitch: 0, ry: 0, rp: 0, lock: null, lockT: 0, oy: 0, ox: 0, high: false, lost: 0, gone: 0, chk: 0, who: null, part: '', far: 40, point: [0, 0, 0], aimed: 0, on1: null,
+  /* auto: auto aim is on. tapT: seconds since AIM was pressed, drop: it goes down unless a second tap comes. hip: seconds left with the gun at the hip, hu: 0..1 how far it is up there.
+     mid: the crosshair is the middle of the picture */
+  const HIP = 1.0, A = { on: false, auto: false, tapT: 9, drop: false, hip: 0, hu: 0, ok: false, mid: true, k: 0, up: 0, t: 0, yaw: 0, pitch: 0, ry: 0, rp: 0, lock: null, lockT: 0, oy: 0, ox: 0, high: false, lost: 0, gone: 0, chk: 0, who: null, part: '', far: 40, point: [0, 0, 0], aimed: 0, on1: null,
     z2: 0, zk: 0, bloom: 0, spread: .02, duck: false, low: 0, tuck: false, pop: 0, side: .5, dist: 2, scope: 0, fov: .8, still: 9, slow: false, ride: false, behind: 0, pend: false, blocked: false, via: null, latch: false };
 
   /* ---------- people as something to hit ---------- */
@@ -83,44 +86,67 @@ G.aim = (function () {
     return best;
   }
   function lockOn(o) { if (o && o !== A.lock) G.audio && G.audio.lock && G.audio.lock(); A.lock = o || null; A.lockT = 0; A.ox = A.oy = 0; A.high = false; A.lost = A.gone = A.chk = 0; }
+  /* what Settings say about auto aim. 0: two taps on AIM, 1: always, 2: never */
+  const mode = () => G.settings && G.settings.autoaim || 0;
+  /* the gun comes up, pointing where you are looking */
   function raise(auto) {
-    if (!gun()) return; const c = G.cam; Object.assign(A, { on: true, auto: auto ? 3.2 : 0, t: 0, pend: false, latch: !!G.input.run, still: 9, bloom: 0 }); A.yaw = G.camYaw != null ? G.camYaw : P().h; A.pitch = c ? -c.pitch * .8 - .03 : 0; A.lock = null;
-    if (G.settings && G.settings.lock === 0) return; const n = find({ foes: true }) || find({ foes: true, cone: A.ride ? 1.9 : PI }) || find();   // somebody who is after you comes first, even behind your back
-    if (n) lockOn(n); if (G.audio && G.audio.raise) G.audio.raise();
+    if (!gun()) return; const c = G.cam; Object.assign(A, { on: true, auto: false, drop: false, hip: 0, hu: 0, t: 0, pend: false, latch: !!G.input.run, still: 9, bloom: 0 }); A.yaw = G.camYaw != null ? G.camYaw : P().h; A.pitch = c ? -c.pitch * .8 - .03 : 0; A.lock = null;
+    if (auto || mode() === 1) assist(true); if (G.audio && G.audio.raise) G.audio.raise();
   }
-  function lower() { A.z2 = 0; A.on = false; A.lock = null; A.pend = false; A.duck = A.tuck = false; A.pop = 0; A.who = null; A.part = ''; if (G.cam) G.cam.pitch = cl(-A.pitch * .5, -.3, .5); }
+  /* auto aim on or off. On, it takes the best target there is: somebody who is after you comes first, even behind your back. With nobody there it waits for somebody */
+  function assist(on) {
+    if (on && mode() === 2) return; A.auto = !!on; A.lock = null; const n = on && (find({ foes: true }) || find({ foes: true, cone: A.ride ? 1.9 : PI }) || find()); if (n) lockOn(n); else if (G.audio && G.audio.click) G.audio.click();
+  }
+  function lower() { A.z2 = 0; A.on = false; A.auto = A.drop = false; A.lock = null; A.pend = false; A.duck = A.tuck = false; A.pop = 0; A.who = null; A.part = ''; if (G.cam) G.cam.pitch = cl(-A.pitch * .5, -.3, .5); }
   /* the look pad (and drags that start on AIM or FIRE) come here while the gun is up */
   function look(dx, dy) {
     A.still = 0; const s = G.settings && G.settings.aimSpeed || 1;
     if (A.lock) {
       A.oy = cl(A.oy - dy * s / 64, -1, 1.06); if (Math.abs(dy) > Math.abs(dx)) A.ox *= .85; A.ox += dx * s;
       if (Math.abs(A.ox) > 56) { const n = find({ side: Math.sign(A.ox), skip: A.lock }); if (n) lockOn(n); else { A.lock = null; A.ox = 0; } }
-    } else { const k = .0047 * s * A.fov / .8 * (A.slow ? .5 : 1); A.yaw -= dx * k; A.pitch = cl(A.pitch - dy * k * .9, -.95, .8); }
+    } else { const k = .0047 * s * A.fov / .8 * (A.slow ? .72 : 1); A.yaw -= dx * k; A.pitch = cl(A.pitch - dy * k * .9, -.95, .8); }
   }
-  /* a tap on somebody on the screen locks on to them, and raises the gun if it was down */
-  function tap(x, y, cam) {
-    const w = gun(), p = P(); if (!w || (A.ride && w.long) || p.fall > 0) return false; let best = null, bd = 58;
+  /* a tap on the screen. two: the second of two quick ones. On somebody it locks on to them and raises the gun if it was down (while auto aim is on,
+     a single tap is enough to change over to them), anywhere else it turns auto aim on or off */
+  function tap(x, y, cam, two) {
+    const w = gun(), p = P(); if (!w || (A.ride && w.long) || p.fall > 0 || mode() === 2 || !(two || (A.on && A.auto))) return false; let best = null, bd = 58;
     all(q => { if (Math.hypot(q.x - p.x, q.z - p.z) > w.range * 1.1) return; const B = body(q), a = G.R.project(cam, B.head), b = G.R.project(cam, B.foot); if (!a || !b) return; const vx = b[0] - a[0], vy = b[1] - a[1], u = cl(((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy || 1), 0, 1), d = Math.hypot(x - a[0] - vx * u, y - a[1] - vy * u) - (foe(q) ? 14 : 0); if (d < bd && seen(q)) { bd = d; best = q; } });
-    if (!best) return false; if (!A.on) raise(false); lockOn(best); return true;
+    if (!best) { if (two && A.on) assist(!A.auto); return !!(two && A.on); } if (!A.on) raise(false); A.auto = true; A.drop = false; lockOn(best); return true;
+  }
+  /* FIRE with the gun down. True when it can go off from the hip (combat.js pulls the trigger once hu is up) */
+  function hip() { if (A.on || !A.ok) return false; if (A.hip <= 0) { A.t = 0; A.bloom = 0; } A.hip = HIP; return true; }
+  /* from the hip: level, where the camera looks. Up and down it helps, onto whoever is right in front of you, and a hair to the side if they are after you */
+  function blind(dt, p, w, ride) {
+    const g = gunAt(); if (!ride) g[1] = p.y + (p.lift || 0) + 1.12; const c = G.cam; let yaw = G.camYaw != null ? G.camYaw : p.h, pit = c && !ride ? cl(-(c.pitch || 0) * .8, -.4, .4) : 0, T = null, bs = 1e9; if (ride) yaw = p.h + cl(G.angDiff(p.h, yaw), -2.2, 2.2);
+    all(q => { const dx = q.x - g[0], dz = q.z - g[2], d = Math.hypot(dx, dz), off = G.angDiff(yaw, Math.atan2(dx, dz)), side = Math.abs(Math.sin(off)) * d; if (d > w.range || d < .4 || Math.abs(off) > 1.2 || side > (q.pts ? 1.2 : .4) + d * .035 || d + side * 5 >= bs) return; bs = d + side * 5; T = q; });
+    if (T) { const t = spot(body(T), 0), x = t[0] - g[0], z = t[2] - g[2]; pit = Math.atan2(t[1] - g[1], Math.max(.5, Math.hypot(x, z))); if (foe(T)) yaw += cl(G.angDiff(yaw, Math.atan2(x, z)), -.045, .045); }
+    const q = 1 - Math.exp(-dt * 30); if (A.hu < .2) { A.yaw = yaw; A.pitch = pit; } A.yaw += G.angDiff(A.yaw, yaw) * q; A.pitch += (pit - A.pitch) * q; point(p, w, g);
+    A.spread += ((w.sp * 2.2 + 2.1 + Math.abs(p.v) * (ride ? .12 : .4) + A.bloom * 1.2) * (1 - skill() * .04) * RAD - A.spread) * Math.min(1, dt * 20);
+  }
+  /* the gun at g points along yaw and pitch: what is there */
+  function point(p, w, g) {
+    const y = A.yaw + A.ry, t = A.pitch + A.rp, c = Math.cos(t), d = [Math.sin(y) * c, Math.sin(t), Math.cos(y) * c], h = trace(g, d, w.range * 1.2); A.via = { o: g, d, r: right(y) }; A.far = h.t; A.who = h.who; A.part = h.part; A.point = h.p; A.blocked = A.slow = false; p.aimH = y; p.aimP = t;
   }
 
   function update(dt) {
     const p = P(), c = G.combat, inp = G.input, st = c.st, w = gun(), ride = p.mode === 'ride', ok = !!w && p.fall <= 0 && !st.outcome && !p.cuffed && (ride ? !w.long && !p.rail && !(p.air && p.airT > .5) : !p.flight);
-    if (A.ride !== ride) { if (A.on) lower(); A.ride = ride; A.up = A.k = 0; }
-    if (inp.aimTap) { inp.aimTap = false; if (!A.on) { if (ok) raise(false); } else { const n = !A.lock && G.settings.lock !== 0 && find({ foes: true, cone: ride ? 1.9 : PI }); if (n) lockOn(n); else lower(); } }   // nobody locked but somebody is after you: AIM turns to them instead of putting the gun down
+    A.ok = ok; if (A.ride !== ride) { if (A.on) lower(); A.ride = ride; A.up = A.k = A.hip = A.hu = 0; }
+    // AIM: one tap up, one tap down again. Two quick ones: auto aim on or off. Going down waits for a possible second tap, and a drag that starts on the button is not a tap
+    A.tapT += dt; if (inp.aimDrop) { inp.aimDrop = false; if (A.on) lower(); }
+    if (inp.aimTap) { inp.aimTap = false; const two = A.tapT < .36; A.tapT = two ? 9 : 0; if (!A.on) { if (ok) raise(two); } else if (two && mode() !== 2) { A.drop = false; assist(!A.auto); } else A.drop = true; }
+    if (A.drop) { if (inp.aimDrag) A.drop = false; else if (!inp.aimHeld && A.tapT > .34) lower(); }
     if (inp.duckTap) { inp.duckTap = false; if (A.on && !ride) A.duck = !A.duck; }
     if (!inp.run) A.latch = false; if (A.on && (!ok || (inp.run && !A.latch))) lower();
     A.pop = Math.max(0, A.pop - dt); A.low += ((A.on && A.duck && A.pop <= 0 ? 1 : 0) - A.low) * Math.min(1, dt * (A.pop > 0 ? 13 : 10)); if (A.low < .004) A.low = 0; p.low = A.low;
     A.up = cl(A.up + (A.on ? dt / .2 : -dt / .24), 0, 1); A.k = cl(A.k + (A.on && !ride ? dt / .22 : -dt / .3), 0, 1); A.bloom *= Math.exp(-dt * 5); A.rp *= Math.exp(-dt * 8); A.ry *= Math.exp(-dt * 8);
     A.scope = cl(A.scope + (A.on && w && w.scope && A.up >= 1 && st.reload <= 0 ? dt / .16 : -dt / .12), 0, 1);
-    if (!A.on) return; A.t += dt; const was = A.still; A.still += dt;
-    if (A.auto > 0 && !inp.fire && !(A.lock && foe(A.lock)) && (A.auto -= dt) <= 0) { lower(); return; }
-    const free = !G.settings || G.settings.lock !== 0;
+    if (A.hip > 0) { A.hip -= dt; if (!ok || A.on || (inp.run && !inp.fire && !A.pend && A.hip < HIP - .3)) A.hip = 0; } A.hu = cl(A.hu + (A.hip > 0 ? dt / .1 : -dt / .2), 0, 1); p.hip = A.hip > 0 && !ride;
+    if (!A.on) { A.mid = false; A.t += dt; if (A.hip > 0) blind(dt, p, w, ride); return; } A.t += dt; const was = A.still; A.still += dt; A.mid = !ride || !A.lock;
     if (A.lock) {
       A.lockT += dt; if (A.still > .1 && !held()) A.ox *= Math.exp(-dt * 9);
-      if (!live(A.lock)) { if ((A.gone += dt) > .34) { const n = free && find({ foes: true, cone: 1.4, skip: A.lock }); if (n) lockOn(n); else A.lock = null; } }   // down: a beat, then on to the next one after you
+      if (!live(A.lock)) { if ((A.gone += dt) > .34) { const n = A.auto && find({ foes: true, cone: 1.4, skip: A.lock }); if (n) lockOn(n); else A.lock = null; } }   // down: a beat, then on to the next one after you
       else if ((A.chk -= dt) <= 0) { A.chk = .1; const v = seen(A.lock), d = Math.hypot(A.lock.x - p.x, A.lock.z - p.z); A.high = v === 1; A.lost = v ? 0 : A.lost + .1; if (A.lost > .9 || d > w.range * 1.25) { const n = find({ foes: true, skip: A.lock }); if (n) lockOn(n); else A.lock = null; } }
-    } else if (free && !held() && ((was < .06 && A.still >= .06) || (was < .7 && A.still >= .7) || (A.still > .7 && Math.floor(was * 4) !== Math.floor(A.still * 4)))) { const n = find(A.still < .7 ? { near: true } : { foes: true, cone: ride ? 1.2 : .62 }); if (n) lockOn(n); }   // let go near somebody and it takes hold; keep still and it finds whoever is after you
+    } else if (A.auto && !held() && ((was < .06 && A.still >= .06) || (was < .7 && A.still >= .7) || (A.still > .7 && Math.floor(was * 4) !== Math.floor(A.still * 4)))) { const n = find(A.still < .7 ? { near: true } : { foes: true, cone: ride ? 1.2 : .62 }); if (n) lockOn(n); }   // let go near somebody and it takes hold; keep still and it finds whoever is after you
     if (ride) { drive(dt, p, w); return; }
     // turn onto the part of them you picked
     if (A.lock) {
@@ -138,24 +164,24 @@ G.aim = (function () {
     // how far off a shot can go right now: the gun, moving, shooting fast, and not having settled yet
     const mv = Math.abs(p.v), want = (w.sp * (1 + 1.3 * (1 - sm(.05, .5, A.t))) + (w.scope ? 2.2 * (1 - A.scope) : 0) + mv * (w.scope ? 1.1 : .55) + A.bloom) * (1 - .32 * A.low) * (1 - skill() * .04) * RAD; A.spread += (want - A.spread) * Math.min(1, dt * 16);
   }
-  /* from the scooter: one arm out, pointing at whoever is locked, or where you look. They have to stay in front of you or beside you */
+  /* from the scooter: one arm out, pointing at whoever is locked, or at what is in the middle of the picture. It has to stay in front of you or beside you */
   function drive(dt, p, w) {
-    const g = gunAt(), hold = A.lock && live(A.lock); let yaw = G.camYaw != null ? G.camYaw : p.h, pit = 0;
+    const g = gunAt(), hold = A.lock && live(A.lock), cam = G.cam; let yaw = G.camYaw != null ? G.camYaw : p.h, pit = 0;
     if (hold) { if (A.still > .12 && !held()) { const n = A.oy > .5 ? 1 : A.oy < -.5 ? -1 : 0; A.oy += (n - A.oy) * Math.min(1, dt * 12); } const T = spot(body(A.lock), A.high ? Math.max(A.oy, 1) : A.oy), x = T[0] - g[0], z = T[2] - g[2]; yaw = Math.atan2(x, z); pit = Math.atan2(T[1] - g[1], Math.max(.5, Math.hypot(x, z))); A.behind = Math.abs(G.angDiff(p.h, yaw)) > 2.15 ? A.behind + dt : 0; if (A.behind > .55) { A.lock = null; A.behind = 0; return; } }
-    const off = cl(G.angDiff(p.h, yaw), -2.2, 2.2), q = 1 - Math.exp(-dt * (hold ? lerp(12, 60, sm(.1, .4, A.lockT)) : 12)); A.yaw += G.angDiff(A.yaw, p.h + off) * q; A.pitch += (pit - A.rp * .5 - A.pitch) * q;
-    const y = A.yaw + A.ry, t = A.pitch + A.rp, c = Math.cos(t), d = [Math.sin(y) * c, Math.sin(t), Math.cos(y) * c], h = trace(g, d, w.range * 1.2); A.via = { o: g, d, r: right(y) }; A.far = h.t; A.who = h.who; A.part = h.part; A.point = h.p; A.blocked = false; A.slow = false; p.aimH = y; p.aimP = t;
-    if (h.who && h.who === A.on1) A.aimed += dt; else { A.on1 = h.who; A.aimed = 0; }
+    else if (cam && cam.eye) { const e = cam.eye, v = [cam.at[0] - e[0], cam.at[1] - e[1], cam.at[2] - e[2]], l = Math.hypot(...v) || 1, d = v.map(q => q / l), s = Math.max(.5, (p.x - e[0]) * d[0] + (p.z - e[2]) * d[2] + .8), T = trace([e[0] + d[0] * s, e[1] + d[1] * s, e[2] + d[2] * s], d, w.range * 1.2).p, x = T[0] - g[0], z = T[2] - g[2]; yaw = Math.atan2(x, z); pit = Math.atan2(T[1] - g[1], Math.max(.5, Math.hypot(x, z))); }
+    const to = G.angDiff(p.h, yaw), off = cl(to, -2.2, 2.2), q = 1 - Math.exp(-dt * (hold ? lerp(12, 60, sm(.1, .4, A.lockT)) : 28)); A.yaw += G.angDiff(A.yaw, p.h + off) * q; A.pitch += (pit - (hold ? A.rp * .5 : 0) - A.pitch) * q; point(p, w, g); A.blocked = Math.abs(to) > 2.25;
+    if (A.who && A.who === A.on1) A.aimed += dt; else { A.on1 = A.who; A.aimed = 0; }
     const want = (w.sp * 1.7 * (1 + 1.2 * (1 - sm(.05, .5, A.t))) + Math.abs(p.v) * .11 + A.bloom + (p.drift ? 1.6 : 0) + (p.air ? 1.6 : 0)) * (1 - skill() * .04) * RAD; A.spread += (want - A.spread) * Math.min(1, dt * 16);
   }
   /* pull the trigger: where every bullet of this shot ends up */
   function shoot(w) {
-    const L = A.via && (A.lock || A.ride) ? A.via : line(), g = gunAt(), out = [], up = [L.r[1] * L.d[2] - L.r[2] * L.d[1], L.r[2] * L.d[0] - L.r[0] * L.d[2], L.r[0] * L.d[1] - L.r[1] * L.d[0]], range = w.range * 1.3;
+    const L = A.via && (A.lock || A.ride || !A.on) ? A.via : line(), g = A.on ? gunAt() : A.via ? A.via.o : gunAt(), out = [], up = [L.r[1] * L.d[2] - L.r[2] * L.d[1], L.r[2] * L.d[0] - L.r[0] * L.d[2], L.r[0] * L.d[1] - L.r[1] * L.d[0]], range = w.range * 1.3;
     for (let i = 0; i < w.pellets; i++) {
       const a = R() * 2 * PI, s = Math.tan(w.pellets > 1 ? A.spread * Math.sqrt(R()) : A.spread * R()), x = Math.cos(a) * s, y = Math.sin(a) * s, d = [0, 1, 2].map(k => L.d[k] + L.r[k] * x + up[k] * y), l = Math.hypot(...d); let h = trace(L.o, d.map(v => v / l), range);
       const v = [h.p[0] - g[0], h.p[1] - g[1], h.p[2] - g[2]], m = Math.hypot(...v) || 1, u = v.map(q => q / m); if (m > .6) { const b = trace(g, u, m - (h.who ? .35 : .05)); if (b.k && (b.who || b.t < m - .4)) h = b; }   // something is right in front of the barrel
       h.d = u; h.dist = Math.hypot(h.p[0] - g[0], h.p[2] - g[2]); out.push(h);
     }
-    const k = w.kick * (1 - skill() * .04) * (1 - .3 * A.low) * RAD; A.rp += k * (.8 + R() * .4); A.ry += (R() - .5) * k * .7; if (!A.lock) A.pitch = cl(A.pitch + k * .22, -.95, .8); A.bloom = Math.min(w.bl * 5, A.bloom + w.bl); if (A.auto) A.auto = 3.2; return out;
+    const k = w.kick * (1 - skill() * .04) * (1 - .3 * A.low) * RAD; A.rp += k * (.8 + R() * .4); A.ry += (R() - .5) * k * .7; if (!A.lock && A.on) A.pitch = cl(A.pitch + k * .22, -.95, .8); A.bloom = Math.min(w.bl * 5, A.bloom + w.bl); return out;
   }
 
   /* ---------- the camera while aiming ---------- */
@@ -174,6 +200,6 @@ G.aim = (function () {
   function zoom() { const w = gun(); if (!w || !w.zooms || A.scope < .5) return; A.z2 = A.z2 ? 0 : 1; if (G.audio && G.audio.click) G.audio.click(); }
   /* how wide the crosshair stands open, in pixels */
   const gap = cam => Math.tan(A.spread) / Math.tan(cam.fov / 2) * cam.h / 2;
-  function reset() { lower(); A.k = A.up = A.low = A.scope = A.rp = A.ry = A.bloom = 0; P().low = 0; }
-  return { A, update, look, zoom, tap, raise, lower, lockOn, find, shoot, view, gap, trace, world, clear, body, spot, foe, live, reset, skill, get hidden() { return A.scope > .5 || (A.k > .8 && A.dist < .55); } };
+  function reset() { lower(); P().hip = false; A.tapT = 9; A.hip = A.hu = A.k = A.up = A.low = A.scope = A.rp = A.ry = A.bloom = 0; P().low = 0; }
+  return { A, update, look, zoom, tap, hip, assist, raise, lower, lockOn, find, shoot, view, gap, trace, world, clear, body, spot, foe, live, reset, skill, get hidden() { return A.scope > .5 || (A.k > .8 && A.dist < .55); } };
 })();

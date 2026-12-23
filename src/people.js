@@ -405,7 +405,7 @@ G.PEOPLE = (function () {
       if (wm === 1) wm = attach(sk, s);
       // bone matrices for the shader
       const M = a.pm; a.pm = a.m; a.m = M; for (let b = 0; b < NB; b++) { const w = W[b], j = sk.J[b], q = P[b], k = b * 12; for (let r = 0; r < 3; r++) { const m0 = w[r * 3] * s, m1 = w[r * 3 + 1] * s, m2 = w[r * 3 + 2] * s; M[k + r * 4] = m0; M[k + r * 4 + 1] = m1; M[k + r * 4 + 2] = m2; M[k + r * 4 + 3] = q[r] - (m0 * j[0] + m1 * j[1] + m2 * j[2]); } } if (fresh) a.pm.set(a.m);
-      a.f = F; a.dt = dt; { const hw = v3(W[4], 0, .105 * s, .012 * s); a.hc = add(P[4], hw); a.nk = P[3].slice(); } a.head = P[4].slice(); a.hand = P[11].slice(); a.w0 = P[0].slice(); if (wm) { a.wm = wm; }
+      a.f = F; a.dt = dt; { const hw = v3(W[4], 0, .105 * s, .012 * s); a.hc = add(P[4], hw); a.nk = P[3].slice(); } a.head = P[4].slice(); a.hand = P[11].slice(); a.w0 = P[0].slice(); if (who === G.player.S) a.ank = [P[15].slice(), P[19].slice()]; if (wm) { a.wm = wm; }
     }
     const e = sc.cam.eye, d = Math.hypot(x - e[0], z - e[2]) / (G.lodK || 1), q = LODD[G.settings.gfx] || LODD[1], l = d < q[0] ? 0 : d < q[1] ? 1 : 2, ph = (act.phone || act.film) && d < 30;
     { const e = sc.cam && sc.cam.eye; if (e && Math.abs(x - e[0]) < .5 && Math.abs(z - e[2]) < .5 && e[1] < y + 2 && hypot2(x - e[0], z - e[2]) < .21) return a; }   // the camera is inside them
@@ -421,8 +421,8 @@ G.PEOPLE = (function () {
   const lerpv = G.lerp, RX90 = rx(m9(), PI / 2), RX90T = rx(m9(), -PI / 2);
   const mixF = (o, A, B, t) => { const m = i => A[i] + (B[i] - A[i]) * t; return frame(o, nrm([-m(1), -m(4), -m(7)]), nrm([m(2), m(5), m(8)])); };
   function hold(sk, p, x, y, z, h, s, act, o, a, dt) {
-    const k = act.weapon, tube = k === 'rpg', long = !!LONG[k], aim = act.aim ? 1 : 0; a.aim = cl((a.aim || 0) + (aim - (a.aim || 0)) * Math.min(1, dt * 10) + (aim ? dt * .4 : -dt * .4), 0, 1); const w = sm(0, 1, a.aim), kick = act.kick || 0, rl = act.reload || 0, run = runK(a.v), mv = cl(a.v / 1.1, 0, 1), ph = a.ph * TAU, wk = act.low > .3 ? .6 : 0; a.gm = '';
-    if (w > .02) { p[K.nk] += 2 * w; p[K.hd] += (long ? 7 : 3) * w; if (long) p[K.hdr] -= 7 * w; const tw = long ? 22 * w : 9 * w; p[K.s2y] += tw; p[K.nky] -= tw * .62; p[K.hdy] -= tw * .38; }
+    const k = act.weapon, tube = k === 'rpg', long = !!LONG[k], aim = act.aim ? 1 : 0; a.aim = cl((a.aim || 0) + (aim - (a.aim || 0)) * Math.min(1, dt * 10) + (aim ? dt * .4 : -dt * .4), 0, 1); a.hip = (a.hip || 0) + ((act.hip && !tube ? 1 : 0) - (a.hip || 0)) * Math.min(1, dt * (a.aim < .2 ? 60 : 9)); const hp = a.hip, w = sm(0, 1, a.aim), kick = act.kick || 0, rl = act.reload || 0, run = runK(a.v), mv = cl(a.v / 1.1, 0, 1), ph = a.ph * TAU, wk = act.low > .3 ? .6 : 0; a.gm = '';
+    if (w > .02) { const e = w * (1 - hp); p[K.nk] += 2 * e; p[K.hd] += (long ? 7 : 3) * e; if (long) p[K.hdr] -= 7 * e; const tw = (long ? 22 : 9 + 9 * hp) * w; p[K.s2y] += tw; p[K.nky] -= tw * .62; p[K.hdy] -= tw * .38; }
     if (!long) p[K.Rc] = Math.max(p[K.Rc], 80);
     const keep = o.ik; o.ik = null; solve(sk, p, x, y, z, h, s, { ik: { L: null, R: null }, feet: o.feet });
     // sh: where the shoulders are, without the bounce of the steps while aiming
@@ -439,8 +439,8 @@ G.PEOPLE = (function () {
       { const tw = th ? -20 + 46 * sm(0, .5, t) - 16 * fo : -20 * w; p[K.s2y] += tw; p[K.s1y] += tw * .6; p[K.s1] += th ? 12 * sm(.1, .5, t) * (1 - fo) - 6 : -6 * w; p[K.nky] -= tw * .8; p[K.hdy] -= tw * .8; solve(sk, p, x, y, z, h, s, { ik: { L: null, R: null }, feet: o.feet }); }
       const H = frame(m9(), nrm(add(add([0, 1, 0], f, th ? .9 * u : -.35 * w), lt, -.15)), add(lt, f, .2).map(v => -v)), q = pos(...g), m = th ? 1 : w; o.ik = { R: { p: free.p.map((v, i) => lerpv(v, q[i], m) + (i === 1 ? 0 : 0)), H: m > .98 ? H : mixF(m9(), free.H, H, m), pole: v3(W[2], -.9, -.35, -.35 - .4 * w), curl: 1.1 } }; if (w > .3 || th) o.ik.L = { p: pos(.12 + .10 * fo, -.02 + Math.sin(pit) * .3 - .32 * fo, G.lerp(.52, .26, fo)), pole: v3(W[2], .6, -.8, 0), palm: [0, -.6, .8], curl: .25 }; a.gm = th ? 'toss' : w > .3 ? 'up' : '';
       solve(sk, p, x, y, z, h, s, o); return; }
-    // the gun up at the eyes
-    const hi = tube ? [-.155, -.015, .175] : long ? [-.105, .015, .16] : [-.035, .085, .50], at = hi.slice(); at[2] -= kick * (long ? .035 : .055); at[1] += kick * (long ? .01 : .03);
+    // the gun up at the eyes, or down at the hip: a long one with the stock under the arm, a pistol in one hand
+    const hi = tube ? [-.155, -.015, .175] : long ? [-.105, .015, .16] : [-.035, .085, .50], lo = long ? [-.185, -.375, .13] : [-.205, -.295, .30], at = hi.map((v, i) => v + (lo[i] - v) * hp); at[2] -= kick * (long ? .035 : .055); at[1] += kick * (long ? .01 : .03);
     mul(WG, ry(t1, h), rx(t2, -pit - kick * (long ? .05 : .22))); let Gp = pos(at[0], at[1], at[2]); const c1 = cos(ph), s1 = sin(ph), dbl = cos(2 * (ph - .7));
     if (long && w < .999) { // carried: standing and walking it points at the ground ahead and to the left, running it comes up across the chest. It swings with the shoulders and lags the steps
       const lo = tube ? [-.165, -.03, .15] : [G.lerp(-.075, -.115, run), G.lerp(-.300, -.215, run), G.lerp(.185, .20, run)], yw = tube ? .10 : G.lerp(.72, 1.02, run) + (G.lerp(.05, .11, run) * c1 * mv), pt = tube ? -.42 : G.lerp(.66, -.62, run) + G.lerp(.02, .06, run) * dbl * mv, W2 = mul(m9(), W[2], yxz(tmp, yw, pt, tube ? 0 : G.lerp(-.12, -.30, run))), c0 = add(P[2], v3(W[2], (lo[0] + G.lerp(.006, .022, run) * s1 * mv) * s, (lo[1] + .23 + G.lerp(.004, .014, run) * dbl * mv) * s, lo[2] * s));
@@ -451,10 +451,10 @@ G.PEOPLE = (function () {
       const Hf = mul(m9(), free.H, RX90), gf = add(free.p, v3(free.H, 0, -.078 * s, .018 * s)), rd = a.rdy * (1 - w), q = pos(-.055, -.13, .27), R2 = mul(m9(), ry(t1, h + .25), rx(t2, act.low > .3 && rl < .01 ? -.8 : -.35)); for (let i = 0; i < 3; i++) Gp[i] = G.lerp(G.lerp(gf[i], Gp[i], m), G.lerp(q[i], Gp[i], w), a.rdy); Gp = add(Gp, f, .07 * s * sin(w * PI)); if (rd > .01) WG.set(mixF(m9(), R2, WG, w)); if (m < .99) WG.set(mixF(m9(), Hf, WG, m)); }
     if (rl > .01) { mul(WG, WG.slice(), rx(t2, long ? .22 * rl : -.25 * rl)); mul(WG, WG.slice(), rz(t3, (long ? -.35 : .45) * rl)); }
     const H = mul(m9(), WG, RX90T), wrist = add(Gp, v3(H, 0, .078 * s, -.018 * s)); // the palm sits behind the grip
-    o.ik = { R: { p: wrist, H, pole: v3(W[2], long && w > .5 ? -.95 : -.5, long && w > .5 ? -.45 : -.8, -.25), curl: 1.35 } }; const m2 = !long ? Math.max(w, a.rdy || 0) : 1; a.gm = long ? 'long' : m2 > .3 ? 'two' : 'side';
+    o.ik = { R: { p: wrist, H, pole: v3(W[2], long && w > .5 ? -.95 : -.5, long && w > .5 ? -.45 : -.8, -.25), curl: 1.35 } }; const m2 = !long ? Math.max(w, a.rdy || 0) : 1; a.gm = long ? 'long' : m2 * (1 - hp) > .3 ? 'two' : 'side';
     const rt = act.rel != null ? act.rel : null, belt = rt != null ? sm(.12, .34, rt) * (1 - sm(.46, .70, rt)) : rl > .01 ? rl * .8 : 0;   // the left hand goes down for a fresh magazine and back up into the gun
     if (long) { const g = add(Gp, v3(WG, .012, (tube ? .035 : .0), (tube ? .185 : k === 'shotgun' ? .40 : k === 'sniper' ? .40 : k === 'scout' ? .33 : .27))), d = v3(WG, -.55, .55, .62), HL = frame(m9(), nrm(d), v3(WG, .3, -.2, 1)), T = add(g, d, -.082), B = pos(.19, -.50, .10); o.ik.L = { p: belt > .01 ? T.map((v, i) => lerpv(v, B[i], belt)) : T, H: belt > .5 ? null : HL, pole: v3(W[2], .5, -.9, 0), palm: belt > .5 ? v3(W[2], -.9, 0, .3) : null, curl: .95 }; }
-    else if (m2 > .3) { const HL = mul(m9(), H, ry(t3, -.45)), T = add(add(Gp, v3(H, .035 * s, .070 * s, -.012 * s)), [0, -.02, 0]), B = pos(.17, -.52, .08); o.ik.L = { p: belt > .01 ? T.map((v, i) => lerpv(v, B[i], belt)) : T, H: belt > .5 ? null : HL, pole: v3(W[2], .5, -.85, -.1), palm: belt > .5 ? v3(W[2], -.9, 0, .3) : null, curl: 1.2 }; }
+    else if (m2 * (1 - hp) > .3) { const HL = mul(m9(), H, ry(t3, -.45)), T = add(add(Gp, v3(H, .035 * s, .070 * s, -.012 * s)), [0, -.02, 0]), B = pos(.17, -.52, .08); o.ik.L = { p: belt > .01 ? T.map((v, i) => lerpv(v, B[i], belt)) : T, H: belt > .5 ? null : HL, pole: v3(W[2], .5, -.85, -.1), palm: belt > .5 ? v3(W[2], -.9, 0, .3) : null, curl: 1.2 }; }
     else if (keep && keep.L) o.ik.L = keep.L;
     solve(sk, p, x, y, z, h, s, o);
   }

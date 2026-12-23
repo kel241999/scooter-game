@@ -32,8 +32,8 @@ G.WHEELS = (function () {
       mb.p1 = 0; mb.p2 = 0; });
   }
   /* one spoke: a bevelled bar that runs from the hub out to the rim. Returns nothing, adds to mb */
-  function spoke(mb, a0, a1, o, w0, w1, r0, r1, fc, sc) {
-    const n = 6, Q = [], b = .011; for (let i = 0; i <= n; i++) { const t = i / n, r = L(r0, r1, t), a = L(a0, a1, t * t * (3 - 2 * t) * .35 + t * .65), foot = Math.pow(Math.max(0, t - .72) / .28, 2) * .022 + Math.pow(Math.max(0, .22 - t) / .22, 2) * .012, w = L(w0, w1, t) + foot, y = W * (o.y[0] * (1 - t) * (1 - t) + 2 * t * (1 - t) * (2 * o.y[1] - (o.y[0] + o.y[2]) / 2) + o.y[2] * t * t), d = W * L(o.d[0], o.d[1], t), c = Math.cos(a), s = Math.sin(a), P = (q, x) => [x, c * r - s * q, s * r + c * q]; Q.push([P(-w * 1.18, y - d), P(-w, y - b * 1.4), P(-w + b, y), P(w - b, y), P(w, y - b * 1.4), P(w * 1.18, y - d)]); }
+  function spoke(mb, a0, a1, o, w0, w1, r0, r1, fc, sc, n = 6) {
+    const Q = [], b = .011; for (let i = 0; i <= n; i++) { const t = i / n, r = L(r0, r1, t), a = L(a0, a1, t * t * (3 - 2 * t) * .35 + t * .65), foot = Math.pow(Math.max(0, t - .72) / .28, 2) * .022 + Math.pow(Math.max(0, .22 - t) / .22, 2) * .012, w = L(w0, w1, t) + foot, y = W * (o.y[0] * (1 - t) * (1 - t) + 2 * t * (1 - t) * (2 * o.y[1] - (o.y[0] + o.y[2]) / 2) + o.y[2] * t * t), d = W * L(o.d[0], o.d[1], t), c = Math.cos(a), s = Math.sin(a), P = (q, x) => [x, c * r - s * q, s * r + c * q]; Q.push([P(-w * 1.18, y - d), P(-w, y - b * 1.4), P(-w + b, y), P(w - b, y), P(w, y - b * 1.4), P(w * 1.18, y - d)]); }
     for (let j = 0; j < 5; j++) { const col = j === 2 ? fc : j === 1 || j === 3 ? fc.map(v => v * .9) : sc, I = []; mb.mat = j === 0 || j === 4 ? (sc[0] < .1 ? MT.gloss : MT.metalrim) : fc[0] < .1 ? MT.gloss : MT.metalrim;
       for (let i = 0; i <= n; i++) { const A = Q[i][j], B = Q[i][j + 1], U = Q[Math.max(0, i - 1)][j], D = Q[Math.min(n, i + 1)][j], x = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], y = [D[0] - U[0], D[1] - U[1], D[2] - U[2]]; const nr = [y[1] * x[2] - y[2] * x[1], y[2] * x[0] - y[0] * x[2], y[0] * x[1] - y[1] * x[0]], sg = j === 2 ? Math.sign(nr[0]) : 1; const dr = j < 2 ? -1 : 1, cx = (A[1] + B[1]) / 2 - (Q[i][0][1] + Q[i][5][1]) / 2, cz = (A[2] + B[2]) / 2 - (Q[i][0][2] + Q[i][5][2]) / 2, s2 = j === 2 ? sg : Math.sign(nr[1] * cx + nr[2] * cz + nr[0] * .001) || 1; void dr;
         const N = nr.map(v => v * s2), ao = j === 2 ? 1 : .8 - .35 * (j === 0 || j === 4 ? 1 : 0); I.push([mb.vert(A, N, col, 0, null, 0, j === 0 ? .3 : ao), mb.vert(B, N, col, 0, null, 0, j === 4 ? .3 : ao)]); }
@@ -49,18 +49,18 @@ G.WHEELS = (function () {
     if (!o.plate) { mb.m(MT.chrome, () => turned(mb, () => mb.lathe([[.215, W * .44], [.205, W * .60], [.17, W * .68], [.09, W * .73], [0, W * .74]], o.cap, 18))); }
     else mb.m(MT.metalrim, () => turned(mb, () => mb.lathe([[.17, W * .47], [.16, W * .60], [.12, W * .64], [0, W * .66]], o.cap, 16)));
   }
-  function rim(mb, st, n) {
+  function rim(mb, st, n, sp) {
     const o = S[st], lip = o.press && !o.plate ? o.face : o.face, m = lip[0] < .1 ? MT.gloss : MT.metalrim;
     turned(mb, () => { mb.m(m, () => { mb.lathe([[.70, W * .80], [.712, W * .93], [.700, W * .985], [.688, W * .985], [.676, W * .95], [.664, W * .84], [.655, W * .70]], lip, n); });
       // the inside of the barrel, seen between the spokes
       mb.m(MT.steel, () => { const c = o.side && o.side[0] < .1 ? C('#3a3d41') : C('#7d8187'), k = [1, .72, .45, .3]; [[.655, .70, .640, .20], [.640, .20, .605, -.05], [.605, -.05, .600, -.42], [.600, -.42, .625, -.72]].forEach(([a, b, d, e], i) => { mb.ao = k[i]; mb.lathe([[a, W * b], [d, W * e]], c, n); }); mb.ao = 1; }); });
     if (o.press) { pressed(mb, o, n); return; }
     const N = o.n;
-    for (let k = 0; k < N; k++) { const a = k / N * TAU; if (o.split) for (const s of [-1, 1]) spoke(mb, a + s * o.split * .22, a + s * o.split * .72, o, o.w[0], o.w[1], .15, .664, o.face, o.side); else spoke(mb, a, a + (o.tw || 0), o, o.w[0], o.w[1], .15, .664, o.face, o.side); }
+    for (let k = 0; k < N; k++) { const a = k / N * TAU; if (o.split) for (const s of [-1, 1]) spoke(mb, a + s * o.split * .22, a + s * o.split * .72, o, o.w[0], o.w[1], .15, .664, o.face, o.side, sp); else spoke(mb, a, a + (o.tw || 0), o, o.w[0], o.w[1], .15, .664, o.face, o.side, sp); }
     // hub, nuts, cap
     const hy = W * o.y[0], hf = o.pock ? o.side : o.face; mb.m(hf[0] < .1 ? MT.gloss : MT.metalrim, () => turned(mb, () => { mb.lathe([[.215, hy - W * .36], [.215, hy - W * .07], [.205, hy - W * .02], [.19, hy], [.10, hy + W * .02]], hf, 20); }));
     turned(mb, () => { mb.m(MT.gloss, () => mb.lathe([[.098, hy - W * .02], [.096, hy + W * .10], [.082, hy + W * .13], [0, hy + W * .145]], o.cap, 18)); mb.m(MT.chrome, () => mb.lathe([[.062, hy + W * .136], [.056, hy + W * .15], [.034, hy + W * .152], [.028, hy + W * .142]], C('#aeb3b8'), 14)); });
-    mb.m(MT.chrome, () => { for (let k = 0; k < 5; k++) { const a = (k + .5) / 5 * TAU, y = Math.cos(a) * .148, z = Math.sin(a) * .148; mb.rod([hy - W * .05, y, z], [hy + W * .06, y, z], .021, C('#7d8187'), 6, .019, 0, true); } });
+    if (!sp || sp > 3) mb.m(MT.chrome, () => { for (let k = 0; k < 5; k++) { const a = (k + .5) / 5 * TAU, y = Math.cos(a) * .148, z = Math.sin(a) * .148; mb.rod([hy - W * .05, y, z], [hy + W * .06, y, z], .021, C('#7d8187'), 6, .019, 0, true); } });
   }
   /* what stays still behind the spokes */
   function hub(st) {
@@ -81,10 +81,14 @@ G.WHEELS = (function () {
     mb.m(fc[0] < .1 ? MT.gloss : MT.steel, () => turned(mb, () => { mb.lathe([[.70, W * .84], [.70, W * .96], [.655, W * .7]], fc, n); mb.lathe([[.24, W * .5], [.12, W * .6], [0, W * .62]], o.press ? o.cap : fc, 8); }));
     for (let k = 0; k < N; k++) { const a = k / N * TAU, b = (k + 1) / N * TAU, on = o.press || !(k & 1), p = (r, t, y) => [y, Math.cos(t) * r, Math.sin(t) * r], y = o.press ? W * .42 : W * .6; mb.m(on ? (fc[0] < .1 ? MT.gloss : MT.steel) : MT.plastic, () => mb.quad(p(.22, a, on ? y : W * .1), p(.22, b, on ? y : W * .1), p(.665, b, on ? W * .68 : W * .1), p(.665, a, on ? W * .68 : W * .1), [1, 0, 0], on ? fc : dk)); }
   }
-  const made = {};
+  /* and in between, for cars across the street: the real rim with fewer corners, no tread or lettering */
+  function middle(mb, st) { tyre(mb, 20, true); mb.p3 = 2; rim(mb, st, 18, 2); }
+  /* something round and dark: all a shadow needs */
+  function blank(mb) { turned(mb, () => mb.m(MT.rubber, () => mb.lathe([[0, -W], [.96, -W], [1, -W * .5], [1, W * .5], [.96, W], [0, W]], WALL, 12))); }
+  let shade = null; const made = {};
   function get(st) {
-    if (made[st]) return made[st]; const a = new G.MB(4096), b = new G.MB(512); a.p3 = b.p3 = 2; tyre(a, 34); letters(a); a.p3 = 2; rim(a, st, 34); plain(b, st);
-    return made[st] = { near: G.R.mesh(a), far: G.R.mesh(b), hub: G.R.mesh(hub(st)) };
+    if (made[st]) return made[st]; const a = new G.MB(4096), b = new G.MB(512), c = new G.MB(2048); a.p3 = b.p3 = c.p3 = 2; tyre(a, 34); letters(a); a.p3 = 2; rim(a, st, 34); plain(b, st); middle(c, st); if (!shade) { const q = new G.MB(256); blank(q); shade = G.R.mesh(q); }
+    return made[st] = { near: G.R.mesh(a), mid: G.R.mesh(c), far: G.R.mesh(b), hub: G.R.mesh(hub(st)), shade };
   }
   return { get, STYLES: Object.keys(S) };
 })();
