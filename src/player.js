@@ -121,9 +121,9 @@ G.player = (function () {
     if (T()) { T().update(dt, S, inp); if (S.fall > 0) return; }
     S.kickT = Math.max(0, S.kickT - dt);
     if (S.rail) { S.boosting = false; S.odo += Math.abs(S.v) * dt; S.wheel += S.v * dt / .127; T().rideRail(S, dt); S.batt = Math.max(0, S.batt - .00004 * dt); S.lean += (0 - S.lean) * Math.min(1, dt * 6); S.pitch *= Math.pow(.01, dt); return finish(); }
-    const injK = 1 - S.inj / 260, air = S.air, surf = city.surface(S.x, S.z), wet = G.wet || 0, grass = surf === 'grass'; S.surf = surf;
-    let top = st.top * injK, acc = st.accel * injK;
-    if (grass) { top *= .5; acc *= .6; }
+    const air = S.air, surf = city.surface(S.x, S.z), wet = G.wet || 0, grass = surf === 'grass'; S.surf = surf;
+    let top = st.top, acc = st.accel;   // being hurt slows you on foot, never on the scooter
+    if (grass) { top *= .82; acc *= .92; }   // off the pavement: about four fifths of the speed you have on the road
     if (S.batt <= 0) { top = 1.7; acc = .8; } else if (S.batt < .12) top *= .72;      // limp mode on a low battery
     const thr = air ? 0 : clamp(inp.gas, 0, 1), brk = air ? 0 : clamp(inp.brake, 0, 1); S.braking = brk > .05;
     // boost burns Juice and battery
@@ -138,7 +138,7 @@ G.player = (function () {
     if (go > 0 && S.v >= -.1) S.v += acc * go * (1 - Math.max(S.v, 0) / top) * dt * (S.v < 0 ? 3 : 1);
     if (brk > 0 && !S.drift) { if (S.v > .3) S.v -= st.brake * brk * (1 - wet * .25) * dt; else if (thr === 0) S.v = Math.max(S.v - 1.6 * dt, -1.1); } // walk it back
     // rolling resistance, air and hills
-    const drag = air ? .02 * S.v : (grass ? 1.2 : .22) + st.air * S.v * S.v * (S.boosting ? .5 : 1) + (S.slope ? 9.8 * S.slope * Math.sign(S.v || 1) : 0);
+    const drag = air ? .02 * S.v : (grass ? .45 : .22) + st.air * S.v * S.v * (S.boosting ? .5 : 1) + (S.slope ? 9.8 * S.slope * Math.sign(S.v || 1) : 0);
     if (S.v > 0) S.v = Math.max(0, S.v - drag * dt); else if (S.v < 0) S.v = Math.min(0, S.v + drag * dt * 2);
     if (S.v > top) S.v -= (S.v - top) * 1.6 * dt;
     let turn = 0;
@@ -148,13 +148,13 @@ G.player = (function () {
       const F = G.fx, bx = S.x - Math.sin(S.h) * .45, bz = S.z - Math.cos(S.h) * .45; if (F && F.slide) F.slide(bx, S.y, bz, wet, d.t, dt); sound('scrape', 0);
     } else if (!air) {
       // steering: tight at walking pace, gentle at speed, limited by grip
-      const maxA = lerp(.55, .15, clamp(Math.abs(S.v) / 12, 0, 1)) * st.grip, lim = 8.8 * st.grip * (1 - wet * .22) * (grass ? .7 : 1) / Math.max(Math.abs(S.v), .8);
+      const maxA = lerp(.55, .15, clamp(Math.abs(S.v) / 12, 0, 1)) * st.grip, lim = 8.8 * st.grip * (1 - wet * .22) * (grass ? .84 : 1) / Math.max(Math.abs(S.v), .8);
       turn = clamp((S.v / 1.05) * Math.tan(S.steer * maxA), -lim, lim) * (S.man ? .6 : 1); S.h -= turn * dt;
       if (S.slip) { S.slip *= Math.exp(-dt * 7); if (Math.abs(S.slip) < .004) S.slip = 0; } S.th = S.h + S.slip;
     }
     const leanT = air ? 0 : clamp(Math.atan(S.v * turn / 9.8) * .92 + (S.drift ? S.drift.dir * .12 : 0), -.66, .66); S.lean += (leanT - S.lean) * Math.min(1, dt * (air ? 5 : 8));
     // battery: about 11 minutes of full throttle on the stock pack
-    S.batt = Math.max(0, S.batt - (.00004 + thr * Math.max(S.v, 1) * .00015 * (grass ? 1.4 : 1) * (S.boosting ? 2.6 : 1)) / st.cap * dt);
+    S.batt = Math.max(0, S.batt - (.00004 + thr * Math.max(S.v, 1) * .00015 * (grass ? 1.2 : 1) * (S.boosting ? 2.6 : 1)) / st.cap * dt);
     // move along the way you travel
     const ox = S.x, oz = S.z, mh = S.th == null || air ? S.h : S.th, sx = Math.sin(mh), sz = Math.cos(mh); S.x += sx * S.v * dt; S.z += sz * S.v * dt; S.odo += Math.hypot(S.x - ox, S.z - oz); S.wheel += S.v * dt / .127;
     // height: ramps, curbs, whatever is under the wheels, and thin air

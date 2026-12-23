@@ -12,6 +12,10 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **Drift:** hold BRAKE and steer hard at speed, let go to shoot out.
 - **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, T aim while riding, C duck, Q switch, R reload, Z zoom, M radio, P phone, Enter accept an order. Mouse: hold the right button to aim, left button to fire.
 
+## Update 2026-12-23, riding
+- **Grass and dirt** still slow the scooter, but only to about four fifths of its speed on the road (it was a third). It also holds its line better there.
+- **Being hurt** no longer slows the scooter at all. On foot it still does.
+
 ## Update 2026-12-23, later: the realism push
 - **Cars.** Every body was cut again from one smooth skin: real gaps between the panels, lamps with lenses and light strips behind clear covers, grilles, wipers, wheel arches, a cabin you can see into. Wheels have tread, lettering, spokes and brake discs that stay still while the wheel turns. Paint mirrors the sky and is dusty low down.
 - **Trees and lawns.** Trees branch, and each leaf takes the light its own way. Oaks, maples, crape myrtles, pines and palms, many more of them. Dense grass that stops at the edge of the sidewalk.

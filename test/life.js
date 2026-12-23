@@ -20,6 +20,8 @@ const hop = k => { own(G, k); road(G, 6); G.tricks.pop(S, 1); let top = 0; for (
 C.potholes.push({ x: 60, z: C.zs[3] + 2.6, r: .45 }); const hole = k => { own(G, k); road(G, 9); for (let i = 0; i < 200; i++) G.player.update(dt, { ...idle, gas: 1 }); return S.fall > 0 || S.crashes; };
 S.crashes = 0; assert(hole('one')); S.crashes = 0; S.fall = 0; S.rag = null; assert(!hole('street')); assert(!hole('storm')); C.potholes.length = 0; C.potholes.push(...holes);
 for (const k of L.LIST) { const s = L.CAT[k].s; assert(L.miles(s) >= 2 && L.miles(s) < 14, k + ' ' + L.miles(s)); }
+// off the pavement you are slower, but not by much, and being hurt never slows the scooter
+const surf = C.surface; for (const k of L.LIST) { own(G, k); const fast = (on, inj) => { C.surface = () => on; road(G); let top = 0; for (let i = 0; i < 16 / dt; i++) { S.batt = 1; S.inj = inj; G.player.update(dt, { ...idle, gas: 1 }); if (S.x > 560) S.x = 40; top = Math.max(top, S.v); } return top; }, a = fast('road', 0), b = fast('grass', 0); C.surface = surf; assert(b > a * .76 && b < a * .88, k + ' on grass ' + (b / a).toFixed(2)); assert(Math.abs(fast('road', 70) - a) < .05, k + ' hurt'); C.surface = surf; }
 console.log('Speeds in mph', JSON.stringify(got), 'and hops', h1.toFixed(2), h2.toFixed(2), 'passed');
 
 // buying
