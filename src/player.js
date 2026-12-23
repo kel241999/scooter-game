@@ -16,7 +16,7 @@ G.player = (function () {
   };
   // where the scooter is while you are on foot
   const SC = { x: 0, z: 0, y: .16, h: 0 };
-  const look = { skin: [.088, .052, .036], shirt: G.col('#26282c'), pants: G.col('#2a3550'), hair: G.col('#0c0a09'), shoes: G.col('#e8e8e8'), accent: G.col('#17181b'), sole: G.col('#e4e4e0'), bag: true, fem: false, head: 0, hs: 'h_fade', top: 'hood', bot: 'jean', sty: .42, s: 1 };
+  const look = { skin: [.088, .052, .036], shirt: G.col('#26282c'), pants: G.col('#2a3550'), hair: G.col('#0c0a09'), shoes: G.col('#e8e8e8'), accent: G.col('#17181b'), sole: G.col('#e4e4e0'), bag: true, fem: false, head: 0, hs: 'h_fade', top: 'hood', bot: 'jean', sty: .42, beard: 2.42, s: 1 };
   /* the machine you are on, before upgrades (life.js has them all): m/s, m/s2 */
   const STOCK = { top: 10.6, accel: 4.4, brake: 6.0, grip: 1, cap: 1, air: .012, hop: 1, turn: 1 };
   const spec = () => G.life ? G.life.spec() : STOCK, kind = () => G.life ? G.life.kind : 'one';
