@@ -71,6 +71,7 @@ G.audio = (function () {
     drill() { burst(.14, 3100, .10, 'bandpass'); tone(176 + Math.random() * 14, 168, .14, 'sawtooth', .05); },
     passed() { [[207.65, 311.13, 415.3], [233.08, 349.23, 466.16], [130.81, 261.63, 392, 523.25, 783.99]].forEach((c, i) => c.forEach(f => tone(f, f, i < 2 ? .36 : 2.1, 'sawtooth', i < 2 ? .042 : .036, i * .31))); [1046.5, 1318.5, 1568, 2093].forEach((f, i) => tone(f, f, .7, 'triangle', .055, .66 + i * .10)); tone(65.4, 65.4, 1.9, 'sine', .30, .62); tone(103.8, 103.8, .4, 'sine', .22); tone(116.5, 116.5, .4, 'sine', .22, .31); },
     over(b) { tone(b ? 150 : 98, b ? 74 : 40, 1.7, 'sawtooth', .16); tone(b ? 75 : 49, b ? 60 : 36, 2.3, 'sine', .34); burst(1.1, 260, .3); },
+    vest(k) { tone(230, 80, .08, 'triangle', .22 * k); burst(.045, 1900, .13 * k); },
     thud(k) { tone(90, 40, .18, 'sine', .25 * Math.min(k, 1.5)); burst(.12, 500, .2 * Math.min(k, 1.5)); },
     honk(d) { const g = .18 / (1 + d / 15); tone(392, 390, .45, 'square', g); tone(330, 328, .45, 'square', g * .8); },
     bark(d, s) { const g = .25 / (1 + d / 6), f = s < .6 ? 900 : 380; tone(f, f * .6, .12, 'sawtooth', g); tone(f, f * .55, .14, 'sawtooth', g, .2); },

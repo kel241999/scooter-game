@@ -64,6 +64,7 @@ G.living=(()=>{
     const t=r.type,f=state.favor,buttons=[],here=k=>part==='all'||part===k;
     if(t==='pawn')return G.lick.sell(r);
     if(t==='dealer')return G.life.deal(r);
+    if(t==='guns')return G.hud.openShop(r);
     let msg='What do you need?';
     const again=()=>counter(r,part);
     if(f && Math.hypot(f.x-r.xDoor,f.z-r.zDoor)<.1){

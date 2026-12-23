@@ -434,7 +434,7 @@ G.R = (function () {
 
   /* ---------- one frame ---------- */
   const hal = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
-  const TUNE = { probe: .85, bounce: 1, blur: 1, local: .10 };
+  const TUNE = { probe: .85, bounce: 1, blur: 1, local: .10, mip: 0, taa: [.055, .14, .5, 1], shp: .11, shpm: 0 };
   let PVP = null, partV = null, CW = 0, CH = 0; if (window.addEventListener) addEventListener('resize', () => { CW = 0; });
   const lp = new Float32Array(64), lc = new Float32Array(64), ld = new Float32Array(64), LSM = [M4.I(), M4.I()], lsm = new Float32Array(32);
   function frame(env, cam, sc, dt, t) {
@@ -451,6 +451,9 @@ G.R = (function () {
     const ns = Math.max(8, Math.ceil(8 * sq(ow / iw))), jx = hal(fno % ns + 1, 2) - .5, jy = hal(fno % ns + 1, 3) - .5, PJ = P.slice(); PJ[8] -= 2 * jx / iw; PJ[9] -= 2 * jy / ih; const VP = M4.mul(PJ, V), IV = M4.inv(VN);
     if (!PVP) PVP = VN; cam.VP = VN; cam.w = CW; cam.h = CH;
     const R = [V[0], V[4], V[8]], U = [V[1], V[5], V[9]], F = [-V[2], -V[6], -V[10]]; cam.fwd = F; const fr = fno % 64;
+    const mipB = Math.min(0, Math.log2(iw / ow) * TUNE.mip);
+    // how fast the picture moves, 0 standing still .. 1 riding: an average over what is 9 m in front of the camera, in pixels of the finished picture
+    let moving = 0; if (PVP && rst < 1) { const a = M4.xf(VN, [cam.eye[0] + F[0] * 9 + R[0] * 3, cam.eye[1] + F[1] * 9 + R[1] * 3, cam.eye[2] + F[2] * 9 + R[2] * 3]), b = M4.xf(PVP, [cam.eye[0] + F[0] * 9 + R[0] * 3, cam.eye[1] + F[1] * 9 + R[1] * 3, cam.eye[2] + F[2] * 9 + R[2] * 3]); moving = G.smooth(.3, 4, Math.hypot((a[0] / a[3] - b[0] / b[3]) * ow / 2, (a[1] / a[3] - b[1] / b[3]) * oh / 2)); }
     const uPr = [tx, ty, -(farZ + near) / (farZ - near), -2 * farZ * near / (farZ - near)], jn = [2 * jx / iw, 2 * jy / ih];
     // people
     const nc = Math.min(sc.chars.length, MAXC); if (sc.chars.length > MAXC) sc.chars.length = MAXC;
@@ -477,7 +480,7 @@ G.R = (function () {
     const Pl = LPV = planes(VP), S0 = ST[0]; S0.begin(); const pr = sc.indoor ? [] : cullProps(S0, Pl, cam.eye, -1, 330), rg = groupRigid(S0, sc.items, Pl, it => !it.mesh.glass && !it.so), gls = groupRigid(S0, sc.items, Pl, it => it.mesh.glass), sk = groupSkin(S0, sc.chars, Pl, -1); S0.end();
     gl.bindFramebuffer(gl.FRAMEBUFFER, TG.gF); gl.viewport(0, 0, iw, ih); gl.depthMask(true); gl.clearDepth(1); gl.clearBufferfv(gl.DEPTH, 0, [1]); for (let i = 0; i < 3; i++) gl.clearBufferfv(gl.COLOR, i, [0, 0, 0, 0]); if (hf) gl.clearBufferfv(gl.COLOR, 3, [9, 9, 0, 1]);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
-    const G0 = p => { use(p); um('uVP', VP); um('uVN', VN); um('uPV', PVP); u3('uCam', cam.eye); u1('uT', t); u1('uNight', env.night); u1('uWet', env.wet || 0); u1('uRain', env.rain || 0); u1('uFr', fr); u3('uDayC', env.dayC); u4('uMT', matTab); tex('uRo', fixed.ro); tex('uTA', TX.TA, gl.TEXTURE_2D_ARRAY); tex('uTB', TX.TB, gl.TEXTURE_2D_ARRAY); tex('uTC', TC, gl.TEXTURE_2D_ARRAY); tex('uNz', fixed.nz); };
+    const G0 = p => { use(p); um('uVP', VP); um('uVN', VN); um('uPV', PVP); u3('uCam', cam.eye); u1('uT', t); u1('uNight', env.night); u1('uWet', env.wet || 0); u1('uRain', env.rain || 0); u1('uFr', fr); u3('uDayC', env.dayC); u4('uMT', matTab); u1('uMb', mipB); tex('uRo', fixed.ro); tex('uTA', TX.TA, gl.TEXTURE_2D_ARRAY); tex('uTB', TX.TB, gl.TEXTURE_2D_ARRAY); tex('uTC', TC, gl.TEXTURE_2D_ARRAY); tex('uNz', fixed.nz); };
     if (sk.length) { G0(PR.gk); tex('uBones', boneT); for (const d of sk) drawI(d.m, 3, d.off, d.n, S0.cur); }
     if (rg.length) { G0(PR.gr); for (const d of rg) drawI(d.m, 2, d.off, d.n, S0.cur); }
     const wide = Math.min(G.lodK || 1, 1.7), thin = 1 - .13 * pace.thin, vis = sc.chunks.filter(c => boxIn(Pl, c.bb)).map(c => ({ c, d: Math.max(0, Math.hypot(Math.max(c.bb[0] - cam.eye[0], 0, cam.eye[0] - c.bb[3]), Math.max(c.bb[2] - cam.eye[2], 0, cam.eye[2] - c.bb[5]))) })).filter(v => v.d < 420 * cfg.far * wide).sort((a, b) => a.d - b.d), det = cfg.det * thin * (G.lodK || 1);
@@ -522,7 +525,7 @@ G.R = (function () {
     if (sc.parts && sc.parts.n) drawParts(sc.parts, VP, R, U, env);
     gl.colorMask(true, true, true, true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     // several frames become one clean, larger picture
-    use(PR.taa); tex('uC', TG.h); tex('uH', hp.t); tex('uD', TG.d); if (hf) tex('uVl', TG.g[3]); u1('uHasV', hf ? 1 : 0); u2('uIR', iw, ih); u2('uOR', ow, oh); u2('uJ', jx, jy); um('uIV', IV); um('uPVP', PVP); u1('uRst', rst > 0 ? 1 : 0); full(hn.f, ow, oh);
+    use(PR.taa); tex('uC', TG.h); tex('uH', hp.t); tex('uD', TG.d); if (hf) tex('uVl', TG.g[3]); u1('uHasV', hf ? 1 : 0); u2('uIR', iw, ih); u2('uOR', ow, oh); u2('uJ', jx, jy); um('uIV', IV); um('uPVP', PVP); u1('uRst', rst > 0 ? 1 : 0); u4('uTn', TUNE.taa); full(hn.f, ow, oh);
     // the lens and the shutter: focus on one distance (photos, the title), and motion blur
     let pic = hn.t; const post = f => { if (!TG.pp) TG.pp = []; if (!TG.pp[f]) { const t = hdrTex(ow, oh); TG.pp[f] = { t, f: fbo([t]) }; cur = null; } return TG.pp[f]; };
     if (cam.dof && hf && q > 0) { const o = post(0); use(PR.dof); tex('uC', pic); tex('uD', TG.d); u4('uPr', uPr); const k = oh / 390; u4('uFd', [cam.dof[0], cam.dof[1], cam.dof[2] * k, cam.dof[3] * k]); u2('uOR', ow, oh); u1('uFr', fr); full(o.f, ow, oh); pic = o.t; }
@@ -538,7 +541,7 @@ G.R = (function () {
     // how bright the eye settles
     const en = fixed.exp[fno & 1], ep = fixed.exp[(fno + 1) & 1]; use(PR.exp); tex('uC', D[D.length - 1].t); tex('uP', ep.t); u1('uDt', dt); u1('uRst', rst > 0 ? 1 : 0); u1('uLo', env.expo * .55); u1('uHi', env.expo * 1.7); u1('uKey', env.key); full(en.f, 1, 1);
     // finish
-    use(PR.fin); tex('uC', pic); tex('uB', last.t); tex('uLe', Up[q ? 2 : 1].t); u1('uLoc', TUNE.local); tex('uE', en.t); u2('uPx', 1 / ow, 1 / oh); u1('uBl', env.bloom); u1('uT', t % 97); u1('uVig', window.NOVIG ? 0 : .42); u1('uAg', window.AGX || 1.95); u1('uShp', .11); u3('uTint', env.tint); u3('uShad', env.shad); u1('uSat', env.sat); u1('uHurt', sc.hurt || 0); u1('uGray', sc.gray || 0); u1('uFade', sc.fade || 0); full(null, ow, oh);
+    use(PR.fin); tex('uC', pic); tex('uB', last.t); tex('uLe', Up[q ? 2 : 1].t); u1('uLoc', TUNE.local); tex('uE', en.t); u2('uPx', 1 / ow, 1 / oh); u1('uBl', env.bloom); u1('uT', t % 97); u1('uVig', window.NOVIG ? 0 : .42); u1('uAg', window.AGX || 1.95); u1('uShp', TUNE.shp + TUNE.shpm * moving); u3('uTint', env.tint); u3('uShad', env.shad); u1('uSat', env.sat); u1('uHurt', sc.hurt || 0); u1('uGray', sc.gray || 0); u1('uFade', sc.fade || 0); full(null, ow, oh);
     PVP = VN; if (rst > 0) rst--; gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
   }
   /* soft sprites: x y z size | r g b a | turn, stretch x, stretch y, kind (0 light, 1 smoke, 2 streak) */

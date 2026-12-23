@@ -10,9 +10,9 @@ G.hud={togglePhone(){},toast(){}}; G.audio=new Proxy({},{get:()=>()=>{}});
 function arrive(){const {x,z}=R.target();Object.assign(P,{x,z}); S.step(.6);}
 assert(S.start(0)); for(let i=0;i<5;i++) arrive();
 assert.equal(R.st.cash,108);assert.equal(S.rep,1);assert(!S.target());
-assert(S.buy('motor')); assert(!S.buy('armor'));assert.equal(P.up.motor,1);
+assert(S.buy('motor')); assert(/Not enough/.test(C.buy('vest:street')));assert.equal(C.st.armor,0);assert.equal(P.up.motor,1);
 assert(S.start(1));arrive();assert(C.st.wanted);arrive();assert(S.target());
-C.st.wanted=false;C.st.heat=0;arrive();assert.equal(S.rep,2);assert(S.buy('armor'));
+C.st.wanted=false;C.st.heat=0;arrive();assert.equal(S.rep,2);C.buy('vest:street');assert.equal(C.st.armor,100);
 assert(S.start(2));P.crashes++;S.step(.1);assert(!S.target());assert.equal(S.rep,2);
 assert(S.start(2));arrive();arrive();arrive();assert.equal(S.rep,3);
 assert(S.start(0));S.step(96);assert(!S.target());

@@ -12,8 +12,7 @@ G.shift = (() => {
     motor: ['Motor', '+1.3 m/s top speed and quicker starts', 85],
     battery: ['Battery', '+35% of stock capacity', 65],
     brakes: ['Brakes', '+1.5 m/s² braking', 40],
-    tires: ['Tires', '+15% steering response', 50],
-    armor: ['Body armor', 'Refill protection against attacks', 75]
+    tires: ['Tires', '+15% steering response', 50]
   };
   const distance = (p,q) => Math.hypot(p.x-q.x,p.z-q.z);
   function start(id) {
@@ -69,14 +68,12 @@ G.shift = (() => {
   }
   function price(key) {
     const level = G.player.S.up[key];
-    if (key === 'armor') return G.combat.st.armor >= 100 ? 0 : upgrades.armor[2];
     return level >= 3 ? 0 : upgrades[key][2]*(level+1);
   }
   function buy(key) {
     const cost = price(key), s = G.runnr.st;
     if (!cost || cost > s.cash || G.combat.st.outcome) return false;
-    if (key === 'armor') G.combat.st.armor = 100;
-    else G.player.S.up[key]++;
+    G.player.S.up[key]++;
     s.cash -= cost; s.log.unshift([G.runnr.clock(), upgrades[key][0], -cost]);
     G.audio.cash(); G.save(); return true;
   }
@@ -90,9 +87,10 @@ G.shift = (() => {
     html += '<div class="item"><div><b>House licks</b><div class="dim">Hit a house you have delivered to. Plan it from your notes, sell what you get at Cash Express.</div></div><button data-notes="1">Notes</button></div>';
     html += '<h3>Garage & gear</h3>';
     for (const [key,[name,desc]] of Object.entries(upgrades)) {
-      const cost = price(key), level = key === 'armor' ? Math.ceil(c.st.armor)+'%' : G.player.S.up[key]+'/3';
+      const cost = price(key), level = G.player.S.up[key]+'/3';
       html += `<div class="item"><div><b>${name} · ${level}</b><div class="dim">${desc}</div></div><button data-up="${key}" ${!cost||s.cash<cost?'disabled':''}>${cost?'$'+cost:'Full'}</button></div>`;
     }
+    { const on = c.st.armor > 0, v = c.VESTS[c.st.vest || 'street']; html += `<div class="item"><div><b>${on ? v.name+' · '+Math.ceil(c.st.armor/c.vestMax()*100)+'%' : 'Bullet vest'}</b><div class="dim">${on ? 'On until it is shot through. Ironside Arms fixes it.' : 'Keeps most of a bullet off you. Ironside Arms, from $'+c.VESTS.light.price+'.'}</div></div><button data-arms="1">GPS</button></div>`; }
     if(G.life) html += '<div class="item"><div><b>Another scooter</b><div class="dim">Volt Cycles lets you take one out for a minute. From $'+G.life.CAT.dash.price+'.</div></div><button data-volt="1">GPS</button></div>';
     html += '<h3>Loadout</h3>';
     for (const k of c.ORDER.filter(k=>c.inv.owned[k])) {
@@ -101,7 +99,8 @@ G.shift = (() => {
     }
     b.innerHTML = html;
     b.onclick = e => {
-      const {job:id,up,equip,notes,volt} = e.target.dataset;
+      const {job:id,up,equip,notes,volt,arms} = e.target.dataset;
+      if(arms){G.places.pinTo('Ironside Arms');G.hud.togglePhone(false);return;}
       if(volt){G.places.pinTo('Volt Cycles');G.hud.togglePhone(false);return;}
       if(notes){G.hud.openApp('notes');return;}
       

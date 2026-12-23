@@ -150,7 +150,7 @@ G.load = function () {
     G.living?.load(d.living); G.tricks?.load(d.tricks); G.lick?.load(d.lick); G.life?.load(d.life);
     s.story=d.story || 0;
     if(d.order){s.order=d.order;s.online=true;}
-    if (G.combat) G.combat.load(d.combat?.test ? {armor:d.combat.armor} : d.combat);
+    if (G.combat) G.combat.load(d.combat?.test ? {armor:d.combat.armor, vest:d.combat.vest} : d.combat);
     if(d.combat?.test && !localStorage.getItem('scoot.legacyTest')) localStorage.setItem('scoot.legacyTest',JSON.stringify(d));
     // a save from the old, smaller map: start at home
     if (d.v === 1 && !d.combat) { const H = G.city.home; Object.assign(P, { x: H.x + 3.2, z: H.z + 1.2, h: 0, mode: 'ride' }); }

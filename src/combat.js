@@ -24,9 +24,18 @@ G.combat = (function () {
   const CHAIN = [['jab'], ['cross'], ['hook', 'body', 'upper'], ['over', 'cross'], ['kick']];
   const jolt = (o, a, k, z) => { if (G.PEOPLE && G.PEOPLE.jolt) G.PEOPLE.jolt(o, a, k, z); };
   const ORDER = Object.keys(W), guns = ORDER.filter(k => W[k].mag);
+  /* bullet vests. armor: how much one takes before it is done. It keeps three quarters of a bullet, a blade or a fist off you, and wears
+     out by as much as it stops. What they look like is in vest.js */
+  const VESTS = {
+    light: { name: 'Light vest', price: 40, armor: 50, info: 'Thin and cheap. Good for a few shots' },
+    street: { name: 'Bullet vest', price: 75, armor: 100, info: 'Kevlar with pouches. The one most people wear' },
+    plate: { name: 'Plate carrier', price: 190, armor: 200, info: 'Steel plates front and back. Lasts twice as long' }
+  };
+  /* what the store sells over the counter. The plug has everything, and the big stuff only he has */
+  const LEGAL = ['pistol', 'revolver', 'shotgun', 'ar', 'scout'];
   const empty = () => Object.fromEntries(guns.map(k => [k, 0]));
   const inv = { owned: { fists: true, knife: true }, ammo: empty(), mag: empty(), cur: 'fists' };
-  const st = { armor: 0, heat: 0, seenT: 99, reload: 0, cool: 0, swing: 0, aimT: 0, target: null, lastShot: -99, outcome: null, testMode: false,
+  const st = { armor: 0, vest: null, vestT: 0, heat: 0, seenT: 99, reload: 0, cool: 0, swing: 0, aimT: 0, target: null, lastShot: -99, outcome: null, testMode: false,
     wanted: false, callT: -1, callX: 0, callZ: 0, unitT: 0, brandishSay: 0, now: 0, hurtFlash: 0, killed: 0, mark: null, markN: 0, hurtA: 0, hurtT: 0, dryT: 0 };
   const fighters = [], fx = [], flashes = [], drops = [];
   const CREWS = { north: { name: 'Northside', color: '#2f8a4a' }, south: { name: 'Southside', color: '#7a3a9a' } };
@@ -150,7 +159,7 @@ G.combat = (function () {
   function release(where, cost) {
     if (G.inside && G.inside.on) G.inside.close(); const p = P(), s = G.runnr.st, pl = G.city.places[where], SC = G.player.SC;
     if (cost > 0) { s.cash -= cost; s.log.unshift([G.runnr.clock(), where === 'police' ? 'Bail' : 'Hospital bill', -cost]); }
-    G.player.ground(); G.aim.reset(); st.strike = null; st.swing = 0; st.guard = false; st.reload = 0; st.armor = 0; G.shift && G.shift.cancel(); p.mode = 'walk'; p.cuffed = false; p.x = pl.x; p.z = pl.z + 1.5; p.h = 0; p.v = 0; p.fall = 0; p.inj = where === 'hospital' ? 0 : Math.min(p.inj, 40); p._w = null; p.air = false; p.vy = 0; p.y = G.city.groundY(p.x, p.z); if (G.tricks) G.tricks.reset();
+    G.player.ground(); G.aim.reset(); st.strike = null; st.swing = 0; st.guard = false; st.reload = 0; st.armor = 0; st.vest = null; G.shift && G.shift.cancel(); p.mode = 'walk'; p.cuffed = false; p.x = pl.x; p.z = pl.z + 1.5; p.h = 0; p.v = 0; p.fall = 0; p.inj = where === 'hospital' ? 0 : Math.min(p.inj, 40); p._w = null; p.air = false; p.vy = 0; p.y = G.city.groundY(p.x, p.z); if (G.tricks) G.tricks.reset();
     Object.assign(SC, { x: pl.x + 1.3, z: pl.z + 2.1, h: 0 }); SC.y = G.city.groundY(SC.x, SC.z); if (p.batt < .15) p.batt = .15;
     st.heat = 0; st.wanted = false; st.callT = -1; st.outcome = null; st.camT = 0; G.hud.outcome(null); G.camJump = true;
     releaseUnits(); for (const f of fighters) if (f.kind === 'cop') f.gone = true;
@@ -360,7 +369,7 @@ G.combat = (function () {
       const v = [at[0] - m[0], at[1] - m[1], at[2] - m[2]], l = Math.hypot(...v) || 1, u = v.map(q => q / l), L = hit ? l : l + 14, b = G.aim.world(m, u, L - (hit ? .25 : 0));
       if (b) { const q = u.map((c, k) => m[k] + c * b.t); tracer(m, q, [1, .7, .4]); impact({ k: b.k, ref: b.ref, p: q, n: b.n, d: u }, w.dmg * .4); if (!i && dist(p, { x: q[0], z: q[2] }) < 4 && G.audio && G.audio.zip) G.audio.zip(); continue; }   // your cover took it
       tracer(m, u.map((c, k) => m[k] + c * Math.max(1, l - 1.6)), [1, .7, .4]); if (!hit) { if (!i && G.audio && G.audio.zip) G.audio.zip(); continue; }
-      const dmg = w.dmg * .5 * (f.weapon === 'shotgun' ? Math.max(.3, 1 - d / w.range) : 1), block = Math.min(st.armor, dmg * .75); st.armor -= block; p.inj = Math.min(100, p.inj + dmg - block); st.hurtFlash = .4; st.hurtA = h + Math.PI; st.hurtT = 1.1; p.shake = Math.max(p.shake, .35); G.audio && G.audio.thud(.25); jolt(p, h, .6, 'body'); if (G.marks) G.marks.blood([at[0] - u[0] * .1, at[1], at[2] - u[2] * .1], u, .6, p, 'body');
+      const dmg = w.dmg * .5 * (f.weapon === 'shotgun' ? Math.max(.3, 1 - d / w.range) : 1), through = soak(dmg); p.inj = Math.min(100, p.inj + through); st.hurtFlash = .4; st.hurtA = h + Math.PI; st.hurtT = 1.1; p.shake = Math.max(p.shake, .35); G.audio && G.audio.thud(.25); jolt(p, h, .6, 'body'); if (G.marks) G.marks.blood([at[0] - u[0] * .1, at[1], at[2] - u[2] * .1], u, .6, p, 'body');
     }
     G.peds.panic(f.x, f.z, 40);
     for (const c of G.traffic.cars) if (!c.police && dist(c, f) < 25) c.flee = 8;
@@ -412,7 +421,7 @@ G.combat = (function () {
   function land(f) {
     const p = P(), F = FIST[f.mv], d = dist(f, p), a = Math.atan2(p.x - f.x, p.z - f.z); if (d > 1.62 || p.fall > 0 || st.outcome || p.flight && p.flight.vault) return;
     const guarded = st.guard && Math.abs(G.angDiff(p.h, a + Math.PI)) < 1.25; if (guarded) { f.stagger = .30; jolt(p, a, F.k * .3, 'body'); G.audio && G.audio.thud(.25); }
-    const dmg = F.dmg * .50 * (guarded ? .2 : 1), block = Math.min(st.armor, dmg * .75); st.armor -= block; p.inj = Math.min(100, p.inj + dmg - block); st.hurtFlash = .4; st.hurtA = a + Math.PI; st.hurtT = .8; p.shake = Math.max(p.shake, .22 + F.k * .16); G.audio && G.audio.thud(.4 + F.k * .15);
+    const dmg = F.dmg * .50 * (guarded ? .2 : 1), through = soak(dmg); p.inj = Math.min(100, p.inj + through); st.hurtFlash = .4; st.hurtA = a + Math.PI; st.hurtT = .8; p.shake = Math.max(p.shake, .22 + F.k * .16); G.audio && G.audio.thud(.4 + F.k * .15);
     if (!guarded) { jolt(p, a + F.side, F.k * .9, F.z); if (G.marks && F.z === 'head' && R() < .5) G.marks.blood([p.x - Math.sin(a) * .1, p.y + 1.55, p.z - Math.cos(a) * .1], [Math.sin(a + F.side), .3, Math.cos(a + F.side)], .28, p, 'face'); } if (p.mode === 'ride' && R() < .3) G.player.crash(4, 'ped');
   }
   function brawl(f, dt, d, toP) {
@@ -468,7 +477,7 @@ G.combat = (function () {
             f.cool=1.1; f.swing=.46;
             const guarded=st.guard && Math.abs(G.angDiff(p.h,Math.atan2(f.x-p.x,f.z-p.z)))<1.25;
             if(guarded) { f.stagger=.32; G.audio && G.audio.thud(.25); }
-            const dmg=(f.weapon==='knife'?20:7)*(guarded?.2:1); const block = Math.min(st.armor, dmg * .75); st.armor -= block; p.inj = Math.min(100, p.inj + dmg - block); st.hurtFlash = .4; st.hurtA = Math.atan2(f.x - p.x, f.z - p.z); st.hurtT = .8; p.shake = .4; G.audio && G.audio.thud(.5); if (p.mode === 'ride' && R() < .3) G.player.crash(4, 'ped'); }
+            const dmg=(f.weapon==='knife'?20:7)*(guarded?.2:1); p.inj = Math.min(100, p.inj + soak(dmg)); st.hurtFlash = .4; st.hurtA = Math.atan2(f.x - p.x, f.z - p.z); st.hurtT = .8; p.shake = .4; G.audio && G.audio.thud(.5); if (p.mode === 'ride' && R() < .3) G.player.crash(4, 'ped'); }
         }
         break;
       }
@@ -509,7 +518,7 @@ G.combat = (function () {
 
   /* ---------- main update ---------- */
   function update(dt) {
-    const p = P(); st.now += dt; G.nav.step(); if (p._w && p.inj < 4 && !st.outcome) p._w = null;
+    const p = P(); st.now += dt; st.vestT = Math.max(0, st.vestT - dt); dressed(); G.nav.step(); if (p._w && p.inj < 4 && !st.outcome) p._w = null;
     st.cool -= dt; st.swing = Math.max(0, st.swing - dt); st.hurtFlash = Math.max(0, st.hurtFlash - dt); st.aimT = Math.max(0, st.aimT - dt);
     if (st.reload > 0) { st.reload -= dt; if (st.reload <= 0) { const k = inv.cur, w = W[k], take = Math.min(w.mag - inv.mag[k], inv.ammo[k]); inv.mag[k] += take; inv.ammo[k] -= take; } }
     if (st.throwT > 0) { const t = st.throwT; st.throwT -= dt; if (t > THROW * .5 && st.throwT <= THROW * .5) { if (inv.cur === 'grenade' && inv.mag.grenade > 0 && p.fall <= 0 && !st.outcome) letGo(); } }
@@ -621,25 +630,45 @@ G.combat = (function () {
   /* bright, short lights for the renderer: [x, y, z, power, r, g, b] */
   function lights(list) { const k = G.lerp(.22, 1, G.night || 0); for (const f of flashes) list.push({ x: f.pos[0], y: f.pos[1], z: f.pos[2], r: 12, cr: 34 * k, cg: 23 * k, cb: 10 * k, soft: .55, pri: 20 }); }
 
-  /* ---------- the plug ---------- */
+  /* ---------- bullet vests ---------- */
+  const vestMax = () => (VESTS[st.vest] || VESTS.street).armor;
+  /* what gets through to you. k: how much of it the vest stops, as long as it lasts */
+  function soak(dmg, k = .75) {
+    const b = Math.min(st.armor, dmg * k); if (!(b > 0)) return dmg; st.armor -= b; st.vestT = .35; G.audio && G.audio.vest && G.audio.vest(Math.min(1, b / 14));
+    if (st.armor < .5) { st.armor = 0; st.vest = null; toast('Your vest is done. Ironside Arms sells new ones.', 'bad'); } return dmg - b;
+  }
+  /* put one on. Never trades a good one for less */
+  function wear(kind, armor = VESTS[kind].armor) { if (armor <= st.armor) return false; if (!st.vest || vestMax() < armor) st.vest = kind; st.armor = armor; return true; }
+  /* you can see it on you for as long as it lasts */
+  function dressed() { const L = G.player.look, k = st.armor > 0 ? st.vest || 'street' : null; if (L && (L.vest || null) !== k) { L.vest = k; L.v = (L.v || 0) + 1; delete L._p; } }
+  /* the price of one, or of new plates for the one you have on. 0: nothing to buy */
+  function vestPrice(k) { const v = VESTS[k], same = st.armor > 0 && (st.vest || 'street') === k; if (st.armor >= v.armor - (same ? .5 : 0)) return 0; return same ? Math.max(5, Math.ceil(v.price * (1 - st.armor / v.armor) / 5) * 5) : v.price; }
+
+  /* ---------- the plug and the gun store ---------- */
+  const cost = n => st.testMode ? 0 : n;   // Test Mode: on the house
   function plugNear() { const p = P(); return fighters.find(f => f.kind === 'plug' && !f.out && f.state === 'idle' && dist(f, p) < 2.6 && p.mode === 'walk'); }
   function buy(item) {
     const s = G.runnr.st;
+    if (item.startsWith('vest:')) {
+      const k = item.slice(5), v = VESTS[k], n = vestPrice(k), pay = cost(n), fix = st.armor > 0 && (st.vest || 'street') === k; if (!n) return fix ? 'That one is still good.' : 'The one you have on is better.';
+      if (s.cash < pay) return 'Not enough money.';
+      s.cash -= pay; st.vest = k; st.armor = v.armor; dressed(); if (pay) s.log.unshift([G.runnr.clock(), fix ? 'New plates' : v.name, -pay]); G.save(); return fix ? 'Good as new.' : v.name + ' on. It stays on until it is shot through.';
+    }
     if (item.startsWith('ammo:')) {
       const k = item.slice(5), w = W[k]; if (!inv.owned[k]) return 'You need the gun first.';
-      if (s.cash < w.ammoPrice) return 'Not enough money.';
-      s.cash -= w.ammoPrice; inv.ammo[k] += w.ammoPack; s.log.unshift([G.runnr.clock(), w.name + ' ammo', -w.ammoPrice]); G.save(); return 'Bought ' + w.ammoPack + ' rounds.';
+      const n = cost(w.ammoPrice); if (s.cash < n) return 'Not enough money.';
+      s.cash -= n; inv.ammo[k] += w.ammoPack; if (n) s.log.unshift([G.runnr.clock(), w.name + ' ammo', -n]); G.save(); return 'Bought ' + w.ammoPack + ' rounds.';
     }
     const w = W[item]; if (inv.owned[item]) return 'You already have one.';
-    if (s.cash < w.price) return 'Not enough money.';
-    s.cash -= w.price; give(item, w.first || w.mag || 0); s.log.unshift([G.runnr.clock(), w.name, -w.price]); G.save(); return 'Bought the ' + w.name + '.';
+    const n = cost(w.price); if (s.cash < n) return 'Not enough money.';
+    s.cash -= n; give(item, w.first || w.mag || 0); if (n) s.log.unshift([G.runnr.clock(), w.name, -n]); G.save(); return 'Bought the ' + w.name + '.';
   }
   function setTest(on) {
     st.testMode = on;
     if (on) { for (const k of ORDER) inv.owned[k] = true; for (const k of guns) { inv.mag[k] = W[k].mag; inv.ammo[k] = Math.max(inv.ammo[k], W[k].mag < 2 ? 30 : 240); } toast('Test mode: every weapon with ammo.', 'info'); }
   }
-  function save() { return { inv, armor: st.armor, heat: st.heat, wanted: false, test: st.testMode }; }
-  function load(d) { if (!d) return; if (d.inv) Object.assign(inv, d.inv, { ammo: {...empty(), ...d.inv.ammo}, mag: {...empty(), ...d.inv.mag} }); st.armor = d.armor || 0; st.testMode = !!d.test; }
+  function save() { return { inv, armor: st.armor, vest: st.vest, heat: st.heat, wanted: false, test: st.testMode }; }
+  function load(d) { if (!d) return; if (d.inv) Object.assign(inv, d.inv, { ammo: {...empty(), ...d.inv.ammo}, mag: {...empty(), ...d.inv.mag} }); st.armor = d.armor || 0; st.vest = VESTS[d.vest] ? d.vest : null; if (st.armor > vestMax()) st.armor = vestMax(); st.testMode = !!d.test; dressed(); }
   function init() { spawnCrews(); G.boom.init(); G.on('pedhit', q => crime('hitrun', 6, q.x, q.z)); }
-  return { W, ORDER, PART, inv, st, fighters, spawn, shotAt, calm, travel, cover, damage, onDown, provoke, throwLine, init, update, draw, lights, playerAct, brawling, rideAct, oneHand, hitCar, cycle, startReload, armed, plugNear, buy, give, setTest, knockedOut, arrested, overStep, save, load, crime, report, cops, cop, sweep, travel, CREWS };
+  return { W, ORDER, LEGAL, VESTS, PART, inv, st, soak, wear, vestMax, vestPrice, cost, fighters, spawn, shotAt, calm, travel, cover, damage, onDown, provoke, throwLine, init, update, draw, lights, playerAct, brawling, rideAct, oneHand, hitCar, cycle, startReload, armed, plugNear, buy, give, setTest, knockedOut, arrested, overStep, save, load, crime, report, cops, cop, sweep, travel, CREWS };
 })();

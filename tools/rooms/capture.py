@@ -9,7 +9,7 @@ here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 page = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(here, 'index.html')
 # window type (kit.js INT) -> room, name, accent colour. '*': no name on the wall, because several shops share the picture
 ROOMS = [('cafe', '*', '#c8401a'), ('lobby', 'Lobby', ''), ('cafe', '*', '#1a7a4a'), ('market', '*', ''), ('laundry', 'Suds Laundry', ''), ('style', 'Fresh Cutz', ''),
-         ('phones', 'Phone Fix', ''), ('style', 'Beauty Supply', ''), ('market', 'Smoke & More', ''), ('pawn', 'Cash Express', ''), ('cafe', '*', '#6a2aa0'), ('clinic', 'Hospital', ''),
+         ('phones', 'Phone Fix', ''), ('style', 'Beauty Supply', ''), ('market', 'Smoke & More', ''), ('pawn', 'Cash Express', ''), ('guns', 'Ironside Arms', ''), ('clinic', 'Hospital', ''),
          ('desk', 'Police station', ''), ('garage', 'Eastside Garage', ''), ('dealer', 'Volt Cycles', ''), ('market', '**', '')]
 only = [int(x) for x in os.environ.get('ONLY', '').split(',') if x]
 VW, VH, TX, TY, CW, CH = 1280, 800, 2.4, 1.5, 512, 384   # picture size, tangents it covers, size of a cell in the atlas

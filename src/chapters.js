@@ -78,7 +78,7 @@ G.story = (function () {
   function need(M, k, n) { const I = G.combat.inv, W = G.combat.W, old = W[k].long && G.combat.ORDER.find(q => q !== k && I.owned[q] && W[q].long && !W[q].rocket); if (old) { k = old; n = Math.min(n, W[k].mag * 5); } const have = (I.ammo[k] || 0) + (I.mag[k] || 0); if (!I.owned[k] || have < n) G.combat.give(k, Math.max(0, n - have), true); if (!I.owned[I.cur] || W[I.cur].melee) I.cur = k; }
   /* a long gun for one job: what you carried before comes back afterwards */
   function lend(M, k, n) { const I = G.combat.inv, W = G.combat.W; if (M.kit.had === undefined) M.kit.had = G.combat.ORDER.find(q => q !== k && I.owned[q] && W[q].long) || null; G.combat.give(k, Math.max(0, n - (I.ammo[k] || 0) - (I.mag[k] || 0)), true); I.cur = k; }
-  const vest = () => { const c = G.combat.st; c.armor = Math.max(c.armor, 80); };
+  const vest = () => G.combat.wear('street', 80);
   function back(M, k) { const I = G.combat.inv, h = M.kit.had; if (!h) return false; I.owned[k] = false; I.owned[h] = true; if (I.cur === k) I.cur = h; return true; }
 
   const owe = v => { const d = data(); d.debt = Math.max(0, d.debt - v); return 'Debt: $' + d.debt.toLocaleString('en-US'); };

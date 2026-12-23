@@ -14,8 +14,8 @@ G.mission = (function () {
 
   /* ---------- starting, going wrong, starting over, passing ---------- */
   const copy = o => JSON.parse(JSON.stringify(o));
-  function pack() { const c = G.combat, p = P(); return { cash: S().cash, inv: copy(c.inv), armor: c.st.armor, inj: p.inj, batt: p.batt, t: S().t, bag: copy(G.lick ? G.lick.st.bag : []), log: S().log.slice() }; }
-  function unpack(s) { const c = G.combat, p = P(); S().cash = s.cash; S().log = s.log.slice(); Object.assign(c.inv, copy(s.inv)); c.st.armor = s.armor; p.inj = Math.min(s.inj, 40); p.batt = Math.max(s.batt, .35); if (G.lick) G.lick.st.bag = copy(s.bag); }
+  function pack() { const c = G.combat, p = P(); return { cash: S().cash, inv: copy(c.inv), armor: c.st.armor, vest: c.st.vest, inj: p.inj, batt: p.batt, t: S().t, bag: copy(G.lick ? G.lick.st.bag : []), log: S().log.slice() }; }
+  function unpack(s) { const c = G.combat, p = P(); S().cash = s.cash; S().log = s.log.slice(); Object.assign(c.inv, copy(s.inv)); c.st.armor = s.armor; c.st.vest = s.vest || null; p.inj = Math.min(s.inj, 40); p.batt = Math.max(s.batt, .35); if (G.lick) G.lick.st.bag = copy(s.bag); }
   function begin(def, i = 0, kit = null) {
     if (cur) clear(); if (i === 0) { P()._w = null; P().inj = Math.min(P().inj, 15); P().batt = Math.max(P().batt, .45); fetch_(); if (G.combat.calm) G.combat.calm(); } extras = extras.filter(a => a.keep); const s = S(); s.online = false; s.offer = null; G.shift && G.shift.cancel(); G.places && G.places.clearPin && G.places.clearPin();
     cur = { def, i: -1, t: 0, st: 0, cast: {}, foes: [], cars: [], items: [], props: [], bars: {}, timer: null, goal: null, button: null, dt: 0, snap: pack(), quiet: !!def.quiet, got: 0, kit: kit || {} }; cur.first = cur.snap; hush(); if (!auto.on) { fader.v = 1; fader.to = 0; fader.k = 2.4; } document.body.classList.add('onjob'); stage(i);

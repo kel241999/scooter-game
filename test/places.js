@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const {G,document,elements}=require('./stubs.js')(['kit','city','nav','rooms','tricks','player','peds','combat','hud','inside','places']);
 const p=G.player.S,m=G.places,said=[];
-document.body.classList={add(){},remove(){},toggle(){}};G.models={randomLook:()=>({s:1,sty:.3,skin:[.1,.1,.1]}),fx:{}};G.PEOPLE.randomLook=()=>({s:1,sty:.3});
+document.body.classList={add(){},remove(){},toggle(){}};G.models={randomLook:()=>({s:1,sty:.3,skin:[.1,.1,.1]}),fx:{},weapons:new Proxy({},{get:()=>({r:1})})};G.PEOPLE.randomLook=()=>({s:1,sty:.3});
 Object.assign(G,{on(){},input:{mx:0,my:1},look:{},simT:0,cam:{yaw:0,base:0},SKY:{W:{rain:0}},audio:new Proxy({},{get:()=>()=>{}}),aim:{A:{on:false},reset(){}},boom:{draw(){},lights(){},solids:[]},fx:{update:()=>null},extraSolids:()=>[],living:{counter(){}},save(){}});
 G.runnr={money:v=>'$'+v,st:{t:12*3600,cash:60,log:[],strikes:0,notes:{},bills:[],offer:null},clock:()=>'',hour:()=>12,day:()=>1,target:()=>null};
 G.city.build();G.hud.toast=t=>said.push(t);

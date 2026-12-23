@@ -39,7 +39,7 @@ G.ART = (function () {
     shrimp(c) { c.strokeStyle = '#ffb090'; c.lineWidth = 17; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, 24, -2.4, 1.6); c.stroke(); c.strokeStyle = '#e06a48'; c.lineWidth = 3; for (let i = 0; i < 6; i++) { const a = -2 + i * .6; c.beginPath(); c.moveTo(Math.cos(a) * 16, Math.sin(a) * 16); c.lineTo(Math.cos(a) * 32, Math.sin(a) * 32); c.stroke(); } },
     flame(c) { c.fillStyle = '#ff5a10'; c.beginPath(); c.moveTo(0, 40); c.bezierCurveTo(-42, 26, -28, -8, -12, -20); c.bezierCurveTo(-10, -6, 0, -10, -2, -42); c.bezierCurveTo(26, -22, 40, 16, 0, 40); c.fill(); c.fillStyle = '#ffd040'; c.beginPath(); c.moveTo(0, 38); c.bezierCurveTo(-20, 28, -12, 8, 0, -8); c.bezierCurveTo(14, 8, 20, 28, 0, 38); c.fill(); },
     donut(c) { circ(c, 0, 0, 35, '#c88848'); circ(c, 0, -2, 32, '#ff70b8'); circ(c, 0, 0, 12, '#5a2050'); for (let i = 0; i < 18; i++) { const a = rnd(0, 6.28), r = rnd(17, 28); c.save(); c.translate(Math.cos(a) * r, Math.sin(a) * r); c.rotate(rnd(0, 3)); c.fillStyle = hsl(rnd(0, 360), 90, 70); c.fillRect(-4, -1.4, 8, 2.8); c.restore(); } },
-    sub(c) { c.fillStyle = '#d8a050'; rr(c, -40, -18, 80, 18, 9); c.fill(); c.fillStyle = '#3aa030'; c.fillRect(-37, -2, 74, 6); c.fillStyle = '#d83828'; c.fillRect(-36, 3, 72, 5); c.fillStyle = '#ffd860'; c.fillRect(-36, 8, 72, 4); c.fillStyle = '#c89040'; rr(c, -40, 11, 80, 13, 6); c.fill(); },
+    sight(c) { c.strokeStyle = '#ffae3a'; c.lineWidth = 6; c.beginPath(); c.arc(0, 0, 27, 0, 7); c.stroke(); c.beginPath(); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(x * 40, y * 40); c.lineTo(x * 13, y * 13); } c.stroke(); circ(c, 0, 0, 4, '#f4f1e8'); },
     cart(c) { c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.moveTo(-38, -26); c.lineTo(-26, -26); c.lineTo(-14, 14); c.lineTo(26, 14); c.lineTo(34, -14); c.lineTo(-20, -14); c.stroke(); circ(c, -8, 27, 6, '#fff'); circ(c, 20, 27, 6, '#fff'); },
     pole(c) { c.fillStyle = '#fff'; rr(c, -13, -36, 26, 72, 6); c.fill(); c.save(); c.clip(); for (let i = -5; i < 6; i++) { c.fillStyle = i & 1 ? '#d02030' : '#2040b0'; c.beginPath(); c.moveTo(-14, i * 16); c.lineTo(14, i * 16 - 16); c.lineTo(14, i * 16 - 8); c.lineTo(-14, i * 16 + 8); c.fill(); } c.restore(); }
   };
@@ -59,7 +59,7 @@ G.ART = (function () {
     'Bayou Boil': { t: 'BAYOU BOIL', bg: '#4a0a3a', bg2: '#300628', fg: '#ff9a5a', icon: 'shrimp', f: F.anton, sub: 'CAJUN SEAFOOD', sc: '#ffd84a' },
     'Jerk Pit': { t: 'JERK PIT', bg: '#0a0a0a', bg2: '#141414', fg: '#ffd21a', icon: 'flame', f: F.anton, stripe: '#1a8a2a', sub: 'JAMAICAN GRILL', sc: '#4ade5a' },
     'Donut Den': { t: 'Donut Den', bg: '#5a2050', bg2: '#401238', fg: '#ff9ad2', icon: 'donut', f: F.com, sub: 'COFFEE · KOLACHES', sc: '#fff' },
-    'Sub Station': { t: 'SUB STATION', bg: '#0a6a2a', bg2: '#064a1c', fg: '#ffe45a', icon: 'sub', f: F.arch },
+    'Ironside Arms': { t: 'IRONSIDE ARMS', bg: '#17191c', bg2: '#0b0c0e', fg: '#f4f1e8', sh: '#b8480e', icon: 'sight', f: F.anton, sub: 'GUNS · AMMO · BULLET VESTS', sc: '#ffae3a' },
     'Krown Burger': { t: 'KROWN BURGER', bg: '#c8240a', bg2: '#981604', fg: '#ffd23a', ol: '#4a0800', icon: 'burger', f: F.anton },
     'Corner Mart': { t: 'CORNER MART', bg: '#ffcf1a', bg2: '#ecb400', fg: '#b01410', icon: 'cart', f: F.arch, sub: 'BEER · SNACKS · ICE · ATM', sc: '#1a1a1a' },
     'Suds Laundry': { t: 'SUDS LAUNDRY', bg: '#1a7ac8', bg2: '#1058a0', fg: '#fff', f: F.arch, sub: 'COIN OP · WASH & FOLD', sc: '#bfe8ff' },

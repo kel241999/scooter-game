@@ -359,16 +359,18 @@ G.city = (function () {
   const stripe = (c, x, z0, z1) => c.paint(x, z0, x + .11, z1, line, .164, .95);
   function stops(c, x, z) { c.prop('pstop', x, .15, z, Math.PI / 2); rail(x - .85, z, x + .85, z, .28, 'curb'); }
 
-  const SHOPS = ['Big Mama\'s Wings', 'Lucky Wok', 'Tacos El Primo', 'Slice House', 'Burger Barn', 'Soul Kitchen', 'Pho 99', 'Crab Shack', 'Gyro King', 'Waffle Spot', 'Fish & Grits', 'Chicken Hut', 'Bayou Boil', 'Jerk Pit', 'Donut Den', 'Sub Station'];
-  const SHOPC = ['#ff7a2e', '#ff3a3a', '#36d17a', '#ffcf3a', '#ff9d2e', '#c46bff', '#3ae0ff', '#ff5a7a', '#4a8cff', '#ffd27a', '#5affd2', '#ff6a3a', '#ff4a9a', '#9aff3a', '#ff9ad2', '#6affff'];
+  const SHOPS = ['Big Mama\'s Wings', 'Lucky Wok', 'Tacos El Primo', 'Slice House', 'Burger Barn', 'Soul Kitchen', 'Pho 99', 'Crab Shack', 'Gyro King', 'Waffle Spot', 'Fish & Grits', 'Chicken Hut', 'Bayou Boil', 'Jerk Pit', 'Donut Den'];
+  const SHOPC = ['#ff7a2e', '#ff3a3a', '#36d17a', '#ffcf3a', '#ff9d2e', '#c46bff', '#3ae0ff', '#ff5a7a', '#4a8cff', '#ffd27a', '#5affd2', '#ff6a3a', '#ff4a9a', '#9aff3a', '#ff9ad2'];
   const CORNER = [['Corner Mart', '#ffcf3a', true], ['Suds Laundry', '#3ae0ff', false], ['Fresh Cutz', '#ff3a6a', false], ['Cash Express', '#3aff7a', false],
     ['Phone Fix', '#c46bff', false], ['Beauty Supply', '#ff9ad2', false], ['Smoke & More', '#ffa13a', false], ['Quick Stop', '#ff5a3a', true], ['Dollar Deals', '#6affff', false]];
-  const BAND = { 'Lucky Wok': '#8a1818', 'Fresh Cutz': '#1c1c20', 'Smoke & More': '#242424', 'Slice House': '#28282a', 'Jerk Pit': '#1a1a1a' };
+  /* the gun store: the fifth and the twentieth corner store, one near home and one down south */
+  const GUNS = ['Ironside Arms', '#ffae3a', false], ARMS = { 4: GUNS, 19: GUNS };
+  const BAND = { 'Ironside Arms': '#1a1c20', 'Lucky Wok': '#8a1818', 'Fresh Cutz': '#1c1c20', 'Smoke & More': '#242424', 'Slice House': '#28282a', 'Jerk Pit': '#1a1a1a' };
   let shopIdx = 0, cornerIdx = 0;
   function storefront(c, cx, fz, sw, H, name, hex, pickup = true, o = {}) {
     c.at(cx, .15, fz, 0, () => K.store(c, sw, H, name, BAND[name] || hex, V, Object.assign({ glow: glowList }, o)));
     if (pickup) restaurants.push({ id: restaurants.length, name, color: hex, x: cx, z: fz + 2.6 });
-    else if (name === 'Cash Express') places.shops.push({ x: cx, z: fz + 2.6, name, type: 'pawn' }); else if (name === 'Dollar Deals') places.shops.push({ x: cx, z: fz + 2.6, name, type: 'market' }); else if (name === 'Fresh Cutz' || name === 'Beauty Supply') places.shops.push({ x: cx, z: fz + 2.6, name, type: 'style' });
+    else if (name === 'Cash Express') places.shops.push({ x: cx, z: fz + 2.6, name, type: 'pawn' }); else if (name === 'Ironside Arms') places.shops.push({ x: cx, z: fz + 2.6, name, type: 'guns' }); else if (name === 'Dollar Deals') places.shops.push({ x: cx, z: fz + 2.6, name, type: 'market' }); else if (name === 'Fresh Cutz' || name === 'Beauty Supply') places.shops.push({ x: cx, z: fz + 2.6, name, type: 'style' });
   }
   function shopBlock(bi, bj, x0, z0, x1, z1, own) {
     const c = chunk(x0 + 1, z0 + 1), mb = c.mb, bz0 = z0 + SW + 1, bz1 = bz0 + 14, bx0 = x0 + SW + 2, bx1 = x1 - SW - 2, H = 5.6;
@@ -401,7 +403,7 @@ G.city = (function () {
       for (const s of [-1, 1]) c.at(s * w / 2, 0, 0, s * Math.PI / 2, () => { if (V() < .6) c.wall('graf' + Math.floor(V() * 6), (V() - .5) * 3, .6, .015, 5.2, 2.27); if (V() < .8) c.wall('tag' + Math.floor(V() * 8), 3.6, .8, .015, 1.6, .8); c.wall('streak', -2, 1.4, .013, 7, H - 1.4, { a: .55 }); c.det.m(MT.gloss, () => { c.det.box(-5, .3, .06, .1, H - .3, .09, KC.brown); }); if (V() < .5) c.prop('winac', 1.5, 3.1, 0, 0); });
       c.at(0, 0, -6, Math.PI, () => { for (let k = 0; k < n; k++) { c.prop('mdoor', -w / 2 + sw * (k + .5), 0, .01, 0, 1, C(vp(['#4a4e52', '#6a3224', '#2c4a3a']))); if (V() < .5) c.wall('tag' + Math.floor(V() * 8), -w / 2 + sw * (k + .5) + 2.2, .9, .015, 1.8, .9); } }); });
     solid(x0 + SW, bz0, x1 - SW, fz, 5, 'building');
-    for (let k = 0; k < n; k++) { const [name, hex, pick] = CORNER[cornerIdx++ % CORNER.length]; storefront(c, x0 + SW + sw * (k + .5), fz, sw, H, name, hex, pick, { pc: brickC.map(v => v * .8), pm: MT.brick }); }
+    for (let k = 0; k < n; k++) { const [name, hex, pick] = ARMS[cornerIdx] || CORNER[cornerIdx % CORNER.length]; cornerIdx++; storefront(c, x0 + SW + sw * (k + .5), fz, sw, H, name, hex, pick, { pc: brickC.map(v => v * .8), pm: MT.brick }); }
     for (let x = cx - 9; x < cx + 9; x += 12) prop('hvac', x, H + .15, bz0 + 4, V() * .1, .8);
     for (let k = 0; k < 6; k++) { const x = x0 + SW + 2 + V() * (w - 4); if (V() < .7) { const m = vp(['newsbox', 'trash', 'meter', 'meter', 'mbox', 'newsbox']); prop(m, x, .15, fz + (m === 'meter' ? 2.45 : 2.3), 0, 1, m === 'newsbox' ? C(vp(['#b8201a', '#1a4a8a', '#c8a01a', '#2a7a3a'])) : null); } } if (V() < .7) prop('atm', x0 + SW + sw * .98, .15, fz + .35, 0); if (V() < .8) prop('icebox', x0 + SW + sw * .12 + .4, .15, fz + .48, 0);
     hangouts.push({ x: x0 + SW + sw * .5 + 2, z: fz + 1.4, crew: bj <= 3 ? 'north' : 'south', kind: 'store' });
@@ -811,7 +813,16 @@ G.city = (function () {
       else lotBlock(bi, bj, x0, z0, x1, z1, bi === 7 && bj === 3, own);
       const c = chunk(x0 + 1, z0 + 1); walkways(c, x0, z0, x1, z1, own); dressing(c, bi, bj, t, x0, z0, x1, z1);
     }
-    border(); fuel(); greenery();
+    border(); fuel(); greenery(); uncover();
+  }
+  /* street trees stand beside the sign of the gun store, not in front of it. After everything else, so nothing that found its place by
+     what was there before ends up somewhere new */
+  function uncover() {
+    for (const q of places.shops) if (q.type === 'guns') for (const b of query(q.x, q.z - 1.5, 5)) {
+      const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2; if (b.k !== 'tree' || Math.abs(x - q.x) > 5 || Math.abs(z - q.z) > 3) continue; const c = chunk(x, z), X = q.x + (x < q.x ? -6.7 : 6.7);
+      for (const k in c.props) if (/[WL]$/.test(k)) { const a = c.props[k]; for (let i = 0; i < a.length; i += 8) if (Math.abs(a[i] - x) < .01 && Math.abs(a[i + 2] - z) < .01) a[i] = X; }
+      for (const g of grid.values()) { const i = g.indexOf(b); if (i >= 0) g.splice(i, 1); } cols.splice(cols.indexOf(b), 1); solidC(X, z, b.x1 - b.x0, b.z1 - b.z0, b.h, 'tree'); c.det.m(MT.dirt, () => c.det.flat(X - .5, z - .5, X + .5, z + .5, .1665, L(.40)));
+    }
   }
   /* red fuel drums standing in the yards, behind the garage and by the gas stations (boom.js draws them and blows them up) */
   function fuel() {

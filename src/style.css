@@ -21,7 +21,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
 #vit span+span{flex:1}
 #vit i{display:block;height:100%;width:0;transition:width .2s}
 #hp i{background:#57d06a}#hp.low i{background:#ff4a3a;animation:blink .7s infinite}
-#armor i{background:#58b4ff}#juice i{background:var(--lime)}
+#armor i{background:#58b4ff}#armor.hit i{background:#e8f6ff}#armor.two::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:1.5px;background:#0a0d14}#juice i{background:var(--lime)}
 #street{margin-top:5px;font:800 13px/1.15 var(--fat);letter-spacing:.4px;color:var(--cream);text-shadow:0 1px 3px #000,0 0 6px #0009;opacity:0;transition:opacity .5s;max-width:180px}
 #street.on{opacity:1}#street small{display:block;font-size:11px;font-weight:600;color:#ffd98a}
 #tr{position:absolute;right:calc(12px + var(--sr));top:calc(7px + var(--st));text-align:right;text-shadow:0 1px 3px #000c,0 0 8px #0007}
@@ -178,7 +178,7 @@ svg .f,symbol .f{fill:currentColor;stroke:none}
 .ph-head button{background:#ffffff1c;border-radius:50%;width:30px;height:30px;font-size:15px;line-height:28px}
 #phBack{font-size:22px!important;line-height:24px!important}#phone.home #phBack{visibility:hidden}
 #phBody{position:relative;z-index:1;flex:1;overflow:auto;padding:6px 14px 16px;font-size:13.5px;line-height:1.4;touch-action:pan-y;-webkit-overflow-scrolling:touch}
-#phBody h3{margin:12px 0 6px;font:900 16px/1.1 var(--fat);letter-spacing:.2px}
+#phBody h3,#shopBody h3{margin:12px 0 6px;font:900 16px/1.1 var(--fat);letter-spacing:.2px}
 .apps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 6px;padding:12px 2px}
 .apps button{display:flex;flex-direction:column;align-items:center;gap:5px;font:700 11.5px/1 var(--fat);text-shadow:0 1px 3px #000a}
 .apps i{position:relative;display:flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:14px;font:900 italic 25px/1 var(--fat);box-shadow:0 3px 9px #0007,inset 0 1px 0 #ffffff45;color:#fff}
@@ -205,6 +205,7 @@ svg .f,symbol .f{fill:currentColor;stroke:none}
 #dest{width:38%;overflow:auto;touch-action:pan-y}
 #dest button{background:#232c3b;border-radius:10px;padding:11px;font:700 13px/1.2 var(--fat)}
 #dest button{display:block;width:100%;text-align:left;margin:4px 0}
+.mk{width:18px;height:18px;flex:none}#key{display:flex;flex-wrap:wrap;gap:3px 9px;margin:2px 0 8px;font:700 11px/1.2 var(--fat);opacity:.9}#key span{display:inline-flex;align-items:center;gap:4px}#dest button .mk{margin-right:7px;vertical-align:-4px}
 #dest #drive{background:var(--lime);color:#101522}#dest #drive:disabled{opacity:.4}
 #venue{position:absolute;left:calc(10px + var(--sl));top:calc(24px + var(--st));padding:6px 13px;border-radius:4px 11px 11px 4px;border-left:4px solid var(--lime);background:#0b0e15d0;font:800 13.5px/1.2 var(--fat);max-width:44vw}#venue:empty{display:none}#venue.bad{border-color:#ff4a3a;color:#ff8a7a;animation:blink .8s infinite}
 /* in a building everything stays where it is, only the street map goes */
@@ -230,7 +231,7 @@ body:not(.inlick) #lickbar{display:none}.inlick #phoneBtn,.inlick #radioBtn,.inl
 /* ---------- overlays ---------- */
 #shop,#outcome,#panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000a;z-index:6}
 .shop-box{width:min(390px,94vw);max-height:92vh;overflow:auto;touch-action:pan-y;background:#0f131b;border-radius:20px;padding-bottom:12px;box-shadow:0 14px 50px #000c,inset 0 0 0 1px #ffffff22}
-#shopBody{padding:4px 14px}
+#shopName{flex:1;font-size:19px}#shopBody{padding:4px 14px}.vb{position:relative;display:block;height:4px;width:min(190px,44vw);margin-top:5px;border-radius:2px;background:#ffffff14;overflow:hidden}.vb i{position:absolute;left:0;top:0;height:100%;background:#58b4ff66}.vb i+i{background:#58b4ff}
 #outcome{flex-direction:column;pointer-events:none;background:linear-gradient(0deg,transparent 28%,#0008 43%,#0008 61%,transparent 76%)}
 #ocTitle{margin:0;font:400 min(24vw,104px)/1 "SG Anton",Impact,sans-serif;letter-spacing:.03em;color:#e0352a;text-shadow:0 4px 34px #000a,0 3px 0 #0006;animation:oc 1.6s cubic-bezier(.1,.8,.2,1)}
 #outcome.busted #ocTitle{color:#4f8dff}
