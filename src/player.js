@@ -269,9 +269,10 @@ G.player = (function () {
     base = M.mul(M.mul(base, M.mul(M.T(piv[0], piv[1], piv[2]), M.mul(M.Rx(-pt), M.T(-piv[0], -piv[1], -piv[2])))), M.Rz(S.lean - .085 * down));   // + leans to the right, into a right turn
     const sco = S.sco = SCO.draw(out, base, { steer: S.air ? 0 : -S.steer * .32 * (1 - clamp(S.v / 14, 0, .7)) + (S.drift ? S.slip * .75 : 0), spin: S.wheel, whip: tr.whip, bar: tr.bar, brake: S.braking }, S);
     const push = S.batt <= 0 && S.v > .3 ? (S.kick += (G.frameDt || .016) * 7) : 0;
-    const r = SCO.rider(sco, { crouch: Math.max(tr.crouch, S.boosting ? .34 : 0, S.drift ? .28 : 0), back: tr.back, tuck: Math.max(tr.tuck, tr.nof), hands: tr.hands, grab: tr.grab, turn: -clamp(S.steer, -1, 1) * (S.drift ? .2 : .8) - clamp((T().a.spinV || 0) / 300, -1, 1) * (S.air ? .9 : 0) + S.slip * 1.1, lean: clamp(S.v / 11, 0, 1) * .6 + (S.boosting ? .35 : 0) + (S.braking && !S.drift ? -.7 : 0), push, foot: down, sink: -.02, flat: M.trs(S.x, S.y, S.z, S.h), body: sco.base }, look.s);
+    const gn = G.combat && G.combat.rideAct ? G.combat.rideAct() : null, tw = S.gunTw = (S.gunTw || 0) + ((gn && gn.aim ? clamp(G.angDiff(S.h, gn.yaw), -1.9, 1.9) / 1.05 : 0) - (S.gunTw || 0)) * Math.min(1, (G.frameDt || .016) * 9);   // turn the shoulders toward the target
+    const r = SCO.rider(sco, { crouch: Math.max(tr.crouch, S.boosting ? .34 : 0, S.drift ? .28 : 0), back: tr.back, tuck: Math.max(tr.tuck, tr.nof), hands: tr.hands, grab: tr.grab, turn: -clamp(S.steer, -1, 1) * (S.drift ? .2 : .8) - clamp((T().a.spinV || 0) / 300, -1, 1) * (S.air ? .9 : 0) + S.slip * 1.1 + tw, lean: clamp(S.v / 11, 0, 1) * .6 + (S.boosting ? .35 : 0) + (S.braking && !S.drift ? -.7 : 0), push, foot: down, sink: -.02, flat: M.trs(S.x, S.y, S.z, S.h), body: sco.base }, look.s);
     if (tr.nof > .02) for (const i of [0, 1]) { const q = SCO.xf(base, [i ? -.16 : .16, SCO.DECK + .42, -.78]), f = r.ride.feet[i]; f.p = f.p.map((v, k) => lerp(v, q[k], sm(0, 1, tr.nof))); }
-    const a = G.PEOPLE.draw(sc, S, S.x, S.y, S.z, S.h, look, r); S.handPos = a.hand;
+    const a = G.PEOPLE.draw(sc, S, S.x, S.y, S.z, S.h, look, gn ? Object.assign(r, gn) : r); S.handPos = a.hand;
   }
   /* headlight, and the glow under the deck */
   function lights(L, env) {

@@ -82,14 +82,14 @@ G.combat = (function () {
   function units() { return G.traffic.cars.filter(c => c.unit); }
   function dispatch() {
     const want = Math.max(1, Math.ceil(st.heat / 20)), p = P();
-    const cops = G.traffic.cars.filter(c => c.police).sort((a, b) => dist(a, p) - dist(b, p));
+    const cops = G.traffic.cars.filter(c => c.police && !c.flat).sort((a, b) => dist(a, p) - dist(b, p));
     for (const c of cops.slice(0, want)) {
-      if (!c.unit) { c.unit = true; if (dist(c, p) > 220) G.traffic.respawn(c, 90, 170); }
+      if (!c.unit) { c.unit = true; c.hp = c.maxHp = 210; if (dist(c, p) > 220) G.traffic.respawn(c, 90, 170); }
       G.traffic.chase(c, st.callT > 0 ? st.callX : p.x, st.callT > 0 ? st.callZ : p.z);
     }
   }
   function releaseUnits() {
-    for (const c of G.traffic.cars) if (c.unit) { c.unit = false; G.traffic.release(c); }
+    for (const c of G.traffic.cars) if (c.unit && !c.flat) { c.unit = false; G.traffic.release(c); }
     for (const f of fighters) if (f.kind === 'cop') f.state = 'leave';
   }
   function deploy(c) {
@@ -106,7 +106,7 @@ G.combat = (function () {
   function manageUnits() {
     const p = P();
     for (const c of units()) {
-      const d = dist(c, p), crew = fighters.filter(f => f.car === c && !f.gone && !f.out);
+      if (c.flat) continue; const d = dist(c, p), crew = fighters.filter(f => f.car === c && !f.gone && !f.out);
       if (c.mode === 'pursue') {
         G.traffic.chase(c, p.x, p.z);
         if (d < 30 && !c.deployed) { G.traffic.park(c); deploy(c); }
@@ -237,7 +237,7 @@ G.combat = (function () {
   }
   function fire() {
     const p = P(), k = inv.cur, w = W[k];
-    if (p.mode !== 'walk' || p.fall > 0 || p.flight || st.guard || st.outcome) return;
+    if (p.fall > 0 || p.flight || st.guard || st.outcome || (p.mode === 'ride' && !oneHand())) return;
     if (!w.melee) { pull(p, k, w); return; }
     if (st.cool > 0) return;
     const tgt = st.target, aimH = tgt ? Math.atan2(tgt.x - p.x, tgt.z - p.z) : G.camYaw != null ? G.camYaw : p.h;
@@ -250,6 +250,15 @@ G.combat = (function () {
     st.strike={k,n,h:aimH,at:st.now+st.duration*.42};
     G.audio && G.audio.swing();
   }
+  /* guns you can use with the other hand on the bars */
+  const oneHand = () => { const w = W[inv.cur]; return !!w.mag && !w.long; };
+  /* a police car takes a beating, then its engine quits and whoever is inside gets out */
+  function hitCar(c, dmg) {
+    if (c.flat) return false; if (c.hp == null) c.hp = c.maxHp = 210; c.hp -= dmg; c.hold = Math.max(c.hold, .12); crime('shots', 8, P().x, P().z, { loud: true }); if (c.hp > 0) return false;
+    c.flat = true; G.traffic.park(c); if (!c.deployed) deploy(c); st.heat = Math.max(st.heat, 62); toast('Police car is done.', 'good'); G.audio && G.audio.crash && G.audio.crash(.6); return true;
+  }
+  /* wrecks are towed once you are far away, and the car is back on patrol somewhere else */
+  function tow() { const p = P(); for (const c of G.traffic.cars) if (c.flat && dist(c, p) > 125) { for (const f of fighters) if (f.car === c) f.gone = true; Object.assign(c, { flat: false, unit: false, deployed: false, hp: null }); G.traffic.respawn(c, 150, 280); G.traffic.release(c); } }
   /* the trigger. A press while the gun is still coming up, or between two shots, is kept and goes off as soon as it can */
   function pull(p, k, w) {
     const A = G.aim.A; if (!A.on) G.aim.raise(true); if (!A.on) return;
@@ -263,11 +272,12 @@ G.combat = (function () {
     flash(m, p.aimH); flashes.push({ pos: m, t: .06 }); G.audio && G.audio.gun && G.audio.gun(k, 0); if (G.fx && G.fx.shell && k !== 'revolver') G.fx.shell([p.x + (m[0] - p.x) * .55, m[1] + .02, p.z + (m[2] - p.z) * .55], p.aimH);
     p.shake = Math.max(p.shake, k === 'shotgun' || k === 'scout' || k === 'revolver' ? .6 : .25);
     for (const h of hits) {
-      tracer(m, h.p); if (!h.who) { impact(h); continue; }
-      const far = h.dist / w.range, e = who.get(h.who) || who.set(h.who, { dmg: 0, part: 'legs' }).get(h.who); if (G.fx && G.fx.puff) G.fx.puff(h.p);
+      tracer(m, h.p); if (!h.who || h.who.pts) impact(h); if (!h.who) continue;
+      const far = h.dist / w.range, e = who.get(h.who) || who.set(h.who, { dmg: 0, part: 'legs' }).get(h.who); if (G.fx && G.fx.puff && !h.who.pts) G.fx.puff(h.p);
       e.dmg += w.dmg * PART[h.part] * (w.pellets > 1 ? Math.max(.25, 1 - far) : far < .55 ? 1 : G.lerp(1, .5, Math.min(1, (far - .55) / .45))); if (h.part === 'head' || (h.part === 'body' && e.part === 'legs')) e.part = h.part;
     }
     for (const [o, e] of who) {
+      if (o.pts) { const down = hitCar(o, e.dmg); st.mark = { n: ++st.markN, kind: down ? 'down' : 'hit', head: false }; G.audio && G.audio.mark && G.audio.mark(down ? 2 : 0); if (G.tricks && G.tricks.gain) G.tricks.gain('aim', down ? 14 : 1.5); continue; }
       const down = damage(o, e.dmg, p, e.part), head = e.part === 'head'; downed = downed || down;
       st.hitUntil = st.now + .14; st.mark = { n: ++st.markN, kind: down ? 'down' : head ? 'head' : 'hit', head }; G.audio && G.audio.mark && G.audio.mark(down ? 2 : head ? 1 : 0);
       if (o.kind && G.tricks && G.tricks.gain) G.tricks.gain('aim', (head ? 7 : 3) + (down ? 8 : 0));
@@ -426,7 +436,7 @@ G.combat = (function () {
 
   /* holding a gun on somebody. Walkers put their hands up and then run, officers answer in kind, the crews get about a second and a half */
   function threaten(o, p) {
-    const d = dist(o, p); if (o.kind) { if (o.kind === 'cop' && d < 30 && st.heat < 58) { st.heat = 58; st.wanted = true; say(o, 'Drop the weapon!'); dispatch(); } return; }
+    if (o.pts) return; const d = dist(o, p); if (o.kind) { if (o.kind === 'cop' && d < 30 && st.heat < 58) { st.heat = 58; st.wanted = true; say(o, 'Drop the weapon!'); dispatch(); } return; }
     if (d > 13 || !G.peds.holdUp) return; if (!o.threat || st.now - o.threat > 12) { o.threat = st.now; crime('threat', 7, o.x, o.z, { victim: o }); } G.peds.holdUp(o);
   }
 
@@ -442,7 +452,7 @@ G.combat = (function () {
     if(!ready || inv.cur!==st.lastMelee){st.strike=null;st.swing=0;st.chainUntil=0;}
     if(st.strike && st.now>=st.strike.at){ contact(p,st.strike);st.strike=null; }
     // weapon use
-    if (p.mode === 'walk' && !st.outcome) {
+    if ((p.mode === 'walk' || oneHand()) && !st.outcome) {
       const gun = !W[inv.cur].melee; st.target = gun ? (A.on && A.up > .7 ? A.who : null) : inv.cur !== 'fists' || G.input.fire ? pickTarget() : null;
       if (G.input.fire || G.input.tapFire || (gun && A.pend)) fire(); G.input.tapFire=false;
       if (gun && st.target && A.aimed > .4) threaten(st.target, p);
@@ -454,11 +464,12 @@ G.combat = (function () {
     const seen = st.heat > 0 && policeSees(p.x, p.z, 45);
     if (seen) { st.seenT = 0; if (st.heat >= 15 && !st.wanted) { st.wanted = true; dispatch(); } } else st.seenT += dt;
     // walking around with a gun out near the police
-    if (p.mode === 'walk' && armed() && policeSees(p.x, p.z, 22)) { st.heat = Math.min(100, Math.max(st.heat, 0) + dt * 5); st.seenT = 0; if (st.heat >= 20 && !st.wanted) { st.wanted = true; dispatch(); } if ((st.brandishSay -= dt) <= 0) { st.brandishSay = 4; const cop = fighters.find(f => f.kind === 'cop' && !f.out && dist(f, p) < 22); if (cop) say(cop, 'Drop the weapon!'); } }
+    if ((p.mode === 'walk' ? armed() : A.on) && policeSees(p.x, p.z, 22)) { st.heat = Math.min(100, Math.max(st.heat, 0) + dt * 5); st.seenT = 0; if (st.heat >= 20 && !st.wanted) { st.wanted = true; dispatch(); } if ((st.brandishSay -= dt) <= 0) { st.brandishSay = 4; const cop = fighters.find(f => f.kind === 'cop' && !f.out && dist(f, p) < 22); if (cop) say(cop, 'Drop the weapon!'); } }
     if (st.seenT > 10) st.heat = Math.max(0, st.heat - dt * 2.5);
     if (st.wanted && st.heat < 8) { st.wanted = false; releaseUnits(); toast('You lost the police.', 'good'); }
     if (st.heat <= 0) st.camT = 0;
-    if ((st.unitT -= dt) <= 0) { st.unitT = .6; if (st.wanted) { dispatch(); manageUnits(); } }
+    for (const c of G.traffic.cars) if (c.flat && (c.fume = (c.fume || 0) - dt) < 0 && dist(c, p) < 70) { c.fume = .1; G.fx && G.fx.fume && G.fx.fume(c.x + Math.sin(c.h) * c.L * .4, .95, c.z + Math.cos(c.h) * c.L * .4); }
+    if ((st.unitT -= dt) <= 0) { st.unitT = .6; tow(); if (st.wanted) { dispatch(); manageUnits(); } }
     for (const f of fighters) {
       if (f.gone) continue;
       const far = Math.abs(f.x - p.x) > 140 || Math.abs(f.z - p.z) > 140;
@@ -496,6 +507,8 @@ G.combat = (function () {
     if (w.melee) return { weapon: k, swing: on ? t : undefined, stab: on && st.combo === 1 };
     const A = G.aim.A, hide = A.tuck && A.pop <= 0; return { weapon: k, aim: A.on && !hide, low: A.low, tuck: hide, kick: Math.max(0, 1 - (st.now - st.lastShot) / .16), reload: st.reload > 0 ? Math.sin(Math.PI * G.clamp(1 - st.reload / (st.reloadN || w.reload), 0, 1)) : 0 };
   }
+  /* on the scooter: the gun hand comes off the bars while aiming */
+  function rideAct() { if (!oneHand()) return null; const A = G.aim.A, p = P(), w = W[inv.cur]; return { weapon: inv.cur, aim: A.on && A.ride && st.reload <= 0, yaw: p.aimH, pitch: p.aimP || 0, kick: Math.max(0, 1 - (st.now - st.lastShot) / .16) }; }
   function draw(out, shadow, cam, fxOut, sc) { shadow = [];
     const fc = cam.focus;
     for (const f of fighters) {
@@ -553,5 +566,5 @@ G.combat = (function () {
   function save() { return { inv, armor: st.armor, heat: st.heat, wanted: false, test: st.testMode }; }
   function load(d) { if (!d) return; if (d.inv) Object.assign(inv, d.inv, { ammo: {...empty(), ...d.inv.ammo}, mag: {...empty(), ...d.inv.mag} }); st.armor = d.armor || 0; st.testMode = !!d.test; }
   function init() { spawnCrews(); G.on('pedhit', q => crime('hitrun', 6, q.x, q.z)); }
-  return { W, ORDER, PART, inv, st, fighters, cover, damage, init, update, draw, lights, playerAct, cycle, startReload, armed, plugNear, buy, give, setTest, knockedOut, arrested, overStep, save, load, crime, report, cops, CREWS };
+  return { W, ORDER, PART, inv, st, fighters, cover, damage, init, update, draw, lights, playerAct, rideAct, oneHand, hitCar, cycle, startReload, armed, plugNear, buy, give, setTest, knockedOut, arrested, overStep, save, load, crime, report, cops, CREWS };
 })();

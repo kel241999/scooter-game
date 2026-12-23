@@ -231,14 +231,15 @@ G.PEOPLE = (function () {
       // body turns in smoothly
       if (fresh || act.ride) a.h = h; else a.h += G.angDiff(a.h, h) * Math.min(1, dt * 14);
       a.cur.set(p); let wm = null; const o = Object.assign({}, act, { ik });
-      if (act.weapon && !act.ride && key !== 'down') wm = hold(sk, p, x, y, z, a.h, s, act, o, a, dt); else solve(sk, p, x, y, z, a.h, s, act.ride ? act : o);
+      if (act.weapon && act.ride && key !== 'down') { wm = oneHand(sk, p, x, y, z, a.h, s, act, a, dt); if (!wm) a.wm = null; }
+      else if (act.weapon && !act.ride && key !== 'down') wm = hold(sk, p, x, y, z, a.h, s, act, o, a, dt); else solve(sk, p, x, y, z, a.h, s, act.ride ? act : o);
       // bone matrices for the shader
       const M = a.pm; a.pm = a.m; a.m = M; for (let b = 0; b < NB; b++) { const w = W[b], j = sk.J[b], q = P[b], k = b * 12; for (let r = 0; r < 3; r++) { const m0 = w[r * 3] * s, m1 = w[r * 3 + 1] * s, m2 = w[r * 3 + 2] * s; M[k + r * 4] = m0; M[k + r * 4 + 1] = m1; M[k + r * 4 + 2] = m2; M[k + r * 4 + 3] = q[r] - (m0 * j[0] + m1 * j[1] + m2 * j[2]); } } if (fresh) a.pm.set(a.m);
       a.f = F; { const hw = v3(W[4], 0, .105 * s, .012 * s); a.hc = add(P[4], hw); a.nk = P[3].slice(); } a.head = P[4].slice(); a.hand = P[11].slice(); a.w0 = P[0].slice(); if (wm) { a.wm = wm; }
     }
     const e = sc.cam.eye, d = Math.hypot(x - e[0], z - e[2]), q = LODD[G.settings.gfx] || LODD[1], l = d < q[0] ? 0 : d < q[1] ? 1 : 2, ph = (act.phone || act.film) && d < 30;
     const pal = palette(L), A = a; sc.chars.push({ x, y, z, parts: setOf(L, l, ph), sparts: setOf(L, Math.min(2, l + 1), false), write(arr, c, pv) { arr.set(A.m, c); arr.set(A.pm, pv); arr.set(pal, c + 288); arr.set(pal, pv + 288); } });
-    if (act.weapon && a.wm && !act.ride && !(act.down > 0) && G.models.weapons[act.weapon]) { sc.items.push({ mesh: G.models.weapons[act.weapon], m: a.wm, pm: fresh ? a.wm : a.wpm || a.wm }); a.wpm = a.wm; }
+    if (act.weapon && a.wm && !(act.down > 0) && G.models.weapons[act.weapon]) { sc.items.push({ mesh: G.models.weapons[act.weapon], m: a.wm, pm: fresh ? a.wm : a.wpm || a.wm }); a.wpm = a.wm; }
     return a;
   }
   /* weapon in the hands: the gun is placed first, then the arms reach for it */
@@ -257,6 +258,13 @@ G.PEOPLE = (function () {
     if (long) { const g = add(Gp, v3(WG, .012, .0 - rl * .1, (k === 'shotgun' ? .40 : k === 'scout' ? .33 : .27) - rl * .2)), d = v3(WG, -.55, .55, .62), HL = frame(m9(), nrm(d), v3(WG, .3, -.2, 1)); o.ik.L = { p: add(g, d, -.082), H: HL, pole: v3(W[2], .5, -.9, 0), curl: .95 }; }
     else if (w > .3) { const HL = mul(m9(), H, ry(t3, -.45)); o.ik.L = { p: add(add(Gp, v3(H, .035 * s, .070 * s, -.012 * s)), [0, -.02 - rl * .12, 0]), H: HL, pole: v3(W[2], .5, -.85, -.1), curl: 1.2 }; }
     solve(sk, p, x, y, z, h, s, o); return attach(sk, s);
+  }
+  /* on the scooter: left hand on the bars, the right arm out toward the target. aim 0 puts the hand back on the bars */
+  function oneHand(sk, p, x, y, z, h, s, act, a, dt) {
+    a.aim = (a.aim || 0) + ((act.aim ? 1 : 0) - (a.aim || 0)) * Math.min(1, dt * 10); const w = sm(.02, .9, a.aim); if (w < .02 || !act.ik || !act.ik.R) { solve(sk, p, x, y, z, h, s, act); return null; }
+    solve(sk, p, x, y, z, h, s, { ride: act.ride, ik: { L: act.ik.L, R: null } }); const S0 = P[9].slice(), kick = act.kick || 0, pt = act.pitch || 0, c = cos(pt), d = [sin(act.yaw) * c, sin(pt), cos(act.yaw) * c], WG = mul(m9(), ry(t1, act.yaw), rx(t2, -pt - kick * .2)), H = mul(m9(), WG, RX90T);
+    const Gp = add(add(S0, d, (.55 - kick * .06) * s), [0, .05 * s, 0]), wrist = add(Gp, v3(H, 0, .078 * s, -.018 * s)), B = act.ik.R, T = [0, 1, 2].map(i => G.lerp(B.p[i], wrist[i], w) + (i === 1 ? sin(w * PI) * .10 : 0));
+    solve(sk, p, x, y, z, h, s, { ride: act.ride, ik: { L: act.ik.L, R: { p: T, H: w > .45 ? H : B.H, pole: v3(W[2], -.6, -.75, -.15), curl: 1.35 } } }); return w > .45 ? attach(sk, s) : null;
   }
   /* matrix of whatever the right hand is holding: grip at the origin, barrel +z, top +y */
   function attach(sk, s) { const H = mul(m9(), W[11], tr(sk.D2R)), R = mul(m9(), H, RX90), q = add(P[11], v3(H, 0, -.078 * s, .018 * s)); return new Float32Array([R[0], R[3], R[6], 0, R[1], R[4], R[7], 0, R[2], R[5], R[8], 0, q[0], q[1], q[2], 1]); }

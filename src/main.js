@@ -24,13 +24,13 @@ G.atmos = atmosphere;
 const cam = G.cam = { eye: [0, 3, -5], at: [0, 1, 0], fov: 1.0, yaw: 0, pitch: 0, focus: [0, 0, 0], dist: 4, lookT: 9, side: 0, up: [0, 1, 0], roll: 0, base: 0, fol: [0, 3, -5] };
 function updateCamera(dt) {
   const P = G.player.S, walk = P.mode === 'walk', tall = innerHeight > innerWidth, AM = G.aim.A;
-  if (AM.on) { if (G.look.dx || G.look.dy) G.aim.look(G.look.dx, G.look.dy); G.look.dx = G.look.dy = 0; cam.yaw = AM.yaw; cam.pitch += (G.clamp(-AM.pitch * .5, -.3, .5) - cam.pitch) * Math.min(1, dt * 6); cam.lookT = 0; }
+  if (AM.on && (walk || AM.lock)) { if (G.look.dx || G.look.dy) G.aim.look(G.look.dx, G.look.dy); G.look.dx = G.look.dy = 0; if (walk) { cam.yaw = AM.yaw; cam.pitch += (G.clamp(-AM.pitch * .5, -.3, .5) - cam.pitch) * Math.min(1, dt * 6); cam.lookT = 0; } else cam.lookT = 9; }
   if (G.look.dx || G.look.dy) { cam.yaw -= G.look.dx * .0065; cam.pitch = G.clamp(cam.pitch + G.look.dy * .004, -.34, .62); G.look.dx = G.look.dy = 0; cam.lookT = 0; }
   cam.lookT += dt; if (G.photo) cam.lookT = 0; const air = !walk && P.air, fell = P.fall > 0 && P.rag;
   if (!G.look.active && cam.lookT > (walk ? 1.0 : .5)) {
     let target = null;
     if (walk) { if (P.aiming) target = P.aimH; else if (Math.abs(P.v) > .6) target = P.h; }
-    else target = P.v < -.2 ? null : P.drift ? P.th - P.slip * .35 : P.h;
+    else target = AM.on && AM.lock ? P.h + G.clamp(G.angDiff(P.h, AM.yaw), -1.25, 1.25) * .66 : P.v < -.2 ? null : P.drift ? P.th - P.slip * .35 : P.h;   // shooting from the scooter: look between the road and the target
     if (target != null) cam.yaw += G.angDiff(cam.yaw, target) * Math.min(1, dt * (walk ? (P.aiming ? 7 : 1.7) : (fell ? .3 : air ? 2 : P.drift ? 3.4 : 4.8)));
     cam.pitch += (0 - cam.pitch) * Math.min(1, dt * 1.2);
   }
@@ -38,7 +38,8 @@ function updateCamera(dt) {
   const sp = Math.max(0, P.v), k = Math.min(1, sp / 16);
   let dist = walk ? (P.aiming ? 2.7 : 3.4) : 4.25 + k * 1.15 + (air ? .8 : 0) + (P.boosting ? .5 : 0), hgt = walk ? 1.86 : 2.02 - k * .30 + (air ? .4 : 0); if (tall) { dist *= 1.22; hgt *= 1.12; }
   const c = fell ? P.rag : P, px = fell ? G.lerp(P.x, c.x, .7) : P.x, pz = fell ? G.lerp(P.z, c.z, .7) : P.z, fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
-  cam.side += ((walk && P.aiming ? .62 : walk ? .12 : -P.steer * .32 * k) - cam.side) * Math.min(1, dt * 5);
+  { const o = AM.on && AM.lock ? G.angDiff(P.h, AM.yaw) : 0; cam.sg = o > .08 ? -1 : o < .02 ? 1 : cam.sg || 1; }   // shooting from the scooter: stay on the side where you are not in front of the target
+  cam.side += ((walk && P.aiming ? .62 : walk ? .12 : -P.steer * .32 * k + (AM.on ? .66 * cam.sg : 0)) - cam.side) * Math.min(1, dt * 5);
   for (let q = .2; q <= 1.001; q += .08) {
     const x = px - fx * dist * q + rx * cam.side, z = pz - fz * dist * q + rz * cam.side;
     let hit = false; for (const bx of G.city.query(x, z, .5)) if (bx.h > 2.2 && bx.k !== 'pole' && bx.k !== 'tree' && x > bx.x0 - .28 && x < bx.x1 + .28 && z > bx.z0 - .28 && z < bx.z1 + .28) { hit = true; break; }

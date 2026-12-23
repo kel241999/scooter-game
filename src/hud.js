@@ -25,7 +25,7 @@ G.hud = (function () {
     });
     const end = e => { if (e.pointerId !== stickId) return; if (e.type === 'pointerup' && performance.now() - st0 < 220 && Math.hypot(e.clientX - sx0, e.clientY - sy0) < 10) inp.tapAt = [e.clientX, e.clientY]; stickId = null; inp.steer = 0; inp.mx = 0; inp.my = 0; ring.style.margin = knob.style.margin = ''; home(); };
     stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
-    const look = $('look'), gun = () => G.player.S.mode === 'walk' && !G.combat.W[G.combat.inv.cur].melee; let lt = 0, lm = 0, kind = '', mouseAim = false;
+    const look = $('look'), gun = () => G.player.S.mode === 'walk' ? !G.combat.W[G.combat.inv.cur].melee : G.combat.oneHand(); let lt = 0, lm = 0, kind = '', mouseAim = false;
     look.addEventListener('pointerdown', e => { kind = e.pointerType; lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY; lt = performance.now(); lm = 0; look.setPointerCapture(e.pointerId); G.look.active = true; G.audio.start(); });
     look.addEventListener('pointermove', e => {
       const lock = document.pointerLockElement; if (e.pointerId !== lookId) { if (e.pointerType === 'mouse' && G.aim.A.on) { G.look.dx += e.movementX || 0; G.look.dy += e.movementY || 0; } return; }
@@ -58,7 +58,7 @@ G.hud = (function () {
       if (G.living.paused) return; keys[e.code] = true; G.audio.start(); if (e.repeat) return;
       if (ride && G.player.S.air) { const F = { KeyJ: 'l', KeyL: 'r', KeyX: 'r', KeyU: 'dl', KeyO: 'dr' }[e.code]; if (F) G.tricks.flicks.push(F); }
       if (e.code === 'KeyP') togglePhone(); if (e.code === 'KeyE') { inp.act = true; inp.enterTap = true; } if (e.code === 'KeyF') inp.mount = inp.mountTap = true;
-      if (e.code === 'KeyK' && gun()) inp.aimTap = true; if (e.code === 'KeyC' && G.aim.A.on) inp.duckTap = true; if (e.code === 'KeyJ' && !ride) inp.tapFire = true;
+      if (e.code === (ride ? 'KeyT' : 'KeyK') && gun()) inp.aimTap = true; if (e.code === 'KeyC' && G.aim.A.on) inp.duckTap = true; if (e.code === 'KeyJ' && (!ride || !G.player.S.air)) inp.tapFire = true;
       if (e.code === 'KeyQ') G.combat.cycle(); if (e.code === 'KeyR') G.combat.startReload(); if (e.code === 'Enter' && G.runnr.st.offer) G.runnr.accept();
     });
     addEventListener('keyup', e => { if (e.code === 'Space' && keys.Space && G.player.S.mode === 'ride') inp.hopRel = true; keys[e.code] = false; if (e.code === 'KeyE') inp.act = false; if (e.code === 'KeyF') inp.mount = false; });
@@ -75,7 +75,7 @@ G.hud = (function () {
       inp.run = gasHeld || sh; inp.gas = 0; inp.brake = 0; inp.boost = false; inp.fire = fireHeld || !!k.KeyJ; inp.hopHeld = inp.grab = inp.nofoot = inp.man = inp.nman = false; inp.lean = 0;
     } else {
       const K = !!k.KeyK || !!k.KeyC, I = !!k.KeyI, on = P.man || K || I;   // on one wheel, W and S balance instead of driving
-      inp.gas = gasHeld || (kU && !air && !on) ? 1 : 0; inp.brake = brakeHeld || (kD && !air && !on) ? 1 : 0; inp.run = false; inp.fire = false; inp.boost = boostHeld || sh;
+      inp.gas = gasHeld || (kU && !air && !on) ? 1 : 0; inp.brake = brakeHeld || (kD && !air && !on) ? 1 : 0; inp.run = false; inp.fire = !air && G.combat.oneHand() && (fireHeld || !!k.KeyJ); inp.boost = boostHeld || sh;
       inp.hopHeld = !!k.Space; inp.grab = air && K; inp.nofoot = air && I; inp.man = !air && K; inp.nman = !air && I; inp.lean = on ? (kD ? 1 : 0) - (kU ? 1 : 0) : 0;
       if (stickId === null) { inp.steer = (kR ? 1 : 0) - (kL ? 1 : 0); inp.my = air ? (kU ? 1 : 0) - (kD ? 1 : 0) : 0; inp.mx = inp.steer; }
     }
@@ -231,13 +231,14 @@ G.hud = (function () {
   /* the crosshair sits in the middle of the screen, brackets and health on whoever you are locked on to, a mark for every hit */
   let markN = 0, tipT = 0;
   function drawAim(gun, up, w, cam) {
-    const CB = G.combat, A = G.aim.A, st = CB.st, live = q => q && G.aim.live(q), see = up && A.k > .55, who = A.who; cls('aim', 'hide', !see); cls('scope', 'hide', !(gun && A.scope > .5));
-    if (see) { const g = Math.round(G.clamp(G.aim.gap(cam), 4, 90)); if (seen.gap !== g) { seen.gap = g; $('aim').style.setProperty('--g', g + 'px'); } cls('aim', 'shot', w.pellets > 1); cls('aim', 'foe', live(who) && G.aim.foe(who)); cls('aim', 'head', live(who) && A.part === 'head'); cls('aim', 'stop', A.blocked || st.reload > 0); }
+    const CB = G.combat, A = G.aim.A, st = CB.st, live = q => q && G.aim.live(q), see = up && (A.ride ? A.up > .6 : A.k > .55), who = A.who; cls('aim', 'hide', !see); cls('scope', 'hide', !(gun && A.scope > .5));
+    // on foot the crosshair is the middle of the picture, on the scooter it sits where the gun points
+    if (see) { const q = A.ride ? G.R.project(cam, A.point) : null, k = q ? q.map(Math.round).join() : ''; if (seen.at !== k) { seen.at = k; const e = $('aim').style; e.left = q ? q[0] + 'px' : ''; e.top = q ? q[1] + 'px' : ''; } if (A.ride && !q) cls('aim', 'hide', true); const g = Math.round(G.clamp(G.aim.gap(cam), 4, 90)); if (seen.gap !== g) { seen.gap = g; $('aim').style.setProperty('--g', g + 'px'); } cls('aim', 'shot', w.pellets > 1); cls('aim', 'foe', live(who) && G.aim.foe(who)); cls('aim', 'head', live(who) && A.part === 'head'); cls('aim', 'stop', A.blocked || st.reload > 0); }
     if (st.mark && st.mark.n !== markN) { markN = st.mark.n; const x = $('aim').querySelector('s'); x.className = st.mark.kind; void x.offsetWidth; x.classList.add('on'); if (st.mark.head) { const e = $('aim').querySelector('em'); e.textContent = 'HEADSHOT'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); } }
     let q = null; if (up && live(A.lock)) { const B = G.aim.body(A.lock), a = G.R.project(cam, [B.head[0], B.head[1] + .16, B.head[2]]), b = G.R.project(cam, B.hip); if (a && b) q = { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, h: Math.max(26, Math.abs(b[1] - a[1]) + 6) }; }
-    cls('lock', 'hide', !q || A.scope > .5); if (q) { const e = $('lock'), W = Math.max(26, q.h * .78), o = A.lock; e.style.transform = `translate(${(q.x - W / 2).toFixed(1)}px,${(q.y - q.h / 2).toFixed(1)}px)`; e.style.width = W.toFixed(0) + 'px'; e.style.height = q.h.toFixed(0) + 'px'; cls('lock', 'foe', G.aim.foe(o)); const v = Math.round(G.clamp(o.hp / (o.maxHp || 60), 0, 1) * 100); if (seen.lh !== v) { seen.lh = v; e.querySelector('u i').style.width = v + '%'; } }
+    cls('lock', 'hide', !q || A.scope > .5); if (q) { const e = $('lock'), W = Math.max(26, q.h * .78), o = A.lock; e.style.transform = `translate(${(q.x - W / 2).toFixed(1)}px,${(q.y - q.h / 2).toFixed(1)}px)`; e.style.width = W.toFixed(0) + 'px'; e.style.height = q.h.toFixed(0) + 'px'; cls('lock', 'foe', G.aim.foe(o)); const v = Math.round(G.clamp((o.hp == null ? 1 : o.hp / (o.maxHp || 60)), 0, 1) * 100); if (seen.lh !== v) { seen.lh = v; e.querySelector('u i').style.width = v + '%'; } }
     const d = Math.round(Math.min(1, st.hurtT) * 20) / 20; if (seen.dm !== d) { seen.dm = d; $('dmg').style.opacity = d; } if (d) $('dmg').style.transform = `rotate(${-(G.angDiff(cam.yaw, st.hurtA))}rad)`;
-    if (gun && !tipT) { tipT = 1; let k = 0; try { k = +localStorage.getItem('scoot.tipaim') || 0; localStorage.setItem('scoot.tipaim', k + 1); } catch (e) { } if (k < 2) toast('AIM locks on, FIRE shoots. Drag up for the head, pull sideways for the next one.', 'info'); }
+    if (gun && G.player.S.mode === 'walk' && !tipT) { tipT = 1; let k = 0; try { k = +localStorage.getItem('scoot.tipaim') || 0; localStorage.setItem('scoot.tipaim', k + 1); } catch (e) { } if (k < 2) toast('AIM locks on, FIRE shoots. Drag up for the head, pull sideways for the next one.', 'info'); }
   }
 
   /* ---------- every frame ---------- */
@@ -253,10 +254,10 @@ G.hud = (function () {
     const hf = P.fall > 0 ? .25 : Math.min(.6, CB.st.hurtFlash), hq = Math.round(hf * 20) / 20; if (seen.hf !== hq) { seen.hf = hq; $('hurtfx').style.opacity = hq; } cls('ret', 'hit', CB.st.hitUntil > CB.st.now);
     const heat = CB.st.heat, hot = heat <= 0 && !CB.st.wanted ? 0 : Math.max(1, Math.ceil(heat / 20)); cls('heat', 'hide', !hot); cls('heat', 'wanted', CB.st.wanted); if (seen.hot !== hot) { seen.hot = hot; [...$('heat').children].forEach((q, i) => q.classList.toggle('on', i >= 5 - hot)); }
     label('gas', walk ? 'RUN' : 'GAS'); icon('gas', walk ? 'run' : 'gas'); cls('brake', 'hide', walk); cls('boost', 'hide', walk); const j = Math.round(P.juice * 60) / 60; if (seen.j !== j) { seen.j = j; $('boost').style.setProperty('--j', j); } cls('boost', 'empty', P.juice < .03); cls('boost', 'full', P.juice > .995);
-    const w = CB.W[CB.inv.cur], gun = walk && !w.melee, A = G.aim.A, up = gun && A.on; if (inp.tapAt) { if (gun) G.aim.tap(inp.tapAt[0], inp.tapAt[1], cam); inp.tapAt = null; } if (!walk) inp.aimTap = inp.duckTap = false;
+    const w = CB.W[CB.inv.cur], gun = !w.melee && (walk || !w.long), A = G.aim.A, up = gun && A.on; if (inp.tapAt) { if (gun && (walk || up)) G.aim.tap(inp.tapAt[0], inp.tapAt[1], cam); inp.tapAt = null; } if (!gun) inp.aimTap = inp.duckTap = false; cls('hud', 'gun', gun);
     cls('jump', 'hide', !walk); const vault = walk && !up && !P.flight && G.player.vaultPath(P.h); if (walk) { label('jump', up ? (A.duck ? 'STAND' : 'DUCK') : vault ? 'VAULT' : 'JUMP'); icon('jump', up ? 'duck' : 'jump'); cls('jump', 'lit', up && A.duck); } const jd = (walk && !!P.flight) || P.fall > 0 || !!P.charging; if (seen.jd !== jd) { seen.jd = jd; $('jump').disabled = jd; }
-    cls('guard', 'hide', !walk); cls('guard', 'gun', gun); label('guard', gun ? 'AIM' : 'GUARD'); icon('guard', gun ? 'aim' : 'guard'); cls('guard', 'lit', up); cls('fire', 'hide', !walk); label('fire', w.melee ? (CB.inv.cur === 'knife' ? 'STAB' : 'PUNCH') : CB.st.reload > 0 ? 'WAIT' : 'FIRE'); icon('fire', CB.inv.cur); icon('wpnIcon', CB.inv.cur); txt('wpnAmmo', w.mag ? CB.inv.mag[CB.inv.cur] + ' | ' + CB.inv.ammo[CB.inv.cur] : '');
-    { const n = CB.inv.mag[CB.inv.cur], few = gun && n <= Math.ceil(w.mag * .27); cls('reload', 'hide', !gun || !(up || few) || n >= w.mag || CB.inv.ammo[CB.inv.cur] <= 0 || CB.st.reload > 0); cls('reload', 'low', few); cls('wpnAmmo', 'low', few); }
+    cls('guard', 'hide', !walk && !gun); cls('guard', 'gun', gun); label('guard', gun ? 'AIM' : 'GUARD'); icon('guard', gun ? 'aim' : 'guard'); cls('guard', 'lit', up); cls('fire', 'hide', !walk && !gun); label('fire', w.melee ? (CB.inv.cur === 'knife' ? 'STAB' : 'PUNCH') : CB.st.reload > 0 ? 'WAIT' : 'FIRE'); icon('fire', CB.inv.cur); icon('wpnIcon', CB.inv.cur); txt('wpnAmmo', w.mag ? CB.inv.mag[CB.inv.cur] + ' | ' + CB.inv.ammo[CB.inv.cur] : '');
+    { const n = CB.inv.mag[CB.inv.cur], few = gun && n <= Math.ceil(w.mag * .27); cls('reload', 'hide', !gun || !walk || !(up || few) || n >= w.mag || CB.inv.ammo[CB.inv.cur] <= 0 || CB.st.reload > 0); cls('reload', 'low', few); cls('wpnAmmo', 'low', few); }
     drawAim(gun, up, w, cam); const mo = !up && !P.flight && !P.rail && !P.air && ((!walk && Math.abs(P.v) < 1.6 && P.fall <= 0) || G.player.nearScooter()); cls('mount', 'hide', !mo); if (mo) txt('mount', walk ? 'HOP ON' : 'HOP OFF');
     const t = gun ? null : CB.st.target, ret = $('ret'); let vis = false; if (t && walk) { const p = G.R.project(cam, [t.x, (t.y || .16) + 1.25, t.z]); if (p) { vis = true; ret.style.left = p[0] + 'px'; ret.style.top = p[1] + 'px'; ret.classList.toggle('friendly', !(t.state === 'hostile' || t.kind === 'cop')); } } cls('ret', 'hide', !vis);
     // where to go next

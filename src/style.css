@@ -96,6 +96,7 @@ svg .f,symbol .f{fill:currentColor;stroke:none}
 #guard.gun{width:68px;height:68px;right:calc(203px + var(--sr));bottom:calc(12px + var(--sb));box-shadow:inset 0 0 0 2px #fff9,0 4px 14px #0009}#guard.lit{background:#fffdf4;color:#101522;box-shadow:0 0 0 3px #ff6745,0 4px 14px #0009}
 #reload{right:calc(182px + var(--sr));bottom:calc(88px + var(--sb));width:54px;height:54px}#reload em{font-size:9px;letter-spacing:.4px}#reload.low{animation:lowm .7s infinite}@keyframes lowm{50%{background:#ff4a3a;color:#fff}}#reload svg{stroke-width:2.4}
 #jump.lit{background:#fffdf4;color:#101522}
+#hud.ride #fire{right:calc(199px + var(--sr));bottom:calc(12px + var(--sb));width:66px;height:66px}#hud.ride #guard.gun{right:calc(213px + var(--sr));bottom:calc(86px + var(--sb));width:58px;height:58px}#hud.ride.gun #act{right:calc(286px + var(--sr))}#hud.ride.gun #mount{right:calc(286px + var(--sr))}
 #wpnAmmo.low{color:#ff8a78;opacity:1}
 .pill{position:absolute;padding:11px 16px;border-radius:6px 14px 14px 6px;background:var(--lime);color:#101522;font:900 14px/1 var(--fat);letter-spacing:.7px;box-shadow:0 4px 14px #0009;touch-action:manipulation}
 #act{right:calc(188px + var(--sr));bottom:calc(112px + var(--sb))}
@@ -264,9 +265,9 @@ body:not(.inlick) #lickbar{display:none}.inlick #hud>:not(#lickbar,#stick,#tr,#t
 @media (orientation:portrait){
   #venue{top:calc(66px + var(--st))!important;max-width:88vw}
   #stick{width:50vw;height:42vh}#ring,#knob{left:calc(76px + var(--sl));bottom:calc(118px + var(--sb))}
-  #gas{bottom:calc(52px + var(--sb))}#brake,#fire{bottom:calc(44px + var(--sb))}#jump{bottom:calc(128px + var(--sb))}#pad{bottom:calc(158px + var(--sb))}#boost{bottom:calc(132px + var(--sb))}#guard{right:calc(96px + var(--sr));bottom:calc(206px + var(--sb))}#guard.gun{right:calc(92px + var(--sr));bottom:calc(204px + var(--sb))}#reload{right:calc(22px + var(--sr));bottom:calc(160px + var(--sb))}
+  #gas{bottom:calc(52px + var(--sb))}#brake,#fire{bottom:calc(44px + var(--sb))}#jump{bottom:calc(128px + var(--sb))}#pad{bottom:calc(158px + var(--sb))}#boost{bottom:calc(132px + var(--sb))}#guard{right:calc(96px + var(--sr));bottom:calc(206px + var(--sb))}#guard.gun{right:calc(92px + var(--sr));bottom:calc(204px + var(--sb))}#hud.ride #fire{right:calc(200px + var(--sr));bottom:calc(44px + var(--sb))}#hud.ride #guard.gun{right:calc(154px + var(--sr));bottom:calc(206px + var(--sb))}#hud.ride.gun #speedo{left:27%}#reload{right:calc(22px + var(--sr));bottom:calc(160px + var(--sb))}
   #speedo{left:50%;bottom:calc(226px + var(--sb))}#act{right:calc(14px + var(--sr));bottom:calc(238px + var(--sb))}#mount{right:calc(14px + var(--sr));bottom:calc(286px + var(--sb))}
-  #hud.ride #act{right:calc(14px + var(--sr));bottom:calc(296px + var(--sb))}#hud.ride #mount{right:calc(14px + var(--sr));bottom:calc(344px + var(--sb))}
+  #hud.ride #act,#hud.ride.gun #act{right:calc(14px + var(--sr));bottom:calc(296px + var(--sb))}#hud.ride #mount,#hud.ride.gun #mount{right:calc(14px + var(--sr));bottom:calc(344px + var(--sb))}
   #task{top:calc(132px + var(--st));max-width:88vw}#gps{top:calc(186px + var(--st));max-width:80vw}#combo{left:50%;bottom:calc(300px + var(--sb));width:88vw}#bal{top:46%}#toasts{top:calc(220px + var(--st));width:74vw}
   #offer{left:50%;bottom:calc(298px + var(--sb))}#banner{top:33%}#banner div{padding:4px 18px}#banner b{font-size:min(10.5vw,46px)}
   #phone{right:50%;transform:translate(50%,-50%);height:min(680px,88vh)}@keyframes rise{from{transform:translate(50%,-20%);opacity:0}}

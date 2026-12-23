@@ -1,4 +1,5 @@
-/* aim: pointing a gun on foot. AIM raises it and locks on to somebody, FIRE shoots, and nothing ever shoots by itself.
+/* aim: pointing a gun, on foot or with one hand from the scooter. AIM raises it and locks on to somebody, FIRE shoots, and
+   nothing ever shoots by itself.
    Keeps where you point, the lock, how far shots spread and kick, puts the camera over your shoulder, and works out what
    a bullet really runs into: a head, a body, legs, a wall, a car or the ground.
    A drag up or down moves the aim between head, body and legs; a pull to the side goes to the next person or breaks the lock. */
@@ -8,14 +9,18 @@ G.aim = (function () {
   const held = () => !!(G.look && G.look.active);   // a finger is on the look pad
   const skill = () => G.tricks && G.tricks.st && G.tricks.st.sk.aim != null ? G.tricks.L('aim') : 0;
   const A = { on: false, auto: 0, k: 0, up: 0, t: 0, yaw: 0, pitch: 0, ry: 0, rp: 0, lock: null, lockT: 0, oy: 0, ox: 0, high: false, lost: 0, gone: 0, chk: 0, who: null, part: '', far: 40, point: [0, 0, 0], aimed: 0, on1: null,
-    bloom: 0, spread: .02, duck: false, low: 0, tuck: false, pop: 0, side: .5, dist: 2, scope: 0, fov: .8, still: 9, slow: false, pend: false, blocked: false, via: null, latch: false };
+    bloom: 0, spread: .02, duck: false, low: 0, tuck: false, pop: 0, side: .5, dist: 2, scope: 0, fov: .8, still: 9, slow: false, ride: false, behind: 0, pend: false, blocked: false, via: null, latch: false };
 
   /* ---------- people as something to hit ---------- */
-  const foe = o => !!o.kind && (o.state === 'hostile' || (o.kind === 'cop' && o.state === 'chase' && G.combat.st.wanted));
-  const live = o => o.out !== undefined ? !o.out && !o.gone : !!o.active && o.state !== 'out' && o.state !== 'down';
+  /* a police car that is after you counts too (traffic cars have a route, pts) */
+  const foe = o => o.pts ? !!o.unit && !o.flat && G.combat.st.wanted : !!o.kind && (o.state === 'hostile' || (o.kind === 'cop' && o.state === 'chase' && G.combat.st.wanted));
+  const live = o => o.pts ? !o.flat : o.out !== undefined ? !o.out && !o.gone : !!o.active && o.state !== 'out' && o.state !== 'down';
   function each(f) { for (const q of G.combat.fighters) if (live(q)) f(q); for (const q of G.peds.list) if (live(q)) f(q); }
+  /* everybody you can lock on to: people, and the police cars chasing you */
+  function all(f) { each(f); if (G.combat.st.wanted) for (const c of G.traffic.cars) if (c.unit && !c.flat) f(c); }
   /* where their head, neck, hips and feet are: in the pose they were just drawn in, or standing straight if they were not */
   function body(o) {
+    if (o.pts) return { s: 1, head: [o.x, 1.18, o.z], neck: [o.x, .98, o.z], hip: [o.x, .5, o.z], foot: [o.x, .05, o.z] };
     const s = o.look && o.look.s || 1, y = o.y != null ? o.y : .16, a = o._a;
     if (a && a.hc && (G.frameN || 0) - a.f < 5 && Math.abs(o.x - a.x) + Math.abs(o.z - a.z) < 1) { const dx = o.x - a.x, dz = o.z - a.z, m = q => [q[0] + dx, q[1], q[2] + dz]; return { s, head: m(a.hc), neck: m(a.nk), hip: m(a.w0), foot: [o.x, y, o.z] }; }
     const q = o.low || 0; return { s, head: [o.x, y + (1.69 - .66 * q) * s, o.z], neck: [o.x, y + (1.46 - .63 * q) * s, o.z], hip: [o.x, y + (.93 - .47 * q) * s, o.z], foot: [o.x, y, o.z] };
@@ -49,6 +54,7 @@ G.aim = (function () {
       const B = body(q), h = near(o, d, B.head, B.head), t = near(o, d, B.neck, B.hip), l = near(o, d, B.hip, B.foot), part = h[0] < .15 * B.s ? 'head' : t[0] < .23 * B.s ? 'body' : l[0] < .19 * B.s ? 'legs' : ''; if (!part) return;
       const at = Math.max(.05, (part === 'head' ? h : part === 'body' ? t : l)[1] - .13); if (at < hit.t) Object.assign(hit, { t: at, who: q, part, k: 'person', ref: null, n: 0 });
     });
+    if (hit.k === 'car' && hit.ref && hit.ref.unit && !hit.ref.flat) { hit.who = hit.ref; hit.part = 'body'; }
     hit.p = [o[0] + d[0] * hit.t, o[1] + d[1] * hit.t, o[2] + d[2] * hit.t]; return hit;
   }
   /* nothing solid between two points (the last slack metres do not count) */
@@ -59,17 +65,17 @@ G.aim = (function () {
   const right = yaw => [-Math.cos(yaw), 0, Math.sin(yaw)];
   function line() { const p = P(), yaw = A.yaw + A.ry, pit = A.pitch + A.rp, r = right(yaw), c = Math.cos(pit); return { o: [p.x + r[0] * A.side, eyeY(), p.z + r[2] * A.side], d: [Math.sin(yaw) * c, Math.sin(pit), Math.cos(yaw) * c], r }; }
   /* where the gun is, for walls that are in its way but not in yours */
-  function gunAt(low = A.low) { const p = P(), r = right(A.yaw); return [p.x + r[0] * .2, p.y + (p.lift || 0) + lerp(1.45, 1.0, low), p.z + r[2] * .2]; }
+  function gunAt(low = A.low) { const p = P(), r = right(A.ride ? p.h : A.yaw); if (A.ride) return [p.x + r[0] * .22, p.y + 1.44, p.z + r[2] * .22]; return [p.x + r[0] * .2, p.y + (p.lift || 0) + lerp(1.45, 1.0, low), p.z + r[2] * .2]; }
   /* a pole or a corner can be in the way of the camera but not of the gun: then the shot goes straight from the gun to whoever is locked */
   function toLock() { const o = gunAt(0), T = spot(body(A.lock), A.high ? Math.max(A.oy, 1) : A.oy), v = [T[0] - o[0], T[1] - o[1], T[2] - o[2]], l = Math.hypot(...v); return l > .5 ? { o, d: v.map(q => q / l), r: right(Math.atan2(v[0], v[2])) } : null; }
   /* 2 you can hit their body from here, 1 only their head, 0 nothing */
-  function seen(o) { const g = gunAt(0), B = body(o); return clear(g, spot(B, 0)) ? 2 : clear(g, B.head) ? 1 : 0; }
+  function seen(o) { const g = gunAt(0), B = body(o); if (o.pts) return clear(g, spot(B, 0), 2.8) ? 2 : 0; return clear(g, spot(B, 0)) ? 2 : clear(g, B.head) ? 1 : 0; }
 
   /* ---------- the lock ---------- */
   /* the best person to lock on to. side: only to the right (1) or left (-1) of the aim. foes: nobody else. near: only if almost on them already */
   function find(o = {}) {
-    const p = P(), w = gun(); if (!w) return null; let best = null, bs = 1e9; const yaw = o.side && o.skip ? Math.atan2(o.skip.x - p.x, o.skip.z - p.z) : A.yaw, range = Math.min(75, w.range * 1.1), foes = o.foes || (o.side && G.combat.fighters.some(f => f !== o.skip && live(f) && foe(f) && Math.hypot(f.x - p.x, f.z - p.z) < range));
-    each(q => {
+    const p = P(), w = gun(); if (!w) return null; let best = null, bs = 1e9; const yaw = o.side && o.skip ? Math.atan2(o.skip.x - p.x, o.skip.z - p.z) : A.ride && G.camYaw != null ? G.camYaw : A.yaw, range = Math.min(75, w.range * 1.1), foes = o.foes || (o.side && G.combat.fighters.concat(G.combat.st.wanted ? G.traffic.cars.filter(c => c.unit) : []).some(f => f !== o.skip && live(f) && foe(f) && Math.hypot(f.x - p.x, f.z - p.z) < range));
+    all(q => {
       if (q === o.skip) return; const f = foe(q); if (foes && !f) return; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > range || d < .4) return; const off = G.angDiff(yaw, Math.atan2(dx, dz)), a = Math.abs(off);
       if (o.side && (off * o.side > -.015 || a > 1.35)) return; if (!o.side && a > (o.near ? (f ? .105 : .032) : o.cone || (f ? 1.1 : .24))) return;
       const sc = a * 2 + d * .02 - (f ? .9 : 0); if (sc >= bs || !seen(q)) return; bs = sc; best = q;
@@ -79,7 +85,7 @@ G.aim = (function () {
   function lockOn(o) { if (o && o !== A.lock) G.audio && G.audio.lock && G.audio.lock(); A.lock = o || null; A.lockT = 0; A.ox = A.oy = 0; A.high = false; A.lost = A.gone = A.chk = 0; }
   function raise(auto) {
     if (!gun()) return; const c = G.cam; Object.assign(A, { on: true, auto: auto ? 3.2 : 0, t: 0, pend: false, latch: !!G.input.run, still: 9, bloom: 0 }); A.yaw = G.camYaw != null ? G.camYaw : P().h; A.pitch = c ? -c.pitch * .8 - .03 : 0; A.lock = null;
-    if (G.settings && G.settings.lock === 0) return; let n = find(); if (!n) n = find({ foes: true, cone: PI, });   // somebody after you behind your back: turn around to them
+    if (G.settings && G.settings.lock === 0) return; let n = find(); if (!n) n = find({ foes: true, cone: A.ride ? 1.9 : PI });   // somebody after you behind your back: turn around to them
     if (n) lockOn(n); if (G.audio && G.audio.raise) G.audio.raise();
   }
   function lower() { A.on = false; A.lock = null; A.pend = false; A.duck = A.tuck = false; A.pop = 0; A.who = null; A.part = ''; if (G.cam) G.cam.pitch = cl(-A.pitch * .5, -.3, .5); }
@@ -93,18 +99,19 @@ G.aim = (function () {
   }
   /* a tap on somebody on the screen locks on to them, and raises the gun if it was down */
   function tap(x, y, cam) {
-    const w = gun(), p = P(); if (!w || p.mode !== 'walk' || p.fall > 0) return false; let best = null, bd = 58;
-    each(q => { if (Math.hypot(q.x - p.x, q.z - p.z) > w.range * 1.1) return; const B = body(q), a = G.R.project(cam, B.head), b = G.R.project(cam, B.foot); if (!a || !b) return; const vx = b[0] - a[0], vy = b[1] - a[1], u = cl(((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy || 1), 0, 1), d = Math.hypot(x - a[0] - vx * u, y - a[1] - vy * u) - (foe(q) ? 14 : 0); if (d < bd && seen(q)) { bd = d; best = q; } });
+    const w = gun(), p = P(); if (!w || (A.ride && w.long) || p.fall > 0) return false; let best = null, bd = 58;
+    all(q => { if (Math.hypot(q.x - p.x, q.z - p.z) > w.range * 1.1) return; const B = body(q), a = G.R.project(cam, B.head), b = G.R.project(cam, B.foot); if (!a || !b) return; const vx = b[0] - a[0], vy = b[1] - a[1], u = cl(((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy || 1), 0, 1), d = Math.hypot(x - a[0] - vx * u, y - a[1] - vy * u) - (foe(q) ? 14 : 0); if (d < bd && seen(q)) { bd = d; best = q; } });
     if (!best) return false; if (!A.on) raise(false); lockOn(best); return true;
   }
 
   function update(dt) {
-    const p = P(), c = G.combat, inp = G.input, st = c.st, w = gun(), ok = !!w && p.mode === 'walk' && !p.flight && p.fall <= 0 && !st.outcome && !p.cuffed;
-    if (inp.aimTap) { inp.aimTap = false; if (!A.on) { if (ok) raise(false); } else { const n = !A.lock && G.settings.lock !== 0 && find({ foes: true, cone: PI }); if (n) lockOn(n); else lower(); } }   // nobody locked but somebody is after you: AIM turns to them instead of putting the gun down
-    if (inp.duckTap) { inp.duckTap = false; if (A.on) A.duck = !A.duck; }
+    const p = P(), c = G.combat, inp = G.input, st = c.st, w = gun(), ride = p.mode === 'ride', ok = !!w && p.fall <= 0 && !st.outcome && !p.cuffed && (ride ? !w.long && !p.rail && !(p.air && p.airT > .5) : !p.flight);
+    if (A.ride !== ride) { if (A.on) lower(); A.ride = ride; A.up = A.k = 0; }
+    if (inp.aimTap) { inp.aimTap = false; if (!A.on) { if (ok) raise(false); } else { const n = !A.lock && G.settings.lock !== 0 && find({ foes: true, cone: ride ? 1.9 : PI }); if (n) lockOn(n); else lower(); } }   // nobody locked but somebody is after you: AIM turns to them instead of putting the gun down
+    if (inp.duckTap) { inp.duckTap = false; if (A.on && !ride) A.duck = !A.duck; }
     if (!inp.run) A.latch = false; if (A.on && (!ok || (inp.run && !A.latch))) lower();
     A.pop = Math.max(0, A.pop - dt); A.low += ((A.on && A.duck && A.pop <= 0 ? 1 : 0) - A.low) * Math.min(1, dt * (A.pop > 0 ? 13 : 10)); if (A.low < .004) A.low = 0; p.low = A.low;
-    A.up = cl(A.up + (A.on ? dt / .2 : -dt / .24), 0, 1); A.k = cl(A.k + (A.on ? dt / .22 : -dt / .3), 0, 1); A.bloom *= Math.exp(-dt * 5); A.rp *= Math.exp(-dt * 8); A.ry *= Math.exp(-dt * 8);
+    A.up = cl(A.up + (A.on ? dt / .2 : -dt / .24), 0, 1); A.k = cl(A.k + (A.on && !ride ? dt / .22 : -dt / .3), 0, 1); A.bloom *= Math.exp(-dt * 5); A.rp *= Math.exp(-dt * 8); A.ry *= Math.exp(-dt * 8);
     A.scope = cl(A.scope + (A.on && w && w.scope && A.up >= 1 && st.reload <= 0 ? dt / .16 : -dt / .12), 0, 1);
     if (!A.on) return; A.t += dt; const was = A.still; A.still += dt;
     if (A.auto > 0 && !inp.fire && !(A.lock && foe(A.lock)) && (A.auto -= dt) <= 0) { lower(); return; }
@@ -113,7 +120,8 @@ G.aim = (function () {
       A.lockT += dt; if (A.still > .1 && !held()) A.ox *= Math.exp(-dt * 9);
       if (!live(A.lock)) { if ((A.gone += dt) > .34) { const n = free && find({ foes: true, cone: 1.4, skip: A.lock }); if (n) lockOn(n); else A.lock = null; } }   // down: a beat, then on to the next one after you
       else if ((A.chk -= dt) <= 0) { A.chk = .1; const v = seen(A.lock), d = Math.hypot(A.lock.x - p.x, A.lock.z - p.z); A.high = v === 1; A.lost = v ? 0 : A.lost + .1; if (A.lost > .9 || d > w.range * 1.25) { const n = find({ foes: true, skip: A.lock }); if (n) lockOn(n); else A.lock = null; } }
-    } else if (free && !held() && ((was < .06 && A.still >= .06) || (was < .7 && A.still >= .7) || (A.still > .7 && Math.floor(was * 4) !== Math.floor(A.still * 4)))) { const n = find(A.still < .7 ? { near: true } : { foes: true, cone: .62 }); if (n) lockOn(n); }   // let go near somebody and it takes hold; keep still and it finds whoever is after you
+    } else if (free && !held() && ((was < .06 && A.still >= .06) || (was < .7 && A.still >= .7) || (A.still > .7 && Math.floor(was * 4) !== Math.floor(A.still * 4)))) { const n = find(A.still < .7 ? { near: true } : { foes: true, cone: ride ? 1.2 : .62 }); if (n) lockOn(n); }   // let go near somebody and it takes hold; keep still and it finds whoever is after you
+    if (ride) { drive(dt, p, w); return; }
     // turn onto the part of them you picked
     if (A.lock) {
       if (A.still > .12 && !held()) { const n = A.oy > .5 ? 1 : A.oy < -.5 ? -1 : 0; A.oy += (n - A.oy) * Math.min(1, dt * 12); }
@@ -130,9 +138,18 @@ G.aim = (function () {
     // how far off a shot can go right now: the gun, moving, shooting fast, and not having settled yet
     const mv = Math.abs(p.v), want = (w.sp * (1 + 1.3 * (1 - sm(.05, .5, A.t))) + (w.scope ? 2.2 * (1 - A.scope) : 0) + mv * (w.scope ? 1.1 : .55) + A.bloom) * (1 - .32 * A.low) * (1 - skill() * .04) * RAD; A.spread += (want - A.spread) * Math.min(1, dt * 16);
   }
+  /* from the scooter: one arm out, pointing at whoever is locked, or where you look. They have to stay in front of you or beside you */
+  function drive(dt, p, w) {
+    const g = gunAt(), hold = A.lock && live(A.lock); let yaw = G.camYaw != null ? G.camYaw : p.h, pit = 0;
+    if (hold) { if (A.still > .12 && !held()) { const n = A.oy > .5 ? 1 : A.oy < -.5 ? -1 : 0; A.oy += (n - A.oy) * Math.min(1, dt * 12); } const T = spot(body(A.lock), A.high ? Math.max(A.oy, 1) : A.oy), x = T[0] - g[0], z = T[2] - g[2]; yaw = Math.atan2(x, z); pit = Math.atan2(T[1] - g[1], Math.max(.5, Math.hypot(x, z))); A.behind = Math.abs(G.angDiff(p.h, yaw)) > 2.15 ? A.behind + dt : 0; if (A.behind > .55) { A.lock = null; A.behind = 0; return; } }
+    const off = cl(G.angDiff(p.h, yaw), -2.2, 2.2), q = 1 - Math.exp(-dt * (hold ? lerp(12, 60, sm(.1, .4, A.lockT)) : 12)); A.yaw += G.angDiff(A.yaw, p.h + off) * q; A.pitch += (pit - A.rp * .5 - A.pitch) * q;
+    const y = A.yaw + A.ry, t = A.pitch + A.rp, c = Math.cos(t), d = [Math.sin(y) * c, Math.sin(t), Math.cos(y) * c], h = trace(g, d, w.range * 1.2); A.via = { o: g, d, r: right(y) }; A.far = h.t; A.who = h.who; A.part = h.part; A.point = h.p; A.blocked = false; A.slow = false; p.aimH = y; p.aimP = t;
+    if (h.who && h.who === A.on1) A.aimed += dt; else { A.on1 = h.who; A.aimed = 0; }
+    const want = (w.sp * 1.7 * (1 + 1.2 * (1 - sm(.05, .5, A.t))) + Math.abs(p.v) * .11 + A.bloom + (p.drift ? 1.6 : 0) + (p.air ? 1.6 : 0)) * (1 - skill() * .04) * RAD; A.spread += (want - A.spread) * Math.min(1, dt * 16);
+  }
   /* pull the trigger: where every bullet of this shot ends up */
   function shoot(w) {
-    const L = A.via && A.lock ? A.via : line(), g = gunAt(), out = [], up = [L.r[1] * L.d[2] - L.r[2] * L.d[1], L.r[2] * L.d[0] - L.r[0] * L.d[2], L.r[0] * L.d[1] - L.r[1] * L.d[0]], range = w.range * 1.3;
+    const L = A.via && (A.lock || A.ride) ? A.via : line(), g = gunAt(), out = [], up = [L.r[1] * L.d[2] - L.r[2] * L.d[1], L.r[2] * L.d[0] - L.r[0] * L.d[2], L.r[0] * L.d[1] - L.r[1] * L.d[0]], range = w.range * 1.3;
     for (let i = 0; i < w.pellets; i++) {
       const a = R() * 2 * PI, s = Math.tan(w.pellets > 1 ? A.spread * Math.sqrt(R()) : A.spread * R()), x = Math.cos(a) * s, y = Math.sin(a) * s, d = [0, 1, 2].map(k => L.d[k] + L.r[k] * x + up[k] * y), l = Math.hypot(...d); let h = trace(L.o, d.map(v => v / l), range);
       const v = [h.p[0] - g[0], h.p[1] - g[1], h.p[2] - g[2]], m = Math.hypot(...v) || 1, u = v.map(q => q / m); if (m > .6) { const b = trace(g, u, m - (h.who ? .35 : .05)); if (b.k && (b.who || b.t < m - .4)) h = b; }   // something is right in front of the barrel

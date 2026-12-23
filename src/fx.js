@@ -11,6 +11,8 @@ G.fx = (function () {
   function smoke(p, c = 3, k = 1) { for (let i = 0; i < c; i++) add({ k: 1, x: p[0], y: p[1], z: p[2], vx: (R() - .5) * .5, vy: .25 + R() * .4, vz: (R() - .5) * .5, s: .05 + R() * .04, g: .8 * k, t: 0, l: .5 + R() * .5, c: [.7, .7, .72], a: .22, r: R() * 6.28 }); }
   /* cloth and dust off somebody or something a bullet went into. k: hard things throw up more */
   function puff(p, k = 0) { for (let i = 0; i < (k ? 4 : 3); i++) add({ k: 1, x: p[0], y: p[1], z: p[2], vx: (R() - .5) * 1.4, vy: .2 + R() * .8, vz: (R() - .5) * 1.4, s: .05 + R() * .05, g: k ? 1.1 : .7, t: 0, l: .28 + R() * .3, c: k ? [.62, .59, .54] : [.46, .44, .43], a: k ? .34 : .26, r: R() * 6.28 }); }
+  /* smoke from under a hood */
+  function fume(x, y, z) { add({ k: 1, x: x + (R() - .5) * .4, y, z: z + (R() - .5) * .4, vx: .3 + R() * .3, vy: 1.1 + R() * .7, vz: .1 + R() * .2, s: .16 + R() * .08, g: .75, t: 0, l: 1.5 + R() * 1.0, c: [.13, .13, .14], a: .34, r: R() * 6.28, dr: .4 }); }
   /* a spent case, thrown out to the right */
   function shell(p, h) { const v = 1.3 + R() * .8; add({ k: 1, w: 1, x: p[0], y: p[1], z: p[2], vx: -Math.cos(h) * v - Math.sin(h) * .3, vy: 1.7 + R() * .8, vz: Math.sin(h) * v - Math.cos(h) * .3, s: .017, g: 0, gv: 9, t: 0, l: 1.1, c: [1.5, 1.05, .35], a: .95, r: 0 }); }
   const drop = (x, y, z, vx, vy, vz, s = .02) => add({ k: 1, w: 1, x, y, z, vx, vy, vz, s: s * (.7 + R() * .7), g: .05, gv: 9, t: 0, l: .22 + R() * .22, c: [.8, .86, .95], a: .5, r: 0 });
@@ -46,5 +48,5 @@ G.fx = (function () {
     return { a: A, n };
   }
   function clear() { P.length = 0; marks.fill(null); tail = null; }
-  return { update, dust, spark, hit, smoke, puff, shell, slide, spray, mark, steam, clear };
+  return { update, dust, spark, hit, smoke, puff, fume, shell, slide, spray, mark, steam, clear };
 })();
