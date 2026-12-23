@@ -25,7 +25,7 @@ G.player = (function () {
   const heightAt = (x, z) => G.city.groundY ? G.city.groundY(x, z) : G.city.heightOf(G.city.surface(x, z));
   /* both feet, or both wheels, back on the ground with nothing going on */
   function ground() { S.flight = null; S.lift = 0; S.land = 0; S.vy = 0; S.air = false; S.airT = 0; S.gv = 0; S.drift = null; S.slip = 0; S.th = null; S.boosting = false; if (T()) T().reset(); }
-  function place(x, z, h) { S.x = x; S.z = z; S.h = h; S.v = 0; S.fall = 0; S.rag = S.sled = null; S.lean = 0; ground(); if (G.city && G.city.surface) S.y = heightAt(x, z); }
+  function place(x, z, h) { S.x = x; S.z = z; S.h = h; S.v = 0; S.fall = 0; S.rag = S.sled = S.toss = null; S.lean = 0; ground(); if (G.city && G.city.surface) S.y = heightAt(x, z); }
   /* hop off: the scooter stays where it is and you stand beside it */
   function hopOff() {
     if (!riding() || S.fall > 0 || S.air || S.rail || Math.abs(S.v) > 1.6) return false;
@@ -84,8 +84,13 @@ G.player = (function () {
     S.sled = { roll: 0, yaw: 0, yv: S.fallDir * (1.5 + spd * .28) };
     const hurt = why === 'trick' ? clamp(4 + sev * 1.5, 4, 14) * (1 - grit * .06) : clamp(sev * 3.2, 6, 45);
     S.inj = clamp(S.inj + hurt, 0, 100); S.crashes++; S.shake = 1; sound('crash', clamp(sev / 10, .4, 1.3)); if (G.fx && G.fx.dust) { G.fx.dust(S.x, S.y + .1, S.z, 9, 1); if (spd > 3) G.fx.hit([S.x, S.y + .1, S.z], 12); }
-    G.hud && G.hud.toast(why === 'pothole' ? 'Pothole! You ate it.' : why === 'car' ? 'Hit by a car!' : why === 'ped' ? 'You hit somebody!' : why === 'trick' ? 'Bailed!' : 'Wiped out!', 'bad');
+    G.hud && G.hud.toast(why === 'pothole' ? 'Pothole! You ate it.' : why === 'car' ? 'Hit by a car!' : why === 'ped' ? 'You hit somebody!' : why === 'trick' ? 'Bailed!' : why === 'blast' ? 'Blown off your scooter!' : 'Wiped out!', 'bad');
     G.runnr && G.runnr.onCrash(sev); G.emit && G.emit('crash', { sev, why });
+  }
+  /* thrown by an explosion, on foot or off the scooter */
+  function thrown(vx, vy, vz) {
+    if (S.fall > 0) return; if (riding()) { crash(2, 'blast'); if (S.rag) Object.assign(S.rag, { vx: S.rag.vx * .5 + vx, vy: Math.max(S.rag.vy, vy), vz: S.rag.vz * .5 + vz }); return; }
+    ground(); S.fall = 2.0; S.v = 0; S.shake = 1; S.toss = { vx, vy, vz, t: 0, up: true }; S.fallDir = Math.cos(S.h - Math.atan2(vx, vz)) > 0 ? 1 : -1; sound('thud', .8); G.emit && G.emit('crash', { sev: 6, why: 'blast' });
   }
   function tumble(dt) {
     const r = S.rag, d = S.sled; if (!r) return; r.t += dt; r.vy -= 13 * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt; r.yaw += r.yv * dt; const g = heightAt(r.x, r.z);
@@ -204,7 +209,9 @@ G.player = (function () {
   /* on foot: the stick walks you where you push it (relative to the camera), RUN sprints */
   function walk(dt, inp) {
     S.shake = Math.max(0, S.shake - .03);
-    if (S.fall > 0) { S.fall -= dt; return; }
+    if (S.fall > 0) { const q = S.toss; if (!q) { S.fall -= dt; return; }   // thrown by a blast: fly, hit the ground, slide, lie there, get up
+      q.vy -= 13 * dt; q.t += dt; const nx = S.x + q.vx * dt, nz = S.z + q.vz * dt; let hit = false; for (const b of [...G.city.query(nx, nz, 1), ...G.extraSolids()]) if (b.h > .45 && S.y < b.h - .1 && nx > b.x0 - .3 && nx < b.x1 + .3 && nz > b.z0 - .3 && nz < b.z1 + .3) { hit = true; break; } if (hit) { q.vx *= -.2; q.vz *= -.2; } else { S.x = nx; S.z = nz; }
+      S.y += q.vy * dt; const g = heightAt(S.x, S.z); if (S.y <= g) { if (q.up) { q.up = false; sound('thud', .7); if (G.fx) G.fx.dust(S.x, g, S.z, 8, 1); } S.y = g; q.vy = 0; const k = Math.exp(-5 * dt); q.vx *= k; q.vz *= k; S.fall -= dt; } if (S.fall <= 0) S.toss = null; return; }
     const injK = 1 - S.inj / 300, mx = inp.mx || 0, my = inp.my || 0, m = Math.min(1, Math.hypot(mx, my)), yaw = G.camYaw != null ? G.camYaw : S.h;
     let dx = 0, dz = 0;
     if (m > .12) { dx = Math.sin(yaw) * my - Math.cos(yaw) * mx; dz = Math.cos(yaw) * my + Math.sin(yaw) * mx; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
@@ -248,7 +255,7 @@ G.player = (function () {
   function draw(out, shadow, sc) {
     const M = G.M4, SCO = G.SCOOT;
     if (!riding()) {
-      drawParked(out); let act = S.fall > 0 ? { down: clamp((2 - S.fall) * 3, 0, 1), prone: S.fallDir > 0 } : Object.assign({ v: S.v }, G.combat ? G.combat.playerAct() : {});
+      drawParked(out); let act = S.fall > 0 ? { down: S.toss ? clamp(S.toss.t * 5, .01, 1) : clamp((2 - S.fall) * 3, 0, 1), prone: S.fallDir > 0 } : Object.assign({ v: S.v }, G.combat ? G.combat.playerAct() : {});
       { const q = G.lick && G.lick.pose(); if (q) act = q; } if (S.phoneUp && !act.weapon) act.phone = 1; if (S.cuffed) act = { hands: true }; if (S.aiming && act.weapon) act.pitch = S.aimP || 0;
       if (S.flight) act = { hop: S.flight.t / S.flight.duration, vault: !!S.flight.vault }; else if (S.land > 0) act.squat = S.land / .16;
       if (G.aim && G.aim.hidden && S.fall <= 0) { S._a = null; return; }   // looking down a scope, or backed right up against a wall
@@ -282,5 +289,5 @@ G.player = (function () {
     if (S.drift && S.drift.t > .95) { const q = S.drift.t > 1.7 ? [1.6, .8, .2] : [.3, .8, 1.7]; L.push({ x: S.x - Math.sin(S.h) * .5, y: S.y + .25, z: S.z - Math.cos(S.h) * .5, r: 4, cr: q[0] * k, cg: q[1] * k, cb: q[2] * k, pri: 8 }); }
     if (S.braking) L.push({ x: S.x - Math.sin(S.h) * .75, y: S.y + .3, z: S.z - Math.cos(S.h) * .75, r: 4, cr: 1.6 * k, cg: .08 * k, cb: .03 * k, pri: 8 });
   }
-  return { S, SC, STOCK, spec, stats, look, ground, place, hopOff, hopOn, nearScooter, scooterPos, riding, vaultPath, update, launch, support, crash, charge, mph, draw, drawParked, lights };
+  return { S, SC, STOCK, spec, stats, look, thrown, ground, place, hopOff, hopOn, nearScooter, scooterPos, riding, vaultPath, update, launch, support, crash, charge, mph, draw, drawParked, lights };
 })();

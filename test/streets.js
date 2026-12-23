@@ -1,6 +1,6 @@
 // Deterministic grid test with the real simulation. No GPU required.
 const assert=require('node:assert/strict');
-const { G } = require('./stubs.js')(['kit', 'city', 'nav', 'tricks', 'player', 'traffic', 'aim', 'combat']);
+const { G } = require('./stubs.js')(['kit', 'city', 'nav', 'tricks', 'player', 'traffic', 'aim', 'boom', 'combat']);
 const T=G.traffic,P=G.player.S,C=G.city;
 G.models={cars:new Proxy({}, {get:()=>({L:4.6,W:1.9})})};
 G.extraSolids=()=>[];G.peds={list:[],witnesses:()=>0};G.TIME_SCALE=15;G.input={};

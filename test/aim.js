@@ -1,6 +1,6 @@
 // Run with node test/aim.js. Aiming, the lock, bullets, cover and finding a way around things, in the real city without pictures.
 const assert = require('node:assert/strict');
-const { G } = require('./stubs.js')(['kit', 'city', 'nav', 'tricks', 'player', 'traffic', 'peds', 'aim', 'combat']);
+const { G } = require('./stubs.js')(['kit', 'city', 'nav', 'tricks', 'player', 'traffic', 'peds', 'aim', 'boom', 'combat']);
 const C = G.city, P = G.player.S, B = G.combat, A = G.aim.A, dt = 1 / 60;
 G.models = { cars: new Proxy({}, { get: () => ({ L: 4.6, W: 1.9 }) }), randomLook: () => ({ s: 1, sty: .3, skin: [.1, .1, .1], shirt: [0, 0, 0] }) };
 Object.assign(G, { extraSolids: () => [], TIME_SCALE: 15, input: {}, simT: 0, on() { }, look: { dx: 0, dy: 0, active: false }, settings: { lock: 1 }, save() { }, SKY: { W: { rain: 0 } }, hud: { toast() { }, bubble() { }, outcome() { } }, runnr: { st: { cash: 100, log: [] }, day: () => 1, clock: () => '', hour: () => 14 }, cam: { pitch: 0 } });

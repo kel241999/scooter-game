@@ -148,15 +148,22 @@ G.CARS = (function () {
     const parked = c.v == null, h = c.ry != null ? c.ry : c.h, ds = parked ? 0 : (c.x - st.x) * Math.sin(h) + (c.z - st.z) * Math.cos(h);
     if (Math.abs(ds) < 3) { st.spin = (st.spin + ds / k.wr) % 6.2832; if (Math.abs(ds) > .004) st.steer += (G.clamp(G.angDiff(st.h, h) / ds * 2.6, -.46, .46) - st.steer) * .15; }
     const pm = st.f === F - 1 ? st.m : m, pw = st.f === F - 1 ? st.w : null; st.x = c.x; st.z = c.z; st.h = h; st.f = F; st.m = m;
-    const dx = c.x - cam.eye[0], dz = c.z - cam.eye[2], d = Math.hypot(dx, dz), far = d > (G.R.farCar || 30), emi = parked || c.hold < 0 ? 0 : 1, mul = k.fixed ? WHITE : key._c === c.mul ? key._t : (key._c = c.mul, key._t = c.mul.map(v => v * (.5 + .22 * Math.min(1, c.mul[0] + c.mul[1] + c.mul[2]))));
+    const dx = c.x - cam.eye[0], dz = c.z - cam.eye[2], d = Math.hypot(dx, dz), far = d > (G.R.farCar || 30) * (G.lodK || 1), emi = parked || c.hold < 0 ? 0 : 1, mul = k.fixed ? WHITE : key._c === c.mul ? key._t : (key._c = c.mul, key._t = c.mul.map(v => v * (.5 + .22 * Math.min(1, c.mul[0] + c.mul[1] + c.mul[2]))));
     out.push({ mesh: far ? k.far : k.main, m, pm, mul, emi: parked ? 0 : emi, ns: !far });
     if (!far) out.push({ mesh: k.glass, m, pm }, { mesh: k.far, m, so: true });   // the simple body is enough for the shadow
     if (braking) out.push({ mesh: k.brake, m, pm, ns: true });
     if (k.lbR && c.lights) { const ph = (G.clockMs / 110 | 0) % 3, f = G.flashK || 1; out.push({ mesh: k.lbR, m, pm, emi: ph === 0 ? 1.4 * f : .05, ns: true }, { mesh: k.lbB, m, pm, emi: ph === 1 ? 1.4 * f : .05, ns: true }); }
     if (d < 90) { const w = [], me = k.wheel[far ? 1 : 0]; let i = 0;
       for (const sz of [1, -1]) for (const sx of [1, -1]) { const s = k.wr, q = T.mul(m, T.mul(T.trs(sx * k.wx, k.wr, sz > 0 ? k.zf : k.zr, (sz > 0 ? st.steer : 0) + (sx > 0 ? 0 : Math.PI)), T.mul(T.Rx(sx * st.spin), SC(s)))); w.push(q); out.push({ mesh: me, m: q, pm: pw ? pw[i] : q, s }); i++; } st.w = w; } else st.w = null;
-    if (sc && !parked && d < 26) driver(sc, c, k, m, st, h);
+    if (sc && !parked && d < 26 && !c.empty) driver(sc, c, k, m, st, h);
     return { k, m, pm, far, d };
+  }
+  /* what is left of a car after it blew up: the bare body, crumpled and burnt (the shader does that below emi -1), on the wheels it still has */
+  function wreck(out, w, cam) {
+    const k = G.models.cars[w.type], F = G.frameN || 0, c = .72, d = Math.hypot(w.x - cam.eye[0], w.z - cam.eye[2]), far = d > (G.R.farCar || 30) * (G.lodK || 1), over = Math.cos(w.roll) < 0, lift = w.turn ? .05 * Math.abs(Math.sin(w.roll / 2)) - .32 * Math.abs(Math.sin(w.roll)) * 0 : -.05;
+    const m = T.mul(T.mul(T.trs(w.x, w.y + c + lift, w.z, w.h, w.pit), T.Rz(w.roll)), T.mul(T.T(0, -c, 0), new Float32Array([1, 0, 0, 0, 0, .95, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]))), pm = w._f === F - 1 ? w._m : m, emi = -1 - w.heat; w._f = F; w._m = m; void over;
+    out.push({ mesh: far ? k.far : k.main, m, pm, mul: WHITE, emi, ns: !far }); if (!far) out.push({ mesh: k.far, m, so: true, mul: WHITE, emi }); if (d > 90) return; let i = 0;
+    for (const sz of [1, -1]) for (const sx of [1, -1]) { if (w.lost[i++]) continue; const s = k.wr * .9, q = T.mul(m, T.mul(T.trs(sx * k.wx, k.wr * .92, sz > 0 ? k.zf : k.zr, sx > 0 ? .12 : Math.PI - .1, 0, 0), T.mul(T.Rx(i * 1.3), SC(s)))); out.push({ mesh: k.wheel[far ? 1 : 0], m: q, mul: WHITE, emi: -1 - w.heat * .6, s }); }
   }
   /* whoever is driving: same people as on the street, sitting down with both hands on the wheel */
   const SEAT = { yaw: 0, pit: -17, s1: 4, s2: 5, nk: 5, hd: 7, lf: 78, rf: 78, lk: 62, rk: 58, la: 4, ra: 4 };
@@ -167,5 +174,5 @@ G.CARS = (function () {
     P3.draw(sc, c._drv || (c._drv = {}), c.x, c.y || 0, c.z, h, L, { ride: { rot, hip: xf([q.x, q.y + .055, q.z - .10]), feet: [], pose: Object.assign({}, SEAT, { hdy: st.steer * 30 }) }, ik });
   }
   const SC = s => new Float32Array([s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1]);
-  return { build, draw, unpack, pic, fix };
+  return { build, draw, wreck, unpack, pic, fix };
 })();

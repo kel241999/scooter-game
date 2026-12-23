@@ -173,6 +173,13 @@ G.traffic = (function () {
         for (const p of G.peds.list) if (p.active && p.state !== 'down' && p.state !== 'out' && Math.abs(p.x - c.x) < 24 && Math.abs(p.z - c.z) < 24) look(p.x, p.z, 1.7, c.L / 2 + 1.6);
         if (G.combat) for (const f of G.combat.fighters) if (!f.gone && !f.out && Math.abs(f.x - c.x) < 24 && Math.abs(f.z - c.z) < 24) look(f.x, f.z, 1.7, c.L / 2 + 1.6);
       }
+      // a burnt-out car in the way: pull out around it if nobody is coming, or wait behind it
+      { let want = 0; const o0 = c.off || 0, s = Math.sin(c.h), k = Math.cos(c.h), bx = c.x + k * o0, bz = c.z - s * o0;
+        if (G.boom) for (const w of G.boom.wrecks) { const dx = w.x - bx, dz = w.z - bz; if (Math.abs(dx) > 30 || Math.abs(dz) > 30) continue; const f = dx * s + dz * k, l = -dx * k + dz * s, side = Math.abs(Math.sin(w.h - c.h)) > .7 ? w.L / 2 : w.W / 2, need = side + c.W / 2 + .5; if (f < -c.L - 1.5 || f > 24 || Math.abs(l) > need) continue;
+          let o = Math.abs(l - need) <= Math.abs(l + need) && l - need > -4.6 || l + need > 1.7 ? l - need : l + need; let come = false; if (o < -1.2 && f > 2) for (const q of cars) if (q !== c && q.v > .5) { const [a, b] = local(c, q.x, q.z); if (a > -4 && a < 34 && b < -1 && b > -7.5 && Math.cos(q.h - c.h) < -.5) { come = true; break; } }
+          c.held = come && f > c.L * .5 + 3 ? (c.held || 0) + dt : 0; if (come && c.held > 0 && c.held < 7) { vDes = Math.min(vDes, Math.sqrt(8 * Math.max(0, f - c.L / 2 - side - 2.2))); continue; }
+          want = o; vDes = Math.min(vDes, rushing ? 9 : 5.5); }
+        c.want = want; }
       if (Math.abs(P.x - c.x) < 24 && Math.abs(P.z - c.z) < 24) blockedByPlayer = look(P.x, P.z, 1.8, c.L / 2 + (c.police ? 4 : 1.5));
       if (c.v < vDes) c.v = Math.min(vDes, c.v + (rushing ? 4.5 : 2.8) * dt); else { c.v = Math.max(vDes, c.v - 10 * dt); braking = c.v > .05 || vDes < .1; }
       c.braking = braking || c.v < .2;
@@ -185,8 +192,9 @@ G.traffic = (function () {
         if (c.s + step < L) { c.s += step; step = 0; } else { step -= L - c.s; c.s = 0; c.k++; }
       }
       const a = c.pts[c.k], b = c.pts[c.k + 1] || a, L = Math.hypot(b.x - a.x, b.z - a.z) || .001, t = c.s / L;
-      c.x = a.x + (b.x - a.x) * t; c.z = a.z + (b.z - a.z) * t;
-      if (L > .01) c.h += G.angDiff(c.h, Math.atan2(b.x - a.x, b.z - a.z)) * Math.min(1, dt * 8);
+      c.x = a.x + (b.x - a.x) * t; c.z = a.z + (b.z - a.z) * t; const off0 = c.off || 0; if (c.want || off0) c.off = off0 + G.clamp((c.want || 0) - off0, -dt * .42 * c.v, dt * .42 * c.v);
+      if (L > .01) c.h += G.angDiff(c.h, Math.atan2(b.x - a.x, b.z - a.z) - (c.off && c.v > .4 ? Math.atan2(c.off - off0, c.v * dt) : 0)) * Math.min(1, dt * 8);
+      if (c.off) { const y = Math.atan2(b.x - a.x, b.z - a.z); if (L > .01) { c.oy = y; } const q = c.oy == null ? c.h : c.oy; c.x -= Math.cos(q) * c.off; c.z += Math.sin(q) * c.off; if (Math.abs(c.off) < .01 && !c.want) c.off = 0; }
       if (c.k > 30) { const cut = c.k - 2; c.pts.splice(0, cut); c.k -= cut; const np = new Set(); for (const i of c.passed) if (i - cut >= 0) np.add(i - cut); c.passed = np; }
       hitPlayer(c);
     }

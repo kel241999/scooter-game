@@ -1,6 +1,6 @@
 // Run with node test/lick.js. A house lick from the notebook to the pawn shop, without pictures.
 const assert = require('node:assert/strict');
-const { G, document, store } = require('./stubs.js')(['kit', 'city', 'nav', 'tricks', 'player', 'traffic', 'peds', 'aim', 'combat', 'runnr', 'shift', 'lick']);
+const { G, document, store } = require('./stubs.js')(['kit', 'city', 'nav', 'tricks', 'player', 'traffic', 'peds', 'aim', 'boom', 'combat', 'runnr', 'shift', 'lick']);
 const C = G.city, P = G.player.S, B = G.combat, L = G.lick, R = G.runnr, dt = 1 / 60, said = [];
 G.models = { cars: new Proxy({}, { get: () => ({ L: 4.6, W: 1.9 }) }), randomLook: () => ({ s: 1, sty: .3 }) }; document.body.classList = { add() { }, remove() { }, toggle() { } };
 Object.assign(G, { extraSolids: () => [], input: {}, look: {}, settings: { lock: 1 }, simT: 0, on() { }, SKY: { W: { rain: 0 } }, hud: { toast: m => said.push(m), bubble() { }, outcome() { }, togglePhone() { }, banner() { } }, audio: new Proxy({}, { get: () => () => { } }), living: { state: {}, load() { }, panel(t, m, b) { G.panel = { t, m, b }; } }, ROOMS: null });

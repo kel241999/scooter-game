@@ -3,7 +3,7 @@ G.fx = (function () {
   const MAX = 1300, A = new Float32Array(MAX * 12), P = [], R = Math.random, drops = [], marks = new Array(220).fill(null); let n = 0, sparkT = 0, slideT = 0, spinT = 0, steamT = 0, mk = 0, tail = null;
   /* x y z size, r g b a, turn stretchX stretchY kind (0 light, 1 smoke, 2 streak, 3 flat on the ground) */
   const put = (x, y, z, s, r, g, b, a, t = 0, sx = 1, sy = 1, k = 0) => { if (n >= MAX) return; const o = n++ * 12; A[o] = x; A[o + 1] = y; A[o + 2] = z; A[o + 3] = s; A[o + 4] = r; A[o + 5] = g; A[o + 6] = b; A[o + 7] = a; A[o + 8] = t; A[o + 9] = sx; A[o + 10] = sy; A[o + 11] = k; };
-  const add = o => { if (P.length < 420) P.push(o); };
+  const add = o => { if (P.length < 620) P.push(o); }, burns = new Array(18).fill(null); let bk = 0;
   function dust(x, y, z, c, k) { for (let i = 0; i < c; i++) { const a = R() * 6.28, v = (.4 + R() * .9) * k; add({ k: 1, x: x + Math.cos(a) * .12, y: y + .04, z: z + Math.sin(a) * .12, vx: Math.cos(a) * v, vy: .15 + R() * .4 * k, vz: Math.sin(a) * v, s: .09 + R() * .1, g: .55, t: 0, l: .5 + R() * .4, c: [.62, .56, .48], a: .30, r: R() * 6.28 }); } }
   const HOT = [9, 4.6, 1.3];
   function spark(x, y, z, dt, c = HOT) { sparkT += dt; while (sparkT > .009) { sparkT -= .009; const a = R() * 6.28, v = .6 + R() * 2.2; add({ k: 0, x, y, z, vx: Math.cos(a) * v, vy: .6 + R() * 1.9, vz: Math.sin(a) * v, s: .016 + R() * .014, gv: 9, t: 0, l: .18 + R() * .28, c, a: 1, st: 1 }); } }
@@ -11,6 +11,12 @@ G.fx = (function () {
   function smoke(p, c = 3, k = 1) { for (let i = 0; i < c; i++) add({ k: 1, x: p[0], y: p[1], z: p[2], vx: (R() - .5) * .5, vy: .25 + R() * .4, vz: (R() - .5) * .5, s: .05 + R() * .04, g: .8 * k, t: 0, l: .5 + R() * .5, c: [.7, .7, .72], a: .22, r: R() * 6.28 }); }
   /* cloth and dust off somebody or something a bullet went into. k: hard things throw up more */
   function puff(p, k = 0) { for (let i = 0; i < (k ? 4 : 3); i++) add({ k: 1, x: p[0], y: p[1], z: p[2], vx: (R() - .5) * 1.4, vy: .2 + R() * .8, vz: (R() - .5) * 1.4, s: .05 + R() * .05, g: k ? 1.1 : .7, t: 0, l: .28 + R() * .3, c: k ? [.62, .59, .54] : [.46, .44, .43], a: k ? .34 : .26, r: R() * 6.28 }); }
+  /* burning bits thrown out of a blast: they glow, drop and drag. v: how hard */
+  function embers(p, n, v, up = 1) { for (let i = 0; i < n; i++) { const a = R() * 6.28, e = R() * 1.3 * up + .12, q = v * (.35 + R() * .75), c = Math.cos(e); add({ k: 0, x: p[0], y: p[1], z: p[2], vx: Math.cos(a) * c * q, vy: Math.sin(e) * q, vz: Math.sin(a) * c * q, s: .022 + R() * .03, gv: 7, t: 0, l: .5 + R() * 1.3, c: [14, 5.5, 1.3], a: 1, dg: 1.1, b: .06, st: .45 }); } }
+  /* small sparks floating up out of a fire */
+  function cinder(x, y, z) { add({ k: 0, x: x + (R() - .5) * .9, y, z: z + (R() - .5) * .9, vx: (R() - .5) * .8, vy: 1.6 + R() * 2.2, vz: (R() - .5) * .8, s: .014 + R() * .012, gv: -.6, t: 0, l: .8 + R() * 1.2, c: [9, 3.4, .8], a: 1, dg: .5, b: .06, st: .25 }); }
+  /* a black scar on the ground */
+  function scorch(x, y, z, r) { burns[bk] = { x, y, z, r, h: R() * 6.28, t: 0, s: R() }; bk = (bk + 1) % burns.length; }
   /* smoke from under a hood */
   function fume(x, y, z) { add({ k: 1, x: x + (R() - .5) * .4, y, z: z + (R() - .5) * .4, vx: .3 + R() * .3, vy: 1.1 + R() * .7, vz: .1 + R() * .2, s: .16 + R() * .08, g: .75, t: 0, l: 1.5 + R() * 1.0, c: [.13, .13, .14], a: .34, r: R() * 6.28, dr: .4 }); }
   /* a spent case, thrown out to the right */
@@ -33,12 +39,13 @@ G.fx = (function () {
   }
   function steam(x, y, z) { add({ k: 1, x: x + (R() - .5) * .3, y, z: z + (R() - .5) * .3, vx: .18 + R() * .25, vy: .75 + R() * .5, vz: .06 + R() * .14, s: .2, g: .55, t: 0, l: 1.8 + R() * 1.4, c: [.8, .81, .85], a: .10, r: R() * 6.28, dr: .3 }); }
   function update(dt, env, cam) {
-    n = 0; const e = cam.eye, f = [cam.at[0] - e[0], cam.at[1] - e[1], cam.at[2] - e[2]], fl = Math.hypot(...f); f.forEach((v, i) => f[i] = v / fl); dt = Math.min(dt, .05);
+    n = 0; const FK = G.lerp(1, .22, env.night); const e = cam.eye, f = [cam.at[0] - e[0], cam.at[1] - e[1], cam.at[2] - e[2]], fl = Math.hypot(...f); f.forEach((v, i) => f[i] = v / fl); dt = Math.min(dt, .05);
     for (let i = 0; i < marks.length; i++) { const m = marks[i]; if (!m) continue; if ((m.t += dt) > 24) { marks[i] = null; if (tail === m) tail = null; continue; } if (Math.abs(m.x - e[0]) < 55 && Math.abs(m.z - e[2]) < 55) put(m.x, m.y + .012, m.z, 1, .02, .02, .022, m.a * Math.min(1, (24 - m.t) / 8), m.h, .042, m.len * .5 + .05, 3); }
+    for (let i = 0; i < burns.length; i++) { const b = burns[i]; if (!b) continue; if ((b.t += dt) > 170) { burns[i] = null; continue; } if (Math.abs(b.x - e[0]) < 80 && Math.abs(b.z - e[2]) < 80) put(b.x, b.y + .014, b.z, b.r, .010 + Math.floor(b.s * 9) * 1e-3, .0095, .009, .93 * Math.min(1, (170 - b.t) / 25) * Math.min(1, b.t * 7), b.h, 1, 1, 4); }
     // steam from a manhole or two when it is cool out
     if (env.night > .35 && G.city.vents.length && (steamT -= dt) < 0) { steamT = .11; for (const v of G.city.vents) if (Math.abs(v[0] - e[0]) < 60 && Math.abs(v[1] - e[2]) < 60) steam(v[0], .06, v[1]); }
-    for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.t += dt; if (p.t >= p.l || (p.w && p.y < .02)) { P[i] = P[P.length - 1]; P.pop(); continue; } const u = p.t / p.l; p.vy -= (p.gv || 0) * dt; if (p.k && !p.w) { const q = 1 - dt * (p.dr == null ? 2.4 : p.dr); p.vx *= q; p.vz *= q; } if (p.g) p.s += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-      if (p.k === 1) put(p.x, p.y, p.z, p.s, p.c[0], p.c[1], p.c[2], p.a * (1 - u) * Math.min(1, u * 8), p.r + u, 1, 1, 1); else { const sp = Math.hypot(p.vx, p.vy, p.vz), rx = -f[2], rz = f[0], h = p.vx * rx + p.vz * rz; put(p.x, p.y, p.z, p.s, p.c[0], p.c[1], p.c[2], p.a * (1 - u), Math.atan2(-h, p.vy), 1, 1 + sp * .9, 0); } }
+    for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.t += dt; if (p.t >= p.l || (p.w && p.y < .02)) { P[i] = P[P.length - 1]; P.pop(); continue; } const u = p.t / p.l; p.vy -= (p.gv || 0) * dt; if (p.k && !p.w) { const q = 1 - dt * (p.dr == null ? 2.4 : p.dr); p.vx *= q; p.vz *= q; } if (p.dg) { const q = Math.exp(-p.dg * dt); p.vx *= q; p.vy *= q; p.vz *= q; } if (p.g) p.s += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.b && p.y < p.b && p.vy < 0) { p.vy *= -.35; p.vx *= .5; p.vz *= .5; p.y = p.b; }
+      if (p.k === 1) put(p.x, p.y, p.z, p.s, p.c[0], p.c[1], p.c[2], p.a * (1 - u) * Math.min(1, u * 8), p.r + u, 1, 1, 1); else { const sp = Math.hypot(p.vx, p.vy, p.vz), rx = -f[2], rz = f[0], h = p.vx * rx + p.vz * rz; const g = p.b ? FK : 1; put(p.x, p.y, p.z, p.s, p.c[0] * g, p.c[1] * g, p.c[2] * g, p.a * (1 - u), Math.atan2(-h, p.vy), 1, 1 + sp * .9 * (p.b ? p.st : 1), 0); } }
     // glare from lamps that point at you
     if (env.night > .05 && !cam.indoor) for (const c of G.traffic.cars) { const dx = e[0] - c.x, dz = e[2] - c.z, d = Math.hypot(dx, dz); if (d > 90 || d < 3) continue; const s = Math.sin(c.h), k = Math.cos(c.h), fc = (dx * s + dz * k) / d, w = c.W * .36, N = env.night * Math.min(1, d / 8);
       if (fc > .15) for (const g of [-1, 1]) put(c.x + s * c.L * .49 + k * w * g, .74, c.z + k * c.L * .49 - s * w * g, .34 + d * .012, 1.9, 1.75, 1.45, N * fc * fc * 1.1); else if (fc < -.15) for (const g of [-1, 1]) put(c.x - s * c.L * .49 + k * w * g, .86, c.z - k * c.L * .49 - s * w * g, .2 + d * .004, 1.5, .10, .05, N * (c.braking ? 1.3 : .45)); }
@@ -47,6 +54,6 @@ G.fx = (function () {
       for (const d of drops) { d[1] -= d[3] * dt; let x = e[0] + f[0] * 5 + ((d[0] - e[0] - f[0] * 5 + 9000) % (2 * B)) - B, z = e[2] + f[2] * 5 + ((d[2] - e[2] - f[2] * 5 + 9000) % (2 * B)) - B; if (d[1] < .05) { put(x, .06, z, .035, .75, .8, .85, .5, 0, 1.6, .5, 1); d[1] = 7 + R() * 1.5; d[0] = (R() - .5) * 2 * B; d[2] = (R() - .5) * 2 * B; } put(x, d[1], z, .24, .8, .86, .95, .34, .06, .035, 1.25, 2); } } else drops.length = 0;
     return { a: A, n };
   }
-  function clear() { P.length = 0; marks.fill(null); tail = null; }
-  return { update, dust, spark, hit, smoke, puff, fume, shell, slide, spray, mark, steam, clear };
+  function clear() { P.length = 0; marks.fill(null); burns.fill(null); tail = null; }
+  return { update, dust, spark, hit, embers, cinder, scorch, smoke, puff, fume, shell, slide, spray, mark, steam, clear };
 })();

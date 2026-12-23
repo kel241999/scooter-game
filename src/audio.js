@@ -17,7 +17,7 @@ G.audio = (function () {
     const slp = ac.createBiquadFilter(); slp.type = 'lowpass'; slp.frequency.value = 1800;
     sirenG = ac.createGain(); sirenG.gain.value = 0; sirenO.connect(slp); slp.connect(sirenG); sirenG.connect(master); sirenO.start();
   }
-  let grindG = null, rainG = null;
+  let grindG = null, rainG = null, fireG = null;
   /* a filtered loop of the noise, silent until its gain is raised */
   function loop(type, f, q) { const n = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = G.audio.noise; n.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; n.connect(b); b.connect(g); g.connect(master); n.start(); return g; }
   function ride(v, thr, surf) {
@@ -41,8 +41,26 @@ G.audio = (function () {
   }
   /* what comes back off the buildings after a shot */
   function echo(dur, g, k) { if (!ac) return; const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain(); s.buffer = G.audio.noise; s.loop = true; f.type = 'lowpass'; f.frequency.setValueAtTime(1500, t); f.frequency.exponentialRampToValueAtTime(240, t + dur); a.gain.setValueAtTime(.0001, t); a.gain.linearRampToValueAtTime(g * k, t + .05); a.gain.exponentialRampToValueAtTime(.0008, t + dur); s.connect(f); f.connect(a); a.connect(master); s.start(t, Math.random() * 1.2); s.stop(t + dur + .02); }
+  /* something blows up d metres away: the crack, a deep thump that drops, a long rolling tail and bits coming down. The sound needs time to get here */
+  function boom(d, k = 1) {
+    if (!ac) return; const t = ac.currentTime + Math.min(1.2, d / 343), g = Math.min(1.25, .35 + k) / (1 + d / 28), dull = Math.max(260, 7000 / (1 + d / 16)), bus = ac.createGain(), lp = ac.createBiquadFilter(), sh = ac.createWaveShaper(), cv = new Float32Array(257); for (let i = 0; i < 257; i++) cv[i] = Math.tanh((i - 128) / 128 * 2.6); sh.curve = cv;
+    lp.type = 'lowpass'; lp.frequency.value = dull; bus.gain.value = Math.min(1, g * 1.1); lp.connect(sh); sh.connect(bus); bus.connect(master);
+    const noiseAt = (at, dur, f0, f1, a, type = 'lowpass') => { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), e = ac.createGain(); s.buffer = G.audio.noise; s.loop = true; f.type = type; f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(f1, at + dur); e.gain.setValueAtTime(.0001, at); e.gain.linearRampToValueAtTime(a, at + .006); e.gain.exponentialRampToValueAtTime(.0008, at + dur); s.connect(f); f.connect(e); e.connect(lp); s.start(at, Math.random() * 1.4); s.stop(at + dur + .02); };
+    const sub = (at, f0, f1, dur, a) => { const o = ac.createOscillator(), e = ac.createGain(); o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, at + dur * .7); e.gain.setValueAtTime(.0001, at); e.gain.linearRampToValueAtTime(a, at + .008); e.gain.exponentialRampToValueAtTime(.0008, at + dur); o.connect(e); e.connect(lp); o.start(at); o.stop(at + dur + .02); };
+    noiseAt(t, .07, 8000, 2500, .9, 'highpass'); noiseAt(t, .55, 5200, 240, 1.3); sub(t, 118, 27, 1.05, 1.25); sub(t + .012, 62, 24, 1.6, .7); noiseAt(t + .05, 2.6 + k, 900, 70, .55); noiseAt(t + .22, 3.4, 380, 60, .30);
+    for (let i = 0; i < 9; i++) { const at = t + .45 + Math.random() * 1.7; noiseAt(at, .05 + Math.random() * .08, 2600 + Math.random() * 3000, 900, .10 + Math.random() * .12, 'bandpass'); }
+  }
   return {
-    start, ride, get ctx() { return ac; }, get out() { return master; },
+    start, ride, boom,
+    /* a burning wreck: a low roar with crackles. d Infinity: none */
+    fire(d) { if (!ac || (d === Infinity && !fireG)) return; if (!fireG) { fireG = loop('lowpass', 420, .5); } const k = d === Infinity ? 0 : .20 / (1 + d / 7); fireG.gain.setTargetAtTime(k, ac.currentTime, .25); if (k > .012 && Math.random() < .10) burst(.02 + Math.random() * .03, 1800 + Math.random() * 3800, k * (.3 + Math.random() * .9), 'bandpass'); },
+    ignite(d) { const g = 1 / (1 + d / 14); burst(.7, 700, .34 * g); tone(90, 46, .5, 'sine', .22 * g); },
+    alarm(d) { const g = .10 / (1 + d / 12); tone(980, 980, .13, 'square', g); tone(740, 740, .13, 'square', g, .15); },
+    rocket() { burst(.10, 5200, .5, 'highpass'); burst(.85, 1500, .55, 'bandpass'); tone(140, 48, .35, 'sine', .6); tone(420, 1150, .9, 'sawtooth', .035); echo(.8, .16, 1); },
+    tink(d) { const g = 1 / (1 + d / 9); tone(2300, 2050, .05, 'triangle', .12 * g); tone(3900, 3600, .07, 'sine', .05 * g); burst(.03, 4200, .10 * g, 'bandpass'); },
+    pin() { tone(3100, 2600, .03, 'square', .035); tone(4200, 4000, .09, 'sine', .035, .02); },
+    /* ears ringing after one goes off right next to you */
+    ring() { tone(3650, 3600, 2.6, 'sine', .035, .15); tone(5230, 5200, 1.8, 'sine', .014, .15); }, get ctx() { return ac; }, get out() { return master; },
     static() { burst(.34, 2600, .10, 'bandpass'); },
     rain(k) { if (!ac) return; if (!rainG) rainG = loop('lowpass', 1500, .4); rainG.gain.setTargetAtTime(k * .075, ac.currentTime, .6); },
     pop(k) { burst(.07, 1700, .22 * k, 'bandpass'); tone(210, 90, .09, 'triangle', .18 * k); },
@@ -57,8 +75,9 @@ G.audio = (function () {
     cash() { tone(1200, 1200, .08, 'square', .06); tone(1600, 1600, .15, 'square', .06, .08); },
     setVol(v) { vol = v; if (master) master.gain.value = v; },
     gun(type, d) {
-      const g = 1 / (1 + d / 14), far = Math.min(1, d / 45), big = type === 'shotgun' || type === 'revolver' || type === 'scout'; echo(big ? .95 : type === 'smg' ? .28 : .55, big ? .20 : type === 'smg' ? .05 : .10, 1 / (1 + d / 40)); if (far < .5) burst(.018, 6200, .30 * g, 'highpass');
+      const g = 1 / (1 + d / 14), far = Math.min(1, d / 45), big = type === 'shotgun' || type === 'revolver' || type === 'scout' || type === 'sniper'; echo(big ? .95 : type === 'smg' ? .28 : .55, big ? .20 : type === 'smg' ? .05 : .10, 1 / (1 + d / 40)); if (far < .5) burst(.018, 6200, .30 * g, 'highpass');
       if (type === 'shotgun') { burst(.32, 1300, .7 * g); tone(95, 32, .3, 'sine', .6 * g); }
+      else if (type === 'sniper') { burst(.05, 7000, .7 * g, 'highpass'); burst(.42, 1500, .95 * g); burst(1.1, 420, .34 * g); tone(118, 26, .42, 'sine', .9 * g); echo(1.9, .30, 1 / (1 + d / 70)); }
       else if (type === 'revolver' || type === 'scout') { burst(.21,1900,.63*g); tone(112,38,.22,'sine',.65*g); tone(82,30,.13,'sine',.2*g,.14); }
       else if (type === 'smg') { burst(.055,3700,.35*g); tone(185,76,.055,'triangle',.36*g); }
       else if (type === 'ar') { burst(.08, 3200, .45 * g); tone(140, 60, .07, 'sine', .4 * g); }

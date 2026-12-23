@@ -1,6 +1,6 @@
 // Run with node test/life.js. Scooters to buy, test rides, parts that stay with their machine, things to wear, and saves.
 const assert = require('node:assert/strict');
-const mods = ['kit', 'city', 'nav', 'tricks', 'player', 'traffic', 'peds', 'aim', 'combat', 'runnr', 'shift', 'lick', 'life', 'places'], said = [];
+const mods = ['kit', 'city', 'nav', 'tricks', 'player', 'traffic', 'peds', 'aim', 'boom', 'combat', 'runnr', 'shift', 'lick', 'life', 'places'], said = [];
 const boot = keep => {
   const x = require('./stubs.js')(mods), { G, document } = x; if (keep) for (const [k, v] of keep) x.store.set(k, v);
   G.models = { cars: new Proxy({}, { get: () => ({ L: 4.6, W: 1.9 }) }), randomLook: () => ({ s: 1, sty: .3 }) }; document.body.classList = { add() { }, remove() { }, toggle() { } };

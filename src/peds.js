@@ -55,7 +55,7 @@ G.peds = (function () {
       p.say -= dt;
       const ox = p.x, oz = p.z;
       if (p.state === 'out') { p.down = Math.min(1, p.down + dt * 4); continue; }
-      if (p.state === 'down') { p.down = Math.min(1, p.down + dt * 4); p.t -= dt; if (p.t <= 0) { p.state = p.spot ? 'return' : 'walk'; p.down = 0; G.hud.bubble([p.x, 2, p.z], G.pick(R, HIT), 2); } continue; }
+      if (p.state === 'down') { p.down = Math.min(1, p.down + dt * 4); p.t -= dt; if (p.t <= 0) { p.state = p.spot ? 'return' : 'walk'; p.down = 0; if (p.blown) { p.blown = false; p.state = 'flee'; p.t = 9; p.fx = P.x; p.fz = P.z; p.side = R() < .5 ? 1 : -1; } else G.hud.bubble([p.x, 2, p.z], G.pick(R, HIT), 2); } continue; }
       if (p.state === 'flee') {
         p.t -= dt; const fx = p.x - p.fx, fz = p.z - p.fz, fd = Math.hypot(fx, fz) || 1;
         let nx = p.x + fx / fd * 4.6 * dt, nz = p.z + fz / fd * 4.6 * dt;
@@ -91,7 +91,7 @@ G.peds = (function () {
       } else if (p.state === 'hands') {   // somebody is holding a gun on them
         p.t -= dt; p.h += G.angDiff(p.h, Math.atan2(P.x - p.x, P.z - p.z)) * Math.min(1, dt * 7); if (p.t <= 0) { p.state = 'flee'; p.t = 7; p.fx = P.x; p.fz = P.z; p.side = R() < .5 ? 1 : -1; }
       } else if (p.state === 'gawk') {
-        p.t -= dt; p.h += G.angDiff(p.h, Math.atan2(P.x - p.x, P.z - p.z)) * Math.min(1, dt * 6); if (p.t <= 0) { p.state = p.spot ? 'act' : 'walk'; if (p.spot) p.h = p.spot.h; }
+        p.t -= dt; const g = p.gx != null; p.h += G.angDiff(p.h, Math.atan2((g ? p.gx : P.x) - p.x, (g ? p.gz : P.z) - p.z)) * Math.min(1, dt * 6); if (p.t <= 0) { p.gx = null; p.state = p.spot ? 'act' : 'walk'; if (p.spot) p.h = p.spot.h; }
       } else if (p.state === 'act') {
         if (p.act !== 'sit' && p.act !== 'lean' && d < 3.2) p.look_ = Math.atan2(P.x - p.x, P.z - p.z); else p.look_ = null;
       } else if (p.state === 'wait') {
@@ -151,12 +151,12 @@ G.peds = (function () {
   /* what somebody is up to, in the words the character system knows */
   const ACT = { phone: { phone: 1 }, call: { phone: 2 }, talk: { talk: true }, smoke: { smoke: true }, sit: { sit: true }, lean: { lean: true }, dance: { dance: true }, film: { film: true }, cheer: { cheer: true }, crossed: { cross: true }, pockets: { pocket: true } };
   function draw(out, shadow, cam, sc) {
-    const f = cam.focus, e = cam.eye, P = G.player.S, q = G.settings ? G.settings.gfx : 2, far = q === 0 ? 55 : q === 1 ? 78 : 95;
+    const f = cam.focus, e = cam.eye, P = G.player.S, q = G.settings ? G.settings.gfx : 2, far = (q === 0 ? 55 : q === 1 ? 78 : 95) * Math.min(2.6, G.lodK || 1);
     for (const p of list) {
       if (!p.active) continue;
       const dx = p.x - f[0], dz = p.z - f[2], d2 = dx * dx + dz * dz; if (d2 > far * far || (d2 > 700 && !G.R.inView(p.x, 1, p.z, 2.6))) continue;
       const near = Math.hypot(p.x - P.x, p.z - P.z), w = p.look.sty, down = p.state === 'down' || p.state === 'out'; let act;
-      if (down) act = { down: p.down, prone: p.prone != null ? p.prone : w > .5 }; else if (p.state === 'hands') act = { hands: true };
+      if (down) act = { down: p.down, prone: p.prone != null ? p.prone : w > .5, air: p.air }; else if (p.state === 'hands') act = { hands: true };
       else if (p.state === 'flee') act = { flee: true }; else if (p.state === 'dodge') act = { dodge: true };
       else if (p.state === 'gawk') act = Object.assign({}, ACT[p.gawk]);
       else if (p.state === 'act') act = Object.assign({}, ACT[p.act]);
@@ -164,7 +164,7 @@ G.peds = (function () {
       else if (p.state === 'idle' || p.state === 'wait') act = w < .3 ? { pocket: true } : w < .55 ? { cross: true } : {};
       else act = w > .9 ? { phone: 2 } : w < .12 ? { pocket: true } : {};
       if (near < 9 && !down && p.state !== 'flee' && !act.dance && !act.phone && (p.state === 'gawk' || p.say > 2 || w > .35)) act.look = [P.x, P.y + 1.5, P.z];
-      G.PEOPLE.draw(sc, p, p.x, p.act === 'sit' && p.state === 'act' ? p.spot.y : .16, p.z, p.h, p.look, act);
+      G.PEOPLE.draw(sc, p, p.x, p.act === 'sit' && p.state === 'act' ? p.spot.y : .16 + (p.fy || 0), p.z, p.h, p.look, act);
     }
     for (const d of G.city.dogs) { const dx = d.x - f[0], dz = d.z - f[2]; if (dx * dx + dz * dz > 75 * 75 || !G.R.inView(d.x, .5, d.z, 2)) continue; G.DOGS.draw(sc, d, .16); }
   }
@@ -186,7 +186,13 @@ G.peds = (function () {
     if (p.hp <= 0) { p.state = 'out'; p.down = 0; return true; }
     p.state = 'flee'; p.t = 8; p.fx = fx; p.fz = fz; p.side = 1; return false;
   }
+  /* the driver of a car that is on fire jumps out and runs: somebody from far away takes that part. Returns them */
+  function bail(x, z, look, fx, fz) {
+    const P = G.player.S, p = list.find(q => !q.spot && (q.state === 'walk' || q.state === 'idle') && Math.hypot(q.x - P.x, q.z - P.z) > 75 && Math.hypot(q.x - x, q.z - z) > 60); if (!p) return null;
+    const loops = G.city.loops; let bd = 1e9; for (let li = 0; li < loops.length; li++) { const L = loops[li], n = perim(L); for (let u = 0; u < n; u += 6) { const [a, b] = at(L, u), d = Math.hypot(a - x, b - z); if (d < bd) { bd = d; p.li = li; p.u = u; } } }
+    if (look) p.look = Object.assign({}, look, { s: Math.max(look.s || 1, .96) }); Object.assign(p, { x, z, state: 'flee', t: 9, fx, fz, side: R() < .5 ? 1 : -1, cross: null, hp: 60, down: 0, active: true, night: true, say: 0, _a: null }); G.hud.bubble([x, 2, z], G.pick(R, ['My car!', 'It\'s gonna blow!', 'GET BACK!', 'Nooo, my whip!']), 1.8); return p;
+  }
   /* how many people could see something happen here */
   function witnesses(x, z, r) { let n = 0; for (const p of list) if (p.active && p.state !== 'out' && p.state !== 'down' && Math.hypot(p.x - x, p.z - z) < r) n++; return n; }
-  return { list, spawn, update, draw, panic, hurt, holdUp, witnesses, watch };
+  return { list, spawn, update, draw, panic, hurt, holdUp, witnesses, watch, bail };
 })();

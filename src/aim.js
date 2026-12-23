@@ -9,7 +9,7 @@ G.aim = (function () {
   const held = () => !!(G.look && G.look.active);   // a finger is on the look pad
   const skill = () => G.tricks && G.tricks.st && G.tricks.st.sk.aim != null ? G.tricks.L('aim') : 0;
   const A = { on: false, auto: 0, k: 0, up: 0, t: 0, yaw: 0, pitch: 0, ry: 0, rp: 0, lock: null, lockT: 0, oy: 0, ox: 0, high: false, lost: 0, gone: 0, chk: 0, who: null, part: '', far: 40, point: [0, 0, 0], aimed: 0, on1: null,
-    bloom: 0, spread: .02, duck: false, low: 0, tuck: false, pop: 0, side: .5, dist: 2, scope: 0, fov: .8, still: 9, slow: false, ride: false, behind: 0, pend: false, blocked: false, via: null, latch: false };
+    z2: 0, zk: 0, bloom: 0, spread: .02, duck: false, low: 0, tuck: false, pop: 0, side: .5, dist: 2, scope: 0, fov: .8, still: 9, slow: false, ride: false, behind: 0, pend: false, blocked: false, via: null, latch: false };
 
   /* ---------- people as something to hit ---------- */
   /* a police car that is after you counts too (traffic cars have a route, pts) */
@@ -17,7 +17,7 @@ G.aim = (function () {
   const live = o => o.pts ? !o.flat : o.out !== undefined ? !o.out && !o.gone : !!o.active && o.state !== 'out' && o.state !== 'down';
   function each(f) { for (const q of G.combat.fighters) if (live(q)) f(q); for (const q of G.peds.list) if (live(q)) f(q); }
   /* everybody you can lock on to: people, and the police cars chasing you */
-  function all(f) { each(f); if (G.combat.st.wanted) for (const c of G.traffic.cars) if (c.unit && !c.flat) f(c); }
+  function all(f) { each(f); const w = gun(); if (w && w.rocket) { const p = P(); for (const c of G.traffic.cars) if (Math.abs(c.x - p.x) < 80 && Math.abs(c.z - p.z) < 80) f(c); } else if (G.combat.st.wanted) for (const c of G.traffic.cars) if (c.unit && !c.flat) f(c); }   // a rocket will take any car
   /* where their head, neck, hips and feet are: in the pose they were just drawn in, or standing straight if they were not */
   function body(o) {
     if (o.pts) return { s: 1, head: [o.x, 1.18, o.z], neck: [o.x, .98, o.z], hip: [o.x, .5, o.z], foot: [o.x, .05, o.z] };
@@ -39,7 +39,7 @@ G.aim = (function () {
   /* walls, parked and moving cars, the ground: { t, n, k, ref } or null */
   function world(o, d, L) {
     let best = null, max = L; const C = G.city, put = (q, k, ref) => { if (q && q.t < max) { max = q.t; best = { t: q.t, n: q.n, k, ref }; } }, c = C.ray(o, d, L); if (c) put(c, c.b.k, c.b);
-    for (const b of G.extraSolids ? G.extraSolids() : []) put(C.slab(o, d, b.x0, b.z0, b.x1, b.z1, C.GLASS, max), 'car', b);
+    for (const b of G.extraSolids ? G.extraSolids() : []) put(C.slab(o, d, b.x0, b.z0, b.x1, b.z1, b.k === 'car' ? C.GLASS : b.h, max), b.k, b);
     for (const q of G.traffic.cars) {
       const dx = q.x - o[0], dz = q.z - o[2]; if (Math.abs(dx) > max + 4 || Math.abs(dz) > max + 4) continue; const s = Math.sin(q.h), k = Math.cos(q.h);
       put(C.slab([-dx * k + dz * s, o[1], -dx * s - dz * k], [d[0] * k - d[2] * s, d[1], d[0] * s + d[2] * k], -q.W / 2, -q.L / 2, q.W / 2, q.L / 2, ROOF[q.type] || C.GLASS, max), 'car', q);
@@ -74,11 +74,11 @@ G.aim = (function () {
   /* ---------- the lock ---------- */
   /* the best person to lock on to. side: only to the right (1) or left (-1) of the aim. foes: nobody else. near: only if almost on them already */
   function find(o = {}) {
-    const p = P(), w = gun(); if (!w) return null; let best = null, bs = 1e9; const yaw = o.side && o.skip ? Math.atan2(o.skip.x - p.x, o.skip.z - p.z) : A.ride && G.camYaw != null ? G.camYaw : A.yaw, range = Math.min(75, w.range * 1.1), foes = o.foes || (o.side && G.combat.fighters.concat(G.combat.st.wanted ? G.traffic.cars.filter(c => c.unit) : []).some(f => f !== o.skip && live(f) && foe(f) && Math.hypot(f.x - p.x, f.z - p.z) < range));
+    const p = P(), w = gun(); if (!w) return null; let best = null, bs = 1e9; const yaw = o.side && o.skip ? Math.atan2(o.skip.x - p.x, o.skip.z - p.z) : A.ride && G.camYaw != null ? G.camYaw : A.yaw, range = Math.min(w.scope ? 150 : 75, w.range * 1.1), foes = o.foes || (o.side && G.combat.fighters.concat(G.combat.st.wanted ? G.traffic.cars.filter(c => c.unit) : []).some(f => f !== o.skip && live(f) && foe(f) && Math.hypot(f.x - p.x, f.z - p.z) < range));
     all(q => {
       if (q === o.skip) return; const f = foe(q); if (foes && !f) return; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > range || d < .4) return; const off = G.angDiff(yaw, Math.atan2(dx, dz)), a = Math.abs(off);
       if (o.side && (off * o.side > -.015 || a > 1.35)) return; if (!o.side && a > (o.near ? (f ? .105 : .032) : o.cone || (f ? 1.1 : .24))) return;
-      const sc = a * 2 + d * .02 - (f ? .9 : 0); if (sc >= bs || !seen(q)) return; bs = sc; best = q;
+      const sc = a * 2 + d * .02 - (f ? .9 : 0) - (w.rocket && q.pts ? .25 : 0); if (sc >= bs || !seen(q)) return; bs = sc; best = q;
     });
     return best;
   }
@@ -88,7 +88,7 @@ G.aim = (function () {
     if (G.settings && G.settings.lock === 0) return; let n = find(); if (!n) n = find({ foes: true, cone: A.ride ? 1.9 : PI });   // somebody after you behind your back: turn around to them
     if (n) lockOn(n); if (G.audio && G.audio.raise) G.audio.raise();
   }
-  function lower() { A.on = false; A.lock = null; A.pend = false; A.duck = A.tuck = false; A.pop = 0; A.who = null; A.part = ''; if (G.cam) G.cam.pitch = cl(-A.pitch * .5, -.3, .5); }
+  function lower() { A.z2 = 0; A.on = false; A.lock = null; A.pend = false; A.duck = A.tuck = false; A.pop = 0; A.who = null; A.part = ''; if (G.cam) G.cam.pitch = cl(-A.pitch * .5, -.3, .5); }
   /* the look pad (and drags that start on AIM or FIRE) come here while the gun is up */
   function look(dx, dy) {
     A.still = 0; const s = G.settings && G.settings.aimSpeed || 1;
@@ -167,11 +167,13 @@ G.aim = (function () {
     const L = line(), b = [-L.d[0], -L.d[1], -L.d[2]], back = dist > .05 && G.city.ray(L.o, b, dist + .3, thin); if (back) dist = Math.max(.12, Math.min(dist, back.t - .28)); if (L.d[1] > .05) dist = Math.min(dist, Math.max(.3, (y - p.y - .4) / L.d[1]));
     A.dist += (dist - A.dist) * Math.min(1, dt * (dist < A.dist ? 26 : 7)); if (z >= 1) A.dist = 0; const D = A.dist;
     // somebody far off: come in a little
-    A.near = (A.near || 0) + ((A.lock ? sm(6, 28, A.far) : 0) - (A.near || 0)) * Math.min(1, dt * 4); let f = lerp((w ? w.zoom : 46) * (1 - .3 * A.near), 12, w && w.scope ? z : 0); if (tall) f = Math.min(86, 2 * Math.atan(Math.tan(f * RAD / 2) * 1.36) / RAD); A.fov = f * RAD;
+    A.near = (A.near || 0) + ((A.lock ? sm(6, 28, A.far) : 0) - (A.near || 0)) * Math.min(1, dt * 4); A.zk += (A.z2 - A.zk) * Math.min(1, dt * 14); let f = lerp((w ? w.zoom : 46) * (1 - .3 * A.near), w && w.zooms ? lerp(w.zooms[0], w.zooms[1], A.zk) : 12, w && w.scope ? z : 0); if (tall) f = Math.min(86, 2 * Math.atan(Math.tan(f * RAD / 2) * 1.36) / RAD); A.fov = f * RAD;
     const eye = [L.o[0] + b[0] * D, L.o[1] + b[1] * D, L.o[2] + b[2] * D]; return { eye, at: [eye[0] + L.d[0] * 10, eye[1] + L.d[1] * 10, eye[2] + L.d[2] * 10], fov: A.fov };
   }
+  /* through the scope: closer, or back out */
+  function zoom() { const w = gun(); if (!w || !w.zooms || A.scope < .5) return; A.z2 = A.z2 ? 0 : 1; if (G.audio && G.audio.click) G.audio.click(); }
   /* how wide the crosshair stands open, in pixels */
   const gap = cam => Math.tan(A.spread) / Math.tan(cam.fov / 2) * cam.h / 2;
   function reset() { lower(); A.k = A.up = A.low = A.scope = A.rp = A.ry = A.bloom = 0; P().low = 0; }
-  return { A, update, look, tap, raise, lower, lockOn, find, shoot, view, gap, trace, world, clear, body, spot, foe, live, reset, skill, get hidden() { return A.scope > .5 || (A.k > .8 && A.dist < .55); } };
+  return { A, update, look, zoom, tap, raise, lower, lockOn, find, shoot, view, gap, trace, world, clear, body, spot, foe, live, reset, skill, get hidden() { return A.scope > .5 || (A.k > .8 && A.dist < .55); } };
 })();

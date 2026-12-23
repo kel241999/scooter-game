@@ -8,9 +8,17 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **Phone, riding:** left thumb steers. GAS, BRAKE, BOOST and the trick pad on the right. Drag anywhere else to look around.
 - **Phone, on foot:** left thumb walks you. RUN, JUMP (clears backyard fences), PUNCH, GUARD. Stop and tap HOP OFF to get off. The phone (jobs, map, notes, bank, tricks, camera, settings) opens on foot.
 - **Trick pad:** tap or flick up to hop, pull down first to load it. In the air: left or right barspin, down and to a side tailwhip, hold down grab, hold up superman. Rolling: hold down for a manual. Left thumb spins and flips you in the air and balances grinds.
-- **Guns:** AIM raises the gun and locks on, and never shoots. FIRE shoots: tap for one shot, hold to keep going. Drag up for the head, down for the legs, pull sideways for the next person or to let go, tap anybody on the screen to lock on to them. DUCK hides you behind cars and walls (FIRE brings you up for the shot), RELOAD, RUN puts the gun down. On the scooter the pistol, revolver and micro SMG work with one hand: AIM, then FIRE, while you keep riding. Settings has free aim and aim speed.
+- **Guns:** AIM raises the gun and locks on, and never shoots. FIRE shoots: tap for one shot, hold to keep going. Drag up for the head, down for the legs, pull sideways for the next person or to let go, tap anybody on the screen to lock on to them. DUCK hides you behind cars and walls (FIRE brings you up for the shot), RELOAD, RUN puts the gun down. THROW lets a grenade go, ZOOM brings the sniper scope closer. On the scooter the pistol, revolver, micro SMG and grenades work with one hand: AIM, then FIRE, while you keep riding. Settings has free aim and aim speed.
 - **Drift:** hold BRAKE and steer hard at speed, let go to shoot out.
-- **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, T aim while riding, C duck, Q switch, R reload, M radio, P phone, Enter accept an order. Mouse: hold the right button to aim, left button to fire.
+- **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, T aim while riding, C duck, Q switch, R reload, Z zoom, M radio, P phone, Enter accept an order. Mouse: hold the right button to aim, left button to fire.
+
+## Update 2026-12-22, late: things blow up
+- **Cars.** Every car on the map takes damage: it smokes, catches fire, the driver jumps out and runs, and a few seconds later it goes off, flips, throws its doors, hood and wheels and leaves a burnt shell that keeps burning. Other traffic pulls out around the wreck. Cars, fuel drums and gas pumps standing close set each other off.
+- **Real explosions.** Fire and smoke come from a fluid simulation made for this game, not from a cartoon puff. They light up the whole street, throw people (and you) through the air, leave scorch marks, set off car alarms and make the ground jump. The boom takes its time to reach you.
+- **Grenades** (3 for $120): a dotted line shows where it lands, it bounces, and people who see it run. Works from the scooter.
+- **RPG** ($1,800): one rocket at a time, with a smoke trail. Locks on to cars and follows them.
+- **Sniper rifle** ($2,600): one shot drops anybody, two stop a car, goes through one person into the next, two zoom steps.
+- **Better color.** Bright light now fades to white the way film does, and strong colors stay strong.
 
 ## Update 2026-12-22, the radio
 - **Four stations, twelve songs**, all original and all made by the game itself while you play: The Block 98.5 (bells and 808s), Hot Grits 101 (dusty drums, warm keys), Low Tide 88.1 (slow ones for late nights) and Voltage 107.7 (for going sideways). About 25 minutes before anything repeats.
@@ -52,7 +60,7 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **City:** 8 x 7 blocks with two boulevards, traffic lights, 24 restaurants, police, hospital, the projects, a motel, a church, gas stations, warehouses, a junkyard, parks, and Volt Cycles. Day and night, clear days, showers and wet streets.
 - **Work:** Runnr orders with pay, tips, timers, food that cools and star ratings. Street jobs with rep. Parcels for residents. A five-chapter story with choices and two endings. Rent, phone and food on a clock.
 - **Scouting:** every drop notes cameras, dogs, cars and who is home.
-- **Trouble:** knife, pistol, revolver, micro SMG, mini AR, shotgun and scout from the plug; punch, kick and guard; crews that shoot back; witnesses, heat, one to five police cars and officers on foot. Heat costs you stars.
+- **Trouble:** knife, pistol, revolver, micro SMG, mini AR, shotgun, scout, sniper rifle, grenades and an RPG from the plug; cars, drums and gas pumps that blow up; punch, kick and guard; crews that shoot back; witnesses, heat, one to five police cars and officers on foot. Heat costs you stars.
 - **Licks:** 188 houses to case, break into and empty, sold off at Cash Express.
 - **Scooters:** six machines with their own speed, pickup, range, tires and tricks; battery and chargers, potholes; motor, battery, tire and brake upgrades at the garage; body armor.
 - Three career slots and a Test Mode that saves nothing.
@@ -61,8 +69,9 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 Locks and theft, more tech, the gang and RICO, races.
 
 ## How it's built
-- `src/*.js` are the modules, joined in the order listed in `build.py`: core (math, mesh builder), tex (surfaces baked on the graphics chip), art (signs, faces, leaves and labels painted at start-up), shaders, sky, gl (the renderer), kit (house and street parts), city, nav (ways around things on foot), cars, people, dogs, scooter, models, rooms (the interiors), tricks, player, traffic, peds, aim (pointing a gun, the lock, bullets), combat, runnr, lick (house licks), life (scooters you own, the showroom, clothes), audio, music (the radio: every sound and all the songs), fx, hud, shift (street jobs), places (doors, routes, the map, being inside), living (residents, shops, home), story, main. `src/page.html`, `src/style.css` and `src/fonts.css` are the page.
+- `src/*.js` are the modules, joined in the order listed in `build.py`: core (math, mesh builder), tex (surfaces baked on the graphics chip), art (signs, faces, leaves and labels painted at start-up), shaders, sky, gl (the renderer), kit (house and street parts), city, nav (ways around things on foot), cars, people, dogs, scooter, models, rooms (the interiors), tricks, player, traffic, peds, aim (pointing a gun, the lock, bullets), boom (everything that explodes), combat, runnr, lick (house licks), life (scooters you own, the showroom, clothes), audio, music (the radio: every sound and all the songs), fx, hud, shift (street jobs), places (doors, routes, the map, being inside), living (residents, shops, home), story, main. `src/page.html`, `src/style.css` and `src/fonts.css` are the page.
 - `src/assets_*.js` hold the sculpted cars, people and dogs. They are made by the programs in `tools/sculpt` (C++, no libraries): `g++ -std=c++17 -O3 -march=native -ffast-math -pthread people.cpp -o people && ./people`.
+- `art/fx_*.webp` are the simulated explosions, fire and smoke. `tools/fx/blast.cpp` is the fluid simulation and `tools/fx/pack.py` packs its frames.
 - `python3 build.py` joins `src/` and `art/` into `index.html`. No other files are needed to play.
 
 ## Tests
@@ -70,6 +79,7 @@ Locks and theft, more tech, the gang and RICO, races.
 - `node test/lick.js` plays a lick from the notebook to the pawn shop, quiet and loud.
 - `node test/life.js` buys, swaps and test rides scooters, times them against the speeds in the shop, and checks that saves keep all of it.
 - `node test/music.js` makes every sound, checks each melody against its chords and plays all twelve songs through without a speaker.
+- `node test/boom.js` blows up cars, drums, pumps and people, throws grenades, fires rockets, and sends traffic around a wreck.
 - `node test/aim.js` checks aiming, the lock, bullets, cover and path finding.
 - `node test/pacer.js` plays the slow-phone rules against made-up phones.
 - `python3 test/shots.py out 1` (Python Playwright) plays the whole game on a phone-size screen and saves screenshots. The last number is the graphics setting.

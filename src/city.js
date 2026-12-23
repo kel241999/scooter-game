@@ -94,7 +94,7 @@ G.city = (function () {
   function pave(x0, z0, x1, z1) { const k = blockIdx(xs, (x0 + x1) / 2) + ',' + blockIdx(zs, (z0 + z1) / 2); (paved[k] = paved[k] || []).push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]); }
   const lamps = [], potholes = [], chargers = [], restaurants = [], houses = [], loops = [], parked = [], dogs = [], blocks = [], signals = [], hangouts = [], glows = [];
   const cuts = [], rails = [], ramps = [];          // lowered curbs, edges you can grind, things you can jump off
-  const places = { skate: [], shops: [] }, noGrass = [];
+  const places = { skate: [], shops: [], pumps: [], drums: [] }, noGrass = [];
   let home = null;
 
   function tree(x, z, y = .15, s = 1, kind) {
@@ -113,7 +113,7 @@ G.city = (function () {
   const glowList = { push(a) { glow(a[0], a[1], a[2], a[3], a[4]); } };
   function car(x, z, ry, type, color) {
     parked.push({ x, z, ry, type, color, y: surfaceY(x, z) }); const w = 1.95, l = type === 'pickup' || type === 'van' || type === 'amb' ? 5.6 : 4.7;
-    const vert = Math.abs(Math.sin(ry)) > .5; solidC(x, z, vert ? l : w, vert ? w : l, 1.6, 'car');
+    const vert = Math.abs(Math.sin(ry)) > .5; solidC(x, z, vert ? l : w, vert ? w : l, 1.6, 'car').car = parked[parked.length - 1];
   }
   const surfaceY = (x, z) => { const i = nearIdx(xs, x), j = nearIdx(zs, z); return Math.abs(x - xs[i]) <= XW[i] || Math.abs(z - zs[j]) <= ZW[j] ? .02 : .155; };
   const CAR_COLORS = ['#e9e9e6', '#151619', '#9ea3a8', '#5a5e63', '#6e1b1b', '#1b2a4a', '#4b1e26', '#2f4a3a', '#a8a08c', '#2c5a8a', '#8c3a1a'];
@@ -486,7 +486,7 @@ G.city = (function () {
     for (const [px, pz] of [[-8, -4], [8, -4], [-8, 6], [8, 6]]) { mb.m(MT.gloss, () => { mb.bbox(cx + px, .15, cz + pz, .45, 5, .45, L(.72), .03); mb.box(cx + px, .15, cz + pz, .5, .9, .5, red); }); solidC(cx + px, cz + pz, .45, .45, 5, 'pillar'); }
     c.at(cx, 5.1, cz + 1, 0, () => { mb.m(MT.gloss, () => { mb.box(0, 0, 0, 20, .85, 14, L(.74), 0, 0, true); for (const s of [-1, 1]) { mb.box(0, .12, s * 7.02, 20.08, .5, .06, red); mb.box(s * 10.02, .12, 0, .06, .5, 14.08, red); } }); mb.p3 = 0; mb.m(MT.lens, () => { for (const x of [-7.5, -2.5, 2.5, 7.5]) for (const z of [-4.2, 0, 4.2]) mb.box(x, -.03, z, 1.1, .035, 1.1, C('#f4f6ff'), .62, 0, true); }); mb.m(MT.roof, () => mb.flat(-10, -7, 10, 7, .855, L(.5))); for (const s of [-1, 1]) c.at(0, 0, 0, s < 0 ? Math.PI : 0, () => K.board(mb, 'FUELUP', -5, .1, 7.05, 3.2, .6, { t: .06, e: .3, bare: true })); });
     lamps.push([cx - 5, 4.6, cz + 1], [cx + 5, 4.6, cz + 1]);
-    for (const px of [-4, 4]) { curbBox(mb, cx + px - 1.0, cz - 1.4, cx + px + 1.0, cz + 3.4, .3, curbC, .15); prop('gasp', cx + px, .3, cz + 1, 0); solidC(cx + px, cz + 1, 1, .6, 1.8, 'pump'); prop('trash', cx + px, .3, cz + 2.8); for (const s of [-1.1, 3.1]) prop('bollard', cx + px + (s < 0 ? -.6 : .6), .3, cz + s, 0, .9); rail(cx + px - 1, cz - 1.38, cx + px + 1, cz - 1.38, .3, 'curb'); }
+    for (const px of [-4, 4]) { curbBox(mb, cx + px - 1.0, cz - 1.4, cx + px + 1.0, cz + 3.4, .3, curbC, .15); places.pumps.push({ x: cx + px, y: .3, z: cz + 1, b: solidC(cx + px, cz + 1, 1, .6, 1.8, 'pump') }); prop('trash', cx + px, .3, cz + 2.8); for (const s of [-1.1, 3.1]) prop('bollard', cx + px + (s < 0 ? -.6 : .6), .3, cz + s, 0, .9); rail(cx + px - 1, cz - 1.38, cx + px + 1, cz - 1.38, .3, 'curb'); }
     const sz0 = z0 + SW + 1;
     solid(cx - 12, sz0, cx + 12, sz0 + 8, 5, 'building');
     c.at(cx, .15, sz0 + 4, 0, () => { mb.m(MT.block, () => mb.box(0, 0, 0, 24, 4.3, 8, C('#d2ccbe'), 0, 0, false, false)); K.roofFlat(c, 24, 8, 4.3, { p: .5, wc: C('#c8241c'), mat: MT.gloss, c: L(.5) }); c.prop('hvac', 5, 4.3, 0); for (const s of [-1, 1]) c.at(s * 12, 0, 0, s * Math.PI / 2, () => { c.wall('tag' + Math.floor(V() * 8), 1.5, .8, .014, 1.8, .9); c.prop('mdoor', -2, 0, .01, 0, 1, C('#5a6066')); c.wall('streak', 0, 1.3, .012, 7, 3, { a: .5 }); }); });
@@ -597,7 +597,7 @@ G.city = (function () {
       c.at(px - 2.62, .95, pz, 0, () => mb.xform(M4.Rz(.12), () => mb.m(MT.paint, () => mb.bbox(0, 0, 0, .06, .72, 1.45, C('#151619'), .02)))); // open trunk lid
       places.plug = { x: px - 3.9, z: pz + .5, h: -Math.PI / 2 };
     } else {
-      if (!skate) car(x0 + 22, z0 + 26, .7, 'sedan', '#6a4a2a'); else { parked.push({ x: x0 + 9, z: z1 - 11, ry: .7, type: 'sedan', color: '#6a4a2a', y: .155 }); solidC(x0 + 9, z1 - 11, 4, 4, 1.6, 'car'); }
+      if (!skate) car(x0 + 22, z0 + 26, .7, 'sedan', '#6a4a2a'); else { parked.push({ x: x0 + 9, z: z1 - 11, ry: .7, type: 'sedan', color: '#6a4a2a', y: .155 }); solidC(x0 + 9, z1 - 11, 4, 4, 1.6, 'car').car = parked[parked.length - 1]; }
       hangouts.push({ x: (x0 + x1) / 2 - 6, z: z1 - SW - 6, crew: bj <= 3 ? 'north' : 'south', kind: 'lot' });
     }
     for (let i = 0; i < 5; i++) { const x = x0 + w * .6 + R() * 6, z = z0 + h * .6 + R() * 6; if (inSpot(x, z)) continue; tyre(c, x, .15, z); }
@@ -781,7 +781,15 @@ G.city = (function () {
       else lotBlock(bi, bj, x0, z0, x1, z1, bi === 7 && bj === 3, own);
       const c = chunk(x0 + 1, z0 + 1); walkways(c, x0, z0, x1, z1, own); dressing(c, bi, bj, t, x0, z0, x1, z1);
     }
-    border();
+    border(); fuel();
+  }
+  /* red fuel drums standing in the yards, behind the garage and by the gas stations (boom.js draws them and blows them up) */
+  function fuel() {
+    const r = G.rng(4141), NEXT = { building: 1, dock: 1, container: 1, fence: 1, tires: 1, dumpster: 1 }, lone = (x, z, q) => { for (const b of query(x, z, q + .5)) if (x > b.x0 - q && x < b.x1 + q && z > b.z0 - q && z < b.z1 + q) return false; return true; };
+    const beside = (x, z) => { for (const b of query(x, z, 3)) if (NEXT[b.k] && Math.hypot(x - Math.max(b.x0, Math.min(b.x1, x)), z - Math.max(b.z0, Math.min(b.z1, z))) < 1.5) return true; return false; };
+    for (const b of blocks) { const n = { W: 3, K: 3, G: 1, T: 1, L: 1, S: 1, J: 1 }[b.t] || 0;
+      for (let c = 0, t = 0; c < n && t < 500; t++) { const x = b.x0 + SW + 1 + r() * (b.x1 - b.x0 - 2 * SW - 2), z = b.z0 + SW + 1 + r() * (b.z1 - b.z0 - 2 * SW - 2); if (!lone(x, z, .8) || !beside(x, z) || restaurants.some(q => Math.hypot(q.x - x, q.z - z) < 7) || places.shops.some(q => Math.hypot(q.x - x, q.z - z) < 5) || (b.t !== 'L' && surface(x, z) !== 'pave')) continue;
+        c++; for (let k = 0, m = 2 + Math.floor(r() * 3), t0 = r() * 6.28; k < m; k++) { const a = t0 + k * 2.1, d = k ? .37 + r() * .06 : .02, X = x + Math.cos(a) * d * (k ? 1.75 : 1), Z = z + Math.sin(a) * d * (k ? 1.75 : 1); if (!lone(X, Z, .32) || places.drums.some(q => Math.hypot(q.x - X, q.z - Z) < .6)) continue; places.drums.push({ x: X, y: groundY(X, Z), z: Z, ry: r() * 6.28 }); } } }
   }
   /* bus stops, mail boxes, roadworks: a few extras along the curbs */
   function dressing(c, bi, bj, t, x0, z0, x1, z1) {
