@@ -17,6 +17,8 @@ G.fx = (function () {
   function cinder(x, y, z) { add({ k: 0, x: x + (R() - .5) * .9, y, z: z + (R() - .5) * .9, vx: (R() - .5) * .8, vy: 1.6 + R() * 2.2, vz: (R() - .5) * .8, s: .014 + R() * .012, gv: -.6, t: 0, l: .8 + R() * 1.2, c: [9, 3.4, .8], a: 1, dg: .5, b: .06, st: .25 }); }
   /* a black scar on the ground */
   function scorch(x, y, z, r) { burns[bk] = { x, y, z, r, h: R() * 6.28, t: 0, s: R() }; bk = (bk + 1) % burns.length; }
+  /* something went into the water */
+  function splash(x, y, z, k = 1) { for (let i = 0; i < 16 * k + 8; i++) { const a = R() * 6.28, v = (.5 + R() * 1.6) * Math.sqrt(k); add({ k: 1, w: 0, x: x + Math.cos(a) * .15 * k, y, z: z + Math.sin(a) * .15 * k, vx: Math.cos(a) * v, vy: (2 + R() * 3.4) * Math.sqrt(k), vz: Math.sin(a) * v, s: .03 + R() * .05 * k, g: .16, gv: 9.5, t: 0, l: .5 + R() * .6 * Math.sqrt(k), c: [.86, .92, .96], a: .6, r: 0, dr: .2 }); } for (let i = 0; i < 5; i++) add({ k: 1, x, y: y + .1, z, vx: (R() - .5) * k, vy: .8 * k * R() + .3, vz: (R() - .5) * k, s: .18 * k, g: 1.1 * k, t: 0, l: .6 + R() * .5, c: [.86, .91, .94], a: .3, r: R() * 6 }); }
   /* smoke from under a hood */
   function fume(x, y, z) { add({ k: 1, x: x + (R() - .5) * .4, y, z: z + (R() - .5) * .4, vx: .3 + R() * .3, vy: 1.1 + R() * .7, vz: .1 + R() * .2, s: .16 + R() * .08, g: .75, t: 0, l: 1.5 + R() * 1.0, c: [.13, .13, .14], a: .34, r: R() * 6.28, dr: .4 }); }
   /* a spent case, thrown out to the right */
@@ -55,5 +57,5 @@ G.fx = (function () {
     return { a: A, n };
   }
   function clear() { P.length = 0; marks.fill(null); burns.fill(null); tail = null; }
-  return { update, dust, spark, hit, embers, cinder, scorch, smoke, puff, fume, shell, slide, spray, mark, steam, clear };
+  return { update, dust, spark, hit, embers, cinder, scorch, splash, smoke, puff, fume, shell, slide, spray, mark, steam, clear };
 })();

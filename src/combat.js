@@ -307,7 +307,7 @@ G.combat = (function () {
   function letGo() { const p = P(), q = throwLine(); if (p.mode === 'ride') { q.v[0] += Math.sin(p.h) * p.v * .15; q.v[2] += Math.cos(p.h) * p.v * .15; } inv.mag.grenade--; st.lastShot = st.now; G.boom.lob(q.o, q.v, 'player'); G.audio && G.audio.pin && G.audio.pin(); }
   /* a bullet that hit something other than a person */
   function impact(h, dmg = 0, by = null) {
-    if (!h.k) return; if (dmg && h.ref) G.boom.hit(h.ref, dmg, by); const c = h.k === 'car' && h.ref; if (h.k === 'ground') { if (G.fx && G.fx.dust) G.fx.dust(h.p[0], h.p[1], h.p[2], 3, .8); return; }
+    if (!h.k) return; if (dmg && h.ref) G.boom.hit(h.ref, dmg, by); const c = h.k === 'car' && h.ref; if (h.k === 'water') { if (G.fx && G.fx.splash) G.fx.splash(h.p[0], h.p[1], h.p[2], .5); G.audio && G.audio.splash && G.audio.splash(dist(P(), { x: h.p[0], z: h.p[2] }), .5); return; } if (h.k === 'ground') { if (G.fx && G.fx.dust) G.fx.dust(h.p[0], h.p[1], h.p[2], 3, .8); return; }
     spark(h.p); if (G.fx && G.fx.puff) G.fx.puff(h.p, 1); if (c && c.pts) c.flee = 10;   // drivers floor it
     if (h.k === 'car' && G.audio && G.audio.clank && st.now > (st.clankT || 0)) { st.clankT = st.now + .1; G.audio.clank(); }
   }

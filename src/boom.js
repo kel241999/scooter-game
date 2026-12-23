@@ -30,6 +30,7 @@ G.boom = (function () {
   /* ---------- a blast ---------- */
   /* o: x y z, k how big (1 a car), r how far it hurts, dmg to people, car to vehicles, by whoever set it off, src what blew up */
   function blast(o) {
+    if (wet(o.x, o.z) && (o.y == null || o.y < SEA() + 1.2)) { water(o); return; }
     const { x, z, by = null, src = null } = o, y = o.y != null ? o.y : floor(x, z) + .3, k = o.k || 1, r = o.r || 8.5 * Math.pow(k, .7), g = floor(x, z), low = y - g < 1.6, d = far(x, z), p = P(); n.blasts++;
     // the picture: one big rolling ball, smaller ones around it, dust racing out along the ground and smoke that hangs around
     const gy = low ? g + .02 : y - 2.4 * k, S = 5.5 * k, L = 3.1 * Math.sqrt(k); spr({ k: 0, x, y: gy, z, s: S, l: L, heat: 1.1, soot: .21, dr: 0 });
@@ -55,13 +56,18 @@ G.boom = (function () {
     if (mine) { C.crime('blast', 48, x, z, { loud: true }); if (C.st.heat > 5) C.st.heat = Math.max(C.st.heat, 56); C.st.lastShot = C.st.now; }
   }
 
+  const splash = (x, z, k) => { if (G.fx && G.fx.splash) G.fx.splash(x, SEA(), z, k); play('splash', far(x, z), k); };
+  /* going off in the sea: a white column of water, a thud, and nobody gets hurt */
+  function water(o) { const k = o.k || 1, y = SEA(); n.blasts++; splash(o.x, o.z, 3 * k); for (let i = 0; i < 14; i++) puff(o.x + rnd(-.6, .6) * k, y + .4, o.z + rnd(-.6, .6) * k, { vx: rnd(-1.6, 1.6) * k, vz: rnd(-1.6, 1.6) * k, vy: rnd(5, 13) * Math.sqrt(k), up: -2.2, dr: 1.5, s: .6 * k, g: 1.6 * k, l: rnd(1.2, 2.4), a: .6, soot: 1.9, dl: i * .02 }); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28; puff(o.x, y + .2, o.z, { vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, dr: 2.4, s: .5 * k, g: 1.8 * k, l: 1.6, a: .35, soot: 1.8, ratio: .5, up: 0 }); } glows.push({ x: o.x, y: y + .5, z: o.z, t: 0, l: .3, k: k * .35 }); G.quake = Math.max(G.quake || 0, .5 * k * sm(60, 3, far(o.x, o.z))); play('boom', far(o.x, o.z) + 30, k * .5); G.peds.panic(o.x, o.z, 40); }
+
   /* ---------- people in the air ---------- */
   /* knock: seconds on the ground for somebody who is going to get up again */
   function toss(o, v, knock) { let q = fly.find(e => e.o === o); if (!q) fly.push(q = { o }); Object.assign(q, { vx: v[0], vy: v[1], vz: v[2], t: 0, sp: rnd(300, 520) * (R() < .5 ? -1 : 1), up: true, ped: o.out === undefined }); if (q.ped) { if (knock && o.state !== 'out') { o.state = 'down'; o.t = knock; o.down = .4; o.blown = true; } } else if (knock && !o.out) { o.knock = knock; o.tac = null; } o.air = { p: 0 }; }
+  const wet = (x, z) => { const c = G.city.coast; return !!c && !!c.x1 && (x < c.x0 || x > c.x1 || z < c.z0 || z > c.z1); }, SEA = () => G.city.coast.y;
   const inBox = (x, z, y, r = .28) => { for (const b of G.city.query(x, z, 1)) if (b.h > y && b.h > .4 && x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) return true; return false; };
   function stepPeople(dt) {
     for (let i = fly.length - 1; i >= 0; i--) { const q = fly[i], o = q.o, base = q.ped ? .16 : floor(o.x, o.z); let y = q.ped ? base + (o.fy || 0) : o.y; q.t += dt; q.vy -= 12 * dt; y += q.vy * dt; const nx = o.x + q.vx * dt, nz = o.z + q.vz * dt;
-      if (inBox(nx, nz, y)) { q.vx *= -.25; q.vz *= -.25; } else { o.x = nx; o.z = nz; }
+      if (inBox(nx, nz, y)) { q.vx *= -.25; q.vz *= -.25; } else { o.x = nx; o.z = nz; } if (wet(o.x + Math.sign(q.vx) * .9, o.z + Math.sign(q.vz) * .9)) { const c = G.city.coast; o.x = cl(o.x, c.x0 + .9, c.x1 - .9); o.z = cl(o.z, c.z0 + .9, c.z1 - .9); q.vx *= -.2; q.vz *= -.2; }   // the rail stops them
       if (y <= base) { if (q.up && q.vy < -2.5) { play('thud', cl(-q.vy / 12, .2, .8)); if (G.fx) G.fx.dust(o.x, base, o.z, 5, 1); } y = base; q.vy = q.up && q.vy < -5 ? -q.vy * .18 : 0; q.up = q.vy > 0; const k = Math.exp(-5.5 * dt); q.vx *= k; q.vz *= k; }
       if (q.ped) o.fy = y - base; else o.y = y; if (o.air) { if (q.up) o.air.p += q.sp * dt; else o.air.p += (Math.round(o.air.p / 360) * 360 - o.air.p) * Math.min(1, dt * 11); }
       if ((!q.up && hyp(q.vx, q.vz) < .25 && q.t > .2) || q.t > 6 || (q.ped ? !o.active : o.gone)) { o.air = null; if (q.ped) o.fy = 0; drop(fly, i); } }
@@ -151,7 +157,7 @@ G.boom = (function () {
   function spin(r, x, y, z, a) { const l = hyp(x, y, z); if (l < 1e-5) return; const c = Math.cos(a), s = Math.sin(a), t = 1 - c; x /= l; y /= l; z /= l; const m = [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c], q = r.slice(); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r[i * 3 + j] = m[i * 3] * q[j] + m[i * 3 + 1] * q[3 + j] + m[i * 3 + 2] * q[6 + j]; }
   function stepBits(dt) {
     for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; if ((b.t += dt) > b.l) { drop(bits, i); continue; } if (b.emi < -1) b.emi = Math.min(-1, b.emi + dt * .05); if (b.rest) continue;
-      b.vy -= GRAV * 1.15 * dt; const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt; if (inBox(nx, nz, b.y, .05)) { b.vx *= -.3; b.vz *= -.3; } else { b.x = nx; b.z = nz; } b.y += b.vy * dt; spin(b.r, b.w[0], b.w[1], b.w[2], hyp(...b.w) * dt); const g = floor(b.x, b.z) + b.rad;
+      b.vy -= GRAV * 1.15 * dt; const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt; if (inBox(nx, nz, b.y, .05)) { b.vx *= -.3; b.vz *= -.3; } else { b.x = nx; b.z = nz; } b.y += b.vy * dt; spin(b.r, b.w[0], b.w[1], b.w[2], hyp(...b.w) * dt); if (b.y < 0 && wet(b.x, b.z)) { if (b.y < SEA()) { splash(b.x, b.z, Math.min(1.6, .5 + b.rad * 3)); drop(bits, i); } continue; } const g = floor(b.x, b.z) + b.rad;
       if (b.fire && b.t < 2.6 && (b.fume -= dt) < 0) { b.fume = .045; puff(b.x, b.y, b.z, { s: .16, g: .5, l: .8, a: .5, soot: .05, heat: b.t < 1.5 ? .5 : 0, vy: .5, up: .6 }); }
       if (b.y < g) { b.y = g; if (b.vy < -2) { if (b.rad > .04 && far(b.x, b.z) < 30) play(b.ax ? 'clank' : 'thud', .4); b.vy *= -.32; b.w = b.w.map(v => v * .55); } else b.vy = 0; const k = Math.exp(-3.4 * dt); b.vx *= k; b.vz *= k; b.w = b.w.map(v => v * Math.exp(-4 * dt)); const a = b.ax, n0 = [b.r[a], b.r[3 + a], b.r[6 + a]], sg = n0[1] < 0 ? -1 : 1, c = [n0[2] * -sg, 0, n0[0] * sg], q = hyp(c[0], c[2]); if (q > .02) spin(b.r, c[0], 0, c[2], Math.min(q, dt * 7)); if (hyp(b.vx, b.vz) < .15 && Math.abs(b.vy) < .3 && q < .06) b.rest = true; } }
   }
@@ -175,6 +181,7 @@ G.boom = (function () {
   function bounce(q, dt) { // one step of its flight. True when it touched something
     q.vy -= GRAV * dt; const l = hyp(q.vx, q.vy, q.vz), L = l * dt; if (l < 1e-4) return false; const d = [q.vx / l, q.vy / l, q.vz / l], h = G.aim.world([q.x, q.y, q.z], d, L + .06); let t = false;
     if (h && h.k !== 'ground') { const m = Math.max(0, h.t - .06); q.x += d[0] * m; q.y += d[1] * m; q.z += d[2] * m; const a = Math.abs(h.n); if (a === 2) { q.vy *= -.34; q.vx *= .7; q.vz *= .7; } else if (h.ref && h.ref.pts) { q.vx *= -.35; q.vz *= -.35; } else if (a === 1) { q.vx *= -.42; q.vz *= .8; } else { q.vz *= -.42; q.vx *= .8; } t = true; } else { q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; }
+    if (wet(q.x, q.z)) { if (q.y < SEA() && !q.in) { q.in = true; if (dt < .03) splash(q.x, q.z, .7); q.vx *= .1; q.vz *= .1; q.vy = -.6; } if (q.in) { q.vy = Math.max(q.vy, -.8); if (dt > .03) return true; } return t; }
     const g = floor(q.x, q.z) + .045; if (q.y < g) { q.y = g; if (q.vy < -.9) { q.vy *= -.36; q.vx *= .68; q.vz *= .68; t = true; } else { q.vy = 0; const k = Math.exp(-2.2 * dt); q.vx *= k; q.vz *= k; } } return t;
   }
   function stepNades(dt) {

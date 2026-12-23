@@ -145,12 +145,13 @@ G.hud = (function () {
       const S = G.settings, seg = (key, list, cur) => `<div class="seg">${list.map(([v, n]) => `<button data-set="${key}:${v}" class="${String(cur) === String(v) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
       b.innerHTML = `<div class="card"><div class="k">Graphics</div>${seg('gfx', [[0, 'Low'], [1, 'Medium'], [2, 'High']], S.gfx)}<div class="dim" style="margin-top:6px">Try Low if the game feels slow or your phone runs hot.</div></div>
       <div class="card"><div class="k">Weather</div>${seg('weather', [['auto', 'auto'], ['clear', 'clear'], ['rain', 'rain']], S.weather || 'auto')}</div>
+      ${G.slot ? '' : `<div class="card"><div class="k">Time of day (Test Mode)</div>${seg('time', [[5.8, 'Sunrise'], [12, 'Noon'], [17.6, 'Sunset'], [21.5, 'Night']], -1)}</div>`}
       <div class="card"><div class="k">Sounds</div>${seg('vol', [[0, 'Off'], [.4, 'Low'], [.8, 'Loud']], S.vol > .6 ? .8 : S.vol > 0 ? .4 : 0)}</div>
       <div class="card"><div class="k">Aiming</div>${seg('lock', [[1, 'Lock on'], [0, 'Free aim']], S.lock === 0 ? 0 : 1)}${seg('aimSpeed', [[.65, 'Slow'], [1, 'Normal'], [1.5, 'Fast']], S.aimSpeed || 1)}</div>
       <div class="card"><div class="k">Speed readout</div>${seg('fps', [[0, 'Off'], [1, 'Show frames per second']], S.fps || 0)}</div>
       <div class="card"><b>${G.slot ? 'Career · Slot ' + G.slot : 'Test Mode · Unsaved'}</b><button class="toggle" id="exitGame">${G.slot ? 'Save & return to title' : 'Exit Test Mode'}</button></div>
       <div class="card dim">Rode ${(P.odo / 1609).toFixed(1)} mi · crashed ${P.crashes} times · best combo ${G.tricks.st.best.toLocaleString('en-US')} · longest jump ${P.best.jump.toFixed(1)} m</div>`;
-      b.querySelectorAll('[data-set]').forEach(x => x.onclick = () => { const [k, v] = x.dataset.set.split(':'); S[k] = k === 'weather' ? v : +v; if (k === 'gfx') { S.own = true; G.R.setQuality(S.gfx); } if (k === 'vol') { G.audio.setVol(S.vol); G.music.mark(); } G.saveSettings(); renderPhone(); });
+      b.querySelectorAll('[data-set]').forEach(x => x.onclick = () => { const [k, v] = x.dataset.set.split(':'); if (k === 'time') { s.t = Math.floor(s.t / 86400) * 86400 + v * 3600; s.lastDay = r.day(); G.R.reset(); x.parentNode.querySelectorAll('button').forEach(q => q.classList.toggle('on', q === x)); $('phTime').textContent = r.clock(); return; } S[k] = k === 'weather' ? v : +v; if (k === 'gfx') { S.own = true; G.R.setQuality(S.gfx); } if (k === 'vol') { G.audio.setVol(S.vol); G.music.mark(); } G.saveSettings(); renderPhone(); });
       $('exitGame').onclick = () => { if (!G.slot || G.save()) location.reload(); else toast('Save failed. This browser may be blocking storage.', 'bad'); };
     }
   }
@@ -193,7 +194,7 @@ G.hud = (function () {
   const TINT = { H: '#1c2620', h: '#1c2620', S: '#262430', C: '#2a2430', A: '#222638', B: '#20242f', J: '#2c2228', G: '#1e2836', P: '#1f3a26', L: '#28261f', X: '#1a2440', M: '#331f28', T: '#33203a', R: '#26282c', W: '#24262b', K: '#28261f', F: '#33281a' };
   function buildMap() {
     const C = G.city, o = 24, S = 2, W = C.WX + o * 2, H = C.WZ + o * 2, make = () => { const c = document.createElement('canvas'); c.width = W * S; c.height = H * S; return c; }, cv = make(), g = cv.getContext('2d'), R = (x0, z0, x1, z1) => g.fillRect((x0 + o) * S, (z0 + o) * S, (x1 - x0) * S, (z1 - z0) * S);
-    g.fillStyle = '#12161d'; g.fillRect(0, 0, cv.width, cv.height); for (const b of C.blocks) { g.fillStyle = '#39414f'; R(b.x0 - .8, b.z0 - .8, b.x1 + .8, b.z1 + .8); g.fillStyle = TINT[b.t] || '#222'; R(b.x0, b.z0, b.x1, b.z1); }
+    g.fillStyle = '#1d4a63'; g.fillRect(0, 0, cv.width, cv.height); { const c = C.coast; if (c && c.x1) { g.fillStyle = '#2f6b86'; R(c.x0 - 3, c.z0 - 3, c.x1 + 3, c.z1 + 3); g.fillStyle = '#6d675c'; R(c.x0, c.z0, c.x1, c.z1); g.fillStyle = '#39414f'; R(-C.XW[0] - 3, -C.ZW[0] - 3, C.WX + C.XW[C.NX] + 3, C.WZ + C.ZW[C.NZ] + 3); } } for (const b of C.blocks) { g.fillStyle = '#39414f'; R(b.x0 - .8, b.z0 - .8, b.x1 + .8, b.z1 + .8); g.fillStyle = TINT[b.t] || '#222'; R(b.x0, b.z0, b.x1, b.z1); }
     g.fillStyle = '#7d8796'; for (let i = 0; i < C.xs.length; i++) R(C.xs[i] - C.XW[i], -8, C.xs[i] + C.XW[i], C.WZ + 8); for (let j = 0; j < C.zs.length; j++) R(-8, C.zs[j] - C.ZW[j], C.WX + 8, C.zs[j] + C.ZW[j]);
     g.fillStyle = '#a9b3c2'; for (let i = 0; i < C.xs.length; i++) if (C.XW[i] > 7) R(C.xs[i] - .8, -8, C.xs[i] + .8, C.WZ + 8); for (let j = 0; j < C.zs.length; j++) if (C.ZW[j] > 7) R(-8, C.zs[j] - .8, C.WX + 8, C.zs[j] + .8);
     g.fillStyle = '#4b5462'; for (const b of C.blocks) if (b.t === 'H' || b.t === 'h') R(b.x0 + 3, (b.z0 + b.z1) / 2 - 2.5, b.x1 - 3, (b.z0 + b.z1) / 2 + 2.5);
@@ -217,7 +218,7 @@ G.hud = (function () {
   let zoom = 150, mapT = 0;
   function drawMap(heading, dt) {
     if ((mapT += dt) < 1 / 32) return; mapT = 0; const m = $('map'), g = m.getContext('2d'), P = G.player.S, W = m.width, H = m.height, mb = mapBase, cx = W / 2, cy = H * .62; zoom += ((P.mode === 'walk' ? 110 : 135 + Math.min(1, Math.abs(P.v) / 15) * 75) - zoom) * .05; const k = W / zoom;
-    g.save(); g.fillStyle = '#12161d'; g.fillRect(0, 0, W, H); g.translate(cx, cy); g.rotate(heading); g.scale(k / mb.S, k / mb.S); g.drawImage(mb.mini, -(P.x + mb.o) * mb.S, -(P.z + mb.o) * mb.S); G.places.trace(g, P.x, P.z, mb.S, 8); g.restore();
+    g.save(); g.fillStyle = '#1d4a63'; g.fillRect(0, 0, W, H); g.translate(cx, cy); g.rotate(heading); g.scale(k / mb.S, k / mb.S); g.drawImage(mb.mini, -(P.x + mb.o) * mb.S, -(P.z + mb.o) * mb.S); G.places.trace(g, P.x, P.z, mb.S, 8); g.restore();
     const c0 = Math.cos(heading), s0 = Math.sin(heading), pt = (x, z) => { const dx = (x - P.x) * k, dz = (z - P.z) * k; return [cx + dx * c0 - dz * s0, cy + dx * s0 + dz * c0]; };
     const put = (x, z, kind, col, r, edge) => { let [mx, my] = pt(x, z); const pad = r + 5; if (mx < pad || mx > W - pad || my < pad || my > H - pad) { if (!edge) return; const dx = mx - cx, dy = my - cy, q = Math.min(dx > 0 ? (W - pad - cx) / dx : dx < 0 ? (pad - cx) / dx : 1e9, dy > 0 ? (H - pad - cy) / dy : dy < 0 ? (pad - cy) / dy : 1e9); mx = cx + dx * q; my = cy + dy * q; } blip(g, mx, my, kind, col, r); };
     const dot = (x, z, col, r) => { const [mx, my] = pt(x, z); if (mx < 0 || mx > W || my < 0 || my > H) return; g.beginPath(); g.arc(mx, my, r, 0, 7); g.fillStyle = col; g.fill(); };

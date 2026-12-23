@@ -58,6 +58,7 @@ G.audio = (function () {
     alarm(d) { const g = .10 / (1 + d / 12); tone(980, 980, .13, 'square', g); tone(740, 740, .13, 'square', g, .15); },
     rocket() { burst(.10, 5200, .5, 'highpass'); burst(.85, 1500, .55, 'bandpass'); tone(140, 48, .35, 'sine', .6); tone(420, 1150, .9, 'sawtooth', .035); echo(.8, .16, 1); },
     tink(d) { const g = 1 / (1 + d / 9); tone(2300, 2050, .05, 'triangle', .12 * g); tone(3900, 3600, .07, 'sine', .05 * g); burst(.03, 4200, .10 * g, 'bandpass'); },
+    splash(d, k = 1) { const g = k / (1 + d / 12); burst(.35 + .3 * k, 1500, .22 * g, 'bandpass'); burst(.8 * k, 600, .16 * g); tone(190, 70, .22, 'sine', .10 * g); },
     pin() { tone(3100, 2600, .03, 'square', .035); tone(4200, 4000, .09, 'sine', .035, .02); },
     /* ears ringing after one goes off right next to you */
     ring() { tone(3650, 3600, 2.6, 'sine', .035, .15); tone(5230, 5200, 1.8, 'sine', .014, .15); }, get ctx() { return ac; }, get out() { return master; },

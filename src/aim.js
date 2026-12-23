@@ -44,7 +44,7 @@ G.aim = (function () {
       const dx = q.x - o[0], dz = q.z - o[2]; if (Math.abs(dx) > max + 4 || Math.abs(dz) > max + 4) continue; const s = Math.sin(q.h), k = Math.cos(q.h);
       put(C.slab([-dx * k + dz * s, o[1], -dx * s - dz * k], [d[0] * k - d[2] * s, d[1], d[0] * s + d[2] * k], -q.W / 2, -q.L / 2, q.W / 2, q.L / 2, ROOF[q.type] || C.GLASS, max), 'car', q);
     }
-    if (d[1] < -1e-6) put({ t: (o[1] - .08) / -d[1], n: 2 }, 'ground', null); return best;
+    if (d[1] < -1e-6) { const t = (o[1] - .08) / -d[1], x = o[0] + d[0] * t, z = o[2] + d[2] * t, c = C.coast; if (c && c.x1 && (x < c.x0 || x > c.x1 || z < c.z0 || z > c.z1)) put({ t: (o[1] - c.y) / -d[1], n: 2 }, 'water', null); else put({ t, n: 2 }, 'ground', null); } return best;
   }
   /* the same with people in it: { t, p, who, part, k, ref, n } */
   function trace(o, d, L, skip) {

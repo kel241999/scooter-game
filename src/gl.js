@@ -209,6 +209,7 @@ G.R = (function () {
   }
   /* the simulated explosions, fire and smoke (tools/fx). Each picture is four grey ones; put back together here as soon as it has loaded */
   function sheets() {
+    fixed.moon = null; { const im = new Image(); im.onload = () => { if (!ok || gl.isContextLost()) return; const t = mkTex(im.width, im.height, gl.RGBA8, 0, 0, gl.LINEAR); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, im); fixed.moon = t; cur = null; }; im.src = (window.FXSHEET || {}).moon; }
     fixed.fs = ['boom', 'fire'].map(n => { const o = { t: null }, im = new Image(); im.onload = () => {
       if (!ok || gl.isContextLost()) return; const W = im.width >> 1, H = im.height >> 1, a = mkTex(im.width, im.height, gl.RGBA8, 0, 0, gl.NEAREST);
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
@@ -222,7 +223,7 @@ G.R = (function () {
     const s = d => program(S.SVS, S.SFS, d);
     PR.ss = s(''); PR.si = s('#define INST\n'); PR.ssc = s('#define CUT\n'); PR.sic = s('#define INST\n#define CUT\n'); PR.siw = s('#define INST\n#define CUT\n#define WIND\n'); PR.sr = s('#define RIGID\n'); PR.sk = s('#define SKIN\n');
     PR.sky = program(S.QVS, S.SKYL); PR.cld = program(S.QVS, S.CLD); PR.ev = program(S.EVS, S.EFS); PR.esk = program(S.QVS, S.ESK);
-    PR.gl = program(S.VS, S.WFS, '#define RIGID\n#define DYN\n'); PR.fx = program(S.FVS, S.FFS); PR.pt = program(S.PVS, S.PFS); PR.unp = program(S.QVS, S.UNP); PR.bl = program(S.BVS, S.BFS);
+    PR.gl = program(S.VS, S.WFS, '#define RIGID\n#define DYN\n'); PR.fx = program(S.FVS, S.FFS); PR.pt = program(S.PVS, S.PFS); PR.unp = program(S.QVS, S.UNP); PR.bl = program(S.BVS, S.BFS); PR.wt = program(S.WTV, S.WTF, V); PR.mo = program(S.MOV, S.MOF);
     PR.taa = program(S.QVS, S.TAA); PR.bdn = program(S.QVS, S.BDN); PR.bup = program(S.QVS, S.BUP); PR.exp = program(S.QVS, S.EXPO); PR.fin = program(S.QVS, S.FIN, window.ACES ? '#define ACES\n' : '');
     PR.vis = program(S.QVS, S.VIS); PR.blr = program(S.QVS, S.BLR); PR.cpy = program(S.QVS, S.CPY);
     PR.gg = program(S.GVS, S.GRF, V); PR.ao = program(S.QVS, S.AOF); PR.aob = program(S.QVS, S.AOB);
@@ -280,6 +281,9 @@ G.R = (function () {
     if (fixed.grass) gl.deleteTexture(fixed.grass); fixed.grass = mkTex(grass.w, grass.h, gl.R8, 0, 0, gl.LINEAR); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, grass.w, grass.h, gl.RED, gl.UNSIGNED_BYTE, grass.a); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); cur = null;
   }
+  /* the sheet of water outside the sea wall: a ring from the wall to past the horizon */
+  let SEA = null;
+  function sea(c) { const i = .3, f = 2600, a = [c.x0 + i, c.z0 + i, c.x1 - i, c.z1 - i], P = [[a[0], a[1]], [a[0] - f, a[1] - f], [a[2], a[1]], [a[2] + f, a[1] - f], [a[2], a[3]], [a[2] + f, a[3] + f], [a[0], a[3]], [a[0] - f, a[3] + f], [a[0], a[1]], [a[0] - f, a[1] - f]]; const vao = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(P.flat()), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); SEA = { vao, rc: [c.x0, c.z0, c.x1, c.z1], y: c.y }; }
   let GM = null;
   function grassMesh() {
     if (GM) return; const v = [], ix = [], nb = 7;
@@ -327,7 +331,7 @@ G.R = (function () {
   function skyMaps(env, t) {
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(false);
     use(PR.sky); u3('uSv', env.sunVis); u3('uSE', env.sunE); u3('uNg', env.glow); u1('uHaze', env.haze); u1('uNight', env.night); full(fixed.skyF, 256, 128);
-    const n = cfg.cld, K = 4, all = fixed.cldI < 0 || rst > 1; use(PR.cld); tex('uNz', fixed.nz); tex('uSky', fixed.sky); u3('uLd', env.sun); u3('uLc', env.cldC); u3('uAmb', env.cldA); u1('uCov', env.cover); u1('uT', t);
+    const n = cfg.cld, K = 4, all = fixed.cldI < 0 || rst > 1; use(PR.cld); tex('uNz', fixed.nz); tex('uSky', fixed.sky); u3('uLd', env.cldL); u3('uLc', env.cldC); u3('uAmb', env.cldA); u1('uCov', env.cover); u1('uT', t);
     if (!all) { fixed.cldI = (fixed.cldI + 1) % (K * K); const i = fixed.cldI * 7 % (K * K); gl.enable(gl.SCISSOR_TEST); gl.scissor((i % K) * n / K, Math.floor(i / K) * n / K, n / K, n / K); } else fixed.cldI = 0;
     full(fixed.cldF, n, n); gl.disable(gl.SCISSOR_TEST);
   }
@@ -345,7 +349,7 @@ G.R = (function () {
     const { iw, ih } = TG; stat.iw = iw; stat.ih = ih; stat.ow = ow; stat.oh = oh; fno++;
     if (cam.cut) { rst = 2; cam.cut = false; LPV = null; fixed.smAge = [99, 99, 99]; }
     // camera
-    const near = .1, farZ = 700, asp = ow / oh, ty = Math.tan(cam.fov / 2), tx = ty * asp, P = M4.persp(cam.fov, asp, near, farZ), up = cam.up || [0, 1, 0], V = M4.look(cam.eye, cam.at, up), VN = M4.mul(P, V);
+    const near = .1, farZ = 2700, asp = ow / oh, ty = Math.tan(cam.fov / 2), tx = ty * asp, P = M4.persp(cam.fov, asp, near, farZ), up = cam.up || [0, 1, 0], V = M4.look(cam.eye, cam.at, up), VN = M4.mul(P, V);
     const ns = Math.max(8, Math.ceil(8 * sq(ow / iw))), jx = hal(fno % ns + 1, 2) - .5, jy = hal(fno % ns + 1, 3) - .5, PJ = P.slice(); PJ[8] -= 2 * jx / iw; PJ[9] -= 2 * jy / ih; const VP = M4.mul(PJ, V), IV = M4.inv(VN);
     if (!PVP) PVP = VN; cam.VP = VN; cam.w = cv.clientWidth; cam.h = cv.clientHeight;
     const R = [V[0], V[4], V[8]], U = [V[1], V[5], V[9]], F = [-V[2], -V[6], -V[10]]; cam.fwd = F; const fr = fno % 64;
@@ -385,6 +389,7 @@ G.R = (function () {
     G0(PR.gsc); for (const v of vis) if (v.c.cut && v.d < 120 * (G.lodK || 1)) drawS(v.c.cut);
     G0(PR.gic); for (const d of pr) if (d.cut && !d.wind) drawI(d.m, 1, d.off, d.n, S0.cur);
     G0(PR.giw); for (const d of pr) if (d.cut && d.wind) drawI(d.m, 1, d.off, d.n, S0.cur);
+    if (SEA && !sc.indoor) { use(PR.wt); um('uVP', VP); u3('uCam', cam.eye); u4('uRc', SEA.rc); u1('uY', SEA.y); u1('uT', t); u1('uFr', fr); u1('uWd', env.rain || 0); u1('uRain', env.rain || 0); tex('uNz', fixed.nz); gl.bindVertexArray(SEA.vao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 10); stat.draws++; }
     if (cfg.grass && fixed.grass && !sc.indoor) {
       const n = cfg.grass, cell = cfg.gr * 2 / n * .82, fw = Math.hypot(F[0], F[2]) || 1, gc = [cam.eye[0] + F[0] / fw * cfg.gr * .62, 0, cam.eye[2] + F[2] / fw * cfg.gr * .62];
       use(PR.gg); um('uVP', VP); u3('uCam', [cam.eye[0], cam.eye[1], cam.eye[2]]); if (cur.u.uGc) gl.uniform2f(cur.u.uGc, gc[0], gc[2]); u1('uT', t); u1('uCell', cell); u1('uN', n); u1('uR', cfg.gr); u4('uGM', fixed.cm); u4('uPl', [cam.focus[0], cam.focus[1], cam.focus[2], 0]); tex('uGrass', fixed.grass); tex('uNz', fixed.nz);
@@ -403,13 +408,14 @@ G.R = (function () {
     const hp = TG.hist[(fno + 1) & 1], hn = TG.hist[fno & 1];
     use(PR.lit); tex('uNz', fixed.nz); tex('uSky', fixed.sky); tex('uCld', fixed.cld); tex('uS0', fixed.sm[0]); tex('uS1', fixed.sm[1]); tex('uS2', fixed.sm[2]); tex('uG0', TG.g[0]); tex('uG1', TG.g[1]); tex('uG2', TG.g[2]); tex('uD', TG.d); tex('uA', TG.ao[1].t); tex('uCity', fixed.city); tex('uHist', hp.t); tex('uEnv', fixed.env, gl.TEXTURE_CUBE_MAP); tex('uLS', fixed.ls);
     u3('uF0', [0, 1, 2].map(i => F[i] - jn[0] * tx * R[i] - jn[1] * ty * U[i])); u3('uFx', R.map(v => v * tx)); u3('uFy', U.map(v => v * ty)); u4('uPr', uPr); u3('uCam', cam.eye); u3('uSun', env.sun); u3('uSunC', env.sunC); u3('uSv', env.sunVis); u3('uSdC', env.disc); u3('uGndC', env.gndC); u3('uFogT', env.fogT);
-    u1('uNight', env.night); u1('uFr', fr); u1('uT', t); u1('uFogD', env.fogD); u1('uEnvL', fixed.envL); u1('uAoOn', cfg.ao); u1('uSsr', cfg.ssr && ((env.wet || 0) > .05 || sc.indoor) && rst < 1 ? 1 : 0); u1('uWet', env.wet || 0); u1('uStar', env.star); u1('uVol', cfg.vol * env.air); u4('uCM', fixed.cm); um('uPVP', PVP); um('uVN', VN); u2('uPx', 1 / iw, 1 / ih); u2('uFoc', cam.focus[0], cam.focus[2]);
+    u1('uNight', env.night); u1('uFr', fr); u1('uT', t); u1('uFogD', env.fogD); u1('uEnvL', fixed.envL); u1('uAoOn', cfg.ao); u1('uSsr', cfg.ssr && ((env.wet || 0) > .05 || sc.indoor) && rst < 1 ? 1 : 0); u1('uWet', env.wet || 0); u1('uStar', env.star); u1('uSr', env.sunR); u1('uMoon', env.moonK); u1('uVol', cfg.vol * env.air); u4('uCM', fixed.cm); um('uPVP', PVP); um('uVN', VN); u2('uPx', 1 / iw, 1 / ih); u2('uFoc', cam.focus[0], cam.focus[2]);
     if (cur.u.uSh) gl.uniform3fv(cur.u.uSh, env.sh); um('uL0', fixed.smL[0]); um('uL1', fixed.smL[1]); um('uL2', fixed.smL[2]); u4('uSt', [HALF[0] * 2 / cfg.sm[0], HALF[1] * 2 / cfg.sm[1], HALF[2] * 2 / cfg.sm[2], shOn ? 1 : 0]); u4('uSb', [.012 / RANGE, .035 / RANGE, .12 / RANGE, 1]);
     ui('uNL', L.length); if (cur.u.uLp) { gl.uniform4fv(cur.u.uLp, lp.subarray(0, cfg.nl * 4)); gl.uniform4fv(cur.u.uLc, lc.subarray(0, cfg.nl * 4)); gl.uniform4fv(cur.u.uLd, ld.subarray(0, cfg.nl * 4)); } if (cur.u.uLSM) gl.uniformMatrix4fv(cur.u.uLSM, false, lsm); u4('uLSi', lsi);
     full(TG.hF, iw, ih);
     // glass, light and smoke. Only big smoke and fire write alpha (see TAA)
     gl.colorMask(true, true, true, false); gl.bindFramebuffer(gl.FRAMEBUFFER, TG.hdF); gl.viewport(0, 0, iw, ih); gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     if (gls.length) { use(PR.gl); um('uVP', VP); um('uVN', VN); um('uPV', PVP); tex('uEnv', fixed.env, gl.TEXTURE_CUBE_MAP); u3('uCam', cam.eye); u3('uSun', env.sun); u3('uSunC', env.sunC); u1('uEnvL', fixed.envL); u1('uNight', env.night); if (cur.u.uSh) gl.uniform3fv(cur.u.uSh, env.sh); gl.enable(gl.CULL_FACE); for (const d of gls) drawI(d.m, 2, d.off, d.n, S0.cur); gl.disable(gl.CULL_FACE); }
+    if (fixed.moon && !sc.indoor && env.moonV > .003) { const d = env.moon, x = [d[2], 0, -d[0]], l = Math.hypot(x[0], x[2]) || 1, mx = [-x[0] / l, 0, -x[2] / l], my = [mx[2] * d[1] - mx[1] * d[2], mx[0] * d[2] - mx[2] * d[0], mx[1] * d[0] - mx[0] * d[1]].map(v => -v), s = env.moonS; use(PR.mo); um('uVP', VP); u3('uCam', cam.eye); u3('uMd', d); u3('uMx', mx); u3('uMy', my); u1('uMs', s); u3('uMc', env.moonC); u3('uPh', env.moonP); u1('uCv', 1); tex('uMt', fixed.moon); tex('uCld', fixed.cld); gl.bindVertexArray(vao0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     if (sc.boom && sc.boom.n && fixed.fs[0].t && fixed.fs[1].t) { drawBlasts(sc.boom, VP, R, U, F, env, cam, uPr, t); gl.bindFramebuffer(gl.FRAMEBUFFER, TG.hdF); gl.enable(gl.DEPTH_TEST); gl.colorMask(true, true, true, false); }
     if (sc.fx.length) { use(PR.fx); um('uVP', VP); u1('uT', t); for (const b of sc.fx) { um('uM', b.m); u3('uCol', b.col); u1('uA', b.a == null ? 1 : b.a); u1('uBeam', b.beam ? 1 : 0); bind(b.mesh, 0); gl.drawElements(gl.TRIANGLES, b.mesh.n, b.mesh.it, 0); } }
     if (sc.parts && sc.parts.n) drawParts(sc.parts, VP, R, U, env);
@@ -442,5 +448,5 @@ G.R = (function () {
   /* world point to screen pixels (CSS), or null when behind the camera */
   function project(cam, p) { if (!cam.VP) return null; const r = M4.xf(cam.VP, p); if (r[3] <= 0.1) return null; return [(r[0] * .5 + .5) * cam.w, (1 - (r[1] * .5 + .5)) * cam.h]; }
   const kindMesh = n => kinds[n] && kinds[n].lods[0].m;
-  return { init, load, mesh, kind, kindMesh, setProps, bakeCity, frame, project, inView, setQuality, adapt, stat, BW, get gl() { return gl; }, get q() { return q; }, get cfg() { return cfg; }, get scaleK() { return pace.k; }, reset() { rst = 2; }, get tex() { return TX; }, get buf() { return { TG, fixed }; } };
+  return { init, load, sea, mesh, kind, kindMesh, setProps, bakeCity, frame, project, inView, setQuality, adapt, stat, BW, get gl() { return gl; }, get q() { return q; }, get cfg() { return cfg; }, get scaleK() { return pace.k; }, reset() { rst = 2; }, get tex() { return TX; }, get buf() { return { TG, fixed }; } };
 })();

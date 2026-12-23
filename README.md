@@ -12,6 +12,12 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **Drift:** hold BRAKE and steer hard at speed, let go to shoot out.
 - **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, T aim while riding, C duck, Q switch, R reload, Z zoom, M radio, P phone, Enter accept an order. Mouse: hold the right button to aim, left button to fire.
 
+## Update 2026-12-22, night: the water
+- **The city is on an island now.** The skyscrapers around the map are gone. There is open sea on every side, with a promenade, palms, benches, a sea wall with a rail, a lighthouse that turns at night, buoys, and hills far off in the haze. Nobody swims and nobody gets past the rail, however fast or high you come at it. Grenades and rockets that go over land in the water.
+- **Sunrise and sunset over the water**, with clouds that burn orange and pink and stay lit a few minutes after the sun is gone. Sunrise is east, sunset is west.
+- **A real moon.** It rises when the sun goes down, crosses the sky, lights the streets, and shines on the water. Full on some nights, a crescent-to-half on others.
+- Test Mode has a **Time of day** switch in the phone's Settings to jump to sunrise, noon, sunset or night.
+
 ## Update 2026-12-22, late: things blow up
 - **Cars.** Every car on the map takes damage: it smokes, catches fire, the driver jumps out and runs, and a few seconds later it goes off, flips, throws its doors, hood and wheels and leaves a burnt shell that keeps burning. Other traffic pulls out around the wreck. Cars, fuel drums and gas pumps standing close set each other off.
 - **Real explosions.** Fire and smoke come from a fluid simulation made for this game, not from a cartoon puff. They light up the whole street, throw people (and you) through the air, leave scorch marks, set off car alarms and make the ground jump. The boom takes its time to reach you.

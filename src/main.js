@@ -123,6 +123,9 @@ function gather(t, env, C) {
   G.boom.draw(items, scene, C);
   // the scooters on show outside Volt Cycles
   for (const d of G.city.places.display || []) if (Math.abs(d.x - e[0]) < 70 && Math.abs(d.z - e[2]) < 70 && seen(d.x, d.z)) G.SCOOT.draw(items, G.M4.mul(G.M4.trs(d.x, d.y || .16, d.z, d.h), G.M4.Rz(.15)), { steer: .42, off: true, kind: d.kind }, d);
+  // the lighthouse turns, buoys bob and blink
+  { const l = G.city.places.light, n = env.night, sy = G.city.coast.y; if (l && n > .2) { const a = G.simT * .85, d = Math.atan2(e[0] - l.x, e[2] - l.z), F = G.models.fx, k = n * n * .5; for (const o of [0, Math.PI]) { const w = Math.pow(Math.max(0, Math.cos(G.angDiff(a + o, d))), 90); fx.push({ mesh: F.cone, m: G.M4.mul(G.M4.trs(l.x, l.y, l.z, a + o, .02), new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 230, 0, 0, 0, 0, 1])), col: [.13 * k, .12 * k, .085 * k], a: 1 }); if (w > .02) fx.push({ mesh: F.glow, m: billboardM(C, [l.x, l.y, l.z], 3 + 11 * w), col: [3 * k * w, 2.7 * k * w, 1.9 * k * w], a: 1 }); } fx.push({ mesh: F.glow, m: billboardM(C, [l.x, l.y, l.z], 2.6), col: [1.4 * k, 1.2 * k, .8 * k], a: 1 }); }
+    for (const b of G.city.places.buoys || []) { const dx = b.x - e[0], dz = b.z - e[2], q = dx * dx + dz * dz; if (q > 90000 || !G.R.inView(b.x, 0, b.z, 4)) continue; const t = G.simT * 1.1 + b.p, on = (G.simT * .5 + b.p) % 1 < .16; items.push({ mesh: b.red ? G.models.buoyR : G.models.buoyG, m: G.M4.mul(G.M4.trs(b.x, sy + Math.sin(t) * .14, b.z, b.p, Math.sin(t * .8) * .09, 0), G.M4.Rz(Math.sin(t * .67 + 1) * .10)), ns: true }); if (on && n > .15) fx.push({ mesh: G.models.fx.glow, m: billboardM(C, [b.x, sy + 3.1, b.z], 1.5), col: (b.red ? [2.2, .22, .12] : [.2, 2, .5]).map(v => v * n * .7), a: 1 }); } }
   // traffic light bulbs
   const S = G.models.signal;
   for (const sig of G.city.signals) {
@@ -260,7 +263,7 @@ async function boot() {
   scene.chunks = G.city.chunks().map(c => { const o = { cx: c.cx, cz: c.cz, bb: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const [k, mb] of [['big', c.mb], ['det', c.det], ['dec', c.dec], ['cut', c.cut]]) if (mb && mb.nv) { o[k] = G.R.mesh(mb); for (let i = 0; i < 3; i++) { o.bb[i] = Math.min(o.bb[i], mb.bb[i]); o.bb[i + 3] = Math.max(o.bb[i + 3], mb.bb[i + 3]); } } c.mb = c.det = c.dec = c.cut = null; return o; });
   G.R.setProps(G.city.props()); G.R.bakeCity(scene.chunks, G.city.bounds(), G.city.lampMap(), G.city.grassMap());
   await at('Waking the neighbors');
-  G.traffic.spawn(46, 5); G.peds.spawn(110); G.combat.init(); G.life.init();
+  G.R.sea(G.city.coast); G.traffic.spawn(46, 5); G.peds.spawn(110); G.combat.init(); G.life.init();
   const H = G.city.home; G.player.place(H.x + 3.2, H.z + 1.2, 0); G.slot = 0;
   refreshDriveways(); snapCamera(); G.hud.buildMap(); G.hud.initControls(); G.SKY.weather(G.runnr.day(), G.runnr.hour(), 99);
   title = Object.assign({ t: 0, cam: { eye: [0, 1, 0], at: [0, 0, 0], fov: .8, yaw: 0, focus: [0, 0, 0], hour: 18.05, cut: true } }, G.city.titleSpot || { x: G.city.xs[4] + 8.6, z: G.city.zs[3] + 2.4, h: -1.18 });

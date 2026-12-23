@@ -93,7 +93,7 @@ G.player = (function () {
     ground(); S.fall = 2.0; S.v = 0; S.shake = 1; S.toss = { vx, vy, vz, t: 0, up: true }; S.fallDir = Math.cos(S.h - Math.atan2(vx, vz)) > 0 ? 1 : -1; sound('thud', .8); G.emit && G.emit('crash', { sev: 6, why: 'blast' });
   }
   function tumble(dt) {
-    const r = S.rag, d = S.sled; if (!r) return; r.t += dt; r.vy -= 13 * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt; r.yaw += r.yv * dt; const g = heightAt(r.x, r.z);
+    const r = S.rag, d = S.sled; if (!r) return; r.t += dt; r.vy -= 13 * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt; r.yaw += r.yv * dt; edge(r, .9); const g = heightAt(r.x, r.z);
     if (r.y < g) { r.y = g; if (r.vy < -1.6) { r.vy *= -.28; sound('thud', .35); if (G.fx && G.fx.dust) G.fx.dust(r.x, g, r.z, 3, .6); } else r.vy = 0; const k = Math.exp(-4.2 * dt); r.vx *= k; r.vz *= k; r.yv *= k; }
     for (const b of [...G.city.query(r.x, r.z, 1), ...G.extraSolids()]) if (b.h > .5 && r.y < b.h && r.x > b.x0 - .3 && r.x < b.x1 + .3 && r.z > b.z0 - .3 && r.z < b.z1 + .3) { r.vx *= -.25; r.vz *= -.25; r.x += r.vx * dt * 2; r.z += r.vz * dt * 2; }
     d.roll += (1.38 * S.fallDir - d.roll) * Math.min(1, dt * 9); d.yaw += d.yv * dt; d.yv *= Math.exp(-2.6 * dt); if (S.v > 2 && G.fx && G.fx.spark) G.fx.spark(S.x, S.y + .08, S.z, dt * .5);
@@ -199,7 +199,9 @@ G.player = (function () {
     }
     S.inHole = false; collide(false); return finish();
   }
-  function finish() { S.shake = Math.max(0, S.shake - .03); }
+  function finish() { S.shake = Math.max(0, S.shake - .03); if (edge(S, .98) && S.v > 1) { S.v *= .82; if (S.air) S.v *= .6; } }
+  /* nobody gets past the rail along the water, however high they jump */
+  function edge(o, m) { const c = G.city.coast; if (!c || !c.x1) return false; const x = clamp(o.x, c.x0 + m, c.x1 - m), z = clamp(o.z, c.z0 + m, c.z1 - m); if (x === o.x && z === o.z) return false; if (o.vx != null && x !== o.x) o.vx *= -.25; if (o.vz != null && z !== o.z) o.vz *= -.25; o.x = x; o.z = z; return true; }
   function launch(vy) { if (S.drift) endDrift(false); S.slip = 0; S.air = true; S.airT = 0; S.vy = vy; T().begin(S); S.gv = 0; }
   /* what is under this spot for something at height y: ground, ramps, and flat tops low enough to land on */
   function support(x, z, y) {
@@ -211,7 +213,7 @@ G.player = (function () {
     S.shake = Math.max(0, S.shake - .03);
     if (S.fall > 0) { const q = S.toss; if (!q) { S.fall -= dt; return; }   // thrown by a blast: fly, hit the ground, slide, lie there, get up
       q.vy -= 13 * dt; q.t += dt; const nx = S.x + q.vx * dt, nz = S.z + q.vz * dt; let hit = false; for (const b of [...G.city.query(nx, nz, 1), ...G.extraSolids()]) if (b.h > .45 && S.y < b.h - .1 && nx > b.x0 - .3 && nx < b.x1 + .3 && nz > b.z0 - .3 && nz < b.z1 + .3) { hit = true; break; } if (hit) { q.vx *= -.2; q.vz *= -.2; } else { S.x = nx; S.z = nz; }
-      S.y += q.vy * dt; const g = heightAt(S.x, S.z); if (S.y <= g) { if (q.up) { q.up = false; sound('thud', .7); if (G.fx) G.fx.dust(S.x, g, S.z, 8, 1); } S.y = g; q.vy = 0; const k = Math.exp(-5 * dt); q.vx *= k; q.vz *= k; S.fall -= dt; } if (S.fall <= 0) S.toss = null; return; }
+      S.y += q.vy * dt; const g = heightAt(S.x, S.z); if (S.y <= g) { if (q.up) { q.up = false; sound('thud', .7); if (G.fx) G.fx.dust(S.x, g, S.z, 8, 1); } S.y = g; q.vy = 0; const k = Math.exp(-5 * dt); q.vx *= k; q.vz *= k; S.fall -= dt; } edge(S, .9); if (S.fall <= 0) S.toss = null; return; }
     const injK = 1 - S.inj / 300, mx = inp.mx || 0, my = inp.my || 0, m = Math.min(1, Math.hypot(mx, my)), yaw = G.camYaw != null ? G.camYaw : S.h;
     let dx = 0, dz = 0;
     if (m > .12) { dx = Math.sin(yaw) * my - Math.cos(yaw) * mx; dz = Math.cos(yaw) * my + Math.sin(yaw) * mx; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
@@ -225,7 +227,7 @@ G.player = (function () {
     S.surf = G.city.surface(S.x, S.z); S.y += (heightAt(S.x, S.z) - S.y) * Math.min(1, dt * 12);
     const r = .3, out = b => { const nx = clamp(S.x, b.x0, b.x1), nz = clamp(S.z, b.z0, b.z1), ddx = S.x - nx, ddz = S.z - nz, d = Math.hypot(ddx, ddz); if (d < r) { if (d < 1e-4) { S.x += r; return; } S.x += ddx / d * (r - d); S.z += ddz / d * (r - d); } };
     for (const b of G.city.query(S.x, S.z, 1.5)) if (b.h >= .45 && b.h > S.y + S.lift - .1) out(b); for (const b of G.extraSolids()) out(b);
-    S.odo += Math.abs(S.v) * dt;
+    edge(S, .9); S.odo += Math.abs(S.v) * dt;
   }
   /* circle vs boxes and parked or driveway cars */
   function collide(falling) { const r = .42; for (const b of G.city.query(S.x, S.z, 2)) push(b, r, falling); for (const b of G.extraSolids()) push(b, r, falling); }

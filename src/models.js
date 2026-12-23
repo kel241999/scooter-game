@@ -146,10 +146,14 @@ G.models = (function () {
     const g = new MB();
     { const c0 = g.vert([0, 0, 0], [0, 0, 1], [1, 1, 1]), rr = []; for (let j = 1; j <= 5; j++) { const q = [], f = Math.pow(1 - j / 5, 2.2); for (let i = 0; i <= 20; i++) { const t = i / 20 * 6.2832; q.push(g.vert([Math.cos(t) * j / 5, Math.sin(t) * j / 5, 0], [0, 0, 1], [f, f, f])); } rr.push(q); } for (let i = 0; i < 20; i++) { g.face(c0, rr[0][i], rr[0][i + 1]); for (let j = 0; j < 4; j++) { g.face(rr[j][i], rr[j + 1][i], rr[j + 1][i + 1]); g.face(rr[j][i], rr[j + 1][i + 1], rr[j][i + 1]); } } }
     F.glow = G.R.mesh(g);
+    const cn = new MB(); for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3, c = Math.cos(a), s = Math.sin(a), w = z => .5 + z * 11, R0 = [0, .06, .3, 1].map((z, i) => [-1, 0, 1].map(q => cn.vert([c * q * w(z), s * q * w(z), z], [0, 1, 0], q ? [0, 0, 0] : [[.9, .62, .34, 0][i], [.9, .62, .34, 0][i], [.9, .62, .34, 0][i]]))); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { cn.face(R0[i][j], R0[i][j + 1], R0[i + 1][j + 1]); cn.face(R0[i][j], R0[i + 1][j + 1], R0[i + 1][j]); } } F.cone = G.R.mesh(cn);
     const sp = new MB(); sp.box(0, -.02, 0, .04, .04, .04, WHITE, 0, 0, true); F.spark = G.R.mesh(sp);
     return F;
   }
+  /* channel buoy: a float, a cage on top of it and a lamp */
+  function buoy(col) { const b = new MB(), c = C(col), dk = C('#2a2d30'); b.m(MT.gloss, () => { b.lathe([[0, -.7], [.95, -.6], [1.15, -.15], [1.15, .35], [1.0, .55], [.5, .62], [0, .62]], c, 20); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + .4; b.rod([Math.cos(a) * .7, .6, Math.sin(a) * .7], [Math.cos(a) * .22, 2.6, Math.sin(a) * .22], .045, c, 6); } b.cyl(0, 1.5, 0, .46, .05, 14, c); b.cyl(0, 2.55, 0, .30, .10, 14, dk); b.box(0, 1.7, 0, .5, .75, .02, c); }); b.m(MT.lens, () => { b.cyl(0, 2.65, 0, .13, .30, 12, c); }); return G.R.mesh(b); }
   M.init = function () {
+    M.buoyR = buoy('#b3221a'); M.buoyG = buoy('#157a3c');
     M.cars = G.CARS.build();
     G.PEOPLE.build(); G.SCOOT.build(); G.DOGS.build(); M.beam = beam(); M.ring = ring();
     M.weapons = weapons(); M.signal = signal(); M.fx = fxMeshes();
