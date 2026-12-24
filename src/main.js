@@ -3,8 +3,9 @@
 G.events = {};
 G.on = (e, f) => (G.events[e] = G.events[e] || []).push(f);
 G.emit = (e, d) => (G.events[e] || []).forEach(f => f(d));
-G.settings = { gfx: matchMedia('(pointer:coarse)').matches ? 1 : 2, vol: .7, weather: 'auto' };
+G.settings = { gfx: matchMedia('(pointer:coarse)').matches ? 0 : 2, vol: .7, weather: 'auto' };
 try { Object.assign(G.settings, JSON.parse(localStorage.getItem('scoot.settings') || '{}')); } catch (e) { }
+if (!G.settings.smooth) { G.settings.smooth = 1; if (matchMedia('(pointer:coarse)').matches && !window.HOLD) { G.settings.gfx = 0; G.settings.own = false; } }   // Smooth is new: every phone starts on it once
 G.saveSettings = () => { try { localStorage.setItem('scoot.settings', JSON.stringify(G.settings)); } catch (e) { } };
 G.simT = 0; G.clockMs = 0;
 
@@ -126,7 +127,7 @@ const scene = { chunks: [], items: [], chars: [], fx: [], parts: null, hurt: 0, 
 const colorCache = {};
 const tint = hex => colorCache[hex] || (colorCache[hex] = G.col(hex));
 function gather(t, env, C) {
-  const items = scene.items = [], chars = scene.chars = [], fx = scene.fx = [], P = G.player.S, e = C.eye;
+  G.R.blobs0(); const items = scene.items = [], chars = scene.chars = [], fx = scene.fx = [], P = G.player.S, e = C.eye;
   const out = { items, chars, fx, cam: C }, seen = (x, z) => { const dx = x - e[0], dz = z - e[2]; return dx * dx + dz * dz < 2600 || G.R.inView(x, 1, z, 4); };
   for (const c of G.city.parked) { if (c.gone) continue; const dx = c.x - e[0], dz = c.z - e[2]; if (dx * dx + dz * dz < 150 * 150 && seen(c.x, c.z)) G.CARS.draw(items, { x: c.x, z: c.z, y: c.y || 0, ry: c.ry, type: c.type, mul: tint(c.color), id: c }, !!c.blink, C, env.night); }
   for (const h of G.city.houses) if (h.car && !h.car.gone && G.runnr.isHome(h)) { const c = h.car, dx = c.x - e[0], dz = c.z - e[2]; if (dx * dx + dz * dz < 130 * 130 && seen(c.x, c.z)) G.CARS.draw(items, { x: c.x, z: c.z, y: .15, ry: c.ry, type: c.type, mul: tint(c.color), id: c }, !!c.blink, C, env.night); }
@@ -173,6 +174,12 @@ function billboardM(C, p, s) {
   return new Float32Array([r[0] * s, r[1] * s, r[2] * s, 0, u[0] * s, u[1] * s, u[2] * s, 0, -f[0], -f[1], -f[2], 0, p[0], p[1], p[2], 1]);
 }
 /* the lights nearest you: street lamps, signs, headlights, police lights and muzzle flashes. Farther lamps are in the city light map. */
+const halo = scene.halo = { a: new Float32Array(12 * 100), n: 0 };
+/* the glow around street lamps in the damp night air */
+function halos(env, C) {
+  halo.n = 0; if (env.night < .1 || !G.R.cfg.fwd) return; const A = halo.a, e = C.eye, W = G.SKY.W, w = 1 + (W ? W.rain * .8 + W.wet * .5 : 0);
+  for (const l of G.city.lamps) { const dx = l[0] - e[0], dz = l[2] - e[2], d = Math.sqrt(dx * dx + dz * dz); if (d > 130 || d < 1.5 || halo.n >= 99 || !G.R.inView(l[0], l[1], l[2], 3)) continue; const c = l[3] || [1, .66, .34], k = env.night * (l[4] || 1) * (1 - G.smooth(70, 130, d)) * .6 * w, o = halo.n++ * 12; A[o] = l[0]; A[o + 1] = l[1] - .1; A[o + 2] = l[2]; A[o + 3] = (l[1] > 5 ? 2.5 : 1.5) + d * .012; A[o + 4] = c[0] * k; A[o + 5] = c[1] * k; A[o + 6] = c[2] * k; A[o + 7] = 1; A[o + 8] = 0; A[o + 9] = 1; A[o + 10] = 1; A[o + 11] = .2; }
+}
 function lights(env, C) {
   const P = C.focus ? { x: C.focus[0], z: C.focus[2] } : G.player.S, L = [];
   if (env.night > .02) for (const l of G.city.lamps) {
@@ -224,7 +231,7 @@ function render(dt, view) {
   }
   const env = envNow = atmosphere(dt, view && view.hour != null ? view.hour : G.runnr.hour()); G.flashK = G.lerp(6, 1, env.night); G.night = env.night; if (view && view.look) view.look(env);
   G.lodK = G.clamp(.546 / Math.tan(C.fov / 2), 1, 5);   // looking through a scope brings far things close: draw them as if they were
-  lights(env, C); if (view && view.light) env.lights = view.light.concat(env.lights); gather(G.simT, env, C);
+  lights(env, C); halos(env, C); if (view && view.light) env.lights = view.light.concat(env.lights); gather(G.simT, env, C);
   scene.parts = G.fx.update(dt, env, C); G.marks.update(dt); scene.marks = G.marks.data(C);
   Object.assign(scene, view ? { hurt: 0, gray: 0, fade: Math.max(fadeIn = Math.max(0, fadeIn - dt * 1.7), G.mission.fade) } : ending(dt));
   if (G.camJump) { G.camJump = false; snapCamera(); }
@@ -243,7 +250,7 @@ G.peek = function (d, out = 0, back = 2) {
 function lower() { if (!G.settings.gfx) return false; G.settings.gfx--; G.saveSettings(); return true; }
 function pace(ms) {
   if (!G.R.adapt(ms) || G.settings.own || !lower()) return; G.R.setQuality(G.settings.gfx);
-  if (running) G.hud.toast('Graphics set to ' + ['Low', 'Medium'][G.settings.gfx] + ' to keep the game smooth. Change it in Settings.', 'info');
+  if (running) G.hud.toast('Graphics set to ' + ['Smooth', 'Medium'][G.settings.gfx] + ' to keep the game smooth. Change it in Settings.', 'info');
 }
 /* two starts in a row that never got going, or the graphics chip giving up twice in five minutes: start lower */
 const note = (k, v) => { try { if (v === undefined) return +localStorage.getItem('scoot.' + k) || 0; localStorage.setItem('scoot.' + k, v); } catch (e) { } return 0; };

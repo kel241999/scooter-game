@@ -154,7 +154,7 @@ G.hud = (function () {
     else if (tab === 'tricks') tricksApp(b);
     else {
       const S = G.settings, seg = (key, list, cur) => `<div class="seg">${list.map(([v, n]) => `<button data-set="${key}:${v}" class="${String(cur) === String(v) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-      b.innerHTML = `<div class="card"><div class="k">Graphics</div>${seg('gfx', [[0, 'Low'], [1, 'Medium'], [2, 'High']], S.gfx)}<div class="dim" style="margin-top:6px">Try Low if the game feels slow or your phone runs hot.</div></div>
+      b.innerHTML = `<div class="card"><div class="k">Graphics</div>${seg('gfx', [[0, 'Smooth'], [1, 'Medium'], [2, 'High']], S.gfx)}<div class="dim" style="margin-top:6px">Smooth is the fastest and the sharpest while you ride. Medium and High add mirror reflections and softer light, and ask a lot more of your phone.</div></div>
       <div class="card"><div class="k">Motion blur</div>${seg('smear', [[0, 'Off'], [1, 'On']], S.smear ? 1 : 0)}<div class="dim" style="margin-top:6px">Off keeps the street sharp while you ride.</div></div>
       <div class="card"><div class="k">Weather</div>${seg('weather', [['auto', 'auto'], ['clear', 'clear'], ['rain', 'rain']], S.weather || 'auto')}</div>
       <div class="card"><div class="k">Blood</div>${seg('blood', [[1, 'On'], [0, 'Off']], S.blood === 0 ? 0 : 1)}</div>

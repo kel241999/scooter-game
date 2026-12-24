@@ -12,6 +12,13 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **Drift:** hold BRAKE and steer hard at speed, let go to shoot out.
 - **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, T aim while riding (K or T twice for auto aim), C duck, Q switch, R reload, Z zoom, M radio, P phone, Enter accept an order. Mouse: hold the right button to aim (click it twice and hold for auto aim), left button to fire.
 
+## Update 2026-12-24: Smooth
+- **A new graphics setting, Smooth, and every phone starts on it.** It draws the way the basketball game does: one sharp picture straight to the screen, with clean edges, instead of putting a small one together from several earlier pictures. Nothing smears or shimmers while you ride, and it is both sharper and lighter on the phone than Medium. It takes the place of Low. Medium and High are still in Settings, with mirror reflections in puddles and softer light.
+- **Fewer hiccups.** Fire, smoke, blood and sparks are made ready behind the title screen, so the first explosion no longer stops the game for a moment. The game leaves about a third less rubbish in memory for the phone to clean up.
+- **Less drawn for nothing.** Grass is only drawn where grass grows and where you are looking (that alone was half of all the triangles). People far down the street take up a new pose every other picture. The light of the sky is worked out a few times a minute, not 60 times a second. The graphics chip is not told things it already knows.
+- **New in Smooth:** a glow around street lamps at night, soft shadows on the ground under cars and people, greener trees at night.
+- Under the hood: `src/fwd.js` cuts the material and light shaders of `src/shaders.js` apart and puts them together again so that a surface is lit while it is drawn. In `src/gl.js` that is `cfg.fwd`, `lit()` and `finishFwd()`; `drawGrass()`, `warmUp()` and `same()` serve every setting. `skylight()` is in `src/sky.js`.
+
 ## Update 2026-12-23, evening: a sharp, steady ride, a clean map, gun stores
 - **No more blur while you ride.** Motion blur is off (Settings can turn it back on), and the moving picture is put together from finer textures and sharper frames.
 - **Steady.** The scooter no longer jerks back and forth in the picture when a frame comes late: the camera follows the same way at any frame rate, and the time steps are evened out. The game finds the level your phone can hold, stays there, and starts from it the next time. The finished picture keeps its size, so nothing jumps while it looks for it.

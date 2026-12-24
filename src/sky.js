@@ -38,10 +38,25 @@ G.SKY = (function () {
   /* the moon: up in the east as the sun goes down, down in the west by morning. How far it runs behind the sun changes from day to
      day, so it is full on some nights and waxing or waning on others, always bright enough to see by */
   function moonAt(hour, day) { const lag = PI * (1 + .36 * Math.sin((day || 0) * 1.1)), t = (hour - 6) / 12 * PI - lag, v = [Math.cos(t) * .82, Math.sin(t) * .84, -.30], l = Math.hypot(...v); return v.map(q => q / l); }
+  /* the light of the whole sky at one time of day. It is added up from every direction, which takes a while, so it is worked out every 45
+     seconds of game time and everything between two of those is a blend of both */
+  const BOWL = [0, 1].map(() => ({ k: null, cv: -9, at: 0, sh: new Float32Array(27), up: [0, 0, 0] })); let bowlN = 0;
+  function bowl(k) {
+    let o = BOWL.find(q => q.k === k && Math.abs(q.cv - W.cover) < .01); if (o) { o.at = ++bowlN; return o; }
+    o = BOWL.find(q => q.k === k) || (BOWL[0].at < BOWL[1].at ? BOWL[0] : BOWL[1]); o.k = k; o.cv = W.cover; o.at = ++bowlN;
+    const th = (k * .0125 - 6) / 12 * PI, l = Math.hypot(Math.cos(th) * .8, Math.sin(th), .45), y = Math.sin(th) / l, night = 1 - ss(-.09, .05, y), cover = W.cover, dull = ss(.6, .92, cover), az = Math.atan2(Math.cos(th) * .8, .45), sh = o.sh, up = o.up; up[0] = up[1] = up[2] = 0;
+    sh.fill(0); const ca = Math.cos(az), sa = Math.sin(az), w = 2 * PI / DN;
+    look(tab, y, (A, B, t) => { for (let i = 0; i < DN; i++) { const d = dirs[i], x = d[0] * ca + d[2] * sa, z = -d[0] * sa + d[2] * ca, yy = d[1], hz = Math.exp(-yy * 5);
+      const Q = [1, yy, z, x, x * yy, yy * z, 3 * z * z - 1, x * z, x * x - yy * yy];
+      for (let c = 0; c < 3; c++) { let L = G.lerp(A[i][c], B[i][c], t); const gr = .30 * E0 / PI * (.2 + .8 * Math.max(y, 0)) * ss(-.12, .25, y) * [.92, .98, 1.06][c]; L = G.lerp(L * (1 + .55 * cover * (1 - dull)), gr * (.75 + .5 * yy), dull); L += night * ([.010, .0165, .034][c] * (1 - .3 * dull) + [.036, .031, .034][c] * hz * .26 + dull * .007);
+        up[c] += L * yy * w / PI; for (let k = 0; k < 9; k++) sh[k * 3 + c] += L * Q[k] * w * KN[k] * AMB; } } });
+    return o;
+  }
+  function skylight(hour) { const h = hour / .0125, k = Math.floor(h), t = h - k, A = bowl(k), B = bowl(k + 1); for (let i = 0; i < 27; i++) sh[i] = A.sh[i] + (B.sh[i] - A.sh[i]) * t; return [0, 1, 2].map(i => A.up[i] + (B.up[i] - A.up[i]) * t); }
   function env(hour) {
     if (!tab) prep();
     const th = (hour - 6) / 12 * PI, sv = [Math.cos(th) * .8, Math.sin(th), .45], l = Math.hypot(...sv); for (let i = 0; i < 3; i++) sv[i] /= l;
-    const y = sv[1], night = 1 - ss(-.09, .05, y), cover = W.cover, dull = ss(.6, .92, cover), az = Math.atan2(sv[0], sv[2]);
+    const y = sv[1], night = 1 - ss(-.09, .05, y), cover = W.cover, dull = ss(.6, .92, cover);
     const T = look(sunT, y, lerp3), vis = ss(-.02, .03, y) * (1 - .93 * dull); let sun = sv, sunC = T.map(v => v * E0 / PI * vis);
     // the moon takes over once the sun is well down
     const moon = moonAt(hour, G.runnr && G.runnr.day ? G.runnr.day() - (hour < 12 ? 1 : 0) : 0), lit = .5 - .5 * (sv[0] * moon[0] + sv[1] * moon[1] + sv[2] * moon[2]), mk = ss(-.06, -.16, y) * (1 - .8 * dull) * ss(.05, .26, moon[1]) * lit;
@@ -50,11 +65,7 @@ G.SKY = (function () {
     // clouds are high up: they keep the sun a while after it has left the street, and burn pink
     const aft = y > -.085, cT = look(sunT, Math.max(y + .022, .012), lerp3).map((v, i) => Math.max(v, [.05, .012, .009][i]) * ss(-.085, -.012, y));
     // light from the whole sky, as nine numbers
-    sh.fill(0); const ca = Math.cos(az), sa = Math.sin(az), w = 2 * PI / DN; let up = [0, 0, 0];
-    look(tab, y, (A, B, t) => { for (let i = 0; i < DN; i++) { const d = dirs[i], x = d[0] * ca + d[2] * sa, z = -d[0] * sa + d[2] * ca, yy = d[1], hz = Math.exp(-yy * 5);
-      const Q = [1, yy, z, x, x * yy, yy * z, 3 * z * z - 1, x * z, x * x - yy * yy];
-      for (let c = 0; c < 3; c++) { let L = G.lerp(A[i][c], B[i][c], t); const gr = .30 * E0 / PI * (.2 + .8 * Math.max(y, 0)) * ss(-.12, .25, y) * [.92, .98, 1.06][c]; L = G.lerp(L * (1 + .55 * cover * (1 - dull)), gr * (.75 + .5 * yy), dull); L += night * ([.010, .0165, .034][c] * (1 - .3 * dull) + [.036, .031, .034][c] * hz * .26 + dull * .007);
-        up[c] += L * yy * w / PI; for (let k = 0; k < 9; k++) sh[k * 3 + c] += L * Q[k] * w * KN[k] * AMB; } } });
+    const up = skylight(hour);
     // the disc itself: blinding white high up, a burning orange ball at the horizon
     const tm = Math.max(T[0], T[1], T[2], 1e-5), hi = ss(.04, .32, y), dsc = T.map(v => G.lerp(Math.pow(v / tm, .62) * 24 * ss(-.045, -.012, y) * (1 - .93 * dull), v * 900 * vis, hi));
     const gold = ss(-.05, .04, y) * (1 - ss(.12, .42, y));

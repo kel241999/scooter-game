@@ -132,19 +132,27 @@ G.CARS = (function () {
      the simple body), the middle one, any wheel at all, wheels in the shadow, and from where on only the coarse body is drawn */
   const T = G.M4, LOD = [[12, 26, 5, 12, 62, 16, 52], [14, 34, 7, 18, 90, 24, 74], [15, 38, 9, 24, 100, 30, 95]];
   const lod = () => LOD[G.R.q == null ? 1 : G.R.q], closer = () => (G.lodK || 1) * (1 - .12 * (G.R.thin || 0));
+  /* m, moved to x y z of its own, turned by a around the upright axis, rolled by b, made s big: a wheel. Written into o, so a car keeps using the same few matrices */
+  function wheelAt(o, m, x, y, z, a, b, s) {
+    const c = Math.cos(a) * s, n = Math.sin(a) * s, cb = Math.cos(b), sb = Math.sin(b), ns = n * sb, nc = n * cb, cs = c * sb, cc = c * cb, sc = s * cb, ss = s * sb;
+    for (let i = 0; i < 3; i++) { const p = m[i], q = m[i + 4], r = m[i + 8]; o[i] = p * c - r * n; o[i + 4] = p * ns + q * sc + r * cs; o[i + 8] = p * nc - q * ss + r * cc; o[i + 12] = p * x + q * y + r * z + m[i + 12]; }
+    o[15] = 1; return o;
+  }
+  const mats = n => [...Array(n)].map(() => new Float32Array(16));
   function draw(out, c, braking, cam, night, sc) {
     const k = G.models.cars[c.type], key = c.id || c, m = T.trs(c.x, c.y || 0, c.z, c.ry != null ? c.ry : c.h, c.pitch || 0, c.roll || 0), F = G.frameN || 0, st = key._d || (key._d = { f: -9, spin: 0, x: c.x, z: c.z, h: 0, steer: 0 });
     const parked = c.v == null, h = c.ry != null ? c.ry : c.h, ds = parked ? 0 : (c.x - st.x) * Math.sin(h) + (c.z - st.z) * Math.cos(h);
     if (Math.abs(ds) < 3) { st.spin = (st.spin + ds / k.wr) % 6.2832; if (Math.abs(ds) > .004) st.steer += (G.clamp(G.angDiff(st.h, h) / ds * 2.6, -.46, .46) - st.steer) * .15; }
     const pm = st.f === F - 1 ? st.m : m, pw = st.f === F - 1 ? st.w : null; st.x = c.x; st.z = c.z; st.h = h; st.f = F; st.m = m;
     const dx = c.x - cam.eye[0], dz = c.z - cam.eye[2], d = Math.hypot(dx, dz), Q = lod(), K1 = closer(), far = d > (G.R.farCar || Q[1]) * K1, emi = parked || c.hold < 0 ? 0 : 1, mul = k.fixed ? WHITE : key._c === c.mul ? key._t : (key._c = c.mul, key._t = c.mul.map(v => v * (.5 + .22 * Math.min(1, c.mul[0] + c.mul[1] + c.mul[2]))));
-    const near = !far && d < (G.R.nearCar || Q[0]) * K1;
+    const near = !far && d < (G.R.nearCar || Q[0]) * K1; if (d < 70) G.R.blob(c.x, (c.y || 0) + .004, c.z, h, k.W * .56, k.L * .54, .72, 1);
     out.push({ mesh: d > Q[6] * K1 ? k.dot : far ? k.far : near ? k.main : k.mid, m, pm, mul, emi: parked ? 0 : emi, ns: !far });
     if (near) out.push({ mesh: k.glass, m, pm }); if (!far) out.push({ mesh: k.far, m, so: true });   // the simple body is enough for the shadow
     if (braking) out.push({ mesh: near ? k.brake : k.brakeF, m, pm, ns: true });
     if (k.lbR && c.lights) { const ph = (G.clockMs / 110 | 0) % 3, f = G.flashK || 1; out.push({ mesh: k.lbR, m, pm, emi: ph === 0 ? 1.4 * f : .05, ns: true }, { mesh: k.lbB, m, pm, emi: ph === 1 ? 1.4 * f : .05, ns: true }); }
-    if (d < Q[4] * K1) { const w = [], rr = k.rims[(key._r == null ? key._r = Math.abs(Math.round(Math.sin(c.x * 12.9 + c.z * 78.2) * 997)) : key._r) % k.rims.length], me = d < Q[2] * K1 ? rr.near : d < Q[3] * K1 ? rr.mid : rr.far, dark = d < Q[5] * K1; let i = 0;
-      for (const sz of [1, -1]) for (const sx of [1, -1]) { const s = k.wr, q = T.mul(m, T.mul(T.trs(sx * k.wx, k.wr, sz > 0 ? k.zf : k.zr, (sz > 0 ? st.steer : 0) + (sx > 0 ? 0 : Math.PI)), T.mul(T.Rx(sx * st.spin), SC(s)))); w.push(q); out.push({ mesh: me, m: q, pm: pw ? pw[i] : q, s, ns: true }); if (dark) out.push({ mesh: rr.shade, m: q, s, so: true }); if (d < Q[3] * K1) { const b = T.mul(m, T.mul(T.trs(sx * k.wx, k.wr, sz > 0 ? k.zf : k.zr, (sz > 0 ? st.steer : 0) + (sx > 0 ? 0 : Math.PI)), SC(s))); out.push({ mesh: rr.hub, m: b, pm: b, s, ns: true }); } i++; } st.w = w; } else st.w = null;
+    if (d < Q[4] * K1) { const w = [], rr = k.rims[(key._r == null ? key._r = Math.abs(Math.round(Math.sin(c.x * 12.9 + c.z * 78.2) * 997)) : key._r) % k.rims.length], me = d < Q[2] * K1 ? rr.near : d < Q[3] * K1 ? rr.mid : rr.far, dark = d < Q[5] * K1;
+      const B = st.B || (st.B = [mats(8), mats(8)]), W = B[F & 1], sp = k.wr, hub = d < Q[3] * K1;
+      for (let i = 0; i < 4; i++) { const sx = i & 1 ? -1 : 1, front = i < 2, z = front ? k.zf : k.zr, a = (front ? st.steer : 0) + (sx > 0 ? 0 : Math.PI), q = wheelAt(W[i], m, sx * k.wx, sp, z, a, sx * st.spin, sp); w.push(q); out.push({ mesh: me, m: q, pm: pw ? pw[i] : q, s: sp, ns: true }); if (dark) out.push({ mesh: rr.shade, m: q, s: sp, so: true }); if (hub) { const b = wheelAt(W[i + 4], m, sx * k.wx, sp, z, a, 0, sp); out.push({ mesh: rr.hub, m: b, pm: b, s: sp, ns: true }); } } st.w = w; } else st.w = null;
     if (sc && !parked && d < [15, 20, 26][G.R.q == null ? 1 : G.R.q] * K1 && !c.empty) driver(sc, c, k, m, st, h);
     return { k, m, pm, far, d };
   }
