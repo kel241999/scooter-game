@@ -31,6 +31,7 @@
 
 ## Heat instead of wanted stars
 - Cops, witnesses and doorbell cameras build a heat level.
+- Hitting somebody with the scooter by accident is not a crime. Riding off, hitting several people or pulling a weapon is. (Asked for 2026-12-25.)
 - High heat hurts the delivery side: your rating drops and customers recognize you.
 - Get deactivated from the app and your safe income is gone. That's the real fail state.
 

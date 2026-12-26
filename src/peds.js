@@ -8,6 +8,7 @@ G.peds = (function () {
   const hyp = (x, z) => Math.sqrt(x * x + z * z);   // Math.hypot is many times slower
   const DODGE = ['Watch out!', 'Damn, bro!', 'Slow down!', 'Bruh!', 'You see me?!', 'Whoa!'];
   const HYPE = ['AYYY!', 'Sheesh!', 'Do it again!', 'Yo, you see that?!', 'No way!', 'I got that on video!', 'Okay, scooter!', 'WOOO!'];
+  const NUDGE = ['Damn, bro!', 'Slow down!', 'You see me?!', 'You blind?!', 'Really?!'];   // a light bump
   const HIT = ['You blind?!', 'Really?!', 'I\'m calling somebody!', 'Ow, man!'];
   /* what you hear when you stand next to people who are talking to each other, or to their phone */
   const TALK = ['So I told her, it’s not the dog. It’s you.', 'You ever eat at Big Mama’s on a Sunday? Get there early.', 'They raised the rent again. Again!', 'My cousin bought one of those scooters. Sold it in a week.', 'Don’t look now. ...Okay, now look.', 'Twelve dollars. For a sandwich.', 'She said seven. It’s nine.', 'If it rains one more time, I’m moving.', 'Who’s watching the kids? ...I thought YOU were watching the kids.', 'You smell that? Somebody’s grilling.', 'He owes me forty bucks, and he waves at me like nothing happened.', 'I’m on my break. I’ve been on my break since ten.', 'Did you see that delivery guy last night? Flew right off the ramp.', 'I don’t trust a man who irons his jeans.', 'It’s not that hot. ...It’s pretty hot.', 'They closed that place? I loved that place.', 'Between you and me, I never liked that couch.', 'Tell your mother I said hello.', 'You can hear the water from here, if everybody shuts up.', 'I’m not saying I believe in ghosts. I’m saying the light was off.'];
@@ -68,6 +69,7 @@ G.peds = (function () {
       const ox = p.x, oz = p.z;
       if (p.state === 'out') { p.down = Math.min(1, p.down + dt * 4); continue; }
       if (p.rising > G.simT && p.state !== 'down' && p.state !== 'out') continue;   // on the way back up
+      if (p.mad && p.state === 'walk') { p.mad = false; if (G.combat.hothead(p)) { Object.assign(p, { state: 'out', x: 1e4, z: 1e4, look: G.models.randomLook(R), _a: null, _w: null }); continue; } }   // up again, and mad about it
       if (p.state === 'down') { p.down = Math.min(1, p.down + dt * 4); p.t -= dt; if (p.t <= 0) { p.state = p.spot ? 'return' : 'walk'; p.down = 0; if (p.blown) { p.blown = false; p.state = 'flee'; p.t = 9; p.fx = P.x; p.fz = P.z; p.side = R() < .5 ? 1 : -1; } else G.hud.bubble([p.x, 2, p.z], G.pick(R, HIT), 2, p); } continue; }
       if (p.state === 'flee') {
         p.t -= dt; const fx = p.x - p.fx, fz = p.z - p.fz, fd = hyp(fx, fz) || 1;
@@ -90,7 +92,10 @@ G.peds = (function () {
       }
       // collision with the scooter
       if (d < .72 && P.fall <= 0 && P.y < 1.3) {
-        if (Math.abs(P.v) > 2.2 && P.mode === 'ride') { G.PEOPLE && G.PEOPLE.jolt && G.PEOPLE.jolt(p, P.h + (R() - .5) * .5, Math.min(3, Math.abs(P.v) * .32), 'body'); p.prone = Math.cos(p.h - P.h) > 0; G.player.crash(Math.abs(P.v) * .7, 'ped'); p.state = 'down'; p.t = 3.2; p.down = 0; G.emit && G.emit('pedhit', p); continue; }
+        if (Math.abs(P.v) > 2.2 && P.mode === 'ride' && !(p.bumpT > G.combat.st.now)) {
+          if (G.combat.ranInto(p)) { p.state = 'down'; p.t = 3.2; p.down = 0; p.mad = !p.spot && R() < .12; continue; }   // hard: they go down. One in eight gets up swinging
+          const side = dx * Math.cos(P.h) - dz * Math.sin(P.h) >= 0 ? 1 : -1; p.state = 'dodge'; p.t = .4; p.dx = Math.cos(P.h) * side; p.dz = -Math.sin(P.h) * side; p.cross = null;
+          if (p.say <= 0) { G.hud.bubble([p.x, 2, p.z], G.pick(R, NUDGE), 1.6, p); p.say = 4; } continue; }
         const k = (.72 - d) / (d || 1); p.x += dx * k; p.z += dz * k;
       }
       if (p.state === 'dodge') {

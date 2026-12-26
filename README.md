@@ -12,6 +12,13 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **Drift:** hold BRAKE and steer hard at speed, let go to shoot out.
 - **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, T aim while riding (K or T twice for auto aim), C duck, Q switch, R reload, Z zoom, M radio, P phone, Enter accept an order. Mouse: hold the right button to aim (click it twice and hold for auto aim), left button to fire.
 
+## Update 2026-12-25: an accident is an accident
+- **Under 10 mph** you bump somebody: they stumble and say something, you stay on the scooter. No heat.
+- **Faster than that** they go down and so do you. Stay a few seconds until they are up and it is forgotten. Ride off and it is a hit and run: whoever saw it calls the police. A second person within a minute and a half is one right away.
+- **Crews keep their guns put away.** Hit one of them hard, or bump him three times, and he fights you with his fists while the rest watch. Fighting back with your fists brings no police for the punches. Pull a weapon, or run into the same crew again, and they all come, armed.
+- About one walker in eight gets up and wants to fight. Ride away and he lets it go.
+- Under the hood: `ranInto()`, `atScene()` and `squareUp()` in `src/combat.js`, `test/bump.js`.
+
 ## Update 2026-12-24: Smooth
 - **A new graphics setting, Smooth, and every phone starts on it.** It draws the way the basketball game does: one sharp picture straight to the screen, with clean edges, instead of putting a small one together from several earlier pictures. Nothing smears or shimmers while you ride, and it is both sharper and lighter on the phone than Medium. It takes the place of Low. Medium and High are still in Settings, with mirror reflections in puddles and softer light.
 - **Fewer hiccups.** Fire, smoke, blood and sparks are made ready behind the title screen, so the first explosion no longer stops the game for a moment. The game leaves about a third less rubbish in memory for the phone to clean up.
@@ -164,6 +171,7 @@ Locks and theft, more tech, the gang and RICO, races.
 - `node test/music.js` makes every sound, checks each melody against its chords and plays all twelve songs through without a speaker.
 - `node test/boom.js` blows up cars, drums, pumps and people, throws grenades, fires rockets, and sends traffic around a wreck.
 - `node test/aim.js` checks free aim, auto aim, shots from the hip, bullets, cover and path finding.
+- `node test/bump.js` rides into people, slow and hard, stays and rides off, and checks who fights, who shoots and who calls the police.
 - `node test/remount.js` falls off the scooter 420 times all over the city and checks that you get back on.
 - `node test/pacer.js` plays the slow-phone rules against made-up phones.
 - `python3 test/shots.py out 1` (Python Playwright) plays the whole game on a phone-size screen and saves screenshots. The last number is the graphics setting.

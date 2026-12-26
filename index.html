@@ -6723,6 +6723,7 @@ G.peds = (function () {
   const hyp = (x, z) => Math.sqrt(x * x + z * z);   // Math.hypot is many times slower
   const DODGE = ['Watch out!', 'Damn, bro!', 'Slow down!', 'Bruh!', 'You see me?!', 'Whoa!'];
   const HYPE = ['AYYY!', 'Sheesh!', 'Do it again!', 'Yo, you see that?!', 'No way!', 'I got that on video!', 'Okay, scooter!', 'WOOO!'];
+  const NUDGE = ['Damn, bro!', 'Slow down!', 'You see me?!', 'You blind?!', 'Really?!'];   // a light bump
   const HIT = ['You blind?!', 'Really?!', 'I\'m calling somebody!', 'Ow, man!'];
   /* what you hear when you stand next to people who are talking to each other, or to their phone */
   const TALK = ['So I told her, it’s not the dog. It’s you.', 'You ever eat at Big Mama’s on a Sunday? Get there early.', 'They raised the rent again. Again!', 'My cousin bought one of those scooters. Sold it in a week.', 'Don’t look now. ...Okay, now look.', 'Twelve dollars. For a sandwich.', 'She said seven. It’s nine.', 'If it rains one more time, I’m moving.', 'Who’s watching the kids? ...I thought YOU were watching the kids.', 'You smell that? Somebody’s grilling.', 'He owes me forty bucks, and he waves at me like nothing happened.', 'I’m on my break. I’ve been on my break since ten.', 'Did you see that delivery guy last night? Flew right off the ramp.', 'I don’t trust a man who irons his jeans.', 'It’s not that hot. ...It’s pretty hot.', 'They closed that place? I loved that place.', 'Between you and me, I never liked that couch.', 'Tell your mother I said hello.', 'You can hear the water from here, if everybody shuts up.', 'I’m not saying I believe in ghosts. I’m saying the light was off.'];
@@ -6783,6 +6784,7 @@ G.peds = (function () {
       const ox = p.x, oz = p.z;
       if (p.state === 'out') { p.down = Math.min(1, p.down + dt * 4); continue; }
       if (p.rising > G.simT && p.state !== 'down' && p.state !== 'out') continue;   // on the way back up
+      if (p.mad && p.state === 'walk') { p.mad = false; if (G.combat.hothead(p)) { Object.assign(p, { state: 'out', x: 1e4, z: 1e4, look: G.models.randomLook(R), _a: null, _w: null }); continue; } }   // up again, and mad about it
       if (p.state === 'down') { p.down = Math.min(1, p.down + dt * 4); p.t -= dt; if (p.t <= 0) { p.state = p.spot ? 'return' : 'walk'; p.down = 0; if (p.blown) { p.blown = false; p.state = 'flee'; p.t = 9; p.fx = P.x; p.fz = P.z; p.side = R() < .5 ? 1 : -1; } else G.hud.bubble([p.x, 2, p.z], G.pick(R, HIT), 2, p); } continue; }
       if (p.state === 'flee') {
         p.t -= dt; const fx = p.x - p.fx, fz = p.z - p.fz, fd = hyp(fx, fz) || 1;
@@ -6805,7 +6807,10 @@ G.peds = (function () {
       }
       // collision with the scooter
       if (d < .72 && P.fall <= 0 && P.y < 1.3) {
-        if (Math.abs(P.v) > 2.2 && P.mode === 'ride') { G.PEOPLE && G.PEOPLE.jolt && G.PEOPLE.jolt(p, P.h + (R() - .5) * .5, Math.min(3, Math.abs(P.v) * .32), 'body'); p.prone = Math.cos(p.h - P.h) > 0; G.player.crash(Math.abs(P.v) * .7, 'ped'); p.state = 'down'; p.t = 3.2; p.down = 0; G.emit && G.emit('pedhit', p); continue; }
+        if (Math.abs(P.v) > 2.2 && P.mode === 'ride' && !(p.bumpT > G.combat.st.now)) {
+          if (G.combat.ranInto(p)) { p.state = 'down'; p.t = 3.2; p.down = 0; p.mad = !p.spot && R() < .12; continue; }   // hard: they go down. One in eight gets up swinging
+          const side = dx * Math.cos(P.h) - dz * Math.sin(P.h) >= 0 ? 1 : -1; p.state = 'dodge'; p.t = .4; p.dx = Math.cos(P.h) * side; p.dz = -Math.sin(P.h) * side; p.cross = null;
+          if (p.say <= 0) { G.hud.bubble([p.x, 2, p.z], G.pick(R, NUDGE), 1.6, p); p.say = 4; } continue; }
         const k = (.72 - d) / (d || 1); p.x += dx * k; p.z += dz * k;
       }
       if (p.state === 'dodge') {
@@ -7590,20 +7595,21 @@ G.combat = (function () {
       o.hp -= dmg; if (part === 'legs') o.limp = 6;
       if (st.now > o.tough) { o.stagger = part === 'head' ? .5 : part === 'legs' ? .42 : .25; o.hurt = part === 'head' ? 1 : part === 'legs' ? 3 : 2; o.tough = st.now + o.stagger + .75; }   // no pinning somebody down with one long burst
       if (o.hp <= 0) { o.out = true; o.down = 0; o.outT = 0; o.low = 0; dropWeapon(o); return true; }
-      if (o.kind === 'crew' || o.kind === 'plug') { provoke(o, 'hit'); if (o.kind === 'crew' && !o.story && o.hp < 38 && o.state === 'hostile' && R() < .3) { o.state = 'flee'; o.t = 0; o.tac = null; } }
+      if (o.kind === 'crew' || o.kind === 'plug') { if (!(o.fair && how)) provoke(o, 'hit'); if (o.kind === 'crew' && !o.story && o.hp < 38 && o.state === 'hostile' && R() < .3) { o.state = 'flee'; o.t = 0; o.tac = null; } }
       return false;
     }
     return G.peds.hurt(o, dmg, from.x, from.z);
   }
   function dropWeapon(f) {
+    rearm(f);
     if (!f.weapon || f.kind === 'cop' && R() < .5) return;
     const w = W[f.weapon];
     drops.push({ x: f.x + (R() - .5), z: f.z + (R() - .5), weapon: f.weapon, ammo: w.mag ? Math.floor(w.mag * (.5 + R() * .8)) : 0, r: R() * 6.28, t: 0 });
   }
-  function onDown(o, by) {
+  function onDown(o, by, fair) {
     const isCop = o.kind === 'cop', isPed = o.out === undefined;
     st.killed++;
-    crime(isCop ? 'cop' : 'down', isCop ? 60 : 35, o.x, o.z, { loud: true, victim: o });
+    crime(isCop ? 'cop' : 'down', isCop ? 60 : fair ? 10 : 35, o.x, o.z, { loud: true, victim: o });
     if (isCop && !st.calm) { st.heat = Math.max(st.heat, 85); st.wanted = true; dispatch(); }
     if (isPed && by === 'player') G.peds.panic(o.x, o.z, 25);
   }
@@ -7611,11 +7617,51 @@ G.combat = (function () {
     if (f.kind === 'cop') return;
     for (const o of fighters) {
       if (o.out || o.gone || o.team !== f.team || dist(o, f) > 35) continue;
-      if (o.state === 'hostile') continue;
+      if (o.state === 'hostile') { rearm(o); continue; }
       o.state = o.weapon || R() < .5 ? 'hostile' : 'flee'; o.t = 0; o.calm = 0; o.tac = null; o.cool = Math.max(o.cool, .5 + R() * .5);
     }
     say(f, why === 'aimed' ? 'You pointing that at me?!' : G.pick(R, ANGRY), 2);
   }
+  /* ---------- running into people with the scooter. An accident is not an attack: it depends on how hard and on what you do next ---------- */
+  const SOFT = 4.5, SCENE = 18;   // m/s (10 mph) under which it is a bump. How far you get before you have left
+  const hard = [], crewHit = {};
+  /* true if they go down. Under 10 mph they stumble and tell you about it, and you stay up */
+  function ranInto(o) {
+    const p = P(), v = Math.abs(p.v), ped = o.out === undefined, foe = !ped && (o.state === 'hostile' || o.story); o.bumpT = st.now + 1.2;
+    jolt(o, p.h + (R() - .5) * .5, Math.min(3, v * .32), 'body');
+    if (v < SOFT) {
+      p.v *= .3; p.shake = Math.max(p.shake, .3); G.audio && G.audio.thud && G.audio.thud(.35); if (ped) return false;
+      o.stagger = Math.max(o.stagger, .5); o.px = (o.px || 0) + Math.sin(p.h) * 1.6; o.pz = (o.pz || 0) + Math.cos(p.h) * 1.6;
+      if (foe || o.kind === 'cop') return false;
+      o.nudge = st.now - (o.nudgeT || -99) < 20 ? o.nudge + 1 : 1; o.nudgeT = st.now;
+      if (o.nudge > 2) { o.nudge = 0; squareUp(o); } else say(o, 'Keep it moving.'); return false;
+    }
+    o.prone = Math.cos(o.h - p.h) > 0; G.player.crash(v * .7, 'ped');
+    if (!ped) {
+      if (o.kind === 'cop') { o.stagger = 2; if (!st.calm) { st.heat = Math.min(100, st.heat + 15); st.wanted = true; } return true; }
+      if (foe) { o.stagger = 2; provoke(o, 'hit'); crime('assault', 8, o.x, o.z, { victim: o }); return true; }
+      o.knock = 2; const again = st.now - (crewHit[o.team] ?? -99) < 40; crewHit[o.team] = st.now; if (again) provoke(o, 'hit'); else squareUp(o); return true;   // the first time is between you and him. Twice is no accident
+    }
+    while (hard.length && st.now - hard[0] > 90) hard.shift(); hard.push(st.now);
+    if (st.calm) return true;
+    if (hard.length > 1) { st.bump = null; leftThem(o.x, o.z); } else { st.bump = { x: o.x, z: o.z, t: 0 }; toast('Stay a moment. Leave now and it is a hit and run.', 'info'); }
+    return true;
+  }
+  /* whoever saw it remembers you until the call is made, and the police look for you a while */
+  function leftThem(x, z) { if (!crime('hitrun', 24, x, z)) return false; st.seenT = Math.min(st.seenT, -6); st.firm = true; return true; }
+  /* you knocked somebody over: wait until they are up and it is forgotten, ride off and whoever saw it calls it in */
+  function atScene(dt) {
+    const b = st.bump, p = P(); if (!b) return; if (st.outcome || st.calm) { st.bump = null; return; } b.t += dt; if (p.fall > 0) return;
+    const d = Math.hypot(p.x - b.x, p.z - b.z);
+    if (d > SCENE) { st.bump = null; if (leftThem(b.x, b.z)) toast('You left. That is a hit and run.', 'bad'); }
+    else if (b.t > 5 && Math.abs(p.v) < 2) { st.bump = null; toast('They are alright. You are good to go.', 'good'); }
+  }
+  /* somebody wants to settle it with his fists. The gun stays put away unless you bring a weapon into it */
+  function squareUp(f) { if (f.state === 'hostile') return; f.fair = true; f.fairT = 0; f.stash = f.weapon; f.weapon = null; f.brawl = null; f.state = 'hostile'; f.t = 0; f.calm = 0; f.tac = null; f.cool = Math.max(f.cool, .6); f.say = 0; say(f, 'Run up then!', 2); }
+  function rearm(f) { if (!f.fair) return; f.fair = false; f.weapon = f.stash || null; f.stash = null; f.brawl = null; f.tac = null; }
+  /* a walker you ran over who will not let it go. He leaves the crowd and fights you */
+  function hothead(q) { if (st.calm || st.outcome || dist(q, P()) > 14) return false; const f = spawn({ team: 'walker' + st.now, x: q.x, z: q.z, h: q.h, look: q.look, hp: 60, bye: true }); squareUp(f); return true; }
+
   // Resolve contact during extension, after the wind-up. A moving target can evade it.
   function contact(p,attack){
     const {k,n,h}=attack, F=FIST[attack.m], kick=attack.m==='kick';
@@ -7630,6 +7676,7 @@ G.combat = (function () {
     for(const q of G.peds.list) if(q.active && q.state!=='out') consider(q);
     if(!hit)return;
     if(F && hit.kind && hit.blk>st.now) { hit.blk=0; jolt(hit,h,F.k*.4,'body'); hit.px=(hit.px||0)+Math.sin(h)*.8; hit.pz=(hit.pz||0)+Math.cos(h)*.8; G.audio && G.audio.thud(.2); return; }   // it lands on their arms
+    const fair=!!(F && hit.fair);   // he came at you, and nobody pulled anything
     const down=damage(hit,F?F.dmg:W[k].dmg+(n===1?3:0),p,F?F.z:'body',F);
     if(F && !down && hit.kind) { hit.stagger=kick?.62:F.k>1?.34:.22; if((kick||F.k>1.1) && hit.hp<62 && R()<.45){ hit.knock=1.5; hit.prone=false; } }
     if(G.marks){ if(F){ if(F.z==='head' && R()<.6) G.marks.blood([hit.x-Math.sin(h)*.1,(hit.y||.16)+1.55,hit.z-Math.cos(h)*.1],[Math.sin(h+F.side),.35,Math.cos(h+F.side)],.30,hit,'face'); } else G.marks.blood([hit.x-Math.sin(h)*.12,(hit.y||.16)+1.18+R()*.2,hit.z-Math.cos(h)*.12],[Math.sin(h),.2,Math.cos(h)],.7,hit,'body'); }
@@ -7637,8 +7684,8 @@ G.combat = (function () {
     p.shake=Math.max(p.shake,kick?.4:.14);
     G.audio && G.audio.thud(kick?.74:.46);
     if(hit.out===undefined && !down) G.peds.panic(hit.x,hit.z,8);
-    crime('assault',k==='knife'?18:9,p.x,p.z,{victim:hit});
-    if(down){ if(!F && G.marks) G.marks.down(hit); onDown(hit,'player'); }
+    if(!fair) crime('assault',k==='knife'?18:9,p.x,p.z,{victim:hit});
+    if(down){ if(!F && G.marks) G.marks.down(hit); onDown(hit,'player',fair); }
   }
   function fire() {
     const p = P(), k = inv.cur, w = W[k];
@@ -7819,10 +7866,10 @@ G.combat = (function () {
     if (f.px || f.pz) { const k = Math.exp(-dt * 6.5), nx = f.x + f.px * dt, nz = f.z + f.pz * dt; if (!blocked(nx, nz) && !f.out) { f.x = nx; f.z = nz; } f.px *= k; f.pz *= k; if (Math.abs(f.px) + Math.abs(f.pz) < .04) f.px = f.pz = 0; }   // knocked back a step
     if (f.hitAt && st.now >= f.hitAt) { f.hitAt = 0; if (!f.out && f.stagger <= 0) land(f); }
     if (f.out) { f.down = Math.min(1, f.down + dt * 4); f.outT += dt * G.TIME_SCALE; if (f.kind !== 'cop' && f.outT > 3 * 3600 && d > 120) { f.out = false; f.hp = f.maxHp; f.x = f.home.x; f.z = f.home.z; f.state = 'idle'; f.down = 0; f._w = null; if (f.kind === 'crew' && !f.weapon && R() < .4) f.weapon = 'pistol'; } return; }
-    f.moving = false;
+    f.moving = false; if (f.fair && f.state !== 'hostile') rearm(f);
     // the scooter runs into someone
     if (d < .75 && p.fall <= 0) {
-      if (p.mode === 'ride' && Math.abs(p.v) > 2.5) { G.player.crash(Math.abs(p.v) * .7, 'ped'); f.stagger = 2; if (f.kind === 'cop') { st.heat = Math.min(100, st.heat + 15); st.wanted = true; } else provoke(f, 'hit'); crime('assault', 8, f.x, f.z, { victim: f }); }
+      if (p.mode === 'ride' && Math.abs(p.v) > 2.5 && !(f.bumpT > st.now)) ranInto(f);
       else { const k = (.75 - d) / (d || 1); f.x -= dx * k * .5; f.z -= dz * k * .5; }
     }
     if (f.rising > G.simT && !(f.knock > 0)) { f.v = 0; return; }   // on the way back up
@@ -7842,6 +7889,7 @@ G.combat = (function () {
       case 'hostile': {
         f.calm = d > 60 ? (f.calm || 0) + dt : 0;
         if (f.calm > 15 || st.outcome) { f.state = 'return'; break; }
+        if (f.fair && ((f.fairT += dt) > 30 || (f.fairT > 3 && d > 16))) { f.state = 'return'; break; }   // you left, or he made his point
         if (!ranged) f.h += G.angDiff(f.h, toP) * Math.min(1, dt * 8);
         if (ranged) gunfight(f, dt, d, toP);
         else {
@@ -7911,8 +7959,9 @@ G.combat = (function () {
       if (gun && st.target && A.aimed > .4) threaten(st.target, p);
       const w = W[inv.cur]; if (w.mag && inv.mag[inv.cur] === 0 && inv.ammo[inv.cur] > 0 && st.reload <= 0) startReload();
     } else st.target = null;
+    atScene(dt);
     // someone called it in
-    if (st.callT > 0) { st.callT -= dt; if (st.callT <= 0) { st.callT = -1; if (st.heat >= 12) { st.wanted = true; toast('Somebody called the police.', 'bad'); dispatch(); } } }
+    if (st.callT > 0) { st.callT -= dt; if (st.callT <= 0) { st.callT = -1; if (st.firm) { st.firm = false; st.seenT = Math.min(st.seenT, 0); } if (st.heat >= 12) { st.wanted = true; toast('Somebody called the police.', 'bad'); dispatch(); } } }
     // police eyes on you
     const seen = st.heat > 0 && policeSees(p.x, p.z, 45);
     if (seen) { st.seenT = 0; if (st.heat >= 15 && !st.wanted) { st.wanted = true; dispatch(); } } else st.seenT += dt;
@@ -8043,8 +8092,8 @@ G.combat = (function () {
   }
   function save() { return { inv, armor: st.armor, vest: st.vest, heat: st.heat, wanted: false, test: st.testMode }; }
   function load(d) { if (!d) return; if (d.inv) Object.assign(inv, d.inv, { ammo: {...empty(), ...d.inv.ammo}, mag: {...empty(), ...d.inv.mag} }); st.armor = d.armor || 0; st.vest = VESTS[d.vest] ? d.vest : null; if (st.armor > vestMax()) st.armor = vestMax(); st.testMode = !!d.test; dressed(); }
-  function init() { spawnCrews(); G.boom.init(); G.on('pedhit', q => crime('hitrun', 6, q.x, q.z)); }
-  return { W, ORDER, LEGAL, VESTS, PART, inv, st, soak, wear, vestMax, vestPrice, cost, fighters, spawn, shotAt, calm, travel, cover, damage, onDown, provoke, throwLine, init, update, draw, lights, playerAct, brawling, rideAct, oneHand, hitCar, cycle, startReload, armed, plugNear, buy, give, setTest, knockedOut, arrested, overStep, save, load, crime, report, cops, cop, sweep, travel, CREWS };
+  function init() { spawnCrews(); G.boom.init(); }
+  return { W, ORDER, LEGAL, VESTS, PART, inv, st, soak, wear, vestMax, vestPrice, cost, fighters, spawn, shotAt, calm, travel, cover, damage, onDown, provoke, ranInto, hothead, throwLine, init, update, draw, lights, playerAct, brawling, rideAct, oneHand, hitCar, cycle, startReload, armed, plugNear, buy, give, setTest, knockedOut, arrested, overStep, save, load, crime, report, cops, cop, sweep, travel, CREWS };
 })();
 
 /* runnr: the delivery app (a made-up brand), money, bills on a clock, ratings and the scouting notebook.
