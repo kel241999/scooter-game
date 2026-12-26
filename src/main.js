@@ -326,17 +326,25 @@ async function boot() {
     slots.querySelector('#begin').onclick = () => launch(n, true);
     slots.querySelector('#back').onclick = menu;
   }
+  /* deleting is for good, so it asks once. Only that slot goes */
+  function ask(n, what) {
+    slots.innerHTML = '<small>SAVE 0' + n + '</small><h2>Delete this save?</h2><p id="which"></p><p>It is gone for good. Your other saves stay.</p><button id="sure">Delete it</button><button id="back">Keep it</button>'; slots.querySelector('#which').textContent = what;
+    slots.querySelector('#sure').onclick = () => { try { localStorage.removeItem(G.slotKey(n)); localStorage.removeItem('scoot.before4.' + n); } catch (e) { } menu(); };
+    slots.querySelector('#back').onclick = menu;
+  }
   function menu() {
     slots.innerHTML = '<small>NIGHT SHIFT　 /　 CAREER</small><h2>Choose a save</h2>';
     for (const n of [1, 2, 3]) {
-      const btn = document.createElement('button');
+      const row = document.createElement('div'), btn = document.createElement('button'); let raw = null; row.className = 'row'; btn.className = 'slot';
       try {
-        const raw = localStorage.getItem(G.slotKey(n)), d = JSON.parse(raw);
+        raw = localStorage.getItem(G.slotKey(n)); const d = JSON.parse(raw);
         if (raw !== null && (!d || d.v !== 1 || !d.p || !Number.isFinite(d.cash))) throw Error();
         btn.textContent = '0' + n + '   /   ' + (d ? 'Day ' + (1 + Math.floor(d.t / 86400)) + '  ·  ' + G.runnr.money(d.cash) + '  ·  ' + d.done + ' drops' + (d.combat?.test ? '  ·  Reset test gear' : '') : 'New career   +');
         btn.onclick = () => d ? launch(n, false) : intro(n);
       } catch (e) { btn.textContent = 'Slot ' + n + ' unavailable'; btn.disabled = true; }
-      slots.append(btn);
+      row.append(btn);
+      if (raw !== null) { const del = document.createElement('button'); del.className = 'del'; del.textContent = 'Delete'; del.setAttribute('aria-label', 'Delete save ' + n); del.onclick = () => ask(n, btn.textContent); row.append(del); }   // a save that will not open can go too
+      slots.append(row);
     }
     slots.insertAdjacentHTML('beforeend', '<p>Autosaves on this browser. Test Mode is separate.</p><button id="back">Back</button>');
     slots.querySelector('#back').onclick = () => slots.close();
