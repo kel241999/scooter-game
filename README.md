@@ -17,6 +17,7 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **Faster than that** they go down and so do you. Stay a few seconds until they are up and it is forgotten. Ride off and it is a hit and run: whoever saw it calls the police. A second person within a minute and a half is one right away.
 - **Crews keep their guns put away.** Hit one of them hard, or bump him three times, and he fights you with his fists while the rest watch. Fighting back with your fists brings no police for the punches. Pull a weapon, or run into the same crew again, and they all come, armed.
 - About one walker in eight gets up and wants to fight. Ride away and he lets it go.
+- **Updates load by themselves:** the title screen checks for a newer version and starts it. Never while you play. Commit `version.txt` together with `index.html`.
 - **Delete a save:** Career, then Delete next to the slot. It asks first, and only that slot goes.
 - Under the hood: `ranInto()`, `atScene()` and `squareUp()` in `src/combat.js`, `test/bump.js`.
 

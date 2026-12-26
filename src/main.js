@@ -351,6 +351,7 @@ async function boot() {
     if (!slots.open) slots.showModal();
   }
   $('play').onclick = menu;
+  fresher(); document.addEventListener('visibilitychange', () => { if (!document.hidden) fresher(); });
   $('practice').onclick = () => launch(0, false);
   addEventListener('pagehide', () => { if (running && !G.combat.st.outcome) G.save(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && running && !G.combat.st.outcome) G.save(); const c = G.audio.ctx; if (c) document.hidden ? c.suspend() : c.resume(); });
@@ -364,5 +365,17 @@ async function boot() {
     start: go, pause() { running = false; }, env: () => envNow,
     stats() { let v = 0, i = 0; for (const c of scene.chunks) for (const k of ['big', 'det', 'dec', 'cut']) if (c[k]) { v += c[k].verts; i += c[k].n; } return { buildMs: Math.round(buildMs), chunkVerts: v, chunkTris: i / 3, frame: { ...G.R.stat }, marks }; }
   };
+}
+/* a newer version online? Phones keep the page for ten minutes. Get the new one, and start it if you are still on the title.
+   version.txt is written by build.py. Each version is tried once, so a page that will not update cannot go round in circles */
+let asked = 0;
+async function fresher() {
+  if (running || !/^http/.test(location.protocol) || Date.now() - asked < 5000) return; asked = Date.now();
+  try {
+    const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : '';
+    if (!/^[0-9a-f]{12}$/.test(v) || v === window.BUILD || sessionStorage.getItem('scoot.tried') === v) return;
+    const page = await fetch(location.href, { cache: 'reload' }); if (!page.ok || !(await page.text()).includes(v)) return;
+    if (running) return; sessionStorage.setItem('scoot.tried', v); location.reload();
+  } catch (e) { }   // no signal: play what is here
 }
 boot();
