@@ -563,7 +563,7 @@ void main(){vec3 a=S(-2.,2.),b=S(0.,2.),c=S(2.,2.),d=S(-2.,0.),e=S(0.,0.),f=S(2.
   const BD4 = `in vec2 vU;uniform sampler2D uC;uniform vec2 uPx;out vec4 o;void main(){vec3 s=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec3 c=min(textureLod(uC,vU+(vec2(i&1,i>>1)*2.-1.)*uPx,0.).rgb,vec3(80.));float k=1./(1.+lum(c)*.25);s+=c*k;w+=k;}o=vec4(s/w,1.);}`;
   const BUP = `in vec2 vU;uniform sampler2D uC,uB;uniform vec2 uPx;uniform float uK;out vec4 o;void main(){vec3 s=vec3(0.);s+=textureLod(uC,vU,0.).rgb*4.;for(int i=0;i<4;i++){vec2 d=vec2(i==0?1.:i==1?-1.:0.,i==2?1.:i==3?-1.:0.);s+=textureLod(uC,vU+d*uPx,0.).rgb*2.;}s+=textureLod(uC,vU+uPx,0.).rgb+textureLod(uC,vU-uPx,0.).rgb+textureLod(uC,vU+vec2(uPx.x,-uPx.y),0.).rgb+textureLod(uC,vU+vec2(-uPx.x,uPx.y),0.).rgb;o=vec4(mix(textureLod(uB,vU,0.).rgb,s/16.,uK),1.);}`;
   const EXPO = `uniform sampler2D uC,uP;uniform float uDt,uRst,uLo,uHi,uKey;out vec4 o;void main(){float l=0.;for(int y=0;y<4;y++)for(int x=0;x<4;x++)l+=log2(max(lum(textureLod(uC,(vec2(x,y)+.5)/4.*vec2(1.,.8),0.).rgb),1e-4));l=exp2(l/16.);float e=clamp(uKey/pow(l,.82),uLo,uHi);float p=texelFetch(uP,ivec2(0),0).r;o=vec4(uRst>.5?e:mix(p,e,1.-exp(-uDt*1.6)),0.,0.,1.);}`;
-  const FIN = `in vec2 vU;uniform sampler2D uC,uB,uE,uLe;uniform vec2 uPx;uniform float uAg,uLoc,uBl,uT,uVig,uShp,uDirt,uHurt,uGray,uFade,uSat,uRf;uniform vec3 uTint,uShad;out vec4 o;
+  const FIN = `in vec2 vU;uniform sampler2D uC,uB,uE,uLe;uniform vec2 uPx;uniform float uAg,uLoc,uBl,uT,uVig,uShp,uDirt,uHurt,uGray,uFade,uSat,uRf;uniform vec3 uTint,uShad,uHigh;uniform float uCon;out vec4 o;
 /* film: AgX. Bright colours lose their colour on the way to white like they do on film, instead of clipping, so fire goes red, orange, yellow, white.
    Then a small grade: a bit more contrast and colour than the flat base */
 vec3 agx(vec3 v){v=mat3(.842479062,.0423282423,.0423756549,.0784336,.878468636,.0784336,.0792237451,.0791661275,.879142974)*v;v=clamp((log2(max(v,1e-10))+12.47393)/16.5,0.,1.);vec3 x=v*v,y=x*x;v=15.5*y*x-40.14*y*v+31.96*y-6.868*x*v+.4298*x+.1191*v-.00232;
@@ -583,6 +583,7 @@ void main(){float ex=texelFetch(uE,ivec2(0),0).r;vec2 cq=vU-.5;
  c=aces(c*1.05*uTint);float l=lum(c);c=mix(vec3(l),c,uSat);c+=uShad*sq(1.-l)*.06;c=pow(c,vec3(1./2.2));c=mix(c,c*c*(3.-2.*c),.12);
 #else
  c=agx(c*uTint*uAg);float l=lum(c);c=mix(vec3(l),c,uSat);c+=uShad*sq(1.-l)*.018;
+ c=mix(c,c*c*(3.-2.*c),uCon);c*=mix(vec3(1.),uHigh,smoothstep(.25,.9,l));   // deeper shade, and light that has a temperature
 #endif
  vec2 q=vU-.5;c*=1.-dot(q,q)*uVig;
  if(uHurt>0.){float e=smoothstep(.2,.75,length(q*vec2(1.,.9)));c=mix(c,vec3(.45,.02,.01),e*uHurt);}

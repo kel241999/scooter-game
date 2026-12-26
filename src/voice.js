@@ -27,8 +27,15 @@ G.voice = (function () {
   }
   const decode = (c, b) => new Promise((yes, no) => { const p = c.decodeAudioData(b, yes, no); if (p && p.then) p.then(yes, no); });
   let curve = null; const squash = () => { if (!curve) { curve = new Float32Array(513); for (let i = 0; i < 513; i++) curve[i] = Math.tanh((i - 256) / 256 * 3.2) * .72; } return curve; };
+  /* tone: your own voice was recorded sharper and thinner than everybody else's, which is what makes it sound like a machine.
+     Less hiss, more chest: [kind, Hz, dB, Q] */
+  const TONE = { ME: [['highshelf', 3600, -5, 0], ['peaking', 1700, 2.6, .7], ['peaking', 210, 1.6, .8], ['peaking', 6900, -2.5, 1.4]] };
+  /* nobody says two lines at exactly the same pitch and pace: a little up when they are loud, a little slower when they think, and a bit of chance.
+     Small enough that the mouth and the length still fit */
+  const pace = (id, text) => { let r = 1 + (Math.random() - .5) * (id === 'ME' ? .034 : .024); if (/!/.test(text)) r += .012; if (/\.\.\./.test(text)) r -= .022; if (/\?/.test(text)) r += .006; return G.clamp(r, .955, 1.045); };
   function begin(v, buf) {
-    const c = ac(), s = v.s = c.createBufferSource(), g = v.g = c.createGain(), send = v.w = c.createGain(); s.buffer = buf; g.gain.value = 0; send.gain.value = 0; let out = s;
+    const c = ac(), s = v.s = c.createBufferSource(), g = v.g = c.createGain(), send = v.w = c.createGain(); s.buffer = buf; s.playbackRate.value = v.rate; g.gain.value = 0; send.gain.value = 0; let out = s;
+    for (const [kind, f, db, Q] of TONE[v.id] || []) { const q = c.createBiquadFilter(); q.type = kind; q.frequency.value = f; q.gain.value = db; if (Q) q.Q.value = Q; out.connect(q); out = q; }
     if (v.phone) { const hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), pk = c.createBiquadFilter(), sh = c.createWaveShaper(); hp.type = 'highpass'; hp.frequency.value = 380; hp.Q.value = .8; lp.type = 'lowpass'; lp.frequency.value = 3100; lp.Q.value = .9; pk.type = 'peaking'; pk.frequency.value = 1700; pk.gain.value = 5; pk.Q.value = .8; sh.curve = squash(); out.connect(hp); hp.connect(pk); pk.connect(sh); sh.connect(lp); out = lp; }
     else { const f = v.f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 18000; f.Q.value = .4; out.connect(f); out = f; }
     if (c.createStereoPanner && v.at) { const p = v.p = c.createStereoPanner(); out.connect(p); out = p; } out.connect(g); g.connect(bus); out.connect(send); send.connect(wet); place(v, true); v.t0 = c.currentTime + .01; s.start(v.t0); s.onended = () => end(v);
@@ -36,11 +43,11 @@ G.voice = (function () {
   /* where the voice comes from. In a scene you are right there, on the street it gets quieter and duller with every step */
   function place(v, now) {
     const c = ac(), t = c.currentTime, P = G.player.S, cam = G.cam, a = v.at, inn = !!(G.inside && G.inside.on), T = now ? .001 : .08; let g = 1, w = inn ? .20 : .05, pan = 0, f = 18000;
-    if (v.phone) { g = .62; w = .02; } else if (v.scene) { w = inn ? .17 : .045; }
+    if (v.phone) { g = .62; w = .02; } else if (v.scene) { w = inn ? .19 : v.id === 'ME' ? .085 : .06; }
     else if (a && a !== P) { const x = a.x - P.x, z = a.z - P.z, d = Math.hypot(x, z), e = cam && cam.yaw != null ? cam.yaw : P.h; g = v.story ? Math.max(.42, 1 / (1 + Math.pow(d / 13, 1.6))) : 1.15 / (1 + Math.pow(d / 5.5, 1.7)); w = (inn ? .22 : .07 + Math.min(.16, d * .006)) * (v.story ? .8 : 1); f = 18000 / (1 + Math.pow(d / 22, 1.5)); pan = d < .5 ? 0 : -(x * Math.cos(e) - z * Math.sin(e)) / d * Math.min(1, d / 4) * .62; }
     if (v.f) v.f.frequency.setTargetAtTime(f, t, T); if (v.p) v.p.pan.setTargetAtTime(pan, t, T); v.g.gain.setTargetAtTime(v.off ? 0 : g, t, v.off ? .02 : T); v.w.gain.setTargetAtTime(v.off ? 0 : w * g, t, T);
   }
-  const spent = v => v.t0 == null ? 0 : v.el ? v.el.currentTime - v.t0 : ac().currentTime - v.t0;
+  const spent = v => v.t0 == null ? 0 : v.el ? v.el.currentTime - v.t0 : (ac().currentTime - v.t0) * v.rate;
   function end(v) { if (v.over) return; v.over = true; live.delete(v); if (v.el) { try { v.el.pause(); } catch (e) { } } }
   function stop(v) { if (!v || v.over || v.off) return; v.off = true; if (v.g) { place(v); try { v.s.stop(ac().currentTime + .09); } catch (e) { } } else end(v); }
 
@@ -51,7 +58,7 @@ G.voice = (function () {
   /* say it. Gives back { dur, lips }, or null if there is no recording. o: who (the person), scene, story, phone */
   function play(id, text, o = {}) {
     const c = on() ? clips.get(key(id + '|' + text)) : null; if (!c) return null; const q = packs[c.p]; if (!q || !(q.b || q.el)) { load(c.p); return null; } const a = ac(); if (!q.el && (!a || a.state !== 'running')) return null;
-    const v = { c, at: o.who || null, scene: !!o.scene, story: !!(o.story || o.scene), phone: !!o.phone, dur: c.m.length / FPS + LEAD, t0: null, up: /\?/.test(text) ? .75 : /!/.test(text) ? .55 : .15 }; v.lips = () => mouth(v); if (v.story) hush(); live.add(v);
+    const rate = q.el ? 1 : pace(id, text), v = { c, id, rate, at: o.who || null, scene: !!o.scene, story: !!(o.story || o.scene), phone: !!o.phone, dur: (c.m.length / FPS + LEAD) / rate, t0: null, up: /\?/.test(text) ? .75 : /!/.test(text) ? .55 : .15 }; v.lips = () => mouth(v); if (v.story) hush(); live.add(v);
     if (q.el) { v.el = q.el; v.t0 = c.at / ((D.rates || {})[c.p] || D.rate); try { q.el.currentTime = v.t0; q.el.volume = Math.min(1, level() * (v.story ? 1 : .5)); const p = q.el.play(); if (p && p.catch) p.catch(() => end(v)); } catch (e) { end(v); return null; } setTimeout(() => end(v), v.dur * 1000); return v; }
     nodes(); decode(a, q.b.slice(c.at, c.at + c.n)).then(b => { if (!v.off && !v.over) begin(v, b); }, () => end(v)); setTimeout(() => { if (v.t0 == null) end(v); }, 3000); return v;
   }

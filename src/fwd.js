@@ -36,20 +36,36 @@ vec3 skyM(vec3 d){vec3 c=skyL(d);vec4 cl=textureLod(uCld,hem(d),0.);return c*cl.
 vec3 haze(vec3 c,vec3 rd,float tm){float f=1.-exp(-uFogD*exp(-max(uCam.y-1.,0.)*.02)*max(tm-12.,0.)*(abs(rd.y)>.001?(1.-exp(-rd.y*tm*.016))/(rd.y*tm*.016+1e-5):1.));if(f<.004)return c;vec3 fc=skyL(normalize(vec3(rd.x,.06+max(rd.y,0.)*.5,rd.z)));fc=mix(fc,vec3(lum(fc)),.15)*uFogT;return mix(c,fc,sat(f));}
 /* leaves and grass lie over each other many times, so their light is kept simple: sky, sun from the front and through the leaf, lamps */
 vec3 leaf(vec3 P,vec3 N,vec3 rd,float tm,vec3 alb,float ao){
- alb=sat3(alb);vec4 cm=textureLod(uCity,(P.xz+N.xz*.7-uCM.xy)*uCM.zw,0.);float sv=mix(cm.a,1.,smoothstep(1.,11.,P.y)),occ=ao*mix(1.,ao,.35),nl=dot(N,uSun),shd=1.;
+ alb=sat3(alb);alb=mix(vec3(lum(alb)),alb,.84)*vec3(1.04,.97,1.);vec4 cm=textureLod(uCity,(P.xz+N.xz*.7-uCM.xy)*uCM.zw,0.);float sv=mix(cm.a,1.,smoothstep(1.,11.,P.y)),occ=ao*mix(1.,ao,.35),nl=dot(N,uSun),shd=1.;
  if(uSt.w>.5){vec3 q=(uL0*vec4(P,1.)).xyz*.5+.5;vec2 e=abs(q.xy-.5);if(max(e.x,e.y)<.485&&q.z<1.)shd=texture(uSA,vec4(q.xy,0.,q.z-uSb.x*2.));else{q=(uL1*vec4(P,1.)).xyz*.5+.5;e=abs(q.xy-.5);if(max(e.x,e.y)<.485&&q.z<1.)shd=texture(uSA,vec4(q.xy,1.,q.z-uSb.y*2.));else{q=(uL2*vec4(P,1.)).xyz*.5+.5;e=abs(q.xy-.5);if(max(e.x,e.y)<.485&&q.z<1.)shd=texture(uSA,vec4(q.xy,2.,q.z-uSb.z*2.));}}}
  vec3 E=shE(N)*sv+uGndC*(sat(-N.y*.5+.5)*sv*.9+(1.-sv)*(.34-.12*N.y)),am=alb*E*occ;am*=(1.+.35*alb*(1.-occ))*1.08;float bk=pow(sat(dot(rd,uSun)*.5+.5),4.)*1.3+.3;
  vec3 L=uSunC*shd*alb*(max((nl+.35)/1.35,0.)*mix(1.,occ,.7)+vec3(1.35,1.2,.3)*bk*.5*sat(.6-nl)*occ),lm=vec3(0.);
  for(int i=0;i<uNL;i++){vec3 q=uLp[i].xyz-P;float d2=dot(q,q),rr=uLp[i].w;if(d2>rr*rr)continue;vec3 l=q*inversesqrt(d2);float w=sq(sat(1.-sq(d2/(rr*rr)))),k=w/(d2+.6+uLc[i].w*uLc[i].w*3.),cn=uLd[i].w;if(cn>-1.)k*=smoothstep(cn,cn+(1.-cn)*.55,dot(-l,uLd[i].xyz));lm+=uLc[i].rgb*alb*(sat(dot(N,l)*.6+.4))*k;}
  lm+=alb*cm.rgb*cm.rgb*uNight*UCITY*(.6+.4*N.y)*smoothstep(9.,1.,P.y)*smoothstep(20.,36.,length(P.xz-uFoc.xz));
  return haze(am+L+lm*mix(1.,occ,.6)+alb*.012*E,rd,tm);}
+#ifdef STREET
+/* a damp street is a mirror. The reflected ray walks through the picture before this one until it is behind something there, and takes its colour.
+   uPc: how that picture's depth reads, how long the damp makes the streaks, on or off */
+uniform sampler2D uPv,uPd;uniform mat4 uPM;uniform vec4 uPc;
+vec4 mirror(vec3 P,vec3 R,float r){
+ float nse=ign(gl_FragCoord.xy,0.),t=.12+.16*nse,st=.34;vec2 hit=vec2(-1.);float th=0.;
+ for(int i=0;i<13;i++){t+=st;st*=1.34;vec4 q=uPM*vec4(P+R*t,1.);if(q.w<.1)break;vec2 u=q.xy/q.w*.5+.5;if(u.x<.002||u.x>.998||u.y>.998||u.y<0.)break;
+  float w=uPc.y/(textureLod(uPd,u,0.).r*2.-1.+uPc.x),d=q.w-w;if(d>.02&&d<st*1.1+.25){float a=t-st/1.34,b=t;for(int k=0;k<4;k++){float m=.5*(a+b);vec4 z=uPM*vec4(P+R*m,1.);vec2 v=z.xy/z.w*.5+.5;if(z.w>uPc.y/(textureLod(uPd,v,0.).r*2.-1.+uPc.x))b=m;else a=m;u=v;}hit=u;th=b;break;}}
+ if(hit.x<0.)return vec4(0.);
+ float bl=(.0016+.012*r)*min(th,9.)*(.6+.4*nse);vec3 c=vec3(0.);for(int k=-2;k<=2;k++){vec3 x=textureLod(uPv,hit+vec2(float(k&1)*.25,float(k))*bl*vec2(.35,1.),0.).rgb;x*=x;c+=min(x/max(1.-mx3(x),.02),vec3(24.))/uExpo;}
+ vec2 e=min(hit,1.-hit);return vec4(c*.2,smoothstep(0.,.07,min(e.x,e.y))*(1.-smoothstep(14.,34.,th)));}
+#endif
 vec3 shade(vec3 P,vec3 N,vec3 rd,float tm,vec3 alb,float df,float r,float metal,float e,float ao,float f0,int sm){
  alb=sat3(alb);f0*=.08;r=clamp(r,.03,1.);vec3 V=-rd;
  vec2 cu=(P.xz+N.xz*.7-uCM.xy)*uCM.zw;vec4 cm=textureLod(uCity,cu,0.);float sv=mix(cm.a,1.,smoothstep(1.,11.,P.y));if(cu.x<0.||cu.y<0.||cu.x>1.||cu.y>1.){sv=1.;cm.rgb=vec3(0.);}
- float occ=ao*mix(1.,ao,.35);vec3 dfc=alb*(1.-metal)*df,F0=mix(vec3(f0),alb,metal);float nl=dot(N,uSun),nv=max(dot(N,V),1e-3),shd=0.;if(nl>(sm==2?-.3:0.)||sm==1)shd=shadow(P,N,nl);
+ float occ=ao*mix(1.,ao,.8);sv*=mix(1.,sv,.45);vec3 dfc=alb*(1.-metal)*df,F0=mix(vec3(f0),alb,metal);float nl=dot(N,uSun),nv=max(dot(N,V),1e-3),shd=0.;if(nl>(sm==2?-.3:0.)||sm==1)shd=shadow(P,N,nl);
  vec3 sun=uSunC*shd,L=vec3(0.),E0=shE(N),E=E0*sv;E+=uGndC*(sat(-N.y*.5+.5)*sv*.9+(1.-sv)*(.34-.12*N.y));
  float wp=uPk*exp(-dot(P-uFoc,P-uFoc)*.012);if(wp>.01){vec4 q=textureLod(uEnv,N,4.);E=mix(E,E0*q.a+q.rgb,wp);}
  vec3 am=dfc*E*occ;am*=mix(vec3(1.),1.+.35*alb,1.-occ);
+#ifdef DYN
+ /* people and cars stand out from what is behind them: an edge of light from the sky, from the sun behind them and from the street at night */
+ if(sm!=3){float e=1.-nv;e*=e*e;float up=.45+.55*N.y;vec3 rl=E0*sv*up*.62+sun*sat(dot(rd,uSun))*.42+cm.rgb*cm.rgb*uNight*UCITY*.9;L+=rl*e*(alb*.65+.05)*occ;}
+#endif
  if(sm==1){float w=.35;L+=sun*dfc*max((nl+w)/(1.+w),0.)*mix(1.,occ,.7);float bk=pow(sat(dot(rd,uSun)*.5+.5),4.)*1.3+.3;L+=sun*dfc*vec3(1.35,1.2,.3)*bk*.5*sat(.6-nl)*occ;L+=brdf(N,V,uSun,vec3(0.),F0*.5,max(r,.45))*sun*.6;am*=1.08;}
  else if(sm==2){vec3 w=vec3(.32,.14,.08);L+=sun*(dfc*max((vec3(nl)+w)/((1.+w)*(1.+w)),0.)+brdf(N,V,uSun,vec3(0.),vec3(.028),r)*.9);}
  else L+=brdf(N,V,uSun,dfc,F0,r)*sun;
@@ -58,7 +74,11 @@ vec3 shade(vec3 P,vec3 N,vec3 rd,float tm,vec3 alb,float df,float r,float metal,
  sp=skyM(normalize(vec3(R.x,abs(R.y)+.012+r*.16,R.z)))*envB(F0,r,nv);
 #else
  if(sm==3){float cl=1.-.75*smoothstep(.08,.45,r);vec3 B=envm(Rb,.42)*envB(mix(vec3(.05),alb,.55),.5,nv)*so*svr;float cf=(.045+.955*p5(1.-nv))*cl;sp=B*(1.-cf)+textureLod(uEnv,Rb,.35+r*5.).rgb*hor*cf*so;L+=brdf(N,V,uSun,vec3(0.),vec3(.045)*cl,max(r,.075))*sun;am*=.92;}
- else sp=envm(Rb,r)*hor*envB(F0,r,nv)*so;
+ else{vec3 ev=envm(Rb,r)*hor;
+#ifdef STREET
+  if(uPc.w>.5&&N.y>.8&&r<.66&&tm<70.&&P.y<1.){vec4 q=mirror(P+vec3(0.,.02,0.),R,r);ev=mix(ev,q.rgb,q.a*smoothstep(.66,.42,r)*smoothstep(70.,45.,tm));}
+#endif
+  sp=ev*envB(F0,r,nv)*so;}
 #endif
  vec3 lm=vec3(0.);
  for(int i=0;i<uNL;i++){vec3 q=uLp[i].xyz-P;float d2=dot(q,q),rr=uLp[i].w;if(d2>rr*rr)continue;float dl=sqrt(d2);vec3 l=q/dl;float w=sq(sat(1.-sq(d2/(rr*rr)))),k=w/(d2+.6+uLc[i].w*uLc[i].w*3.),cn=uLd[i].w;if(cn>-1.)k*=smoothstep(cn,cn+(1.-cn)*.55,dot(-l,uLd[i].xyz));if(k<1e-5)continue;

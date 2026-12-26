@@ -12,6 +12,17 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **Drift:** hold BRAKE and steer hard at speed, let go to shoot out.
 - **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, T aim while riding (K or T twice for auto aim), C duck, Q switch, R reload, Z zoom, M radio, P phone, Enter accept an order. Mouse: hold the right button to aim (click it twice and hold for auto aim), left button to fire.
 
+## Update 2026-12-26: the combat overhaul, streets that shine, a warmer voice
+- **You can see it coming.** Everybody winds up before the first punch, with a yellow mark over him (at the edge of the screen if he is behind you). **GUARD right then** is a perfect block, **DODGE** (the JUMP button while you are locked on) slips it. Either way he is open and your next punch is a counter: more than twice as hard, and he goes down.
+- **Only punching does not work for long.** They start to read you, block, and punch back. The big ones are slower and hit harder. Knives wind up too, instead of hitting the moment they are close.
+- **It feels like something.** A blink of stillness when a heavy one lands, slow motion for a perfect block and for the last man down, new hit sounds, a camera at an angle so you see both of you. Nobody stands in cars or in each other any more.
+- **Catching your breath:** not hit for a few seconds and you get back to a bit over half. Starting a part of a mission over, you start nearly healthy.
+- **Guns:** stand still in the open and they get their aim in, so move or duck. In the big fights three of them shoot at a time. Kash and Vance wear plates: go for the head.
+- **Settings, Fights:** Easy, Normal, Hard.
+- **Smooth looks new.** Damp streets at night that mirror shop windows, signs and lamps, an edge of light on people and cars, deeper shade, a film grade with warm light, sharper reflections and shadows. The mirror switches itself off when a phone needs the speed.
+- **Your voice** has less hiss and more chest, and no line comes out at exactly the same pitch and pace twice.
+- Under the hood: `opening()`, `dodge()`, `windUp()`, `slow()` in `src/combat.js`, `mirror()` in `src/fwd.js`, `TONE` and `pace()` in `src/voice.js`. `test/balance.js` sends three kinds of player through every fight of the story and says how often they win.
+
 ## Update 2026-12-25, night: fists lock on
 - **Fists and the knife lock on by themselves** to whoever is fighting you within a few steps: you face him, the camera stays on him, the stick circles him, punches go to him, and you see his health. Drag sideways for the next one, tap somebody to pick him, RUN lets go. When he is down it goes on to the next one. Settings: Fist lock on or off.
 - Under the hood: `lockStep()`, `lookFoe()` and `tapFoe()` in `src/combat.js`, `test/fistlock.js`.

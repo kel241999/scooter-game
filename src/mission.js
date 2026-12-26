@@ -15,7 +15,7 @@ G.mission = (function () {
   /* ---------- starting, going wrong, starting over, passing ---------- */
   const copy = o => JSON.parse(JSON.stringify(o));
   function pack() { const c = G.combat, p = P(); return { cash: S().cash, inv: copy(c.inv), armor: c.st.armor, vest: c.st.vest, inj: p.inj, batt: p.batt, t: S().t, bag: copy(G.lick ? G.lick.st.bag : []), log: S().log.slice() }; }
-  function unpack(s) { const c = G.combat, p = P(); S().cash = s.cash; S().log = s.log.slice(); Object.assign(c.inv, copy(s.inv)); c.st.armor = s.armor; c.st.vest = s.vest || null; p.inj = Math.min(s.inj, 40); p.batt = Math.max(s.batt, .35); if (G.lick) G.lick.st.bag = copy(s.bag); }
+  function unpack(s) { const c = G.combat, p = P(); S().cash = s.cash; S().log = s.log.slice(); Object.assign(c.inv, copy(s.inv)); c.st.armor = s.armor; c.st.vest = s.vest || null; p.inj = Math.min(s.inj, 12); p.batt = Math.max(s.batt, .35); if (G.lick) G.lick.st.bag = copy(s.bag); }
   function begin(def, i = 0, kit = null) {
     if (cur) clear(); if (i === 0) { P()._w = null; P().inj = Math.min(P().inj, 15); P().batt = Math.max(P().batt, .45); fetch_(); if (G.combat.calm) G.combat.calm(); } extras = extras.filter(a => a.keep); const s = S(); s.online = false; s.offer = null; G.shift && G.shift.cancel(); G.places && G.places.clearPin && G.places.clearPin();
     cur = { def, i: -1, t: 0, st: 0, cast: {}, foes: [], cars: [], items: [], props: [], bars: {}, timer: null, goal: null, button: null, dt: 0, snap: pack(), quiet: !!def.quiet, got: 0, kit: kit || {} }; cur.first = cur.snap; hush(); if (!auto.on) { fader.v = 1; fader.to = 0; fader.k = 2.4; } document.body.classList.add('onjob'); stage(i);
@@ -276,7 +276,7 @@ G.mission = (function () {
     /* people */
     walk(a, x, z, v = 1.5, h) { a.to = { x, z, v, h }; a.ride = null; a.trail = null; a.riding = false; return a; }, off(id) { const a = cur.cast[id]; if (a) delete cur.cast[id]; }, trail(a, d, side) { a.ride = null; a.to = null; a.trail = d; a.side = side || 0; a.fs = null; return a; }, still(a) { a.ride = null; a.trail = null; a.to = null; a.riding = false; a.v = 0; return a; },
     /* somebody who is against you. state: 'hostile' right away, 'idle' until they notice */
-    foe(o) { const f = G.combat.spawn(Object.assign({ state: 'hostile', story: true }, o)); f.bad = f.state !== 'idle'; cur.foes.push(f); return f; },
+    foe(o) { const f = G.combat.spawn(Object.assign({ state: 'hostile', story: true, boss: !!o.name }, o)); f.bad = f.state !== 'idle'; cur.foes.push(f); return f; },
     wake() { for (const f of cur.foes) if (!f.out && f.state === 'idle') { f.state = 'hostile'; f.bad = true; f.t = 0; f.calm = 0; } }, up: () => cur.foes.filter(f => !f.out && !f.gone),
     *clear(label, o = {}) { const U = () => M.up(); yield* M.until(() => { const u = U(), p = P(); for (const f of u) { f.calm = 0; if (f.state === 'return') f.state = 'hostile'; } let b = null, bd = 1e9; for (const f of u) { const d = hyp(f.x - p.x, f.z - p.z); if (d < bd) { bd = d; b = f; } } if (b && cur.goal) { cur.goal.x = b.x; cur.goal.z = b.z; } return !u.length || (o.done && o.done()); }, Object.assign({ label, x: P().x, z: P().z, ring: false, info: () => U().length + ' left', col: [1, .22, .16] }, o)); },
     /* things */

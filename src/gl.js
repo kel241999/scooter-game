@@ -43,12 +43,12 @@ G.R = (function () {
   const PR = {};
   /* every picture a shader reads has a place of its own, the same in all programs, so one that is still there is not put there again.
      Place 0 is for setting things up. Two names in one place are never read by the same program */
-  const UNIT = {}, BOUND = []; ' uNz uBones uTA uTB uTC uRo uGrass uMt uCld uSky uSA uG0 uG1 uG2 uD uA uGi uCity uHist uEnv uLS uC uH uVl uB uE uLe uB0,uP uB1,uV uLm,uN'.split(' ').forEach((n, i) => { for (const q of n.split(',')) UNIT[q] = i; });
+  const UNIT = {}, BOUND = []; ' uNz uBones uTA uTB uTC uRo uGrass uMt uCld uSky uSA uG0,uPv uG1,uPd uG2 uD uA uGi uCity uHist uEnv uLS uC uH uVl uB uE uLe uB0,uP uB1,uV uLm,uN'.split(' ').forEach((n, i) => { for (const q of n.split(',')) UNIT[q] = i; });
   /* picture settings: Smooth, Medium, High. fwd: surfaces are lit while they are drawn, into a picture with four samples a pixel (fwd.js). every: how many frames between two drawings of each shadow ring, face: the same for a side of the
      street mirror, tiles: the clouds are drawn in this many by this many pieces, one a frame, det: how far small details of a block show,
      mir: how far the street mirror sees, an: how sharp surfaces stay when you look along them */
   const CFG = [
-    { fwd: 1, dpr: 1.8, scale: 1, sm: 1536, tap: 5, soft: 0, ct: 0, ao: 0, gi: 0, dir: 2, stp: 4, shf: 0, ssr: 0, mb: 0, vol: .6, grass: 72, gr: 15, gn: 60, gq: 4.4, nl: 8, env: 64, far: .75, tex: 512, lamps: 0, cld: 384, every: [1, 3, 16], face: 2, tiles: 8, det: 62, mir: 95, an: 4 },
+    { fwd: 1, dpr: 2, scale: 1, sm: 2048, tap: 5, soft: 0, ct: 0, ao: 0, gi: 0, dir: 2, stp: 4, shf: 0, ssr: 0, mb: 0, vol: .6, grass: 72, gr: 15, gn: 60, gq: 4.4, nl: 8, env: 128, far: .75, tex: 512, lamps: 0, cld: 384, every: [1, 3, 16], face: 2, tiles: 8, det: 62, mir: 95, an: 4 },
     { dpr: 1.7, scale: .72, sm: 1536, tap: 8, soft: 1, ct: 7, ao: 1, gi: 1, dir: 2, stp: 5, shf: 7, ssr: 12, mb: 6, vol: 1, grass: 100, gr: 18, gn: 82, gq: 5.6, nl: 12, env: 128, far: .85, tex: 512, lamps: 1, cld: 384, every: [1, 2, 9], face: 1, tiles: 6, det: 80, mir: 130, an: 4 },
     { dpr: 2, scale: .77, sm: 2048, tap: 12, soft: 1, ct: 10, ao: 1, gi: 1, dir: 3, stp: 6, shf: 12, ssr: 18, mb: 10, vol: 1, grass: 144, gr: 26, gn: 124, gq: 7.6, nl: 16, env: 256, far: 1, tex: 512, lamps: 1, cld: 512, every: [1, 2, 9], face: 1, tiles: 4, det: 110, mir: 170, an: 8 }
   ];
@@ -283,7 +283,7 @@ G.R = (function () {
     const c = CFG[n], lite = n ? '' : '#define LITE\n', V = lite + (hf && !c.fwd ? '#define VEL\n' : ''), S = SH, W = G.FW, fw = c.fwd, o = {}, tier = from == null || !n !== !from, gi = hf ? c.gi : 0, D = `#define NTAP ${c.tap}\n#define NLIGHT ${c.nl}\n#define NSSR ${c.ssr || 1}\n#define NCT ${c.ct}\n#define NGI ${gi}\n#define NSH ${c.shf}\n#define NDIR ${c.dir}\n#define NSTP ${c.stp}\n#define NMB ${c.mb || 1}\n${c.soft ? '#define SOFT\n' : ''}`;
     if (tier) {
       const g = d => program(fw ? W.VS : S.VS, fw ? W.GFS : S.GFS, V + D + d, n), thru = fw ? W.thru : s => s;
-      o.gs = g(''); o.gi = g('#define INST\n'); o.gsc = g('#define CUT\n'); o.gic = g('#define INST\n#define CUT\n'); o.giw = g('#define INST\n#define CUT\n#define WIND\n'); o.gr = g('#define RIGID\n#define DYN\n'); o.gk = g('#define SKIN\n#define DYN\n');
+      o.gs = g(fw ? '#define STREET\n' : ''); o.gi = g('#define INST\n'); o.gsc = g('#define CUT\n'); o.gic = g('#define INST\n#define CUT\n'); o.giw = g('#define INST\n#define CUT\n#define WIND\n'); o.gr = g('#define RIGID\n#define DYN\n'); o.gk = g('#define SKIN\n#define DYN\n');
       o.dec = program(fw ? W.VS : S.VS, fw ? W.DFS : S.DFS, V + D, n); o.mk = program(fw ? W.MKV : S.MKV, fw ? W.MKF : S.MKF, V + D, n); o.wt = program(S.WTV, fw ? W.WTF : S.WTF, V + D, n); o.gg = program(S.GVS, fw ? W.GRF : S.GRF, V + D, n);
       o.gl = program(fw ? W.VS : S.VS, thru(fw ? S.WFS.replace('#ifdef DYN\nin vec4 vA,vB;\n#endif', '') : S.WFS), '#define RIGID\n#define DYN\n', n); o.fx = program(S.FVS, thru(S.FFS), '', n); o.pt = program(S.PVS, thru(S.PFS), '', n); o.bl = program(S.BVS, thru(S.BFS), '', n); o.mo = program(S.MOV, thru(S.MOF), '', n); o.on = program(S.ONV, thru(S.ONF), '', n);
       o.bd4 = program(S.QVS, fw ? W.BD4 : S.BD4, '', n); o.cpy = program(S.QVS, fw ? W.CPY : S.CPY, '', n); if (fw) { o.skd = program(W.SKV, W.SKD, '', n); o.blb = program(W.MKB, W.BLF, '', n); }
@@ -548,7 +548,7 @@ G.R = (function () {
     if (sk.length) { G0(PR.gk); tex('uBones', boneT); for (const d of sk) drawI(d.m, 3, d.off, d.n, S0.cur); }
     if (rg.length) { G0(PR.gr); for (const d of rg) drawI(d.m, 2, d.off, d.n, S0.cur); }
     const wide = Math.min(G.lodK || 1, 1.7), thin = 1 - .13 * pace.thin, vis = sc.chunks.filter(c => boxIn(Pl, c.bb)).map(c => ({ c, d: Math.max(0, Math.hypot(Math.max(c.bb[0] - cam.eye[0], 0, cam.eye[0] - c.bb[3]), Math.max(c.bb[2] - cam.eye[2], 0, cam.eye[2] - c.bb[5]))) })).filter(v => v.d < 420 * cfg.far * wide).sort((a, b) => a.d - b.d), det = cfg.det * thin * (G.lodK || 1);
-    G0(PR.gs); for (const v of vis) { if (v.c.big) drawC(v.c.big, Pl, cam.eye, 420 * cfg.far * wide); if (v.c.det && v.d < det) drawC(v.c.det, Pl, cam.eye, det); }
+    G0(PR.gs); if (fwd) { const m = rst < 1 && TG.mir; u4('uPc', [m ? m.a : 0, m ? m.b : 0, 0, m ? 1 : 0]); if (m) { um('uPM', m.m); tex('uPv', TG.pic); tex('uPd', TG.dd); } } for (const v of vis) { if (v.c.big) drawC(v.c.big, Pl, cam.eye, 420 * cfg.far * wide); if (v.c.det && v.d < det) drawC(v.c.det, Pl, cam.eye, det); }
     G0(PR.gi); for (const d of pr) if (!d.cut) drawI(d.m, 1, d.off, d.n, S0.cur);
     gl.disable(gl.CULL_FACE); if (fwd) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);   // leaves cover part of a pixel
     { const fc = 120 * (G.lodK || 1); if (vis.some(v => v.c.cut && v.d < fc)) { G0(PR.gsc); for (const v of vis) if (v.c.cut && v.d < fc) drawS(v.c.cut); } }
@@ -611,17 +611,20 @@ G.R = (function () {
     // how bright the eye settles
     const en = fixed.exp[fno & 1], ep = fixed.exp[(fno + 1) & 1]; use(PR.exp); tex('uC', D[D.length - 1].t); tex('uP', ep.t); u1('uDt', dt); u1('uRst', rst > 0 ? 1 : 0); u1('uLo', env.expo * .55); u1('uHi', env.expo * 1.7); u1('uKey', env.key); full(en.f, 1, 1);
     // finish
-    use(PR.fin); u1('uIx', 1 / env.expo); tex('uC', pic); tex('uB', last.t); tex('uLe', Up[q ? 2 : 1].t); u1('uLoc', TUNE.local); tex('uE', en.t); u2('uPx', 1 / ow, 1 / oh); u1('uBl', env.bloom); u1('uT', t % 97); u1('uVig', window.NOVIG ? 0 : .42); u1('uAg', window.AGX || 1.95); u1('uShp', cfg.fwd ? (TG.iw < ow * .94 ? .09 : 0) : TUNE.shp + TUNE.shpm * moving); u3('uTint', env.tint); u3('uShad', env.shad); u1('uSat', env.sat); u1('uHurt', sc.hurt || 0); u1('uGray', sc.gray || 0); u1('uFade', sc.fade || 0); full(null, ow, oh);
+    use(PR.fin); u1('uIx', 1 / env.expo); tex('uC', pic); tex('uB', last.t); tex('uLe', Up[q ? 2 : 1].t); u1('uLoc', TUNE.local); tex('uE', en.t); u2('uPx', 1 / ow, 1 / oh); u1('uBl', env.bloom); u1('uT', t % 97); u1('uVig', window.NOVIG ? 0 : .52); u1('uAg', window.AGX || 1.95); u1('uShp', cfg.fwd ? (TG.iw < ow * .94 ? .09 : 0) : TUNE.shp + TUNE.shpm * moving); u3('uTint', env.tint); u3('uShad', env.shad); u3('uHigh', env.high); u1('uCon', env.con); u1('uSat', env.sat); u1('uHurt', sc.hurt || 0); u1('uGray', sc.gray || 0); u1('uFade', sc.fade || 0); full(null, ow, oh);
   }
+  /* does the damp street mirror what stands around it? Only while the phone has room to spare */
+  const mirrors = (env, sc) => !window.NOMIR && !sc.indoor && (env.wet || 0) > .12 && pace.thin < 1 && pace.k > .84;
   /* the rest of a picture whose surfaces are already lit (fwd.js) */
   function finishFwd(env, cam, sc, dt, t, VP, VN, R, U, F, gls, S0, uPr, ow, oh, iw, ih, moving) {
     if (BLOB.n) drawBlobs(BLOB, VP, cam); BLOB.n = 0;
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); const big = sc.boom && sc.boom.n && fixed.fs[0].t && fixed.fs[1].t; through(env, cam, sc, t, VP, VN, R, U, F, gls, S0, uPr, false);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, TG.ms.f);
-    if (big) {   // smoke melts into whatever it touches, so it has to know how far away everything is
+    const mir = mirrors(env, sc); TG.mir = null; if (big || mir) {   // smoke melts into whatever it touches, so it has to know how far away everything is
       const first = !TG.dd; if (first) { TG.dd = depthTex(iw, ih, false); TG.ddF = fbo([], TG.dd); cur = null; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, TG.ms.f); while (gl.getError()); }
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, TG.ddF); if (!noDepth) gl.blitFramebuffer(0, 0, iw, ih, 0, 0, iw, ih, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
       if (first && !noDepth && gl.getError()) noDepth = true; if (noDepth) { gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); }   // a chip that cannot hand it over: the smoke is drawn on top instead of not at all
+      if (mir && !noDepth) TG.mir = { m: VN, a: uPr[2], b: uPr[3] };
     }
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, TG.picF); gl.blitFramebuffer(0, 0, iw, ih, 0, 0, iw, ih, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     if (big) { gl.viewport(0, 0, iw, ih); drawBlasts(sc.boom, VP, R, U, F, env, cam, uPr, t); }

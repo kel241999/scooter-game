@@ -154,7 +154,7 @@ G.player = (function () {
     const st = stats(), city = G.city;
     // healing: 8 points per game hour
     S.inj = Math.max(0, S.inj - dt * G.TIME_SCALE / 3600 * 8);
-    if (inp.jump) { inp.jump = false; if (riding()) T().flicks.push('u'); else jump(inp); }
+    if (inp.jump) { inp.jump = false; if (riding() ? false : G.combat && G.combat.dodge && G.combat.dodge(inp)) { } else if (riding()) T().flicks.push('u'); else jump(inp); }
     if (flying(dt)) return;
     if (!riding()) return walk(dt, inp);
     if (S.fall > 0) {

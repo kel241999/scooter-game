@@ -36,22 +36,23 @@ function updateCamera(dt) {
   const own = AM.on && !walk && !AM.lock; if (own) cam.yaw += G.angDiff(cam.ph == null ? P.h : cam.ph, P.h); cam.ph = P.h;
   if (!own) cam.level = .6; else if (cam.level > 0) { cam.level = G.look.dx || G.look.dy ? 0 : cam.level - dt; cam.pitch += (-.13 - cam.pitch) * Math.min(1, dt * 8); }   // it starts out level, not on the road in front of the wheel
   if (G.look.dx || G.look.dy) { const k = own ? .6 * (G.settings.aimSpeed || 1) : 1; cam.yaw -= G.look.dx * .0065 * k; cam.pitch = G.clamp(cam.pitch + G.look.dy * .004 * k, -.34, .62); G.look.dx = G.look.dy = 0; cam.lookT = 0; }
+  { const o = foe ? (G.angDiff(P.aimH, cam.yaw) < 0 ? -.40 : .40) : 0; cam.off = foe && cam.off ? cam.off : o; }   // from a little to the side, so you do not stand in front of him
   cam.lookT += dt; if (G.photo) cam.lookT = 0; const air = !walk && P.air, fell = !walk && P.fall > 0 ? P.rag : null;
   if ((foe || !G.look.active) && cam.lookT > (walk ? 1.0 : .5)) {
     let target = null;
-    if (walk) { if (P.aiming) target = P.aimH; else if (Math.abs(P.v) > .6 && !P.hip) target = P.h; }
+    if (walk) { if (P.aiming) target = P.aimH + cam.off; else if (Math.abs(P.v) > .6 && !P.hip) target = P.h; }
     else target = own ? null : AM.on && AM.lock ? P.h + G.clamp(G.angDiff(P.h, AM.yaw), -1.25, 1.25) * .66 : P.v < -.2 ? null : P.drift ? P.th - P.slip * .35 : P.h;   // shooting from the scooter: look between the road and the target
     if (target != null) { const a = -G.angDiff(cam.yaw, target); cam.yaw += trail(a, cam.yt == null ? 0 : -G.angDiff(cam.yt, target), 0, walk ? (foe ? 5.5 : P.aiming ? 7 : 1.7) : (fell ? fell.ph > 2 ? 2.2 : .3 : air ? 2 : P.drift ? 3.4 : 4.8), dt) - a; } cam.yt = target;
     if (!own) cam.pitch += (0 - cam.pitch) * Math.min(1, dt * 1.2);
   } else cam.yt = null;
-  G.camYaw = cam.yaw;
+  G.camYaw = cam.yaw - (foe ? cam.off * Math.max(0, 1 - Math.abs(G.angDiff(cam.yaw, P.aimH + cam.off)) / .5) : 0);   // up on the stick is still towards him
   const sp = Math.max(0, P.v), k = Math.min(1, sp / 16);
   const IN = G.inside.on; let dist = walk ? (foe ? 3.5 : P.aiming ? 2.7 : 3.4) : 4.25 + k * 1.15 + (air ? .8 : 0) + (P.boosting ? .5 : 0) - (AM.on ? .7 : 0), hgt = walk ? 1.86 : 2.02 - k * .30 + (air ? .4 : 0); if (IN) { dist = P.aiming && !foe ? 2.0 : 2.5; hgt = 1.74; } if (tall) { dist *= IN ? 1.12 : 1.22; hgt *= IN ? 1.05 : 1.12; }
   // off the scooter: keep you and the scooter in the picture, and come back to it with you
   const c = fell || P, gap = fell ? Math.min(12, Math.hypot(c.x - P.x, c.z - P.z)) : 0; cam.fk = fell ? (cam.fk || 0) + ((fell.ph > 2 ? 0 : .64) - (cam.fk || 0)) * Math.min(1, dt * (fell.ph > 2 ? 5 : 4)) : 0; if (fell) { dist += gap * .42; hgt += gap * .13; }
   const px = G.lerp(P.x, c.x, cam.fk), pz = G.lerp(P.z, c.z, cam.fk), fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
   { const o = AM.on ? G.angDiff(P.h, AM.yaw) : 0; cam.sg = o > .08 ? -1 : o < .02 ? 1 : cam.sg || 1; }   // shooting from the scooter: stay on the side where you are not in front of the target
-  cam.side += ((walk && P.aiming ? .62 : IN ? 0 : walk ? .12 : -P.steer * .32 * k + (AM.on ? .66 * cam.sg : 0)) - cam.side) * Math.min(1, dt * 5);
+  cam.side += ((foe ? -.45 * Math.sign(cam.off) : walk && P.aiming ? .62 : IN ? 0 : walk ? .12 : -P.steer * .32 * k + (AM.on ? .66 * cam.sg : 0)) - cam.side) * Math.min(1, dt * 5);
   if (!walk) for (let q = .2; q <= 1.001; q += .08) {
     const x = px - fx * dist * q + rx * cam.side, z = pz - fz * dist * q + rz * cam.side;
     let hit = false; for (const bx of G.city.query(x, z, .5)) if (bx.h > 2.2 && bx.k !== 'pole' && bx.k !== 'tree' && x > bx.x0 - .28 && x < bx.x1 + .28 && z > bx.z0 - .28 && z < bx.z1 + .28) { hit = true; break; }
@@ -268,7 +269,7 @@ function loop(now) {
   if (!running) return;
   const ms = now - last; let dt = Math.min(.1, evenly(ms || 1000 * DT) / 1000); last = now; { const f = Math.round(dt * 60) / 60; if (f && Math.abs(dt - f) < .0005) dt = f; }   // browsers round the time to whole milliseconds
   // the world moves on by exactly the time that has passed, in one step or a few. Steps of one fixed size would give some pictures none and others two: a stutter
-  const oc = G.combat.st.outcome; if (oc) G.combat.overStep(dt); const all = dt * (oc ? .3 : 1), n = G.clamp(Math.round(all / DT), 1, 4); for (let i = 1; i <= n; i++) step(all / n, i === n, all);
+  const oc = G.combat.st.outcome; if (oc) G.combat.overStep(dt); const all = dt * (oc ? .3 : G.combat.pace(dt)), n = G.clamp(Math.round(all / DT), 1, 4); for (let i = 1; i <= n; i++) step(all / n, i === n, all);
   if ((saveT += dt) > 20) { saveT = 0; if (!oc) G.save(); }
   pace(ms); render(dt, G.inside.on ? undefined : G.mission.view() || undefined); requestAnimationFrame(loop);
 }

@@ -99,6 +99,9 @@ G.audio = (function () {
     zip() { if (!ac) return; burst(.09, 4200 + Math.random() * 2200, .10, 'bandpass'); tone(2600, 700, .10, 'sine', .035); },
     glass() { burst(.05, 7000, .32, 'highpass'); burst(.30, 5200, .16, 'highpass'); for (let k = 0; k < 6; k++) tone(2600 + Math.random() * 3600, 2200 + Math.random() * 2600, .10 + Math.random() * .12, 'sine', .035, .03 + k * .045); },
     door() { burst(.05, 1500, .10, 'bandpass'); tone(130, 70, .14, 'sine', .20, .03); burst(.10, 420, .16); },
+    /* a fist that lands: the weight of it, the slap of skin or the dull knock on a jacket, and a little crack on top */
+    punch(k, z) { const v = .9 + Math.random() * .2; tone(150 * v, 42, .13, 'sine', .42 * Math.min(1.4, k)); burst(.055, (z === 'head' ? 1900 : 900) * v, .42 * k, 'bandpass'); burst(.022, 3600 * v, .20 * k, 'highpass'); if (k > 1.05) { tone(74, 31, .26, 'sine', .34 * k); burst(.16, 320, .26 * k); } },
+    parry() { burst(.03, 2600, .4, 'bandpass'); tone(240, 90, .10, 'triangle', .25); tone(660, 990, .22, 'sine', .07, .02); },
     swing() { burst(.16, 900, .12, 'bandpass'); },
     /* riding and tricks */
     land(k) { tone(120, 48, .16, 'sine', .24 * k); burst(.10, 700, .22 * k); },
