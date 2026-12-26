@@ -1,5 +1,5 @@
 {
- "ME": {"v": "am_michael", "speed": 1.08, "pitch": 0.3, "range": 1.1},
+ "ME": {"v": "am_michael", "speed": 1.03, "pitch": 0.3, "range": 1.05},
  "RIOSF": {"v": "af_heart", "speed": 1.04, "pitch": 0.6, "range": 1.15},
  "RIOSM": {"v": "am_puck", "speed": 0.98, "pitch": 1.6, "range": 1.2, "form": 0.3},
  "VANCE": {"v": "am_onyx", "speed": 0.93, "pitch": -0.3, "range": 1.05, "form": -0.4, "lift": 1.8, "eq": [[3000, 1.5, 0.8]]},

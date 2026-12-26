@@ -12,6 +12,10 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **Drift:** hold BRAKE and steer hard at speed, let go to shoot out.
 - **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, T aim while riding (K or T twice for auto aim), C duck, Q switch, R reload, Z zoom, M radio, P phone, Enter accept an order. Mouse: hold the right button to aim (click it twice and hold for auto aim), left button to fire.
 
+## Update 2026-12-26, morning: everybody recorded again
+- All 860 lines are recorded again with the full voice model instead of the small one. **Your 81 lines are acted**: each has a mood of its own (cold, tense, soft, dry, warm, stunned...), and you talk a little slower.
+- Under the hood: `tools/voice/act.json` says in what mood a line is said. The sound files are asked for by build, so an old one never plays against a new list.
+
 ## Update 2026-12-26: the combat overhaul, streets that shine, a warmer voice
 - **You can see it coming.** Everybody winds up before the first punch, with a yellow mark over him (at the edge of the screen if he is behind you). **GUARD right then** is a perfect block, **DODGE** (the JUMP button while you are locked on) slips it. Either way he is open and your next punch is a counter: more than twice as hard, and he goes down.
 - **Only punching does not work for long.** They start to read you, block, and punch back. The big ones are slower and hit harder. Knives wind up too, instead of hitting the moment they are close.

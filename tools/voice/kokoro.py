@@ -1,4 +1,5 @@
-"""Kokoro-82M (Apache 2.0) with onnxruntime. KOKORO is a folder with model_quantized.onnx, tokenizer.json and voices/*.bin.
+"""Kokoro-82M (Apache 2.0) with onnxruntime. KOKORO is a folder with model.onnx (the full one, 325 MB: the quantized one hisses), tokenizer.json
+and voices.npz: kokoro-v1.0.onnx and voices-v1.0.bin from github.com/thewh1teagle/kokoro-onnx/releases, the vocab from its config.json. The older layout (model_quantized.onnx, voices/*.bin) works too.
 The model is cut in three, so that a line can be directed in between: how long every sound is (A), the pitch and the strength (B), the sound itself (C).
 The parts are made the first time, by editing the file's own bytes: no onnx package needed."""
 import json, os, numpy as np, onnxruntime as ort
@@ -46,12 +47,14 @@ def _cut(b,dst,swap,want):
     open(dst,'wb').write(b[:gs]+b'\x3a'+_ev(len(g))+g+b[z:])
 PART=[os.path.join(WORK,f'k{c}.onnx') for c in 'ABC']
 if not all(map(os.path.exists,PART)):
-    _b=open(os.path.join(R,'model_quantized.onnx'),'rb').read(); _cut(_b,PART[0],[],[D]); _cut(_b,PART[1],[D],[F,N]); _cut(_b,PART[2],[D,F,N],['waveform'])
+    _b=open(next(q for q in(os.path.join(R,n) for n in('model.onnx','model_quantized.onnx')) if os.path.exists(q)),'rb').read(); _out='audio' if b'\x12\x05audio' in _b else 'waveform'; _cut(_b,PART[0],[],[D]); _cut(_b,PART[1],[D],[F,N]); _cut(_b,PART[2],[D,F,N],[_out])
 _o=ort.SessionOptions(); _o.intra_op_num_threads=1; A,B,C=[ort.InferenceSession(p,_o,providers=['CPUExecutionProvider']) for p in PART]; VOC=json.load(open(os.path.join(R,'tokenizer.json')))['model']['vocab']; _v={}
+IDS=next(i.name for i in A.get_inputs() if i.name in('tokens','input_ids')); _z=os.path.join(R,'voices.npz'); _Z=np.load(_z,allow_pickle=False) if os.path.exists(_z) else None
+def _one(k): return (_Z[k].astype(np.float32) if _Z is not None else np.fromfile(os.path.join(R,'voices',k+'.bin'),np.float32)).reshape(-1,256)[:510]
 def voice(n):
     """one of its voices, or a mix of them: 'am_fenrir*.6+am_michael*.4'"""
     if n not in _v:
         s=0; w=0
-        for q in n.split('+'): k,_,f=q.partition('*'); f=float(f or 1); s=s+f*np.fromfile(os.path.join(R,'voices',k+'.bin'),np.float32).reshape(-1,256)[:510]; w+=f
+        for q in n.split('+'): k,_,f=q.partition('*'); f=float(f or 1); s=s+f*_one(k); w+=f
         _v[n]=(s/w).astype(np.float32)
     return _v[n]

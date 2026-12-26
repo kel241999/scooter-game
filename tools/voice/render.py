@@ -3,7 +3,8 @@
    ... render.py fill k n                                                                  only record, every n-th line from k (to use all cores)
 What the model says is kept in VOICE_WORK/said, so a second run only records what is new, and changes to the tone take a minute.
 cast.json: v the voice or a mix, speed, pitch and form (length of the throat) and lift (how much higher when shouting) in half tones, range of the pitch,
-push how much stronger, rest how long the pauses are, eq [[Hz, dB, Q]], old: trembles."""
+push how much stronger, rest how long the pauses are, eq [[Hz, dB, Q]], old: trembles.
+act.json: in what mood a line is said, line by line."""
 import hashlib, json, os, re, subprocess, sys, time, numpy as np
 HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE); REPO=os.path.join(HERE,'../..')
 import kokoro; from direct import record; from pack import *
@@ -11,8 +12,14 @@ SR=kokoro.SR; KEEP=os.path.join(kokoro.WORK,'said'); os.makedirs(KEEP,exist_ok=T
 LINES=json.loads(subprocess.run(['node','--expose-internals',os.path.join(HERE,'lines.js')],capture_output=True,check=True).stdout); HOW=('form','lift','old','pitch','push','range','rest','speed','v')
 def loudness(t):
     caps=[w for w in re.findall(r"[A-Z’']{2,}",t) if w not in('SUV','RICO','I’M','I’LL','I’VE')]; return 1. if caps or '?!' in t else .6 if t.rstrip().endswith('!') else .35 if '!' in t else 0.
+ACT=json.load(open(os.path.join(HERE,'act.json'),encoding='utf-8'))
+def cast(o):
+    """who says it, and in what mood (act.json): speed and range multiply, pitch and push add up"""
+    c=dict(CAST[o['v']]); m=ACT['moods'].get(ACT.get(o['v'],{}).get(o['text']))
+    if m: c['speed']=round(c.get('speed',1.)*m.get('speed',1),3); c['range']=round(c.get('range',1.)*m.get('range',1),3); c['pitch']=round(c.get('pitch',0)+m.get('pitch',0),2); c['push']=round(c.get('push',0)+m.get('push',0),2)
+    return c
 def said(o):
-    c=CAST[o['v']]; loud=loudness(o['text'])*c.get('loud',1); f=os.path.join(KEEP,hashlib.md5(json.dumps([o['text'],{q:c[q] for q in HOW if q in c},round(loud,2),1]).encode()).hexdigest()+'.npz')
+    c=cast(o); loud=loudness(o['text'])*c.get('loud',1); f=os.path.join(KEEP,hashlib.md5(json.dumps([o['text'],{q:c[q] for q in HOW if q in c},round(loud,2),1]).encode()).hexdigest()+'.npz')
     if not os.path.exists(f): a,m=record(o['text'],c,loud); np.savez(f,a=np.clip(a*32000,-32767,32767).astype(np.int16),m=json.dumps(m))
     z=np.load(f,allow_pickle=True); return z['a'].astype(np.float64)/32000,json.loads(str(z['m'])),c,loud
 def one(o): a,m,c,loud=said(o); b,t0=trim(a,SR,m); b=tone(b,SR,c,loud); return mp3(b,SR,SR,RATE.get(o['pack'],FULL)),mouth(m,t0,len(b)/SR,b,SR),len(b)/SR

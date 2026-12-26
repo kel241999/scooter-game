@@ -12,7 +12,8 @@ G.voice = (function () {
   function load(p) {
     if (!D.packs[p] || packs[p]) return; const q = packs[p] = { b: null, el: null, t: performance.now() };
     if (FILE) { q.el = new Audio('voice/' + p + '.mp3'); q.el.preload = 'auto'; q.el.onerror = () => { q.el = null; q.no = true; }; return; }   // the page was opened from a folder
-    fetch('voice/' + p + '.mp3').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => { q.b = b; bad = 0; }).catch(() => { q.no = true; if (bad++ < 6) setTimeout(() => { if (packs[p] === q) { delete packs[p]; load(p); } }, 4000 * bad); });
+    /* the list says where in the file every line starts, so an older file from the phone's memory would play scraps: ask for the one of this build */
+    fetch('voice/' + p + '.mp3?' + (window.BUILD || '')).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => { q.b = b; bad = 0; }).catch(() => { q.no = true; if (bad++ < 6) setTimeout(() => { if (packs[p] === q) { delete packs[p]; load(p); } }, 4000 * bad); });
   }
   let needs = [], look = 0;
   function want(...L) { needs = L.filter(Boolean); look = 0; }
