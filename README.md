@@ -12,6 +12,10 @@ Open `index.html` in a WebGL2 browser, sideways or upright, phone or computer. N
 - **Drift:** hold BRAKE and steer hard at speed, let go to shoot out.
 - **Keyboard:** WASD or arrows, Space hop (hold it to go higher), W/S flip and A/D spin in the air, J/L bars, U/O whips, K grab or manual, I superman or nose manual, Shift boost or run, F hop on or off, E use, K aim (guard with fists or knife), J fire, T aim while riding (K or T twice for auto aim), C duck, Q switch, R reload, Z zoom, M radio, P phone, Enter accept an order. Mouse: hold the right button to aim (click it twice and hold for auto aim), left button to fire.
 
+## Update 2026-12-25, night: fists lock on
+- **Fists and the knife lock on by themselves** to whoever is fighting you within a few steps: you face him, the camera stays on him, the stick circles him, punches go to him, and you see his health. Drag sideways for the next one, tap somebody to pick him, RUN lets go. When he is down it goes on to the next one. Settings: Fist lock on or off.
+- Under the hood: `lockStep()`, `lookFoe()` and `tapFoe()` in `src/combat.js`, `test/fistlock.js`.
+
 ## Update 2026-12-25: an accident is an accident
 - **Under 10 mph** you bump somebody: they stumble and say something, you stay on the scooter. No heat.
 - **Faster than that** they go down and so do you. Stay a few seconds until they are up and it is forgotten. Ride off and it is a hit and run: whoever saw it calls the police. A second person within a minute and a half is one right away.

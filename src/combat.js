@@ -186,8 +186,41 @@ G.combat = (function () {
     const k = inv.cur, w = W[k]; if (!w.mag || st.reload > 0 || inv.ammo[k] <= 0 || inv.mag[k] >= w.mag) return;
     st.reload = st.reloadN = w.reload * (1 - G.aim.skill() * .03); G.audio && (G.audio.reload || G.audio.click)(st.reload);
   }
+  /* ---------- the lock for fists and the knife ----------
+     On foot, whoever is fighting you up close is locked by himself: you face him, the camera stays on him, the stick circles him and punches go to him.
+     Drag sideways for the next one, tap on somebody to pick him, RUN lets go. When he is down it goes on to the next one. */
+  const LOCK = { near: 5, far: 7.5 };
+  const lockable = o => !o.out && !o.gone && (o.state === 'hostile' || (o.kind === 'cop' && o.state === 'chase' && st.wanted && st.aimT > 0));
+  function setFoe(o, picked) { if (o && o !== st.foe && G.audio && G.audio.lock) G.audio.lock(); st.foe = o || null; st.foeX = 0; st.pickT = picked ? 2.5 : 0; }
+  /* the closest of them, with no wall in between. side: the next one to the right (1) or left (-1) of whoever is locked */
+  function findFoe(range, side) {
+    const p = P(), old = st.foe, from = old && Math.atan2(old.x - p.x, old.z - p.z); let best = null, bs = 1e9;
+    for (const f of fighters) {
+      if (!lockable(f) || (side && f === old)) continue; const d = dist(f, p); if (d > range || d < .05) continue; let s = d + (f.knock > 0 ? 2 : 0);
+      if (side) { const a = G.angDiff(from, Math.atan2(f.x - p.x, f.z - p.z)) * -side; s = a >= 0 ? a : a + Math.PI * 2; }
+      if (s < bs && G.city.raycast(p.x, p.z, f.x, f.z, 1.05) === null) { bs = s; best = f; }
+    }
+    return best;
+  }
+  function lockStep(dt, ready) {
+    const p = P(), f = st.foe; st.pickT = Math.max(0, (st.pickT || 0) - dt);
+    if (p.mode !== 'walk' || p.fall > 0 || st.outcome || !W[inv.cur].melee || (G.settings && G.settings.fistlock === 1) || (G.input.run && !st.swing)) { st.foe = null; return; }
+    if (f && (!fighters.includes(f) || !lockable(f) || dist(f, p) > LOCK.far)) setFoe(findFoe(LOCK.far));
+    else if (!f) { const n = findFoe(LOCK.near); if (n) setFoe(n); }
+    else if (!st.pickT && !st.swing && dist(f, p) > 2.25) { const n = findFoe(1.8); if (n && n !== f) setFoe(n); }   // somebody else is in your face
+    if (st.foe && ready) { p.aiming = true; p.aimH = Math.atan2(st.foe.x - p.x, st.foe.z - p.z); }
+  }
+  /* a sideways drag while locked: on to the next one. dx in pixels */
+  function lookFoe(dx) { st.foeX = (st.foeX || 0) * .97 + dx; if (Math.abs(st.foeX) > 56) { const n = findFoe(LOCK.far, Math.sign(st.foeX)); st.foeX = 0; if (n) setFoe(n, true); } }
+  /* a tap on the screen on somebody who is after you */
+  function tapFoe(x, y, cam) {
+    if (G.settings && G.settings.fistlock === 1) return; let best = null, bd = 64;
+    for (const f of fighters) { if (!lockable(f) || dist(f, P()) > LOCK.far) continue; const q = G.R.project(cam, [f.x, (f.y || .16) + 1.1, f.z]); if (!q) continue; const d = Math.hypot(q[0] - x, (q[1] - y) * .6); if (d < bd) { bd = d; best = f; } }
+    if (best) setFoe(best, true);
+  }
   /* fists and knife: who you would hit, the nearest person close to where the camera looks */
   function pickTarget() {
+    if (st.foe) return st.foe;
     const p = P(), range = 3, yaw = G.camYaw != null ? G.camYaw : p.h;
     let best = null, bs = 1e9;
     const consider = (o, hostile) => {
@@ -293,8 +326,9 @@ G.combat = (function () {
       if(G.city.raycast(p.x,p.z,o.x,o.z,1.05)!==null) return;
       nearest=d; hit=o;
     }
-    for(const f of fighters) if(!f.out && !f.gone) consider(f);
-    for(const q of G.peds.list) if(q.active && q.state!=='out') consider(q);
+    if(st.foe && attack.o===st.foe && !st.foe.out) consider(st.foe);   // locked: it goes to him, not to whoever is a little closer
+    if(!hit) for(const f of fighters) if(!f.out && !f.gone) consider(f);
+    if(!hit) for(const q of G.peds.list) if(q.active && q.state!=='out') consider(q);
     if(!hit)return;
     if(F && hit.kind && hit.blk>st.now) { hit.blk=0; jolt(hit,h,F.k*.4,'body'); hit.px=(hit.px||0)+Math.sin(h)*.8; hit.pz=(hit.pz||0)+Math.cos(h)*.8; G.audio && G.audio.thud(.2); return; }   // it lands on their arms
     const fair=!!(F && hit.fair);   // he came at you, and nobody pulled anything
@@ -568,10 +602,11 @@ G.combat = (function () {
     st.hurtT = Math.max(0, st.hurtT - dt); G.aim.update(dt); const A = G.aim.A;
     p.aiming = p.mode === 'walk' && (A.on || (st.aimT > 0 && W[inv.cur].melee));
     const ready=p.mode==='walk' && !p.flight && p.fall<=0 && !st.outcome;
+    lockStep(dt,ready);
     st.guard=!!(ready && G.input.guard && W[inv.cur].melee && !st.swing);
     if(!ready || inv.cur!==st.lastMelee){st.strike=null;st.swing=0;st.chainUntil=0;}
     if(st.strike){ const s=st.strike, o=s.o;   // step in so it lands
-      if(o && !o.out){ const dx=o.x-p.x, dz=o.z-p.z, d=Math.hypot(dx,dz), want=s.k==='knife'?1.05:s.m==='kick'?1.12:.98, q=Math.min(d-want,3.4*dt); if(d<2.5 && q>0){ p.x+=dx/d*q; p.z+=dz/d*q; } if(d<2.5) p.aimH=s.h=Math.atan2(dx,dz); st.at=[o.x,(o.y||.16)+(s.m && FIST[s.m].z==='body'?1.12:1.50),o.z]; } else st.at=null;
+      if(o && !o.out){ const dx=o.x-p.x, dz=o.z-p.z, d=Math.hypot(dx,dz), want=s.k==='knife'?1.05:s.m==='kick'?1.12:.98, lk=o===st.foe, q=Math.min(d-want,(lk?6.2:3.4)*dt), go=lk?3:2.5; if(d<go && q>0 && !blocked(p.x+dx/d*q,p.z+dz/d*q)){ p.x+=dx/d*q; p.z+=dz/d*q; } if(d<go) p.aimH=s.h=Math.atan2(dx,dz); st.at=[o.x,(o.y||.16)+(s.m && FIST[s.m].z==='body'?1.12:1.50),o.z]; } else st.at=null;
       if(st.now>=s.at){ contact(p,s);st.strike=null; } }
     // weapon use
     if ((p.mode === 'walk' || oneHand()) && !st.outcome) {
@@ -714,5 +749,5 @@ G.combat = (function () {
   function save() { return { inv, armor: st.armor, vest: st.vest, heat: st.heat, wanted: false, test: st.testMode }; }
   function load(d) { if (!d) return; if (d.inv) Object.assign(inv, d.inv, { ammo: {...empty(), ...d.inv.ammo}, mag: {...empty(), ...d.inv.mag} }); st.armor = d.armor || 0; st.vest = VESTS[d.vest] ? d.vest : null; if (st.armor > vestMax()) st.armor = vestMax(); st.testMode = !!d.test; dressed(); }
   function init() { spawnCrews(); G.boom.init(); }
-  return { W, ORDER, LEGAL, VESTS, PART, inv, st, soak, wear, vestMax, vestPrice, cost, fighters, spawn, shotAt, calm, travel, cover, damage, onDown, provoke, ranInto, hothead, throwLine, init, update, draw, lights, playerAct, brawling, rideAct, oneHand, hitCar, cycle, startReload, armed, plugNear, buy, give, setTest, knockedOut, arrested, overStep, save, load, crime, report, cops, cop, sweep, travel, CREWS };
+  return { lookFoe, tapFoe, W, ORDER, LEGAL, VESTS, PART, inv, st, soak, wear, vestMax, vestPrice, cost, fighters, spawn, shotAt, calm, travel, cover, damage, onDown, provoke, ranInto, hothead, throwLine, init, update, draw, lights, playerAct, brawling, rideAct, oneHand, hitCar, cycle, startReload, armed, plugNear, buy, give, setTest, knockedOut, arrested, overStep, save, load, crime, report, cops, cop, sweep, travel, CREWS };
 })();

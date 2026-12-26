@@ -30,21 +30,23 @@ const trail = (at, was, now, k, dt) => { k /= 1 - k / 60; const e = Math.exp(-k 
 function updateCamera(dt) {
   const P = G.player.S, walk = P.mode === 'walk', tall = innerHeight > innerWidth, AM = G.aim.A;
   if (AM.on && (walk || AM.lock)) { if (G.look.dx || G.look.dy) G.aim.look(G.look.dx, G.look.dy); G.look.dx = G.look.dy = 0; if (walk) { cam.yaw = AM.yaw; cam.pitch += (G.clamp(-AM.pitch * .5, -.3, .5) - cam.pitch) * Math.min(1, dt * 6); cam.lookT = 0; } else cam.lookT = 9; }
+  // locked on to somebody with your fists: the camera stays on him, a sideways drag goes to the next one
+  const foe = walk && !AM.on && P.aiming ? G.combat.st.foe : null; if (foe) { if (G.look.dx) G.combat.lookFoe(G.look.dx); cam.pitch = G.clamp(cam.pitch + G.look.dy * .004, -.34, .62); G.look.dx = G.look.dy = 0; cam.lookT = 9; }
   // aiming by yourself from the scooter: the picture stays where you point it, and turns with the scooter
   const own = AM.on && !walk && !AM.lock; if (own) cam.yaw += G.angDiff(cam.ph == null ? P.h : cam.ph, P.h); cam.ph = P.h;
   if (!own) cam.level = .6; else if (cam.level > 0) { cam.level = G.look.dx || G.look.dy ? 0 : cam.level - dt; cam.pitch += (-.13 - cam.pitch) * Math.min(1, dt * 8); }   // it starts out level, not on the road in front of the wheel
   if (G.look.dx || G.look.dy) { const k = own ? .6 * (G.settings.aimSpeed || 1) : 1; cam.yaw -= G.look.dx * .0065 * k; cam.pitch = G.clamp(cam.pitch + G.look.dy * .004 * k, -.34, .62); G.look.dx = G.look.dy = 0; cam.lookT = 0; }
   cam.lookT += dt; if (G.photo) cam.lookT = 0; const air = !walk && P.air, fell = !walk && P.fall > 0 ? P.rag : null;
-  if (!G.look.active && cam.lookT > (walk ? 1.0 : .5)) {
+  if ((foe || !G.look.active) && cam.lookT > (walk ? 1.0 : .5)) {
     let target = null;
     if (walk) { if (P.aiming) target = P.aimH; else if (Math.abs(P.v) > .6 && !P.hip) target = P.h; }
     else target = own ? null : AM.on && AM.lock ? P.h + G.clamp(G.angDiff(P.h, AM.yaw), -1.25, 1.25) * .66 : P.v < -.2 ? null : P.drift ? P.th - P.slip * .35 : P.h;   // shooting from the scooter: look between the road and the target
-    if (target != null) { const a = -G.angDiff(cam.yaw, target); cam.yaw += trail(a, cam.yt == null ? 0 : -G.angDiff(cam.yt, target), 0, walk ? (P.aiming ? 7 : 1.7) : (fell ? fell.ph > 2 ? 2.2 : .3 : air ? 2 : P.drift ? 3.4 : 4.8), dt) - a; } cam.yt = target;
+    if (target != null) { const a = -G.angDiff(cam.yaw, target); cam.yaw += trail(a, cam.yt == null ? 0 : -G.angDiff(cam.yt, target), 0, walk ? (foe ? 5.5 : P.aiming ? 7 : 1.7) : (fell ? fell.ph > 2 ? 2.2 : .3 : air ? 2 : P.drift ? 3.4 : 4.8), dt) - a; } cam.yt = target;
     if (!own) cam.pitch += (0 - cam.pitch) * Math.min(1, dt * 1.2);
   } else cam.yt = null;
   G.camYaw = cam.yaw;
   const sp = Math.max(0, P.v), k = Math.min(1, sp / 16);
-  const IN = G.inside.on; let dist = walk ? (P.aiming ? 2.7 : 3.4) : 4.25 + k * 1.15 + (air ? .8 : 0) + (P.boosting ? .5 : 0) - (AM.on ? .7 : 0), hgt = walk ? 1.86 : 2.02 - k * .30 + (air ? .4 : 0); if (IN) { dist = P.aiming ? 2.0 : 2.5; hgt = 1.74; } if (tall) { dist *= IN ? 1.12 : 1.22; hgt *= IN ? 1.05 : 1.12; }
+  const IN = G.inside.on; let dist = walk ? (foe ? 3.5 : P.aiming ? 2.7 : 3.4) : 4.25 + k * 1.15 + (air ? .8 : 0) + (P.boosting ? .5 : 0) - (AM.on ? .7 : 0), hgt = walk ? 1.86 : 2.02 - k * .30 + (air ? .4 : 0); if (IN) { dist = P.aiming && !foe ? 2.0 : 2.5; hgt = 1.74; } if (tall) { dist *= IN ? 1.12 : 1.22; hgt *= IN ? 1.05 : 1.12; }
   // off the scooter: keep you and the scooter in the picture, and come back to it with you
   const c = fell || P, gap = fell ? Math.min(12, Math.hypot(c.x - P.x, c.z - P.z)) : 0; cam.fk = fell ? (cam.fk || 0) + ((fell.ph > 2 ? 0 : .64) - (cam.fk || 0)) * Math.min(1, dt * (fell.ph > 2 ? 5 : 4)) : 0; if (fell) { dist += gap * .42; hgt += gap * .13; }
   const px = G.lerp(P.x, c.x, cam.fk), pz = G.lerp(P.z, c.z, cam.fk), fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
@@ -55,13 +57,15 @@ function updateCamera(dt) {
     let hit = false; for (const bx of G.city.query(x, z, .5)) if (bx.h > 2.2 && bx.k !== 'pole' && bx.k !== 'tree' && x > bx.x0 - .28 && x < bx.x1 + .28 && z > bx.z0 - .28 && z < bx.z1 + .28) { hit = true; break; }
     if (hit) { dist *= Math.max(.30, q - .11); break; }
   }
+  // on foot: come in closer rather than looking through a car that stands behind you
+  if (walk && !IN) { const top = P.y + hgt; for (let q = .3; q <= 1.001; q += .1) { const x = px - fx * dist * q + rx * cam.side, z = pz - fz * dist * q + rz * cam.side; let hit = false; for (const c of G.traffic.cars) { const X = x - c.x, Z = z - c.z; if (X * X + Z * Z > 16) continue; const s = Math.sin(c.h), k = Math.cos(c.h); if (Math.abs(X * s + Z * k) < c.L / 2 + .35 && Math.abs(X * k - Z * s) < c.W / 2 + .35 && top < 3) { hit = true; break; } } if (hit) { dist *= Math.max(.42, q - .1); break; } } }
   cam.dist += (dist - cam.dist) * Math.min(1, dt * (dist < cam.dist ? 14 : 4));
   const by = P.y + (walk ? P.lift * .6 : 0); cam.base = trail(cam.base, cam.by == null ? by : cam.by, by, air ? 6 : 9, dt); cam.by = by;
   const sh = P.shake * .10, rnd = () => (Math.random() - .5) * sh, py = cam.pitch * cam.dist * 1.1;
   const ey = [px - fx * cam.dist + rx * cam.side + rnd(), Math.max(cam.base + hgt + py + rnd(), .45), pz - fz * cam.dist + rz * cam.side + rnd()];
   const e0 = cam.ey || ey; for (let q = 0; q < 3; q++) cam.fol[q] = trail(cam.fol[q], e0[q], ey[q], q === 1 ? 9 : 14, dt); cam.ey = ey;
   cam.eye = cam.fol.slice(); cam.at = [px + fx * 4.4 + rx * cam.side, cam.base + (walk ? 1.22 : 1.04) - py * .34, pz + fz * 4.4 + rz * cam.side]; if (walk && G.inside.lens) G.inside.lens(cam, dt); else cam.tight = false;
-  let f = walk ? (P.aiming ? 48 : 54 + sp * .6) : 54 + k * 13 + (P.boosting ? 9 : 0) - (AM.on ? 6 : 0); if (tall) f = Math.min(86, 2 * Math.atan(Math.tan(f * Math.PI / 360) * 1.36) * 180 / Math.PI);
+  let f = walk ? (foe ? 56 : P.aiming ? 48 : 54 + sp * .6) : 54 + k * 13 + (P.boosting ? 9 : 0) - (AM.on ? 6 : 0); if (tall) f = Math.min(86, 2 * Math.atan(Math.tan(f * Math.PI / 360) * 1.36) * 180 / Math.PI);
   if (AM.k > 0 && walk) { const v = G.aim.view(dt), q = G.smooth(0, 1, AM.k), j = P.shake * .035, jx = (Math.random() - .5) * j, jy = (Math.random() - .5) * j; for (let i = 0; i < 3; i++) { const s = i === 1 ? jy : jx; cam.eye[i] = G.lerp(cam.fol[i], v.eye[i] + s, q); cam.at[i] = G.lerp(cam.at[i], v.at[i] + s, q); } if (AM.on) { cam.fov += (v.fov - cam.fov) * Math.min(1, dt * 14); f = null; } }
   if (f != null) cam.fov += (f * Math.PI / 180 - cam.fov) * Math.min(1, dt * (AM.k > 0 ? 8 : 3.4));
   // the ground jumps when something blows up nearby: a few fast swings that die down
