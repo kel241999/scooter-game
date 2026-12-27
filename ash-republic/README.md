@@ -1,11 +1,22 @@
-# Ash Republic — Chapter I
-Alternate history, Virginia, 1868. Former Union scout Isaiah Reed joins an uprising after Confederate victory. Rescue Ruth and Eli, then defeat General Vale. Grant is the planned final opponent, not playable yet.
+# Ash Republic: The Long Night
+Alternate history, Virginia, 1868. Former Union scout Isaiah Reed joins an uprising after a Confederate victory. Story: free Ruth and Eli at Bell's Crossing, then beat General Vale. Outbreak: waves of the undead, a boss every second wave (Warden, Choir, Goliath). Try every weapon: a proving ground with everything unlocked, nothing saved. Grant is the planned final opponent, not playable yet.
 
-## Claude handoff
-Work only in ash-republic/ on the ash-republic branch. Run python3 -m http.server 8000 from this folder and open http://localhost:8000/dist/. No build. If three.js is absent, install three@0.160.0 and copy node_modules/three/build/three.module.min.js to dist/three.js with its LICENSE.
-- dist/index.html contains the HUD, title and touch layout.
-- dist/game.js contains procedural Three.js scenery, actor rigs, action(), tick() and camera frame(). Coordinates in meters, forward is negative Z. Sneak behind enemies within 2.65 m to ambush.
-- Test WASD, drag, C, J and Space or use touch. Free at the gold marker, fight with allies, retry after death.
+## Run it
+`python3 -m http.server 8000` in this folder, then open http://localhost:8000/dist/. No build step. Needs WebGL2 and DecompressionStream (iOS 16.4 or newer). three.js is r160.
 
-## Outbreak update
-Select Outbreak for randomized undead waves. Bosses appear every second wave, rotating Warden, Choir, Goliath. F fires with aim assistance, R reloads, Esc pauses. Use saber while reloading. Armory gear, skills, XP and best wave persist in browser localStorage (ash.republic.2). Runs reset on reload. profile.js owns equipment and leveling. cover.js supplies menu artwork. The private hosted build is deployed separately from this branch.
+## Files in dist
+- `engine.js` renderer, sky, fog, surfaces, and the film stage (occlusion, bloom, light shafts, tone, grade). `GFX.level` 0 light, 1 good, 2 full; `pace()` lowers it when a phone is too slow.
+- `world.js` the town, road, grass, trees, and `walls` / `posts` (what blocks). `rayWorld()` stops bullets, `clear()` is line of sight.
+- `people.js` unpacks the bodies, the shared cloth/skin/metal/wood shader, the 21-bone skeleton (`Body.solve`), walking (`stride`) and falling (`Fall`, a verlet ragdoll).
+- `arms.js` weapon numbers and models. `fx.js` smoke, blood, beams, blade arcs. `sound.js` all sound, made in code.
+- `game.js` rules, enemies, pathfinding (`spread`, `way`), controls, camera, HUD. `profile.js` XP, unlocks, armory.
+- `models.js` and `tex/` are made by the tools below, do not edit by hand.
+
+## Weapons
+Real: Springfield 1861, Colt Army 1860, Spencer carbine, Henry 1860, 10 gauge coach gun, cavalry saber. Not of this world: Judgment (Isaiah's own rifle, from the start; pierces, then jumps to three more; kills with other weapons refill it), Lazarus ray (300 XP or beat the Warden), North Star (150 XP or free the captives).
+
+## Tools
+- `tools/sculpt/ash.cpp` describes every body and weapon as solids. `g++ -O3 -march=native -ffast-math -pthread ash.cpp -o ash && ./ash && python3 pack.py` writes `dist/models.js`. `./ash hero` only draws previews to /tmp.
+- `tools/tex/bake.py` makes every texture.
+
+Progress stays in localStorage under `ash.republic.2`, same as before. `self.ASH` in the console steps and inspects the game for tests.
