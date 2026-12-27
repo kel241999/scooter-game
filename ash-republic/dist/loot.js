@@ -29,7 +29,7 @@ const SPOTS = [[-17.3, 15.4, 1.3, 1], [17.0, 10.8, -1.7, 2], [-17.4, -12.6, 1.6,
 const PORCH = [[-8.6, -5.9, -0.8, 7.2], [5.9, 8.6, 4.4, 12.8], [6.1, 8.8, -13.0, -4.2], [-8.4, 8.4, -23, -20.2]];
 const RARITY = ["#cfc6b4", "#8fbf86", "#7fabd8", "#b98ad6", "#e8a552"];
 const NAMES = { scrap: "scrap", ember: "ember" };
-const HALO = { scrap: [0.20, 0.13, 0.055], powder: [0.24, 0.15, 0.06], tonic: [0.05, 0.24, 0.15], ember: [0.60, 0.20, 0.04] };
+const HALO = { scrap: [0.20, 0.13, 0.055], powder: [0.24, 0.15, 0.06], tonic: [0.045, 0.16, 0.095], ember: [0.60, 0.20, 0.04] };
 const SIZE = { scrap: 1.15, ember: 1.15, powder: 1.2, tonic: 1.15, item: 1.05 };
 
 const CSS = `
@@ -79,7 +79,7 @@ function shapes(T) {
   }
   /* ember: a hot shard broken out of black stone */
   function ember() {
-    const b = build(), hot = (p) => { const k = Math.min(1, Math.max(0, (p.y - 0.05) / 0.36)); return [1, 0.17 + 0.30 * k, 0.018 + 0.09 * k]; };
+    const b = build(), hot = (p) => { const k = Math.min(1, Math.max(0, (p.y - 0.05) / 0.36)); return [1, 0.11 + 0.20 * k, 0.012 + 0.04 * k]; };
     const shard = (w, h, at, turn) => { const g = new T.CylinderGeometry(w * 0.62, w, h, 5, 1).toNonIndexed(), t = new T.ConeGeometry(w * 0.62, h * 0.5, 5, 1).toNonIndexed(); g.computeVertexNormals(); t.translate(0, h * 0.75, 0); t.computeVertexNormals(); b.add(g, [hot, 0, 0.35, 1.25, 0], at, turn); b.add(t, [hot, 0, 0.35, 1.7, 0], at, turn); };
     shard(0.070, 0.20, [0, 0.16, 0], [0.08, 0.3, -0.10]); shard(0.042, 0.13, [0.075, 0.12, 0.03], [0.2, 0.9, -0.55]); shard(0.036, 0.11, [-0.065, 0.11, 0.035], [0.3, 0.2, 0.60]); shard(0.03, 0.09, [-0.01, 0.10, -0.075], [-0.6, 0.2, 0.1]);
     for (const [x, y, z, s] of [[0, 0.045, 0, 0.095], [0.08, 0.035, 0.03, 0.06], [-0.075, 0.035, 0.035, 0.065], [0, 0.035, -0.08, 0.06], [0.02, 0.03, 0.085, 0.05]]) { const g = new T.IcosahedronGeometry(s, 0); g.computeVertexNormals(); b.add(g, [[0.05, 0.042, 0.04], 0.1, 0.7, 0, 0], [x, y, z], [x * 30, y * 60, z * 20], [1.15, 0.72, 1]); }
@@ -98,7 +98,7 @@ function shapes(T) {
   /* tonic: green glass, paper label, cork and wax */
   function tonic() {
     const b = build(), pts = [[0.001, 0], [0.072, 0], [0.082, 0.012], [0.082, 0.185], [0.076, 0.215], [0.034, 0.255], [0.029, 0.27], [0.029, 0.315], [0.037, 0.318], [0.037, 0.338], [0.026, 0.34]].map((p) => new T.Vector2(...p));
-    b.add(new T.LatheGeometry(pts, 16), [(p) => { const k = p.y < 0.2 ? 1 : 0.6; return [0.035 * k, 0.30 * k, 0.17 * k]; }, 0, 0.12, 0.42, 0]);
+    b.add(new T.LatheGeometry(pts, 16), [(p) => { const k = p.y < 0.2 ? 1 : 0.6; return [0.015 * k, 0.15 * k, 0.075 * k]; }, 0, 0.12, 0.35, 0]);
     b.add(new T.CylinderGeometry(0.0835, 0.0835, 0.10, 16, 1, true), [[0.78, 0.68, 0.48], 0, 0.85, 0.10, 0], [0, 0.10, 0]); b.add(new T.CylinderGeometry(0.0842, 0.0842, 0.022, 16, 1, true), [[0.42, 0.06, 0.035], 0, 0.8, 0.10, 0], [0, 0.112, 0]);
     b.rod([[0.42, 0.26, 0.13], 0, 0.9, 0.05, 0], 0.024, 0.028, 0.05, [0, 0.355, 0], [0, 0, 0]); b.add(new T.TorusGeometry(0.031, 0.006, 5, 12), ROPE, [0, 0.292, 0], [PI / 2, 0, 0]);
     return b.done();
@@ -300,7 +300,7 @@ export function createLoot(ctx) {
       const lie = p.kind === "scrap" ? 0.01 : 0.075 + 0.025 * sin(t * 1.9 + p.seed); at.set(p.p.x, p.p.y + lie, p.p.z);
       /* a bundle gives when it lands, hard things rock, and both come to rest */
       const since = p.age - AIR, ring = since > 0 && since < 1.2 && !p.pulled ? 0.26 * Math.exp(-since * 5) * cos(since * 19) : 0, soft = p.kind === "item" ? ring : 0;
-      m.setMatrixAt(i, m4.compose(at, q4.setFromEuler(eu.set(air * 5 + (p.kind === "tonic" ? 0.16 : 0) + (soft ? 0 : ring * 0.9), p.spin + t * 0.8, air * 3 - (soft ? 0 : ring * 0.6), "YXZ")), sc.set(s * (1 + soft * 0.5), s * (1 - soft), s * (1 + soft * 0.5)))); if (p.color) tints.setXYZ(i, p.color.r * 1.5 + 0.06, p.color.g * 1.5 + 0.06, p.color.b * 1.5 + 0.06);
+      m.setMatrixAt(i, m4.compose(at, q4.setFromEuler(eu.set(air * 5 + (p.kind === "tonic" ? 0.16 : 0) + (soft ? 0 : ring * 0.9), p.spin + t * 0.8, air * 3 - (soft ? 0 : ring * 0.6), "YXZ")), sc.set(s * (1 + soft * 0.5), s * (1 - soft), s * (1 + soft * 0.5)))); if (p.color) tints.setXYZ(i, p.color.r * 1.05 + 0.05, p.color.g * 1.05 + 0.045, p.color.b * 1.05 + 0.04);
       const k = p.landed || p.pulled ? 1 : 0.5; halo.put(p.p.x, 0.035, p.p.z, p.kind === "item" ? 1.45 : p.kind === "ember" ? 1.4 : 1.0, p.halo, k); if (p.landed && !p.pulled && (p.kind === "item" || p.kind === "ember")) halo.put(p.p.x, 0.05, p.p.z, p.kind === "item" ? 0.55 : 0.4, p.halo, min(1, (p.age - 0.9) * 2), p.kind === "item" ? 2.1 + p.rarity * 0.15 : 1.1);
     }
     for (const c of chests) if (!c.opened) halo.put(c.p.x, 0.035, c.p.z, 2.6, GOLD, 0.5 + 0.08 * sin(t * 1.7)); else halo.put(c.p.x, 0.30, c.p.z, 1.0, GOLD, 1.0);
