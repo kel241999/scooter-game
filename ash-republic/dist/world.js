@@ -153,6 +153,29 @@ M.glass = pane(1); M.pane = pane(0);
 function flush(from, into) { for (const k in from) { const b = from[k], g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(b.p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(b.n, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(b.u, 2)); g.setAttribute("color", new T.Float32BufferAttribute(b.c, 3)); g.setIndex(b.i); const m = new T.Mesh(g, M[k]); m.castShadow = !["glass", "pane", "flame"].includes(k); m.receiveShadow = true; into.add(m); } }
 flush(bins, scene); flush(penBins, gate); scene.add(gate); setGate(true);
 
+// Stacked tobacco hogsheads divide the loading yard into two fighting lanes.
+const yard = new T.Group(), yardWalls = [];
+for (const k in bins) delete bins[k];
+for (const [x, z, count] of [[-1.9, 3.4, 3], [2.4, -8.5, 3], [2, 10, 2]]) {
+  for (let i = 0; i < count; i++) {
+    const cz = z + i * 1.04;
+    pole("plank", V(x, 0, cz), V(x, 1.22, cz), .51, .50, { n: 12 });
+    for (const y of [.15, .96]) pole("iron", V(x, y, cz), V(x, y+.055, cz), .52, .52, { n: 12 });
+  }
+  yardWalls.push([x, z+(count-1)*.52, .52, count*.52, 1.22]);
+}
+flush(bins, yard);
+scene.add(yard);
+yard.visible = false;
+export function setYard(active) {
+  if (yard.visible === active) return;
+  yard.visible = active;
+  for (const wall of yardWalls) {
+    if (active) walls.push(wall);
+    else walls.splice(walls.indexOf(wall), 1);
+  }
+}
+
 /* ---------- ground ---------- */
 { const g = new T.PlaneGeometry(150, 150, 110, 110); g.rotateX(-PI / 2); const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), d = max(0, max(abs(x) - 24, max(z - 25, -z - 32))); P.setY(i, d ? min(1, d / 12) * (0.5 + sin(x * 0.21) * 0.6 + cos(z * 0.17 + 1) * 0.6) : 0); } g.computeVertexNormals();
   const m = new T.MeshStandardMaterial({ map: tex("dirt", true), normalMap: tex("dirt_n"), roughness: 1 }), T2 = { t2: { value: tex("turf", true) }, n2: { value: tex("turf_n") }, gr: { value: tex("grime") } };

@@ -1,5 +1,5 @@
 # Catcher Freeman
-Alternate history, Virginia, 1868. Former Union scout Isaiah Reed joins an uprising after a Confederate victory. Story: free Ruth and Eli at Bell's Crossing, defeat General Vale, then follow Ruth’s family register to the field telegraph. Stay within the marked circle for 12 seconds in total and defeat the Choir. Outbreak: waves of the undead, a boss every second wave (Warden, Choir, Goliath). Try every weapon: a proving ground with everything unlocked, nothing saved. Grant is the planned final opponent, not playable yet.
+Alternate history, Virginia, 1868. Catcher Freeman escapes slavery at Freeman Yard with Ruth and Eli. Open the gate, defeat the Mercer brothers who enslaved them, then face General Vale and the army they summoned. Recover Ruth’s family register and reach the field telegraph. Stay within the marked circle for 12 seconds in total and defeat the Choir. Select Freeman Yard or Bell’s Crossing for solo Outbreak: waves of the undead, a boss every second wave (Warden, Choir, Goliath). Try every weapon: a proving ground with everything unlocked, nothing saved. Grant is the planned final opponent, not playable yet.
 
 ## Run it
 `python3 -m http.server 8000` in this folder, then open http://localhost:8000/dist/. No build step. Needs WebGL2 and DecompressionStream (iOS 16.4 or newer). three.js is r160.
@@ -34,7 +34,7 @@ Tap the difficulty beside Campaign or Outbreak to cycle Easy, Medium and Hard be
 - `models.js` and `tex/` are made by the tools below, do not edit by hand.
 
 ## Weapons
-Real: Springfield 1861, Colt Army 1860, Spencer carbine, Henry 1860, 10 gauge coach gun, cavalry saber. Not of this world: Judgment (Isaiah's own rifle, from the start; pierces, then jumps to three more; kills with other weapons refill it), Lazarus ray (300 XP or beat the Warden), North Star (150 XP or free the captives).
+Real: Springfield 1861, Colt Army 1860, Spencer carbine, Henry 1860, 10 gauge coach gun, cavalry saber. Not of this world: Judgment (Catcher's own rifle, from the start; pierces, then jumps to three more; kills with other weapons refill it), Lazarus ray (300 XP or beat the Warden), North Star (150 XP or free the captives).
 
 ## Tools
 - `tools/sculpt/ash.cpp` describes every body and weapon as solids. `g++ -O3 -march=native -ffast-math -pthread ash.cpp -o ash && ./ash && python3 pack.py` writes `dist/models.js`. `./ash hero` only draws previews to /tmp.

@@ -1,12 +1,12 @@
 import { fieldProp, skinMat } from "./people.js";
 // A fictional family search notice and a field telegraph at Bell’s Crossing.
-export const intro = "Virginia, 1868. The South won. Ruth and Eli hid a list of families torn apart by slavery. Free them before General Vale gets the names.";
-export const ending = "By dawn, twelve families have answered Ruth’s wire. The thirteenth reply comes from a burial trench outside Richmond. It opens with Isaiah’s old call sign. The date is tomorrow.";
+export const intro = "Virginia, 1868. Freeman Yard. Catcher Freeman, Ruth and Eli have spent their lives enslaved here. Tonight Ruth has the key.";
+export const ending = "By dawn, twelve families have answered Ruth’s wire. The thirteenth reply comes from a burial trench outside Richmond. It opens with Catcher’s childhood nickname. The date is tomorrow.";
 
-export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound }) {
+export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound, callArmy }) {
   const well = new T.Vector3(-3.8, 0, 8), key = new T.Vector3(2.9, 0, -13.5);
   const dispatch = document.getElementById("dispatch");
-  const state = { stage: "crossing", target: null, objective: "", reset, tick };
+  const state = { stage: "crossing", target: null, objective: "", reset, tick, beginEscape, openGate };
   let elapsed, caption, progress, next, beat, reinforcements;
   // Reuse the existing well and supply crate as physical props. No new collision.
   const marker = new T.Group();
@@ -45,6 +45,20 @@ export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound })
     if (dispatch) dispatch.hidden = true;
   }
 
+  function beginEscape(lock) {
+    point("escape", lock, 1, "Unlock the gate · Blade / J");
+    say("Ruth · Catcher, take the key. I’ll get Eli. Turn it when you’re ready.", 8);
+  }
+
+  function openGate() {
+    marker.visible = false;
+    state.stage = "owners";
+    state.target = null;
+    state.objective = "Defeat the Mercer brothers";
+    say("Silas Mercer · Send for Vale! Tell him the yard is in revolt!\nEli · Catcher, we’ll cover you.", 7);
+    next = elapsed + 9;
+  }
+
   function point(stage, target, radius, label) {
     state.stage = stage;
     state.target = target;
@@ -62,6 +76,27 @@ export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound })
       pointer.rotation.y = elapsed * 2;
     }
     switch (state.stage) {
+      case "owners": {
+        if (elapsed >= next) {
+          callArmy();
+          next = Infinity;
+          say("Ruth · Army on the north road. Stay together!");
+        }
+        const owners = foes.filter(a => a.ownerName && a.hp > 0);
+        const target = owners[0];
+        if (target) {
+          state.target = target.p;
+          state.objective = "Defeat " + target.ownerName + " · " + (2 - owners.length) + "/2";
+        } else {
+          state.target = boss?.p;
+          state.objective = "Hold the yard with Ruth and Eli";
+          if (next === Infinity) {
+            state.stage = "crossing";
+            state.objective = "Defeat General Vale";
+          }
+        }
+        break;
+      }
       case "crossing":
         if (!free || boss?.role !== "vale" || boss.hp > 0) break;
         timeOfDay("night");
