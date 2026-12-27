@@ -100,6 +100,10 @@
     #menu.paused #go { grid-column: 1/-1; }
     @media (orientation: portrait) { #menu { justify-content: safe flex-end; } }
     @media (max-height: 390px) { #menu h1 { font-size: 32px; } #menu p { font-size: 13px; } #choices { gap: 5px; } }
+    #hud #jump { left: calc(152px + var(--l)); bottom: calc(102px + var(--b)); }
+    @media (orientation: portrait) {
+      #hud #jump { left: calc(90px + var(--l)); bottom: calc(158px + var(--b)); }
+    }
   </style>
   <div id="load"><div>Bell’s Crossing</div><i><b id="lb"></b></i></div>
   <section id="menu">
@@ -123,8 +127,8 @@
     <div id="ret"><i></i><i></i><i></i><i></i><i></i></div><div id="hitm"></div><div id="arc"></div>
     <div id="ammo"></div>
     <div id="pad"><div id="nub"></div></div>
-    <button id="fire">Fire</button><button id="aim">Aim</button><button id="hit">Blade</button><button id="roll">Dodge</button><button id="load2">Reload</button><button id="swap">Swap</button><button id="hide">Sneak</button><button id="pause" aria-label="Pause">Ⅱ</button>
-    <div id="keys">WASD move, mouse or drag to look, click or F fire, right click or E aim, R reload, Q swap, J blade, Space dodge, C sneak, Esc pause</div>
+    <button id="jump">Jump</button><button id="fire">Fire</button><button id="aim">Aim</button><button id="hit">Blade</button><button id="roll">Dodge</button><button id="load2">Reload</button><button id="swap">Swap</button><button id="hide">Sneak</button><button id="pause" aria-label="Pause">Ⅱ</button>
+    <div id="keys">WASD move, Shift sprint, G jump, mouse or drag to look, click or F fire, right click or E aim, R reload, Q swap, J blade, Space dodge, C sneak, Esc pause</div>
     <aside id="supplies" hidden aria-label="Outbreak supplies">
       <div id="forecast"></div>
       Choose one for the next wave · <span id="countdown"></span>
