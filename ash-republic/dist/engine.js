@@ -12,7 +12,7 @@ scene.matrixWorldAutoUpdate = true;
 
 /* ---------- things every shader can see ---------- */
 export const U = {
-  time: { value: 0 }, sunDir: { value: V(0.29, 0.19, -1).normalize() }, fogSun: { value: new T.Color() }, fogLow: { value: 0.12 }, night: { value: 0 }, wet: { value: 0 },
+  time: { value: 0 }, sunDir: { value: V(0.29, 0.19, -1).normalize() }, fogSun: { value: new T.Color() }, fogLow: { value: 0.12 }, night: { value: 0 }, wet: { value: 0 }, cloud: { value: 0 }, snow: { value: 0 },
 };
 scene.fog = new T.FogExp2(0xffffff, 0.02);
 /* fog that lies low, thickens with distance and glows toward the sun */
@@ -27,7 +27,7 @@ C.fog_pars_fragment = `#ifdef USE_FOG
 C.fog_fragment = "#ifdef USE_FOG\n vec4 fg_=fogOf(vFogV); gl_FragColor.rgb=mix(gl_FragColor.rgb,fg_.rgb,fg_.a);\n#endif";
 /* every material goes through here, so it gets the shared values and any extra code */
 export function hook(m, key, fn) {
-  m.onBeforeCompile = (s) => { s.uniforms.uSunDir = U.sunDir; s.uniforms.uFogSun = U.fogSun; s.uniforms.uFogLow = U.fogLow; s.uniforms.uTime = U.time; s.uniforms.uWet = U.wet; fn?.(s); };
+  m.onBeforeCompile = (s) => { s.uniforms.uSunDir = U.sunDir; s.uniforms.uFogSun = U.fogSun; s.uniforms.uFogLow = U.fogLow; s.uniforms.uTime = U.time; s.uniforms.uWet = U.wet; s.uniforms.uSnow = U.snow; s.uniforms.uCloud = U.cloud; fn?.(s); };
   m.customProgramCacheKey = () => key || "plain";
   return m;
 }
@@ -57,11 +57,11 @@ export function surface(name, o = {}) {
 }
 
 /* ---------- sky: also the light that everything shiny reflects ---------- */
-const skyU = { uSunDir: U.sunDir, night: U.night, uTime: U.time, moon: { value: tex("moon", true, false) }, env: { value: 0 } };
+const skyU = { uCloud: U.cloud, uSunDir: U.sunDir, night: U.night, uTime: U.time, moon: { value: tex("moon", true, false) }, env: { value: 0 } };
 const skyMat = new T.ShaderMaterial({
   side: T.BackSide, depthWrite: false, fog: false, uniforms: skyU,
   vertexShader: "varying vec3 v; void main(){v=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww;}",
-  fragmentShader: `varying vec3 v; uniform vec3 uSunDir; uniform float night,uTime,env; uniform sampler2D moon;
+  fragmentShader: `varying vec3 v; uniform vec3 uSunDir; uniform float night,uTime,env,uCloud; uniform sampler2D moon;
   float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
   float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+vec2(7.1,3.7);a*=.5;}return s;}
   void main(){vec3 d=normalize(v); float y=max(d.y,0.), s=max(dot(d,uSunDir),0.);
@@ -77,6 +77,8 @@ const skyMat = new T.ShaderMaterial({
    vec3 rt=normalize(cross(vec3(0,1,0),uSunDir)), up=cross(uSunDir,rt); vec2 m=vec2(dot(d,rt),dot(d,up)); float front=step(0.,dot(d,uSunDir));
    if(night>.5){vec2 t=m/.056; float a=smoothstep(1.,.95,length(t))*front; if(a>0.&&env<.5){vec3 mo=texture2D(moon,vec2(t.x*.25+.25,t.y*.5+.5)).rgb; c=mix(c,(mo*.9+.25)*vec3(1.5,1.62,1.8)*1.6,a*(1.-cl*.75));} else if(env>.5) c+=vec3(1.2,1.4,1.7)*6.*smoothstep(.12,.0,length(m))*front;}
    else c+=vec3(18.,9.5,3.8)*smoothstep(.036,.028,length(m))*front*(1.-cl*.6);
+   vec3 overcast = mix(vec3(.37,.39,.45),vec3(.040,.058,.084),night)*(.66+.68*th-.27*y);
+   c=mix(c,overcast,uCloud*(1.-env));
    // hills and far woods
    float az=atan(d.x,d.z); float r1=.050+.030*fb(vec2(az*2.2,1.))+.012*fb(vec2(az*9.,4.)), r2=.012+.030*fb(vec2(az*4.,9.))+.010*n(vec2(az*110.,2.));
    vec3 f1=mix(mix(vec3(.46,.23,.17),vec3(1.1,.48,.18),s*s),vec3(.030,.045,.062),night), f2=mix(mix(vec3(.17,.095,.080),vec3(.50,.20,.09),s*s),vec3(.012,.018,.026),night);
@@ -108,10 +110,12 @@ export function timeOfDay(k) {
   U.sunDir.value.set(...(night ? [0.42, 0.40, -0.92] : [0.34, 0.235, -1])).normalize();
   scene.environment = envFor(k);
   scene.fog.color.setRGB(...(night ? [0.032, 0.050, 0.066] : [0.62, 0.31, 0.19])); U.fogSun.value.setRGB(...(night ? [0.115, 0.165, 0.205] : [1.75, 0.82, 0.34]));
+  dryFog.copy(scene.fog.color); drySunFog.copy(U.fogSun.value);
   scene.fog.density = night ? 0.034 : 0.0105; U.fogLow.value = night ? 0.20 : 0.10;
   sun.color.setRGB(...(night ? [0.62, 0.78, 1] : [1, 0.62, 0.32])); sun.intensity = night ? 1.55 : 5.2;
   hemi.color.setRGB(...(night ? [0.35, 0.48, 0.66] : [0.62, 0.58, 0.72])); hemi.groundColor.setRGB(...(night ? [0.10, 0.10, 0.09] : [0.42, 0.27, 0.16])); hemi.intensity = night ? 0.42 : 0.55;
   setLook(night ? { exposure: 1.75, tint: V(0.97, 1.0, 1.04), lift: V(0.0, 0.004, 0.010), sat: 0.92, rays: 0.32, bloom: 0.085 } : { exposure: 0.98, tint: V(1.04, 1.0, 0.95), lift: V(0.010, 0.004, 0.006), sat: 1.04, rays: 0.36, bloom: 0.075 });
+  updateWeather();
 }
 /* the shadow box walks with the player in whole texels, so edges do not crawl */
 const sv = V(0, 0, 0), sx = V(0, 0, 0), sy = V(0, 0, 0);
@@ -160,6 +164,7 @@ export function resize() {
 function run(m, to) { quad.material = m; renderer.setRenderTarget(to); renderer.render(qs, qc); }
 const sp = V(0, 0, 0);
 export function draw(sc = scene, c = cam, o = {}) {
+  if (sc === scene) updateWeather();
   renderer.info.reset(); renderer.autoClear = true;
   renderer.setRenderTarget(main); renderer.render(sc, c);
   const w = main.width, h = main.height;
@@ -167,7 +172,7 @@ export function draw(sc = scene, c = cam, o = {}) {
   for (let i = 4; i >= 0; i--) { up.uniforms.t.value = src.texture; up.uniforms.b.value = bl[i].texture; up.uniforms.px.value.set(1 / src.width, 1 / src.height); run(up, bu[i]); src = bu[i]; }
   const f = film.uniforms; f.b.value = src.texture;
   sp.copy(U.sunDir.value).multiplyScalar(100).add(c.position).project(c); const ok = sc === scene && sp.z < 1 && Math.abs(sp.x) < 1.7 && Math.abs(sp.y) < 1.9;
-  f.ray.value = ok ? look.rays : 0; if (ok) { rays.uniforms.d.value = main.depthTexture; rays.uniforms.c.value = bl[2].texture; rays.uniforms.sp.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5); rays.uniforms.on.value = 1; run(rays, rr); soft.uniforms.t.value = rr.texture; soft.uniforms.px.value.set(1 / rr.width, 1 / rr.height); run(soft, r2_); } f.r.value = r2_.texture;
+  f.ray.value = ok ? look.rays * (1-U.cloud.value) : 0; if (ok) { rays.uniforms.d.value = main.depthTexture; rays.uniforms.c.value = bl[2].texture; rays.uniforms.sp.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5); rays.uniforms.on.value = 1; run(rays, rr); soft.uniforms.t.value = rr.texture; soft.uniforms.px.value.set(1 / rr.width, 1 / rr.height); run(soft, r2_); } f.r.value = r2_.texture;
   const useAo = Q.level === 2; f.hasAo.value = useAo ? 1 : 0; if (useAo) { ao.uniforms.d.value = main.depthTexture; ao.uniforms.ip.value.copy(c.projectionMatrixInverse); ao.uniforms.px.value.set(1 / w, 1 / h); ao.uniforms.pr.value.set(c.projectionMatrix.elements[0] * 0.5, c.projectionMatrix.elements[5] * 0.5); run(ao, a1); blur.uniforms.t.value = a1.texture; blur.uniforms.px.value.set(2 / w, 2 / h); run(blur, a2); } f.a.value = a2.texture;
   f.t.value = main.texture; f.px.value.set(1 / w, 1 / h); f.exposure.value = (o.exposure ?? 1) * look.exposure; f.tint.value.copy(look.tint); f.lift.value.copy(look.lift); f.sat.value = look.sat; f.bloom.value = look.bloom; if (o.plain) { f.exposure.value = o.exposure; f.tint.value.set(1, 1, 1); f.lift.value.set(0, 0, 0); f.hurt.value = 0; }
   run(film, null);
@@ -178,3 +183,102 @@ export function pace(ms) {
   if (ms > 250) return; avg += (ms - avg) * 0.05;
   if (avg > 25) { if (++slow > 75) { slow = 0; avg = 17; if (Q.scale > 0.72) Q.scale -= 0.14; else if (Q.level) { Q.level--; Q.scale = 0.95; } else return; resize(); return true; } } else slow = Math.max(0, slow - 1);
 }
+
+/* Weather follows simulation time so pausing and slow motion also affect the storm.
+   One instanced draw, no particle allocation or CPU physics in the frame loop. */
+export const weatherModes = ["Auto", "Clear", "Rain", "Snow", "Sleet", "Fog"];
+let weather = "Auto", weatherStart = 0;
+export const getWeather = () => weather;
+export function setWeather(name) {
+  if (!weatherModes.includes(name)) return;
+  weather = name;
+  weatherStart = U.time.value;
+  updateWeather();
+}
+
+const roofMap = new Uint8Array(256 * 256);
+const roofs = new T.DataTexture(roofMap, 256, 256, T.RedFormat);
+roofs.needsUpdate = true;
+export function shelter(x, z, width, depth, height) {
+  const left = Math.max(0, Math.floor(128 + 4*x - 2*width));
+  const right = Math.min(256, Math.ceil(128 + 4*x + 2*width));
+  for (let j = Math.max(0, Math.floor(128 + 4*z - 2*depth)); j < Math.min(256, 128 + 4*z + 2*depth); j++) {
+    for (let i = left; i < right; i++) roofMap[j*256+i] = Math.max(roofMap[j*256+i], Math.round(height * 16));
+  }
+  roofs.needsUpdate = true;
+}
+const stormGeo = new T.InstancedBufferGeometry();
+stormGeo.setAttribute("position", new T.Float32BufferAttribute([-1,-1,0, 1,-1,0, 1,1,0, -1,1,0], 3));
+stormGeo.setIndex([0,1,2,0,2,3]);
+const drops = new Float32Array(2600*4);
+for (let i = 0; i < drops.length; i++) drops[i] = Math.random();
+stormGeo.setAttribute("seed", new T.InstancedBufferAttribute(drops, 4));
+const storm = new T.Mesh(stormGeo, new T.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { clock: U.time, types: { value: V(1,0,0) }, coverMap: { value: roofs }, night: U.night },
+  vertexShader: `
+    attribute vec4 seed;
+    uniform float clock;
+    uniform vec3 types;
+    uniform sampler2D coverMap;
+    varying vec2 st;
+    varying float alpha;
+    void main() {
+      float ice = step(types.x,seed.w);
+      float flake = ice*(1.-step(types.x+types.y,seed.w));
+      float rate = mix(mix(12.,7.,ice),1.3,flake)*(.77+.45*seed.x);
+      float gust = sin(clock*.85+seed.y*6.28);
+      vec2 wind = vec2(1.65,.58)*clock + vec2(gust,.5*cos(clock+seed.x*30.))*(.15+.6*flake);
+      vec2 xz = mod(seed.xz*24. + wind - cameraPosition.xz + 12., 24.) - 12. + cameraPosition.xz;
+      float y = mod(seed.y*11. - clock*rate,11.);
+      float roof = texture2D(coverMap,xz/64.+.5).r*15.9375;
+      vec4 mv = viewMatrix * vec4(xz.x,y,xz.y,1.);
+      float d = length(mv.xyz);
+      float size = (.7+.6*seed.z);
+      float width = mix(mix(.006,.012,ice),.026,flake)*size;
+      float len = mix(mix(.18,.045,ice),.028,flake)*size;
+      vec2 along = (mat3(viewMatrix)*vec3(-1.65,rate,-.58)).xy;
+      along /= max(length(along),.001);
+      mv.xy += along*position.y*len + vec2(along.y,-along.x)*position.x*width;
+      st = position.xy;
+      alpha = (1.-smoothstep(9.,12.,d))*smoothstep(.5,1.8,d)*smoothstep(roof,roof+.2,y)
+        *(1.-smoothstep(9.,11.,y))*mix(.44,.8,ice)*step(seed.w,types.x+types.y+types.z);
+      gl_Position = projectionMatrix*mv;
+    }`,
+  fragmentShader: `
+    varying vec2 st;
+    varying float alpha;
+    uniform float night;
+    void main(){
+      gl_FragColor = vec4(vec3(.72,.84,1.)*(1.-.6*night),alpha*(1.-smoothstep(.1,1.,dot(st,st))));
+    }`
+}));
+storm.frustumCulled = false;
+scene.add(storm);
+
+// rain, snow, sleet, low cloud, extra mist
+const fronts = { Clear:[0,0,0,0,0], Rain:[1,0,0,.84,.2], Snow:[0,1,0,.64,.55],
+  Sleet:[.32,.12,.56,.92,.35], Fog:[0,0,0,.48,1] };
+const route = ["Rain","Sleet","Snow","Fog","Clear"];
+function updateWeather() {
+  const t = Math.max(0,U.time.value-weatherStart)/75;
+  const i = Math.floor(t)%route.length;
+  const a = fronts[weather] || fronts[route[i]], b = fronts[weather] || fronts[route[(i+1)%route.length]];
+  const f = T.MathUtils.smoothstep(t%1,.84,1);
+  const blend = k => a[k]+f*(b[k]-a[k]);
+  const rain = blend(0), snow = blend(1), ice = blend(2), cloud = blend(3), fog = blend(4);
+  storm.visible = rain+snow+ice > 0;
+  storm.material.uniforms.types.value.set(rain,snow,ice);
+  stormGeo.instanceCount = [850,1700,2600][Q.level];
+  const night = U.night.value;
+  U.cloud.value = cloud;
+  U.snow.value = snow;
+  U.wet.value = Math.min(1, rain+ice+.35*night);
+  scene.fog.density = (night ? .034 : .0105) + fog*.043;
+  scene.fog.color.copy(dryFog).lerp(night ? nightFog : dayFog,cloud);
+  U.fogSun.value.copy(drySunFog).lerp(scene.fog.color,cloud);
+  sun.intensity = (night ? 1.55 : 5.2)*(1-.57*cloud);
+  hemi.intensity = (night ? .42 : .55)*(1+.55*cloud+.16*snow);
+}
+const dryFog = new T.Color(), drySunFog = new T.Color();
+const dayFog = new T.Color(.36,.39,.46), nightFog = new T.Color(.044,.063,.086);

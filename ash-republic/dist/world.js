@@ -1,5 +1,5 @@
 /* world: Bell's Crossing, Virginia. Houses, road, woods, grass, and what stands in the way. */
-import { T, scene, tex, surface, hook, PACKED, U, renderer } from "./engine.js";
+import { T, scene, tex, surface, hook, PACKED, U, renderer, shelter } from "./engine.js";
 const { sin, cos, abs, max, min, PI, hypot } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 let seed = 83; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * R();
 /* solid boxes: x, z, half width, half depth, height. soft: things you walk around, bullets may still hit them */
@@ -54,7 +54,13 @@ function house(x, z, ry, W, D, H, o = {}) {
     const rh = big ? base + H + 0.05 : py + ph + 0.12, ra = big ? 0.05 : 0.24; B(big ? "beam" : "shingle", 0, rh + (big ? 0.08 : 0.12), D / 2 + pd / 2, pw + 0.4, big ? 0.24 : 0.08, pd + 0.45, { rx: ra, c: big ? 1.1 : 0.95 }); B("beam", 0, py + (big ? H : ph) + 0.0, D / 2 + pd - 0.13, pw, 0.18, 0.13, { c: tint * 0.9 });
     for (let i = 0; i < 2; i++) B("plank", o.doorX || 0, 0.10 + i * 0.13, D / 2 + pd + 0.36 - i * 0.24, 1.7, 0.07, 0.32, { c: 0.8 }); const l = new T.Vector3((o.doorX || 0) + 0.95, py + ph - 0.55, D / 2 + pd - 0.35).applyMatrix4(m); if (o.lamp) lamp(l.x, l.y, l.z, true); }
   if (o.chim) { const cx = o.chim * (W / 2 + 0.28); B("stone", cx, (top + g + 1.0) / 2, 0, 0.72, top + g + 1.0, 1.05, { shade: foot }); B("stone", cx, 0.9, 0, 0.86, 1.8, 1.6, { shade: foot }); B("stone", cx, top + g + 1.02, 0, 0.86, 0.16, 1.2, { c: 0.8 }); }
-  const s = abs(sin(ry)) > 0.5; walls.push([x, z, (s ? D : W) / 2, (s ? W : D) / 2, top + g * 0.6]); return m;
+  const s = abs(sin(ry)) > 0.5;
+  shelter(x, z, (s ? D : W)+.6, (s ? W : D)+.6, top);
+  if (o.porch) {
+    const center = V(0,0,D/2+.875).applyMatrix4(m), span = (o.porchW || W)+.4;
+    shelter(center.x,center.z,s ? 2.2 : span,s ? span : 2.2,o.columns ? top : 3.1);
+  }
+  walls.push([x, z, (s ? D : W) / 2, (s ? W : D) / 2, top + g * 0.6]); return m;
 }
 /* a lantern: iron cage, glass, flame */
 function lamp(x, y, z, hang) { box("iron", x, y - 0.13, z, 0.17, 0.03, 0.17); box("iron", x, y + 0.13, z, 0.19, 0.03, 0.19); box("iron", x, y + 0.17, z, 0.11, 0.06, 0.11); for (const s of [-1, 1]) for (const t of [-1, 1]) box("iron", x + s * 0.07, y, z + t * 0.07, 0.012, 0.25, 0.012); box("flame", x, y - 0.02, z, 0.035, 0.11, 0.035, { uv: 1 }); if (hang) pole("iron", V(x, y + 0.18, z), V(x, y + 0.42, z), 0.006, 0.006, { n: 5 }); lamps.push(V(x, y, z)); }
@@ -110,10 +116,11 @@ flush(bins, scene); flush(penBins, gate); scene.add(gate); setGate(true);
 { const g = new T.PlaneGeometry(150, 150, 110, 110); g.rotateX(-PI / 2); const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), d = max(0, max(abs(x) - 24, max(z - 25, -z - 32))); P.setY(i, d ? min(1, d / 12) * (0.5 + sin(x * 0.21) * 0.6 + cos(z * 0.17 + 1) * 0.6) : 0); } g.computeVertexNormals();
   const m = new T.MeshStandardMaterial({ map: tex("dirt", true), normalMap: tex("dirt_n"), roughness: 1 }), T2 = { t2: { value: tex("turf", true) }, n2: { value: tex("turf_n") }, gr: { value: tex("grime") } };
   hook(m, "ground", (s) => { Object.assign(s.uniforms, T2); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvW=position;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vW; uniform sampler2D t2,n2,gr; uniform float uWet,uTime; float mk_,wet_; vec4 pk_;")
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vW; uniform sampler2D t2,n2,gr; uniform float uWet,uTime,uSnow; float mk_,wet_; vec4 pk_;")
       .replace("#include <map_fragment>", `vec2 p=vW.xz; vec4 g0=texture2D(gr,p*.031), g1=texture2D(gr,p*.13+.4); float w=g0.r*.6+g1.r*.4-.5; float road=abs(p.x+sin(p.y*.16)*.35); float a=smoothstep(2.1,3.7,road+w*2.6); float yard=smoothstep(6.5,3.,length((p-vec2(-7.2,-11.8))*vec2(.8,1.)))+smoothstep(4.5,2.,length(p-vec2(7.,8.4)))+smoothstep(4.,1.5,length(p-vec2(-6.6,3.2)))+smoothstep(3.6,1.6,length(p-vec2(-5.,-2.4)))+smoothstep(8.5,5.,length((p-vec2(0.,-21.))*vec2(.7,1.))); mk_=a*(1.-clamp(yard*(.75+w),0.,1.));
        vec3 d0=texture2D(map,p*.36).rgb, d1=texture2D(map,p*.117+.3).rgb; vec3 dd=mix(d0,d1,.42); float rut=smoothstep(.34,.10,abs(abs(road)-.92))*.8+0.; dd*=1.-.26*rut; vec3 gg=mix(texture2D(t2,p*.42).rgb,texture2D(t2,p*.143+.6).rgb,.40)*(.80+.50*g1.b); mk_=smoothstep(.30,.70,mk_+(g1.b-.5)*.5); vec3 al=mix(dd,gg*vec3(.95,.92,.85),mk_);
-       wet_=uWet*(1.-mk_)*smoothstep(.50,.66,g0.r*.55+g1.b*.25+rut*.34); al*=mix(1.,.62,uWet*(1.-mk_*.6)); al*=mix(1.,.50,wet_); diffuseColor.rgb*=al*(.85+.3*g0.b);
+       wet_=uWet*(1.-mk_)*smoothstep(.50,.66,g0.r*.55+g1.b*.25+rut*.34); al*=mix(1.,.62,uWet*(1.-mk_*.6)); al*=mix(1.,.50,wet_); float frost = uSnow*smoothstep(.15,.8,g0.r*.48+g1.b*.5+mk_*.24-rut*.36);
+       al=mix(al,vec3(.63,.69,.74),frost*.83); diffuseColor.rgb*=al*(.85+.3*g0.b);
        pk_=mix(texture2D(normalMap,p*.36),texture2D(n2,p*.42),mk_);`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(pk_.z,.60,uWet*(1.-mk_)*.7); roughnessFactor=mix(roughnessFactor,.035,wet_);")
       .replace("#include <normal_fragment_maps>", "{vec2 e=(pk_.xy*2.-1.)*(1.-wet_)*mix(1.,.8,mk_); vec3 nw=normalize(vec3(e.x,sqrt(max(0.,1.-dot(e,e))),-e.y)); normal=normalize((viewMatrix*vec4(nw,0.)).xyz);}"); });
@@ -121,7 +128,7 @@ flush(bins, scene); flush(penBins, gate); scene.add(gate); setGate(true);
 
 /* ---------- grass: clumps of bent blades that lean with the wind and part near the player ---------- */
 export const grassU = { uFoot: { value: V() } };
-const grassMat = hook(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: T.DoubleSide }), "grass", (s) => { s.uniforms.uFoot = grassU.uFoot; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime; uniform vec3 uFoot; varying float vH;").replace("#include <begin_vertex>", `vec3 transformed=position; vec4 iw=instanceMatrix*vec4(0.,0.,0.,1.); float hh=position.y; vH=clamp(hh*2.2,0.,1.); float fd=distance(iw.xyz,cameraPosition); transformed*=smoothstep(34.,24.,fd);`).replace("#include <project_vertex>", `vec4 mvPosition=instanceMatrix*vec4(transformed,1.); float wv=sin(uTime*1.3+mvPosition.x*.45+mvPosition.z*.30)*.5+sin(uTime*2.9+mvPosition.x*1.7+mvPosition.z*1.1)*.22+.35; mvPosition.xz+=vec2(.9,.35)*wv*hh*hh*.42; vec2 aw=mvPosition.xz-uFoot.xz; float al=length(aw); mvPosition.xz+=aw/max(al,.05)*smoothstep(.75,.0,al)*hh*.7; mvPosition.y-=smoothstep(.7,.0,al)*hh*.5; mvPosition=viewMatrix*mvPosition; gl_Position=projectionMatrix*mvPosition;`).replace("#include <defaultnormal_vertex>", "vec3 transformedNormal=normalize((viewMatrix*vec4(normalize(vec3(objectNormal.x*.35,1.,objectNormal.z*.35)),0.)).xyz);");
+const grassMat = hook(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: T.DoubleSide }), "grass", (s) => { s.uniforms.uFoot = grassU.uFoot; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime,uCloud; uniform vec3 uFoot; varying float vH;").replace("#include <begin_vertex>", `vec3 transformed=position; vec4 iw=instanceMatrix*vec4(0.,0.,0.,1.); float hh=position.y; vH=clamp(hh*2.2,0.,1.); float fd=distance(iw.xyz,cameraPosition); transformed*=smoothstep(34.,24.,fd);`).replace("#include <project_vertex>", `vec4 mvPosition=instanceMatrix*vec4(transformed,1.); float wv=sin(uTime*1.3+mvPosition.x*.45+mvPosition.z*.30)*.5+sin(uTime*2.9+mvPosition.x*1.7+mvPosition.z*1.1)*.22+.35; mvPosition.xz+=vec2(.9,.35)*wv*hh*hh*(.42+.45*uCloud); vec2 aw=mvPosition.xz-uFoot.xz; float al=length(aw); mvPosition.xz+=aw/max(al,.05)*smoothstep(.75,.0,al)*hh*.7; mvPosition.y-=smoothstep(.7,.0,al)*hh*.5; mvPosition=viewMatrix*mvPosition; gl_Position=projectionMatrix*mvPosition;`).replace("#include <defaultnormal_vertex>", "vec3 transformedNormal=normalize((viewMatrix*vec4(normalize(vec3(objectNormal.x*.35,1.,objectNormal.z*.35)),0.)).xyz);");
   s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vH;").replace("#include <normal_fragment_begin>", "vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;").replace("#include <color_fragment>", "diffuseColor.rgb*=vColor.rgb*(.22+.95*vH);").replace("#include <aomap_fragment>", "{\n#if NUM_DIR_LIGHTS>0\n float tr=pow(max(dot(-normalize(vViewPosition),directionalLights[0].direction),0.),3.); reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*tr*vH*.55;\n#endif\n}"); });
 { const mk = (n, h0) => { const p = [], N = [], c = [], I = []; for (let i = 0; i < n; i++) { const a = R() * 6.28, r = R() * 0.16, x = cos(a) * r, z = sin(a) * r, h = h0 * rr(0.55, 1.1), w = rr(0.006, 0.011), b = R() * 6.28, l = rr(0.10, 0.34) * h0 * 2, dx = cos(b), dz = sin(b), t = rr(0.7, 1.15), o = p.length / 3; for (const [u, q] of [[0, 1], [0.5, 0.8], [1, 0]]) { const bx = x + dx * l * u * u, bz = z + dz * l * u * u; if (q) { p.push(bx - dz * w * q, h * u, bz + dx * w * q, bx + dz * w * q, h * u, bz - dx * w * q); N.push(dx, 1, dz, dx, 1, dz); c.push(t, t, t, t, t, t); } else { p.push(bx, h * (1 - l * 0.3), bz); N.push(dx, 1, dz); c.push(t, t, t); } } I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4); } const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(N, 3)); g.setAttribute("color", new T.Float32BufferAttribute(c, 3)); g.setIndex(I); return g; };
   const G = [mk(13, 0.26), mk(15, 0.52)], cells = {}; const road = (x, z) => abs(x + sin(z * 0.16) * 0.35);
@@ -130,14 +137,54 @@ const grassMat = hook(new T.MeshStandardMaterial({ vertexColors: true, roughness
   const m = new T.Matrix4(), c = new T.Color(), pal = [[0.46, 0.38, 0.17], [0.34, 0.32, 0.13], [0.55, 0.44, 0.22], [0.27, 0.29, 0.11], [0.60, 0.46, 0.24]]; for (const k in cells) { const L = cells[k], im = new T.InstancedMesh(G[+k[0]], grassMat, L.length); L.forEach(([x, z], i) => { const s = rr(0.7, 1.3); m.compose(V(x, 0, z), eq.setFromAxisAngle(V(0, 1, 0), R() * 6.28), V(s * 1.15, s, s * 1.15)); im.setMatrixAt(i, m); const p = pal[(R() * 5) | 0], t = rr(0.55, 1.0); im.setColorAt(i, c.setRGB(p[0] * t, p[1] * t, p[2] * t)); }); im.computeBoundingSphere(); im.boundingSphere.radius += 1; im.receiveShadow = true; scene.add(im); } }
 
 /* ---------- trees ---------- */
-const leafMat = (name, k) => { const m = new T.MeshStandardMaterial({ map: tex(name, true, false), alphaTest: 0.42, side: T.DoubleSide, roughness: 0.8, vertexColors: true }); return hook(m, "leaf", (s) => { s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;").replace("#include <begin_vertex>", "vec3 transformed=position; {float w=sin(uTime*1.1+position.x*.8+position.y*.5)+.5*sin(uTime*3.1+position.z*2.); transformed.xz+=w*.018*max(position.y-1.5,0.)*.35;}"); s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;").replace("#include <aomap_fragment>", "{\n#if NUM_DIR_LIGHTS>0\n float tr=pow(max(dot(-normalize(vViewPosition),directionalLights[0].direction),0.),2.); reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*tr*.45;\n#endif\n}"); }); };
+const leafMat = (name) => {
+  const m = new T.MeshStandardMaterial({ map: tex(name, true, false), alphaTest: .42,
+    side: T.DoubleSide, roughness: .8, vertexColors: true });
+  return hook(m, "leaf", (s) => {
+    // World-space gusts keep adjacent crowns moving together regardless of trunk rotation.
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
+      uniform float uTime,uCloud,uSnow;`)
+      .replace("#include <begin_vertex>", `
+        vec3 transformed=position;
+        vec3 wp=(instanceMatrix*vec4(position,1.)).xyz;
+        float bend=max(position.y-1.5,0.);
+        float gust=sin(uTime*1.3-wp.x*.45-wp.z*.30);
+        float flit=sin(uTime*3.7+wp.y*2.+wp.z*1.7);
+        vec3 offset=vec3(.9,0.,.35)*bend*(.009+.017*uCloud)*(.48+gust+.28*flit);
+        transformed+=transpose(mat3(instanceMatrix))*offset;
+        transformed.y-=uSnow*bend*.012;
+      `);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+      uniform float uSnow;`).replace("#include <color_fragment>", `#include <color_fragment>
+        float dust=smoothstep(.42,.98,(vNormal*mat3(viewMatrix)).y);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.58,.66,.72),dust*uSnow*.65);`)
+      .replace("#include <normal_fragment_begin>", "vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;")
+      .replace("#include <aomap_fragment>", `{
+        #if NUM_DIR_LIGHTS>0
+          float tr=pow(max(dot(-normalize(vViewPosition),directionalLights[0].direction),0.),2.);
+          reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*tr*.45;
+        #endif
+      }`);
+  });
+};
 function tree(kind) { const save = {}; for (const k in bins) { save[k] = bins[k]; delete bins[k]; } const lp = [], ln = [], lu = [], lc = [], li = []; const card = (p, dir, s, c0) => { const up = dir.clone().normalize(), a = V(R() - 0.5, R() - 0.5, R() - 0.5).cross(up).normalize(), o = lp.length / 3, n = p.clone().sub(c0).normalize(); for (const [x, y, u, v] of [[-0.5, 0, 0, 0], [0.5, 0, 1, 0], [0.5, 1, 1, 1], [-0.5, 1, 0, 1]]) { lp.push(p.x + (a.x * x + up.x * y) * s, p.y + (a.y * x + up.y * y) * s, p.z + (a.z * x + up.z * y) * s); ln.push(n.x, n.y * 0.7 + 0.45, n.z); lu.push(u, v); const t = rr(0.55, 1.1); lc.push(t, t, t); } li.push(o, o + 1, o + 2, o, o + 2, o + 3); };
   if (kind === "pine") { const H = rr(9, 12); pole("bark", V(0, -0.3, 0), V(0, H, 0), 0.20, 0.03, { n: 9, h: 5 }); for (let y = 1.7; y < H; y += 0.40) { const l = (1 - y / H) * 2.9 + 0.35, n = 6; for (let i = 0; i < n; i++) { const a = i * (6.283 / n) + y * 2.3 + rr(-0.2, 0.2); card(V(cos(a) * 0.1, y, sin(a) * 0.1), V(cos(a), rr(-0.30, 0.02), sin(a)), l * rr(0.8, 1.15), V(0, y - 1.5, 0)); } } card(V(0, H - 0.8, 0), V(0, 1, 0), 1.3, V(0, H - 2, 0)); }
   else { const H = rr(2.2, 3.0), bare = kind === "bare", tips = []; const grow = (p, d, l, r, n) => { const bend = 3; let q = p.clone(), e = d.clone(); for (let i = 0; i < bend; i++) { const t = q.clone().addScaledVector(e, l / bend); pole("bark", q, t, r * (1 - (i / bend) * 0.35), r * (1 - ((i + 1) / bend) * 0.35), { n: n > 2 ? 9 : 5 }); q = t; e.add(V(rr(-0.22, 0.22), rr(-0.05, 0.22), rr(-0.22, 0.22))).normalize(); } if (!n) { tips.push([q, e]); return; } const k = n > 2 ? 4 : 3; for (let i = 0; i < k; i++) { const a = i * (6.283 / k) + R() * 1.4, s = rr(0.55, 1.0), x = V(cos(a) * s, rr(0.25, 0.75), sin(a) * s).normalize(); grow(q, e.clone().multiplyScalar(0.55).add(x).normalize(), l * rr(0.58, 0.76), r * 0.58, n - 1); } if (n < 3) tips.push([q, e]); }; pole("bark", V(0.0, -0.3, 0), V(0, 0.55, 0), 0.42, 0.27, { n: 10 }); grow(V(0, 0.4, 0), V(rr(-0.1, 0.1), 1, rr(-0.1, 0.1)).normalize(), H, 0.27, 3); const c0 = V(0, H + 1.3, 0); if (!bare) for (const [p, d] of tips) for (let i = 0; i < 3; i++) card(p, d.clone().add(V(rr(-0.9, 0.9), rr(-0.5, 0.6), rr(-0.9, 0.9))), rr(0.95, 1.6), c0); }
+  // Flared buttresses tie the trunk into the dirt without affecting the seeded layout.
+  for (let i = 0; i < 6; i++) {
+    const a = i * PI/3 + .19*sin(7*i), r = kind === "pine" ? .57 : .82+.19*cos(3*i);
+    pole("bark", V(.11*cos(a),.42+.13*sin(4*i),.11*sin(a)), V(r*cos(a),-.06,r*sin(a)),
+      kind === "pine" ? .095 : .155, .036, { n: 5, shade: foot });
+  }
   const b = bins.bark, g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(b.p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(b.n, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(b.u, 2)); g.setAttribute("color", new T.Float32BufferAttribute(b.c, 3)); g.setIndex(b.i); for (const k in bins) delete bins[k]; Object.assign(bins, save);
   let l = null; if (lp.length) { l = new T.BufferGeometry(); l.setAttribute("position", new T.Float32BufferAttribute(lp, 3)); l.setAttribute("normal", new T.Float32BufferAttribute(ln, 3)); l.setAttribute("uv", new T.Float32BufferAttribute(lu, 2)); l.setAttribute("color", new T.Float32BufferAttribute(lc, 3)); l.setIndex(li); } return [g, l]; }
 { const kinds = [["oak", tree("oak")], ["oak", tree("oak")], ["bare", tree("bare")], ["pine", tree("pine")], ["pine", tree("pine")]], spots = kinds.map(() => []), oakM = leafMat("oak"), pineM = leafMat("pine"); const near = [[-7.6, 11.8, 0], [7.8, 17.6, 1], [15.8, 1.0, 2], [-17.5, 8.8, 1], [17.6, -16.4, 0], [-18.4, -4.0, 2], [8.6, -17.8, 2], [-8.8, 19.6, 0], [17.4, 16.6, 0], [-19.2, -18.6, 1]]; for (const [x, z, k] of near) { spots[k].push([x, z, rr(0.85, 1.05)]); posts.push([x, z, 0.36]); walls.push([x, z, 0.24, 0.24, 3]); }
   for (let i = 0; i < 190; i++) { const a = R() * 6.283, r = rr(27, 58), x = cos(a) * r, z = sin(a) * r * 1.05; if (max(abs(x) - 22.6, max(z - 23.8, -z - 33)) < 0 || (abs(x) < 3.5 && z > 0)) continue; const k = [0, 1, 2, 3, 3, 4, 4][(R() * 7) | 0]; spots[k].push([x, z, rr(0.8, 1.35)]); }
   const m = new T.Matrix4(); kinds.forEach(([n, [g, l]], i) => { const L = spots[i]; for (const [geo, mat] of [[g, M.bark], [l, n === "pine" ? pineM : oakM]]) { if (!geo) continue; /* only trees that can throw a shadow into town are drawn into the shadow map, and the ring is cut in eighths so what is behind you is skipped */
-    const parts = {}; for (const q of L) { const near = hypot(q[0], q[1]) < 27; (parts[near ? "n" : ((Math.atan2(q[1], q[0]) + PI) / PI) * 4 | 0] ??= []).push(q); } for (const k in parts) { const A = parts[k], im = new T.InstancedMesh(geo, mat, A.length); A.forEach(([x, z, s], j) => { m.compose(V(x, 0, z), eq.setFromAxisAngle(V(0, 1, 0), x * 3.1 + z), V(s, s, s)); im.setMatrixAt(j, m); }); im.castShadow = k === "n"; im.receiveShadow = k === "n"; im.computeBoundingSphere(); im.boundingSphere.radius += 3; scene.add(im); } } }); }
+    const parts = {}; for (const q of L) { const near = hypot(q[0], q[1]) < 27; (parts[near ? "n" : ((Math.atan2(q[1], q[0]) + PI) / PI) * 4 | 0] ??= []).push(q); } for (const k in parts) { const A = parts[k], im = new T.InstancedMesh(geo, mat, A.length); A.forEach(([x, z, s], j) => { m.compose(V(x, 0, z), eq.setFromAxisAngle(V(0, 1, 0), x * 3.1 + z), V(s, s, s)); im.setMatrixAt(j, m);
+      if (geo === l) {
+        const hue = .5+.5*sin(x*4.56+z*2.37);
+        im.setColorAt(j, n === "pine" ? new T.Color(.72+hue*.23,.85+hue*.14,.80+.22*hue)
+          : new T.Color(.83+.53*hue,1.02-.24*hue,.94-.32*hue));
+      } }); im.castShadow = k === "n"; im.receiveShadow = k === "n"; im.computeBoundingSphere(); im.boundingSphere.radius += 3; scene.add(im); } } }); }
 void renderer; void U;
