@@ -65,6 +65,14 @@
     }
     @media (max-height: 430px) { #opts button { min-height: 32px; } button { padding: 8px 12px; } #choices button { min-height: 40px; } p { margin-bottom: 1vh; } }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+    #supplies { left: 50%; top: 46%; transform: translateX(-50%); width: min(330px, 92vw); text-align: center; background: #10171af5; border: 1px solid #eac08b80; padding: 9px; border-radius: 5px; box-shadow: 0 6px 24px #0008; }
+    #forecast { color: var(--gold); font: bold 16px Georgia, serif; margin-bottom: 4px; }
+    #supplies div:last-child { display: flex; gap: 5px; margin-top: 8px; }
+    #hud #supplies button { display: block; position: static; flex: 1; height: 48px; border-radius: 3px; background: #253238; }
+    #hud #supplies button[aria-pressed=true] { background: #efce9d; color: #251911; }
+    #hud:has(#supplies:not([hidden])) :is(#tip,#ret) { visibility: hidden; }
+    #hud:has(#supplies:not([hidden])) #notice { top: calc(46% - 61px); transform: translateY(-100%); font-size: 12px; }
+    @media (max-height: 440px) and (orientation: landscape) { #supplies { top: 44%; width: 280px; padding: 6px; } }
   </style>
   <div id="load"><div>Bell’s Crossing</div><i><b id="lb"></b></i></div>
   <section id="menu">
@@ -83,6 +91,15 @@
     <div id="pad"><div id="nub"></div></div>
     <button id="fire">Fire</button><button id="aim">Aim</button><button id="hit">Blade</button><button id="roll">Dodge</button><button id="load2">Reload</button><button id="swap">Swap</button><button id="hide">Sneak</button><button id="pause" aria-label="Pause">Ⅱ</button>
     <div id="keys">WASD move, mouse or drag to look, click or F fire, right click or E aim, R reload, Q swap, J blade, Space dodge, C sneak, Esc pause</div>
+    <aside id="supplies" hidden aria-label="Outbreak supplies">
+      <div id="forecast"></div>
+      Choose one for the next wave · <span id="countdown"></span>
+      <div>
+        <button id="powder">Z · Powder<br>+25% damage</button>
+        <button id="plate">X · Plate<br>−30% injury</button>
+        <button id="tonic">B · Tonic<br>2× stamina regen</button>
+      </div>
+    </aside>
   </section>
   <section id="kit" hidden>
     <button id="back">Close</button>
