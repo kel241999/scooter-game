@@ -206,7 +206,7 @@ function damage(a, n, o = {}) {
   const last = a.hp <= n; if (a.nid === undefined) a.hp -= n; else { sys.net?.hit?.(a, n, k, o, by); a.hp = max(1, a.hp - n); } /* a guest only reports the hit, the host decides who dies */
   a.alert = true; a.body.u.uHit.value = min(1, 0.35 + n / 160);
   const c = cos(a.yaw), s = sin(a.yaw), fz = -(dir.x * -s + dir.z * -c), sx = dir.x * c - dir.z * s, pw = min(0.75, n / 130) / (a.big ? 5 : 1); a.hitR.x -= -fz * pw * -1; a.hitR.z += sx * pw; if (!a.big && a !== boss && n > 26) { a.stun = max(a.stun, min(0.55, n / 170)); a.wind = 0; a.vx += dir.x * n * 0.016; a.vz += dir.z * n * 0.016; }
-  if (o.at) { if (o.how !== "ray" || random() < 0.15) FX.blood(o.at, dir, o.how === "ray" ? 0.3 : min(1.6, 0.5 + n / 110)); if (FX.S.blood && o.i !== undefined && o.how !== "ray") a.body.wound(o.i, o.at, k === "head" ? 0.075 : clampf(n / 900, 0.05, 0.15)); } if (by && !o.how && n > 30) FX.splat(o.at, dir, 0.35);
+  if (o.at) { if (o.how !== "ray" || random() < 0.15) FX.blood(o.at, dir, o.how === "ray" ? 0.3 : min(1.6, 0.5 + n / 110)); if (FX.S.blood && o.i !== undefined && o.how !== "ray") a.body.wound(o.i, o.at, k === "head" ? 0.075 : clampf(n / 900, 0.05, 0.15)); } if (by && o.at && !o.how && n > 30) FX.splat(o.at, dir, 0.35);
   if (by) { hitT = 0.16; $("hitm").style.color = last ? "#ff5a3c" : "#fff"; if (o.how !== "ray") { SND.play(k === "head" ? "skull" : "flesh", 0.9); } }
   if (a.hp <= 0) { sys.net?.fell?.(a, n, k, o, dir, by); fell(a, n, k, o, dir, by); }
 }
