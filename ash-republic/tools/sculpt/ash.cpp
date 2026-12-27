@@ -1,4 +1,4 @@
-/* ash.cpp: every body and weapon of Ash Republic, described as solids and meshed.
+/* ash.cpp: every body and weapon of Catcher Freeman, described as solids and meshed.
    Builds on people.cpp and mesher.h from the scooter game (heads, bodies, hands, boots).
    build: g++ -O3 -march=native -ffast-math -pthread ash.cpp -o ash && ./ash      then: python3 pack.py  (writes ../../dist/models.js)
    preview only:  ./ash hero   -> /tmp/ash_hero.ppm */

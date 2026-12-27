@@ -1,6 +1,6 @@
 import { createOrdnance } from "./ordnance.js";
 import { bossMoves } from "./bosses.js";
-/* Ash Republic. Rules, enemies, controls and camera. Metres, y up, forward is -z when yaw is 0. */
+/* Catcher Freeman. Rules, enemies, controls and camera. Metres, y up, forward is -z when yaw is 0. */
 import { names as levels, selection, tuning } from "./difficulty.js";
 import { createStory, intro, ending } from "./story.js";
 import { setWeather, weatherModes, getWeather } from "./engine.js";
@@ -668,7 +668,7 @@ function opts() {
 $("oAim").onclick = () => { P.assist = !P.assist; save(); opts(); }; $("oBlood").onclick = () => { P.blood = !P.blood; save(); opts(); }; $("oSound").onclick = () => { P.sound = !P.sound; save(); opts(); }; $("oGfx").onclick = () => { GFX.level = (GFX.level + 1) % 3; GFX.scale = 1; P.gfx = GFX.level; save(); resize(); opts(); };
 function menu(t, m, pause) { running = false; keys = {}; stickSprint = false; joyX = joyY = 0; firing = false; SND.rayOn(false); rayLive = null; $("hud").hidden = true; $("menu").style.display = "flex"; $("menu").classList.toggle("paused", !!pause); $("title").innerHTML = t; $("story").textContent = m; document.exitPointerLock?.(); rank(); opts(); $("range").hidden = !!pause; $("coop").hidden = !!pause && !online(); }
 const labels = () => { $("go").textContent = "Campaign"; $("last").textContent = "Outbreak"; $("range").textContent = "Try every weapon"; };
-function finish(win, note) { paused = false; run("end", !!win, mode); const m = mode; proving(false); menu(win ? "Crossing<span>freed</span>" : m === "range" ? "Ash<span>Republic</span>" : "Fallen", note || (m === "range" ? "The story and Outbreak keep what you earn. Look for gold marks on the radar." : m === "outbreak" ? "Wave " + wave + ", " + kills + " dead. Your weapons and XP carry over. Visit the armory before your next run." : win ? ending : "Try sneaking up behind the sentry. Your guns are loud enough to bring the patrol.")); labels(); }
+function finish(win, note) { paused = false; run("end", !!win, mode); const m = mode; proving(false); menu(win ? "Crossing<span>freed</span>" : m === "range" ? "Catcher <span>Freeman</span>" : "Fallen", note || (m === "range" ? "The story and Outbreak keep what you earn. Look for gold marks on the radar." : m === "outbreak" ? "Wave " + wave + ", " + kills + " dead. Your weapons and XP carry over. Visit the armory before your next run." : win ? ending : "Try sneaking up behind the sentry. Your guns are loud enough to bring the patrol.")); labels(); }
 function resume() { SND.start(); running = true; paused = false; $("menu").style.display = "none"; $("hud").hidden = false; last = performance.now(); }
 function clearAll() { run("clear"); for (const a of [player, ...foes, ...allies, ...dead]) if (a) { if (a === player) a.gun = null; gone(a); } for (const h of hazards) releaseRing(h.g); foes = []; allies = []; dead = []; hazards = []; queue = []; boss = null; FX.wipe(); }
 /* party, only from net.js: { level, seat, wave, resting } */

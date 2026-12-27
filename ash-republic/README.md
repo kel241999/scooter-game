@@ -1,4 +1,4 @@
-# Ash Republic: The Long Night
+# Catcher Freeman
 Alternate history, Virginia, 1868. Former Union scout Isaiah Reed joins an uprising after a Confederate victory. Story: free Ruth and Eli at Bell's Crossing, defeat General Vale, then follow Ruth’s family register to the field telegraph. Stay within the marked circle for 12 seconds in total and defeat the Choir. Outbreak: waves of the undead, a boss every second wave (Warden, Choir, Goliath). Try every weapon: a proving ground with everything unlocked, nothing saved. Grant is the planned final opponent, not playable yet.
 
 ## Run it
