@@ -1,5 +1,5 @@
 /* people: unpacks the sculpted bodies and weapons, dresses them, moves them and lets them fall. */
-import { T, scene, tex, hook, U } from "./engine.js";
+import { T, scene, tex, hook, U, Q as GFX } from "./engine.js";
 import { TABLE, BLOB } from "./models.js";
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { sin, cos, abs, max, min, PI, atan2 } = Math;
 export const ss = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -206,7 +206,7 @@ export class Body {
   }
   /* a point given in the standing body, carried by one bone */
   at(i, x, y, z, out) { return out.set(x, y, z).sub(this.S.B[i]).multiplyScalar(this.scale).applyQuaternion(this.Q[i]).add(this.P[i]); }
-  detail(d, seen) { const k = d < 7.5 ? 0 : d < 17 ? 1 : 2; for (let i = 0; i < 3; i++) this.lod[i].visible = seen && i === k; }
+  detail(d, seen) { /* the finest body has 30 000 triangles: on a phone only for what fills the screen */ const k = d < [0.5, 1.8, 7.5][GFX.level] ? 0 : d < [7, 13, 17][GFX.level] ? 1 : 2; for (let i = 0; i < 3; i++) this.lod[i].visible = seen && i === k; }
   wound(i, p, r) { /* world point -> standing body */ const q = qb.copy(this.Q[i]).invert(), w = this.u.uW.value[this.wounds++ % 4]; ta.copy(p).sub(this.P[i]).applyQuaternion(q).divideScalar(this.scale).add(this.S.B[i]); w.set(ta.x, ta.y, ta.z, r); }
   free() { this.piece?.mesh.geometry.dispose(); scene.remove(this.root); this.mat.dispose(); this.sk.dispose(); }
 }

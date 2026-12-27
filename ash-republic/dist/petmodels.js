@@ -113,7 +113,7 @@ function dress(K, geo, bind, group) {
   const look = lookOf(K), bones = bind.map(() => { const b = new T.Bone(); b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b; }), sk = new T.Skeleton(bones, bind.map((p) => new T.Matrix4().makeTranslation(-p.x, -p.y, -p.z))), mats = [];
   geo.forEach((g, i) => {
     const mat = coat(look, !!i); mat.side = K.two ? T.DoubleSide : T.FrontSide; mats.push(mat); const m = new T.SkinnedMesh(g, mat); m.bindMode = "detached"; m.bind(sk, new T.Matrix4()); m.frustumCulled = false; m.castShadow = !i; m.receiveShadow = true; group.add(m);
-    if (i) m.onBeforeRender = (r, s, c) => { const e = m.matrixWorld.elements, d = hypot(c.position.x - e[12], c.position.y - e[13], c.position.z - e[14]), n = clamp(Math.round(K.shells * [0.6, 1, 1.4][GFX.level] * mix(1, 0.4, ss(2.5, 9, d))), 3, 20); g.instanceCount = n; look.own.uN.value = n; };
+    if (i) m.onBeforeRender = (r, s, c) => { const e = m.matrixWorld.elements, d = hypot(c.position.x - e[12], c.position.y - e[13], c.position.z - e[14]), n = clamp(Math.round(K.shells * [0.25, 0.5, 1.2][GFX.level] * mix(1, 0.4, ss(2.5, 9, d))), 3, 20); g.instanceCount = n; look.own.uN.value = n; };
   });
   return { look, bones, free() { for (const m of mats) m.dispose(); sk.dispose(); } };
 }
