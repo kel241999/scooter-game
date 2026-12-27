@@ -33,7 +33,7 @@ export function hook(m, key, fn) {
 }
 
 /* ---------- textures ---------- */
-const loader = new T.TextureLoader(), waits = [];
+const small = matchMedia("(pointer: coarse)").matches, loader = new T.TextureLoader(), waits = [];
 export let got = 0, want = 0;
 export function tex(name, srgb = false, wrap = true) {
   want++;
@@ -41,7 +41,7 @@ export function tex(name, srgb = false, wrap = true) {
   waits.push(p);
   if (srgb) t.colorSpace = T.SRGBColorSpace;
   if (wrap) t.wrapS = t.wrapT = T.RepeatWrapping;
-  t.anisotropy = 8;
+  t.anisotropy = small ? 3 : 8;
   return t;
 }
 export const ready = () => Promise.all(waits);
@@ -156,7 +156,7 @@ const half = { type: T.HalfFloatType, depthBuffer: false, minFilter: T.LinearFil
 /* 0 light, 1 good, 2 full */
 export const Q = { level: 1, scale: 1 };
 export function resize() {
-  const cap = [1.0, 1.5, 2][Q.level] * Q.scale, pr = Math.min(devicePixelRatio || 1, cap), w = Math.max(2, Math.round(innerWidth * pr)), h = Math.max(2, Math.round(innerHeight * pr));
+  const cap = [1.0, 1.4, 2][Q.level] * Q.scale, pr = Math.min(devicePixelRatio || 1, cap), w = Math.max(2, Math.round(innerWidth * pr)), h = Math.max(2, Math.round(innerHeight * pr));
   renderer.setPixelRatio(1); renderer.setSize(w, h, false); renderer.domElement.style.width = "100%"; renderer.domElement.style.height = "100%";
   cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
   for (const r of [main, rr, r2_, a1, a2, ...bl, ...bu]) r?.dispose(); main?.depthTexture?.dispose();
@@ -176,7 +176,7 @@ export function draw(sc = scene, c = cam, o = {}) {
   let src = main; for (let i = 0; i < 6; i++) { down.uniforms.t.value = src.texture; down.uniforms.px.value.set(1 / src.width, 1 / src.height); down.uniforms.first.value = i ? 0 : 1; run(down, bl[i]); src = bl[i]; }
   for (let i = 4; i >= 0; i--) { up.uniforms.t.value = src.texture; up.uniforms.b.value = bl[i].texture; up.uniforms.px.value.set(1 / src.width, 1 / src.height); run(up, bu[i]); src = bu[i]; }
   const f = film.uniforms; f.b.value = src.texture;
-  sp.copy(U.sunDir.value).multiplyScalar(100).add(c.position).project(c); const ok = sc === scene && sp.z < 1 && Math.abs(sp.x) < 1.7 && Math.abs(sp.y) < 1.9;
+  sp.copy(U.sunDir.value).multiplyScalar(100).add(c.position).project(c); const ok = Q.level && sc === scene && sp.z < 1 && Math.abs(sp.x) < 1.7 && Math.abs(sp.y) < 1.9;
   f.ray.value = ok ? look.rays * (1-U.cloud.value) : 0; if (ok) { rays.uniforms.d.value = main.depthTexture; rays.uniforms.c.value = bl[2].texture; rays.uniforms.sp.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5); rays.uniforms.on.value = 1; run(rays, rr); soft.uniforms.t.value = rr.texture; soft.uniforms.px.value.set(1 / rr.width, 1 / rr.height); run(soft, r2_); } f.r.value = r2_.texture;
   const useAo = Q.level === 2; f.hasAo.value = useAo ? 1 : 0; if (useAo) { ao.uniforms.d.value = main.depthTexture; ao.uniforms.ip.value.copy(c.projectionMatrixInverse); ao.uniforms.px.value.set(1 / w, 1 / h); ao.uniforms.pr.value.set(c.projectionMatrix.elements[0] * 0.5, c.projectionMatrix.elements[5] * 0.5); run(ao, a1); blur.uniforms.t.value = a1.texture; blur.uniforms.px.value.set(2 / w, 2 / h); run(blur, a2); } f.a.value = a2.texture;
   f.t.value = main.texture; f.px.value.set(1 / w, 1 / h); f.exposure.value = (o.exposure ?? 1) * look.exposure; f.tint.value.copy(look.tint); f.lift.value.copy(look.lift); f.sat.value = look.sat; f.bloom.value = look.bloom; if (o.plain) { f.exposure.value = o.exposure; f.tint.value.set(1, 1, 1); f.lift.value.set(0, 0, 0); f.hurt.value = 0; }
