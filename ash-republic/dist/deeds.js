@@ -82,7 +82,7 @@ const OPEN = 3600; /* the campaign bounty has no limit: it starts here and shows
 
 const CSS = `
   #open { position: relative; }
-  #open.dd-ready::after { content: attr(data-deeds); position: absolute; right: 8px; top: 50%; transform: translateY(-50%); min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--gold); color: #221410; font: 700 12px/20px system-ui, Arial, sans-serif; text-align: center; pointer-events: none; }
+  #open.dd-ready::after { content: attr(data-deeds); position: absolute; right: 4px; top: 4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--gold); color: #221410; font: 700 12px/20px system-ui, Arial, sans-serif; text-align: center; pointer-events: none; }
   #hud #event { padding: 4px 11px 5px; line-height: 1.32; max-width: 92vw; }
   #event .dd-name { color: #fff3d8; font-weight: 700; } #event .dd-time { margin-left: 7px; font-variant-numeric: tabular-nums; } #event .dd-far { margin-left: 7px; }
   #event .dd-hold { display: block; height: 3px; margin-top: 4px; background: #000a; } #event .dd-hold b { display: block; height: 100%; width: 0; background: var(--gold); }
@@ -205,7 +205,7 @@ export function createDeeds(ctx) {
     const star = new T.Shape(); for (let i = 0; i < 16; i++) { const a = i * PI / 8, r = i % 2 ? 0.026 : i % 4 ? 0.05 : 0.082; star[i ? "lineTo" : "moveTo"](sin(a) * r, cos(a) * r); }
     add(new T.ExtrudeGeometry(star, { depth: 0.006, bevelSize: 0.004, bevelThickness: 0.006, bevelSegments: 2 }), brass, 0, 0.006);
     add(new T.TorusGeometry(0.018, 0.004, 8, 24), brass, 0.122, 0); add(new T.BoxGeometry(0.075, 0.13, 0.005), red, 0.195, 0); add(new T.BoxGeometry(0.092, 0.016, 0.012), brass, 0.264, 0);
-    m.rotation.y = -PI / 2; g.add(m); g.userData = { mid: V(0, 0.08, 0), size: 0.36 }; return g;
+    m.rotation.y = -PI / 2; g.add(m); g.userData = { mid: V(0, 0.08, 0), size: 0.52 }; return g;
   }
 
   /* ---------- sky and fog ----------
@@ -244,9 +244,9 @@ export function createDeeds(ctx) {
   /* a circle to stand in: ring, floor that fills up, and a low wall of light so it can be found from afar */
   function makeSpot() {
     const g = new T.Group(), ring = new T.Mesh(new T.RingGeometry(0.97, 1, 72).rotateX(-PI / 2), glow(1, 1, 1)), floor = new T.Mesh(new T.CircleGeometry(1, 60).rotateX(-PI / 2), glow(1, 1, 1));
-    const wall = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 60, 1, true).translate(0, 0.5, 0), new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { c: { value: new T.Color() }, uTime: U.time }, vertexShader: "varying float y,a; void main(){y=position.y; a=atan(position.z,position.x); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: "varying float y,a; uniform vec3 c; uniform float uTime; void main(){float k=pow(1.-y,2.5)*(.8+.2*sin(a*12.+uTime*1.5)); gl_FragColor=vec4(c*k*.34,1.);}" }));
+    const wall = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 60, 1, true).translate(0, 0.5, 0), new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { c: { value: new T.Color() }, uTime: U.time }, vertexShader: "varying float y,a; void main(){y=position.y; a=atan(position.z,position.x); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: "varying float y,a; uniform vec3 c; uniform float uTime; void main(){float k=pow(1.-y,2.5)*(.8+.2*sin(a*12.+uTime*1.5)); gl_FragColor=vec4(c*k*.2,1.);}" }));
     ring.position.y = 0.05; floor.position.y = 0.045; wall.scale.y = 1.5; g.add(ring, floor, wall); g.traverse((o) => (o.renderOrder = 4));
-    g.userData.set = (e, x, z) => { g.position.set(x, 0, z); const c = new T.Color(...e.color); ring.material.color.copy(c); floor.material.color.copy(c).multiplyScalar(0.13); wall.material.uniforms.c.value.copy(c); ring.scale.setScalar(e.radius); wall.scale.set(e.radius, 1.5, e.radius); };
+    g.userData.set = (e, x, z) => { g.position.set(x, 0, z); const c = new T.Color(...e.color); ring.material.color.copy(c); floor.material.color.copy(c).multiplyScalar(0.06); wall.material.uniforms.c.value.copy(c); ring.scale.setScalar(e.radius); wall.scale.set(e.radius, 1.5, e.radius); };
     g.userData.fill = (k) => floor.scale.setScalar(max(0.001, g.userData.radius * k)); return g;
   }
   /* over the marked one: a gold diamond and a ring at the feet */

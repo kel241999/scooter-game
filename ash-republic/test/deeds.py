@@ -66,7 +66,7 @@ with game() as g:
     # ---------- each event ----------
     for id in ALL:
         fresh(g); base = g.evaluate(LOOK); speed = g.evaluate('ASH.ctx.rules.speed'); q0 = g.evaluate('ASH.ctx.queue.slice()'); foes = g.evaluate('ASH.foes.length')
-        g.evaluate("window.seen=[];ASH.sys.pets||={};window.oldEvent=ASH.sys.pets.event;ASH.sys.pets.event=(i,p)=>seen.push([i,p])")
+        g.evaluate("window.seen=[];ASH.sys.pets||={};window.oldEvent=ASH.sys.pets.event;ASH.sys.pets.event=(i,p)=>seen.push([i,p]);0")
         if id == 'bounty': check('a second one is refused while one runs', g.evaluate(f"[{D}.begin('bounty'),{D}.begin('fog'),{D}.begin('nope')]") == [True, False, False])
         else: check(id + ' starts', g.evaluate(f"{D}.begin('{id}')"))
         e = g.evaluate(f"{D}.event"); check(id + ' can be sent', sorted(e) == ['id', 't', 'x', 'z'] and e['id'] == id and 25 <= e['t'] <= 45 and all(isinstance(e[k], (int, float)) for k in 'txz'), e)
