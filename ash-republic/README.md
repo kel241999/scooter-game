@@ -41,3 +41,8 @@ Real: Springfield 1861, Colt Army 1860, Spencer carbine, Henry 1860, 10 gauge co
 - `tools/tex/bake.py` makes every texture.
 
 Progress stays in localStorage under `ash.republic.2`, same as before. `self.ASH` in the console steps and inspects the game for tests.
+
+### Field gear and story props
+Run `blender -b --factory-startup --python-exit-code 1 --python tools/field/bake.py` from this folder with Blender 4.3. The same Python source runs through the Blender MCP add-on in a fresh scene with this working directory. The baker writes only `dist/field.js`. It uses millimetres, Y up and +Z forward. Gear is bound to the chest, upper arms or head in the existing skeleton. The loader merges the gear into the shared body geometry, keeping the distant enemy meshes light. The register and field key use the same surface shader as the weapons.
+
+The Three.js ImprovedNoise helper in `dist/lib/field-noise.js` comes from kel241999/three.js, adapted to the bundled r160 import. It varies wear on the new meshes at load time. Run `python3 test/field.py` for the phone-size render, skeleton indices and story interaction checks.

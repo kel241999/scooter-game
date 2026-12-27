@@ -479,7 +479,16 @@ function lying(dt) {
 function lose() { if (over) return; over = true; endDelay = 2.3; }
 /* the red scarf: a strip of cloth hung from the collar */
 const SN = 9, SGeo = new T.PlaneGeometry(0.2, 1, 3, SN - 1), SP = Array.from({ length: SN }, () => [V(), V()]), scarfM = new T.Mesh(SGeo, new T.MeshStandardMaterial({ color: 0x7a1410, roughness: 0.88, side: T.DoubleSide })); scarfM.castShadow = true; scarfM.frustumCulled = false; scene.add(scarfM); let scarfOn = false;
-function scarf(dt) { const b = player.body, a = b.at(2, 0.075, 1.462, -0.115, V()), back = V(0, 0, -1).applyQuaternion(b.Q[2]), lx = V(1, 0, 0).applyQuaternion(b.Q[2]), h = min(dt, 0.033); if (!scarfOn) { SP.forEach(([p, o], i) => { p.copy(a).addScaledVector(UPV, -i * 0.07); o.copy(p); }); scarfOn = true; } const w = 1.1 + sin(time * 1.3) * 0.7 + sin(time * 3.7) * 0.5; SP.forEach(([p, o], i) => { if (!i) return; const v = p.clone().sub(o).multiplyScalar(0.955); o.copy(p); p.add(v); p.y -= 7 * h * h; p.x += (w * 0.9 + sin(time * 5 + i * 0.9) * 0.8) * h * h; p.z += (0.4 + cos(time * 4.1 + i) * 0.7) * h * h; }); const c = b.at(1, 0, 1.1, 0.0, V()); for (let k = 0; k < 5; k++) { SP[0][0].copy(a); for (let i = 1; i < SN; i++) { const p = SP[i][0], q = SP[i - 1][0], d = p.clone().sub(q), l = d.length() || 1e-4; p.addScaledVector(d, (0.074 - l) / l); const e = p.clone().sub(c); e.y = 0; const m = e.length(); if (m < 0.175 && p.y > c.y - 0.6) p.addScaledVector(m > 0.02 ? e.divideScalar(m) : back, 0.175 - m); } }
+function scarf(dt) { const b = player.body, a = b.at(2, 0.075, 1.51, -0.105, V()), back = V(0, 0, -1).applyQuaternion(b.Q[2]), lx = V(1, 0, 0).applyQuaternion(b.Q[2]), h = min(dt, 0.033); if (!scarfOn) { SP.forEach(([p, o], i) => { p.copy(a).addScaledVector(UPV, -i * 0.07); o.copy(p); }); scarfOn = true; } const w = 1.1 + sin(time * 1.3) * 0.7 + sin(time * 3.7) * 0.5; SP.forEach(([p, o], i) => { if (!i) return; const v = p.clone().sub(o).multiplyScalar(0.955); o.copy(p); p.add(v); p.y -= 7 * h * h; p.x += (w * 0.9 + sin(time * 5 + i * 0.9) * 0.8) * h * h; p.z += (0.4 + cos(time * 4.1 + i) * 0.7) * h * h; }); // Guide the first folds over the blanket and keep loose cloth outside the pack.
+  const c = b.at(1, 0, 1.1, 0.0, V());
+  const folds = [a, b.at(2,.102,1.522,-.174,V()), b.at(2,.121,1.518,-.247,V()), b.at(2,.132,1.467,-.305,V())];
+  const delta = V();
+  for (let k = 0; k < 5; k++) { for (let i = 0; i < folds.length; i++) SP[i][0].copy(folds[i]);
+    for (let i = folds.length; i < SN; i++) { const p = SP[i][0], q = SP[i - 1][0], d = p.clone().sub(q), l = d.length() || 1e-4; p.addScaledVector(d, (0.074 - l) / l); const e = p.clone().sub(c); e.y = 0; const m = e.length(); if (m < 0.175 && p.y > c.y - 0.6) p.addScaledVector(m > 0.02 ? e.divideScalar(m) : back, 0.175 - m);
+      const depth = delta.subVectors(p,a).dot(back);
+      if (depth < .198 && abs(delta.dot(lx)) < .22) p.addScaledVector(back, .198-depth);
+    }
+  }
   const A = SGeo.attributes.position; for (let i = 0; i < SN; i++) { const p = SP[i][0], u = i / (SN - 1), wd = 0.030 + 0.022 * Math.sin(u * 2.6); for (let j = 0; j < 4; j++) { const s = j / 3 - 0.5, r = sin(s * 9 + i * 0.8 + time * 2) * 0.012 * u; A.setXYZ(i * 4 + j, p.x + lx.x * s * wd * 2 + back.x * r, p.y + lx.y * s * wd * 2 + (i === SN - 1 ? (j % 2) * 0.03 : 0), p.z + lx.z * s * wd * 2 + back.z * r); } } A.needsUpdate = true; SGeo.computeVertexNormals(); }
 
 /* ---------- camera ---------- */

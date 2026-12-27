@@ -111,4 +111,3 @@ class ImprovedNoise {
 }
 
 export { ImprovedNoise };
-

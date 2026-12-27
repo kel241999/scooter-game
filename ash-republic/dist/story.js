@@ -1,3 +1,4 @@
+import { fieldProp, skinMat } from "./people.js";
 // A fictional family search notice and a field telegraph at Bell’s Crossing.
 export const intro = "Virginia, 1868. The South won. Ruth and Eli hid a list of families torn apart by slavery. Free them before General Vale gets the names.";
 export const ending = "By dawn, twelve families have answered Ruth’s wire. The thirteenth reply comes from a burial trench outside Richmond. It opens with Isaiah’s old call sign. The date is tomorrow.";
@@ -15,23 +16,16 @@ export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound })
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.045;
   marker.add(pointer, ring);
-  const book = new T.Group(), relay = new T.Group();
-  book.position.copy(well);
-  relay.position.copy(key);
-  const cube = new T.BoxGeometry();
-  function part(group, x, y, z, w, h, d, color) {
-    const item = new T.Mesh(cube, new T.MeshStandardMaterial({ color, roughness: 0.64 }));
-    item.position.set(x, y, z);
-    item.scale.set(w, h, d);
-    group.add(item);
-    return item;
-  }
-  part(book, 0.36, 0.87, 0.49, 0.34, 0.08, 0.24, 0x6f251c);
-  part(book, 0.36, 0.92, 0.49, 0.32, 0.032, 0.22, 0xffdea0);
-  part(relay, 0, 0.86, 0, 0.56, 0.09, 0.36, 0x5d3521);
-  for (const x of [-0.18, -0.06]) part(relay, x, 0.99, 0, 0.10, 0.16, 0.16, 0xaf6438);
-  part(relay, 0.1, 0.98, 0, 0.04, 0.16, 0.06, 0xc8a959);
-  const lever = part(relay, 0.1, 1.065, 0, 0.34, 0.035, 0.06, 0xf1cd75);
+  const finish = skinMat(0, true);
+  finish.userData.uDirt.value = 0;
+  const book = fieldProp("register", finish), relay = fieldProp("relay", finish);
+  book.position.copy(well).add(new T.Vector3(0.38, 0.83, 0.55));
+  book.rotation.y = 0.60;
+  relay.position.copy(key).y = 0.815;
+  relay.rotation.y = 0.3;
+  const lever = fieldProp("lever", finish);
+  lever.position.set(0.077, 0.131, 0.067);
+  relay.add(lever);
   scene.add(book, relay, marker);
 
   function say(line, duration = 5) {
@@ -110,7 +104,8 @@ export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound })
             reinforcements++;
           }
         }
-        lever.rotation.z = inside && beat < 0.09 ? -0.2 : 0;
+        const press = inside && beat < 0.09 ? -0.19 : 0;
+        lever.rotation.z += (press - lever.rotation.z) * (1 - Math.exp(-45 * dt));
         state.objective = (inside ? "Hold the wire" : "Return to the wire") + " · " + Math.min(100, Math.floor(progress / 12 * 100)) + "%";
         if (progress < 12) break;
         marker.visible = false;
