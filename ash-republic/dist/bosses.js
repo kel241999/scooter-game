@@ -60,7 +60,7 @@ export function bossMoves({ V, blocked, clear, warn, bite, FX, SND, notify, goTo
     m.elapsed += dt;
     if (m.type === 'leap') a.slamT = max(.001,m.prep+m.duration-m.elapsed);
     if (m.elapsed < m.prep) {
-      if (m.type === 'charge' && (!m.paint || m.elapsed >= m.paint)) {
+      if (m.travel > .05 && m.type === 'charge' && (!m.paint || m.elapsed >= m.paint)) {
         for (const sign of [-1,1]) {
           const p = m.start.clone().setY(.11);
           p.x += sign * m.dir.z * 1.05; p.z -= sign * m.dir.x * 1.05;

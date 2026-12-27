@@ -19,6 +19,7 @@ export function createPets(ctx) {
   function send(dt){
     if (!chart.flight) return false;
     const own=id==="raven";
+    if(own && messenger)dismiss();
     if(!own && !messenger){ messenger=make("raven");scene.add(messenger.group); }
     const bird=own?pet:messenger;
     if(!chart.flight.started){
@@ -34,12 +35,20 @@ export function createPets(ctx) {
   }
   let pet = null, id = null, preview = null, picked = null, act = 0, still = 0, saved = true, mark = null, goal = null, heal = 0;
   const at = V(), want = V(); let yaw = 0, speed = 0;
+  let checked;
   const st = () => {
     const s = P.pets && typeof P.pets === "object" && !Array.isArray(P.pets) ? P.pets : (P.pets = { active: "hound" });
+    if (checked===s) return s;
+    checked=s;
     if (!Array.isArray(s.own)) s.own = []; s.own = s.own.filter((q) => ids.includes(q)); if (!s.own.includes("hound")) s.own.unshift("hound");
     if (!s.xp || typeof s.xp !== "object") s.xp = {}; if (!s.own.includes(s.active)) s.active = null; if (!(s.picks >= 0)) s.picks = 0; return s;
   };
-  const xpOf = (q) => { const n = +st().xp[q]; return n > 0 ? n : 0; }, levelOf = (q) => NEED.filter((n) => xpOf(q) >= n).length;
+  const xpOf = (q) => { const n = +st().xp[q]; return n > 0 ? n : 0; }, levelOf = (q) => {
+    const xp=xpOf(q);
+    let level=1;
+    while(level<NEED.length && xp>=NEED[level]) level++;
+    return level;
+  };
   function unlock(q) { const s = st(); if (!ids.includes(q) || s.own.includes(q) || ctx.inTrial()) return false; s.own.push(q); ctx.save(); ctx.afterInRun(1600, () => ctx.notify(INFO[q].name + " will come with you now.\nSee Pets in the armory.", 4)); return true; }
   function drop() { dismiss(); pet?.free(); pet = null; id = null; mark = goal = null; }
   const behind = () => { const p = ctx.player.p, y = ctx.yaw; for (const [s, b] of [[1.2, 0.6], [-1.2, 0.6], [0.9, 1.6], [-0.9, 1.6], [0, 1.8], [0, -1.5]]) { want.set(p.x + cos(y) * s + sin(y) * b, 0, p.z - sin(y) * s + cos(y) * b); if (!W.block(want.x, want.z, 0.3) && W.clear(p, want, 0.6)) return want; } return want.copy(p); };

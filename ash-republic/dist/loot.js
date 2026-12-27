@@ -256,7 +256,26 @@ export function createLoot(ctx) {
     g.position.set(x, 0, z); g.rotation.y = yaw ?? Math.atan2(ctx.player.p.x - x, ctx.player.p.z - z) + r2(-0.3, 0.3); root.add(g); scene.add(root);
     const c = { p: V(x, 0, z), tier, g, lid, stay: 0, opened: false, a: 0, v: 0 }; chests.push(c); return c;
   }
-  let doubleScrap = 0;
+  let doubleScrap = 0, bank=0, grave=null;
+  function leaveScrap() {
+    if(inRange() || !sys.items?.balance) return;
+    const loss=Math.floor((sys.items.balance.scrap-bank)/2);
+    if(loss<=0)return;
+    const p=ctx.player.p, old=grave?.n||0;
+    const records=ctx.P.graves ||= {};
+    records[ctx.mode]={x:p.x,z:p.z,n:loss+old};
+    ctx.P.items.scrap-=loss;
+    ctx.save();
+    ctx.notify(loss+" scrap left behind · Return to the violet mark",3);
+  }
+  function recover() {
+    if(!grave || ctx.player.hp<=0 || hypot(ctx.player.p.x-grave.x,ctx.player.p.z-grave.z)>1.8)return;
+    const n=grave.n;
+    grave=null;delete ctx.P.graves[ctx.mode];
+    sys.items.give({scrap:n});bank+=n;
+    ctx.notify("Recovered "+n+" lost scrap",2.5);SND.play("star",.62);
+    FX.sparks(ctx.player.p,V(0,1,0),16,[2,1,4],3);
+  }
   function unlockGun(g) {
     if (!g || !ctx.find(g.id)) return false;
     ctx.reserve(ctx.guns.indexOf(g)); ctx.save();
@@ -329,7 +348,7 @@ export function createLoot(ctx) {
   /* ---------- put it all on screen ---------- */
   const m4 = new T.Matrix4(), q4 = new T.Quaternion(), eu = new T.Euler(), sc = V(), at = V(), GOLD = [0.42, 0.25, 0.09], count = { scrap: 0, ember: 0, powder: 0, tonic: 0, item: 0 };
   function show() {
-    if ((list.length || chests.length) && !root.parent) scene.add(root); if (!root.parent) return;
+    if ((grave || list.length || chests.length) && !root.parent) scene.add(root); if (!root.parent) return;
     for (const k of KINDS) count[k] = 0; halo.begin(); const t = U.time.value;
     for (const p of list) {
       if (p.age < 0) continue; if (p.landed && !p.pulled && p.t < N.blink && sin((N.blink - p.t) * (5 + (N.blink - p.t) * 1.6)) < -0.25) continue;
@@ -340,6 +359,7 @@ export function createLoot(ctx) {
       m.setMatrixAt(i, m4.compose(at, q4.setFromEuler(eu.set(air * 5 + (p.kind === "tonic" ? 0.16 : 0) + (soft ? 0 : ring * 0.9), p.spin + t * 0.8, air * 3 - (soft ? 0 : ring * 0.6), "YXZ")), sc.set(s * (1 + soft * 0.5), s * (1 - soft), s * (1 + soft * 0.5)))); if (p.color) tints.setXYZ(i, p.color.r * 1.05 + 0.05, p.color.g * 1.05 + 0.045, p.color.b * 1.05 + 0.04);
       const k = p.landed || p.pulled ? 1 : 0.5; halo.put(p.p.x, 0.035, p.p.z, p.kind === "item" ? 1.45 : p.kind === "ember" ? 1.4 : 1.0, p.halo, k); if (p.landed && !p.pulled && (p.kind === "item" || p.kind === "ember")) halo.put(p.p.x, 0.05, p.p.z, p.kind === "item" ? 0.55 : 0.4, p.halo, min(1, (p.age - 0.9) * 2), p.kind === "item" ? 2.1 + p.rarity * 0.15 : 1.1);
     }
+    if(grave) halo.put(grave.x,.04,grave.z,1.9,[.84,.27,1.7],.8+.18*sin(t*3),2.25);
     for (const c of chests) if (!c.opened) halo.put(c.p.x, 0.035, c.p.z, 2.6, GOLD, 0.5 + 0.08 * sin(t * 1.7)); else halo.put(c.p.x, 0.30, c.p.z, 1.0, GOLD, 1.0);
     for (const k of KINDS) { const m = meshes[k]; m.count = count[k]; m.visible = count[k] > 0; if (m.visible) m.instanceMatrix.needsUpdate = true; } if (count.item) tints.needsUpdate = true; halo.end();
   }
@@ -347,7 +367,7 @@ export function createLoot(ctx) {
   for (const k of KINDS) { meshes[k].setMatrixAt(0, m4.makeTranslation(0, -60, 0)); meshes[k].count = 1; } halo.put(0, -60, 0, 1, GOLD, 1); halo.end(); { const g = new T.Mesh(G.chest[0].body, mat); g.position.y = -60; g.castShadow = g.receiveShadow = true; g.frustumCulled = false; g.name = "warm"; root.add(g); } scene.add(root);
 
   function clear() {
-    doubleScrap = 0;
+    doubleScrap = 0; grave=null;
     for (const p of list) p.live = false; list.length = 0; for (const c of chests) c.g.removeFromParent(); chests.length = 0; root.getObjectByName("warm")?.removeFromParent();
     for (const k of KINDS) meshes[k].count = 0; root.removeFromParent(); for (const l of lines) l.el.remove(); lines.length = 0; for (const d of dots) d.hidden = true; say = 0; gridOf = "";
   }
@@ -365,10 +385,16 @@ export function createLoot(ctx) {
     artillery:{cannon:G.cannon,ball:G.ball,mat},
     drop, chest, collectAll, nearest, take, clear, kill, hud,
     get pickups() { return list; }, get chests() { return chests; },
-    start(mode) { if (mode === "story") for (const [x, z, yaw, tier] of SPOTS) chest(pa.set(x, 0, z), tier, yaw); },
+    leaveScrap,get grave(){return grave},
+    start(mode) {
+      bank=sys.items?.balance?.scrap||0;
+      const old=ctx.P.graves?.[mode];
+      grave=old && Number.isFinite(old.x+old.z) && old.n>0 && !inRange() ? old : null;
+      if (mode === "story") for (const [x, z, yaw, tier] of SPOTS) chest(pa.set(x, 0, z), tier, yaw); },
     waveStart(n) { if (n === 1 || n % N.every === 0) newChest(n); },
     waveClear() { if (inRange()) return; give("scrap", N.wave); collectAll(); },
     tick(dt) {
+      recover();
       doubleScrap = max(0, doubleScrap-dt);
       clickT -= dt; for (let i = list.length - 1; i >= 0; i--) if (list[i]) move(list[i], dt); for (const c of chests) tend(c, dt); if (say > 0 && (say -= dt) <= 0) ctx.notify((ctx.wave % 2 ? "Wave " + ctx.wave + "\n" : "") + "An army strongbox lies nearby.\nFollow the gold mark on the radar.", 4.5);
       if (ctx.over && ctx.player.hp > 0) collectAll(); // the story is won: what still lies there comes along
