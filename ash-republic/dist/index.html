@@ -89,12 +89,29 @@
       #dispatch { top: calc(88px + var(--t)); width: min(70vw, 450px); padding: 4px 7px; font-size: 11px; }
       #hud:has(#dispatch:not([hidden])) #notice { top: 60%; font-size: 12px; }
     }
+    #menu { touch-action: pan-y; justify-content: safe center; }
+    #choices { grid-template-columns: minmax(0,1fr) minmax(112px,36%); }
+    #choices #go, #choices #open { grid-column: auto; }
+    #choices #last { text-align: left; font-size: 16px; }
+    #choices .difficulty { color: var(--gold); background: #10191cee; font-size: 14px; padding-inline: 5px; }
+    #choices .difficulty::after { content: " ›"; padding-left: 6px; }
+    #choices .difficulty:active { background: #512a20; }
+    #menu.paused .difficulty { display: none; }
+    #menu.paused #go { grid-column: 1/-1; }
+    @media (orientation: portrait) { #menu { justify-content: safe flex-end; } }
+    @media (max-height: 390px) { #menu h1 { font-size: 32px; } #menu p { font-size: 13px; } #choices { gap: 5px; } }
   </style>
   <div id="load"><div>Bell’s Crossing</div><i><b id="lb"></b></i></div>
   <section id="menu">
     <h1 id="title">Ash<span>Republic</span></h1>
     <p id="story"></p>
-    <div id="choices"><button id="go">Story: Bell’s Crossing</button><button id="last">Outbreak</button><button id="range">Try every weapon</button><button id="open">Armory</button></div>
+    <div id="choices">
+      <button id="go">Campaign</button>
+      <button id="storyDifficulty" class="difficulty" hidden></button>
+      <button id="last">Outbreak</button>
+      <button id="outbreakDifficulty" class="difficulty" hidden></button>
+      <button id="range">Try every weapon</button><button id="open">Armory</button>
+    </div>
     <div id="opts"><button id="oAim"></button><button id="oBlood"></button><button id="oSound"></button><button id="oGfx"></button><button id="oWeather" hidden></button></div>
     <div id="rank"></div>
   </section>
