@@ -4,6 +4,13 @@ Alternate history, Virginia, 1868. Former Union scout Isaiah Reed joins an upris
 ## Run it
 `python3 -m http.server 8000` in this folder, then open http://localhost:8000/dist/. No build step. Needs WebGL2 and DecompressionStream (iOS 16.4 or newer). three.js is r160.
 
+## Difficulty
+Tap the difficulty beside Campaign or Outbreak to cycle Easy, Medium and Hard before starting. Each mode remembers its own choice. Old saves default to Medium. Pausing keeps the current difficulty, and the proving ground stays independent.
+
+- Campaign changes detection range, pursuit, firing intervals, Vale’s burst length and boss endurance. Dodge out of the Choir’s circles and expect runners when it drops below half health.
+- Outbreak changes wave size, spawn intervals, runner frequency, enemy speed, boss attacks and recovery between waves. Easy restores 55 health, Medium 45 and Hard 20.
+- Balance values live in `dist/difficulty.js`. The active index is available at `ASH.s.difficulty` (0 Easy, 1 Medium, 2 Hard).
+
 ## Field notes
 - Between Outbreak waves, tap a supply or press Z for Powder (+25% damage), X for Plate (30% less damage taken), or B for Tonic (double stamina regeneration). The selection lasts one wave and defaults to Powder.
 - Cycle Weather from the main or pause menu. Auto moves through rain, sleet, snow, fog and clear skies in 75-second intervals. Select a fixed condition to keep it for the session.
