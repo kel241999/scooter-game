@@ -91,6 +91,47 @@ for (const [x, z] of [[-6.6, 0.6], [6.9, 6.8]]) { box("beam", x, 0.55, z, 0.11, 
 for (const [x, z, r] of [[-8.2, -7.3, 0.2], [-16.6, -4.6, 1.1], [16.2, 1.6, 0.4]]) for (let i = 0; i < 2; i++) { const g = new T.CylinderGeometry(0.62, 0.62, 1.1, 20); g.rotateZ(PI / 2); g.userData = { round: [2.4, 1] }; eq.setFromEuler(new T.Euler(0, r + i * 0.3, 0)); em.compose(V(x + i * 0.5, 0.6, z + i * 1.35), eq, V(1, 1, 1)); put("hay", g, em, [0.8, 0.68, 0.42], 0, foot); posts.push([x + i * 0.5, z + i * 1.35, 0.7]); }
 /* lamp posts along the road */
 for (const [x, z] of [[-3.3, 1.8], [3.3, -5.6], [-3.3, -14.4], [3.4, 11.6]]) { box("beam", x, 1.3, z, 0.12, 2.6, 0.12, { c: 0.55, shade: foot }); const s = x > 0 ? -1 : 1; box("beam", x + s * 0.24, 2.5, z, 0.62, 0.08, 0.08, { c: 0.55 }); box("beam", x + s * 0.18, 2.32, z, 0.05, 0.42, 0.05, { rz: s * -0.8, c: 0.5 }); lamp(x + s * 0.47, 2.12, z, true); posts.push([x, z, 0.1]); }
+// The meeting-house bell is the landmark at the end of the main street.
+{
+  const z = -26.5;
+  const trim = { c: [1.25, 1.12, .89], off: 0 };
+  box("clap", 0, 7.97, z, 2.32, 1.46, 2.32, trim);
+  box("beam", 0, 8.67, z, 2.60, .19, 2.60, trim);
+  for (const x of [-.93,.93]) for (const side of [-.93,.93]) {
+    box("beam", x, 9.35, z+side, .19, 1.4, .19, trim);
+    box("beam", x, 9.99, z+side, .31, .18, .31, trim);
+  }
+  box("beam", 0, 9.91, z, 2.14, .14, .19, {c:.62,off:0});
+  const bell = new T.LatheGeometry([
+    new T.Vector2(.09,0),new T.Vector2(.29,-.07),new T.Vector2(.34,-.31),
+    new T.Vector2(.40,-.49),new T.Vector2(.59,-.63),new T.Vector2(.60,-.69),
+    new T.Vector2(.51,-.68),new T.Vector2(.33,-.43)
+  ].reverse(),20);
+  put("iron",bell,new T.Matrix4().makeTranslation(0,9.83,z),[1.55,1.05,.57]);
+  pole("iron",V(0,9.04,z),V(0,9.68,z),.09,.055,{n:8});
+  box("beam",0,10.1,z,2.65,.18,2.65,trim);
+  pole("shingle",V(0,10.18,z),V(0,11.57,z),1.86,.09,{n:4});
+  pole("iron",V(0,11.55,z),V(0,12.14,z),.047,.021,{n:6});
+  box("iron",.13,11.92,z,.71,.065,.05,{off:0});
+}
+// Sagged telegraph lines follow the east shoulder down to the field station.
+{
+  const x = 5.2, stops = [18,5,-7,-18.5];
+  for (const z of stops) {
+    pole("bark",V(x,0,z),V(x,5.8,z),.115,.079,{n:7,shade:foot});
+    posts.push([x,z,.13]);
+    box("beam",x,5.48,z,1.62,.13,.12,{c:.73,off:0});
+    for (const side of [-.62,.62])
+      pole("pane",V(x+side,5.54,z),V(x+side,5.72,z),.068,.052,{n:7});
+  }
+  for (let i=1;i<stops.length;i++) for(const side of [-.62,.62]) {
+    let prev=V(x+side,5.69,stops[i-1]);
+    for(let j=1;j<=8;j++){
+      const u=j/8, next=V(x+side,5.69-1.58*u*(1-u),stops[i-1]+u*(stops[i]-stops[i-1]));
+      pole("dark",prev,next,.016,.016,{n:4}); prev=next;
+    }
+  }
+}
 /* campfire by the barn */
 { const [x, z] = [-5.6, -13.2]; for (let i = 0; i < 9; i++) { const a = i * 0.7, g = new T.DodecahedronGeometry(0.13, 1); g.userData = { round: [1, 0.5] }; em.makeTranslation(x + cos(a) * 0.5, 0.06, z + sin(a) * 0.5); put("stone", g, em, [0.5, 0.48, 0.46]); } for (let i = 0; i < 5; i++) { const a = i * 1.26; pole("bark", V(x + cos(a) * 0.4, 0.05, z + sin(a) * 0.4), V(x - cos(a) * 0.05, 0.38, z - sin(a) * 0.05), 0.05, 0.04, { n: 6, c: 0.35 }); } fires.push(V(x, 0.15, z)); posts.push([x, z, 0.5]); }
 /* the pen */
