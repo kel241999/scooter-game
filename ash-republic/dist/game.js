@@ -562,6 +562,8 @@ function hud(dt) {
   const n = nearest(), near = n && player.p.distanceTo(n.p) < 3; setT("hit", mode === "story" && !free && player.p.distanceTo(LOCK) < 2.4 ? "Free" : near && backstab(n) ? "Ambush" : "Blade"); setT("tip", hazards.some(h => h.type === "wave" && h.t > 0) ? "Jump over the ring" : hazards.some((h) => h.t > 0 && hypot(h.g.position.x - player.p.x, h.g.position.z - player.p.z) < h.radius) ? "Get out of the circle" : foes.some((q) => q.wind > 0 && q.wind < 0.5 && (q.z ? q.p.distanceTo(player.p) < 3.2 : q.p.distanceTo(player.p) < 24)) ? "Dodge" : time < 6 ? (coarse ? "Push past the stick to sprint. Slide Fire to aim." : "Click to take the mouse") : "");
   if (boss) setT("bossname", BOSS[boss.role]); const am = gun.beam ? (reload ? "cooling" : ammo + "%") : reload ? "reloading" : ammo + " / " + capOf(); if ($("ammo").dataset.k !== gun.name + am) { $("ammo").dataset.k = gun.name + am; $("ammo").replaceChildren(gun.name, Object.assign(document.createElement("b"), { textContent: am })); }
   const ra = $("radar"), dots = [...foes.map((v) => [v.p, v.big || v.R.boss ? "big" : ""]), ...mates.map((v) => [v.p, v.down ? "mate down" : "mate"])];
+  if (sys.pets.chart.pin) dots.push([sys.pets.chart.pin,"pin"]);
+  if (sys.loot.grave) dots.push([sys.loot.grave,"grave"]);
   while (ra.children.length < dots.length) ra.append(document.createElement("u"));
   for (let i = 0; i < ra.children.length; i++) { const e = ra.children[i], v = dots[i]; e.hidden = !v; if (!v) continue; const x = v[0].x - player.p.x, z = v[0].z - player.p.z, s = min(1.7, 35 / max(0.1, hypot(x, z))); e.className = v[1]; e.style.left = 38 + s * (x * cos(yaw) - z * sin(yaw)) + "px"; e.style.top = 38 + s * (z * cos(yaw) + x * sin(yaw)) + "px"; }
 }
@@ -636,7 +638,9 @@ function action(k) { if (!running || over || player.down) return; if (k === "rel
 const turn = (x, y, k) => { const s = (aiming ? 0.55 : 1) * (coarse && P.assist && target ? 0.62 : 1); yaw = wrap(yaw - x * k * s); pitch = clampf(pitch - y * k * 0.8 * s, -0.75, 0.62); };
 for (const k of ["hit", "hide", "roll", "aim", "swap", "jump"]) $(k).onpointerdown = (e) => { e.preventDefault(); action(k); }; $("load2").onpointerdown = () => action("reload");
 { const f = $("fire"); let q = null; f.onpointerdown = (e) => { e.preventDefault(); f.setPointerCapture(e.pointerId); firing = true; q = [e.clientX, e.clientY]; }; f.onpointermove = (e) => { if (q) { turn(e.clientX - q[0], e.clientY - q[1], 0.0062); q = [e.clientX, e.clientY]; } }; f.onlostpointercapture = f.onpointerup = f.onpointercancel = () => { firing = false; q = null; }; }
-onkeydown = (e) => { if (e.repeat) return; keys[e.code] = 1; if (intermission && supplyKeys[e.code]) selectSupply(supplyKeys[e.code]); if (e.code === "Escape") { if (kitOpen) $("back").click(); else if (running) $("pause").click(); else if (paused) resume(); return; } if (running && ["Space", "Tab"].includes(e.code)) e.preventDefault(); if (running && /^Digit[1-9]$/.test(e.code)) swapGun(+e.code[5] - 1); action({ KeyG: "jump", Space: "roll", KeyC: "hide", KeyJ: "hit", KeyV: "hit", KeyR: "reload", KeyQ: "swap", KeyE: "aim" }[e.code]); };
+onkeydown = (e) => { if (e.repeat) return;
+  if (e.code==="KeyM") return sys.pets.chart.open();
+  if (sys.pets.chart.visible) return; keys[e.code] = 1; if (intermission && supplyKeys[e.code]) selectSupply(supplyKeys[e.code]); if (e.code === "Escape") { if (kitOpen) $("back").click(); else if (running) $("pause").click(); else if (paused) resume(); return; } if (running && ["Space", "Tab"].includes(e.code)) e.preventDefault(); if (running && /^Digit[1-9]$/.test(e.code)) swapGun(+e.code[5] - 1); action({ KeyG: "jump", Space: "roll", KeyC: "hide", KeyJ: "hit", KeyV: "hit", KeyR: "reload", KeyQ: "swap", KeyE: "aim" }[e.code]); };
 onkeyup = (e) => (keys[e.code] = 0);
 const pad = $("pad"); const stick = (e) => { const r = pad.getBoundingClientRect(), x = e.clientX - r.left - 60, y = e.clientY - r.top - 60, l = max(42, hypot(x, y)); stickSprint = hypot(x,y) >= 66; joyX = x / l; joyY = y / l; $("nub").style.transform = "translate(" + 40 * joyX + "px," + 40 * joyY + "px)"; }; pad.onpointerdown = (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); stick(e); }; pad.onpointermove = (e) => { if (pad.hasPointerCapture(e.pointerId)) stick(e); }; pad.onlostpointercapture = () => { stickSprint = false; joyX = joyY = 0; $("nub").style.transform = "none"; };
 const cv = renderer.domElement; let lk = null; cv.onpointerdown = (e) => { if (!running) return; if (e.pointerType === "mouse") { if (document.pointerLockElement === cv) { if (e.button === 2) { if (!aiming) action("aim"); } else keys.fire = 1; return; } try { const r = cv.requestPointerLock?.(); r?.catch?.(() => {}); } catch {} if (e.button === 2) { if (!aiming) action("aim"); } } lk = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); };
@@ -647,6 +651,14 @@ onblur = () => { keys = {}; if (running) $("pause").click(); }; document.addEven
 const ctx = {
   T, V, $, scene, cam, FX, SND, U, W, P, save, stats, guns, blades, owns, find, reserve, inTrial, weapon, Body, BOSS, ROLE, sys, panels, run, filt, setT, wid,
   notify, gain, spawn, actor, gone, damage, hurt, warn, panOf, volOf, nearest, show, showObj, openPanel, openKit, maxHp, capOf, afterInRun, r2, damp, wrap, clampf,
+  chartPause(on) {
+    if (on && online()) { notify("Field chart available in solo play",2); return false; }
+    if (on) {
+      running=false; keys={}; firing=stickSprint=false; joyX=joyY=0;
+      SND.rayOn(false); rayLive=null; document.exitPointerLock?.();
+    } else resume();
+    return true;
+  },
   mates, wield, solidMove, scarf: scarfM.material, stands,
   /* for net.js: what a co-op run needs from the rules */
   co: { start, finish, resume, resupply, beginWave, offer, goDown, getUp, lose, fell, arrive, apart, muzzle, see, sync(o) { wave = o.wave ?? wave; if ("left" in o) queue = Array(o.left).fill("dead"); intermission = o.intermission ?? intermission; kills = o.kills ?? kills; setT("countdown", Math.ceil(intermission) + "s"); }, closeKit() { if (kitOpen) $("back").click(); }, get state() { return { pitch, lift, aiming, dodge, ray: !!rayLive }; } },

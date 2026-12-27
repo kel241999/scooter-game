@@ -128,6 +128,27 @@
     #hud #downed { left: 50%; transform: translateX(-50%); top: 58%; width: min(300px, 74vw); text-align: center; padding: 8px 12px; background: #10171ae0; border-radius: 3px; border: 1px solid #ff8a7080; font-size: 13px; line-height: 1.35; } #downed b { display: block; font: normal 20px Georgia, serif; color: #ffb39f; } #downed .bar b { height: 100%; background: #94b696; }
     #hud:has(#supplies:not([hidden])) #downed { top: auto; bottom: calc(6px + var(--b)); }
     @media (orientation: portrait) { #hud #squad { top: calc(190px + var(--t)); } #hud #downed { top: 48%; } }
+    #radar {pointer-events:auto;cursor:pointer}
+    #radar u.pin {background:#fff2bc;border-radius:0;transform:rotate(45deg)}
+    #radar u.grave {background:#dcb0ff}
+    #report {font:700 11px system-ui;color:#ffe1a2;top:calc(89px + var(--t));right:calc(73px + var(--r));width:80px;text-align:center}
+    #chart {touch-action:pan-y;background:#161d1d;color:#f3e4bf;border:1px solid #ae925e;padding:12px;max-width:94vw;max-height:94dvh;margin:auto;overflow:auto}
+    #chart::backdrop {background:#080e10d9}
+    #chart[open] {display:flex;align-items:center;gap:16px}
+    #chart #paper {position:static;width:min(81vh,50vw,580px);height:auto;display:block;cursor:crosshair}
+    #chart article {width:min(32vw,245px);font:14px/1.35 system-ui}
+    #chart h2 {font:25px Georgia;margin:0 0 6px}
+    #chart small {color:#e2bc79;font-weight:700;text-transform:uppercase;letter-spacing:1px}
+    #chart p {font:inherit;margin:9px 0;color:#cfc6ae;text-align:left}
+    #chart button {width:100%;margin-top:4px;min-height:40px;padding:7px}
+    #chart #sendBird {color:#201d16;background:#e5c78b}
+    #chart button:disabled {opacity:.55}
+    @media(orientation:portrait){
+      #report{top:calc(146px + var(--t));right:calc(13px + var(--r))}
+      #chart[open]{flex-direction:column;gap:8px}
+      #chart #paper {width:min(82vw,49dvh)}
+      #chart article {width:80vw}
+    }
   </style>
   <div id="load"><div>Bell’s Crossing</div><i><b id="lb"></b></i></div>
   <section id="menu">
@@ -147,7 +168,7 @@
     <div id="left"><div id="label"></div><div id="salvager" style="color:#ffda80" hidden></div><span class="bar"><b id="hp"></b></span><span class="bar"><b id="st"></b></span><span class="bar" style="height: 3px"><b id="xp"></b></span><div id="goal"></div></div>
     <div id="bossbar" hidden><div id="bossname"></div><span class="bar"><b id="life"></b></span></div>
     <div id="dispatch" role="status" hidden></div>
-    <div id="tip" role="status"></div><div id="notice" role="status"></div><div id="radar"></div>
+    <div id="tip" role="status"></div><div id="notice" role="status"></div><div id="radar" role="button" aria-label="Open field map"></div><div id="report"></div>
     <div id="ret"><i></i><i></i><i></i><i></i><i></i></div><div id="hitm"></div><div id="arc"></div>
     <div id="ammo"></div>
     <div id="pad"><div id="nub"></div></div>
@@ -190,6 +211,16 @@
       <p id="pnote" role="status"></p>
     </div>
   </section>
+  <dialog id="chart" aria-label="Field chart">
+    <canvas id="paper" width="600" height="600"></canvas>
+    <article><small id="charted"></small><h2>Bell’s Crossing</h2>
+      <p>Tap a sector and send the raven. He brings back terrain and enemy positions.</p>
+      <p><span style="color:#65f4db">▲ You</span> · <span style="color:#ff786e">● Sighting (30s)</span><br>
+      <span style="color:#ffcf47">■ Chest</span> · <span style="color:#dcb0ff">■ Lost scrap</span></p>
+      <div id="pinText"></div>
+      <button id="sendBird">Send Tolliver</button><button id="erasePin">Clear mark</button><button id="chartClose">Back to battle</button>
+    </article>
+  </dialog>
   <script src="./cover.js"></script>
   <script type="module" src="./game.js"></script>
 </html>
