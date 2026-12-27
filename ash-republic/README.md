@@ -9,6 +9,9 @@ Loot, gear, weapon upgrades, pets, challenges and events each have a file in `di
 
 Parked: co-op Outbreak (`net.js`). The code is in place but its play test has not passed yet. Its button only shows with `?coop=1`.
 
+## The site
+GitHub Pages serves the `main` branch, so the game is at https://kel241999.github.io/scooter-game/ash-republic/. Work happens on the `ash-republic` branch. To update the site, on `main`: `git checkout ash-republic -- ash-republic`, commit, push. Progress is saved per site, so a career on the Claude page does not show up here.
+
 ## Difficulty
 Tap the difficulty beside Campaign or Outbreak to cycle Easy, Medium and Hard before starting. Each mode remembers its own choice. Old saves default to Medium. Pausing keeps the current difficulty, and the proving ground stays independent.
 
