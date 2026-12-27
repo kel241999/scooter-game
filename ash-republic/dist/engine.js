@@ -173,8 +173,9 @@ export function draw(sc = scene, c = cam, o = {}) {
   renderer.info.reset(); renderer.autoClear = true;
   renderer.setRenderTarget(main); renderer.render(sc, c);
   const w = main.width, h = main.height;
-  let src = main; for (let i = 0; i < 6; i++) { down.uniforms.t.value = src.texture; down.uniforms.px.value.set(1 / src.width, 1 / src.height); down.uniforms.first.value = i ? 0 : 1; run(down, bl[i]); src = bl[i]; }
-  for (let i = 4; i >= 0; i--) { up.uniforms.t.value = src.texture; up.uniforms.b.value = bl[i].texture; up.uniforms.px.value.set(1 / src.width, 1 / src.height); run(up, bu[i]); src = bu[i]; }
+  const levels = Q.level + 4;
+  let src = main; for (let i = 0; i < levels; i++) { down.uniforms.t.value = src.texture; down.uniforms.px.value.set(1 / src.width, 1 / src.height); down.uniforms.first.value = i ? 0 : 1; run(down, bl[i]); src = bl[i]; }
+  for (let i = levels - 2; i >= 0; i--) { up.uniforms.t.value = src.texture; up.uniforms.b.value = bl[i].texture; up.uniforms.px.value.set(1 / src.width, 1 / src.height); run(up, bu[i]); src = bu[i]; }
   const f = film.uniforms; f.b.value = src.texture;
   sp.copy(U.sunDir.value).multiplyScalar(100).add(c.position).project(c); const ok = Q.level && sc === scene && sp.z < 1 && Math.abs(sp.x) < 1.7 && Math.abs(sp.y) < 1.9;
   f.ray.value = ok ? look.rays * (1-U.cloud.value) : 0; if (ok) { rays.uniforms.d.value = main.depthTexture; rays.uniforms.c.value = bl[2].texture; rays.uniforms.sp.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5); rays.uniforms.on.value = 1; run(rays, rr); soft.uniforms.t.value = rr.texture; soft.uniforms.px.value.set(1 / rr.width, 1 / rr.height); run(soft, r2_); } f.r.value = r2_.texture;

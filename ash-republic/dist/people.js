@@ -1,15 +1,26 @@
 /* people: unpacks the sculpted bodies and weapons, dresses them, moves them and lets them fall. */
 import { T, scene, tex, hook, U, Q as GFX } from "./engine.js";
 import { TABLE, BLOB } from "./models.js";
+import { offsets, field } from "./field.js";
+import { ImprovedNoise } from "./lib/field-noise.js";
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { sin, cos, abs, max, min, PI, atan2 } = Math;
 export const ss = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /* ---------- unpack ---------- */
-let D;
+let D, fieldStart;
+const grain = new ImprovedNoise();
+async function inflate(blob) {
+  const s = atob(blob), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+  return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+}
 export async function unpack() {
-  const s = atob(BLOB), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
-  D = new DataView(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  const [base, extra] = await Promise.all([inflate(BLOB), inflate(field)]);
+  fieldStart = base.length;
+  const bytes = new Uint8Array(fieldStart + extra.length);
+  bytes.set(base);
+  bytes.set(extra, fieldStart);
+  D = new DataView(bytes.buffer);
 }
 const mirrorJ = (j) => (j >= 5 && j <= 8) || (j >= 13 && j <= 16) ? j + 4 : j;
 /* record: pos 3xi16, normal 3xi8, ao, rgb, rough, metal, kind, uv 2xi16, joints 4, weights 4 = 28 bytes */
@@ -22,6 +33,12 @@ function build(chunks, gun) {
     const s = k ? -1 : 1, v0 = v; let o = h.o + 8;
     for (let i = 0; i < h.n; i++, v++, o += 28) {
       for (let c = 0; c < 3; c++) { P[v * 3 + c] = (D.getInt16(o + c * 2, true) / 32767) * 2.2 * (c ? 1 : s); N[v * 4 + c] = D.getInt8(o + 6 + c) * (c ? 1 : s); CO[v * 4 + c] = D.getUint8(o + 10 + c); }
+      // Bake wear once per shared geometry. Match across split normals and UV seams.
+      if (h.o >= fieldStart && D.getUint8(o + 15) !== 6) {
+        const x = P[v*3], y = P[v*3+1], z = P[v*3+2];
+        const wear = 0.95 + 0.23 * grain.noise(19*x, 12*y, 20*z) + 0.1 * grain.noise(72*x, 83*y, 51*z);
+        for (let c = 0; c < 3; c++) CO[v*4+c] = min(255, CO[v*4+c] * wear);
+      }
       CO[v * 4 + 3] = 255; M[v * 4] = D.getUint8(o + 13); M[v * 4 + 1] = D.getUint8(o + 14); M[v * 4 + 2] = D.getUint8(o + 15); M[v * 4 + 3] = D.getUint8(o + 9);
       UV[v * 2] = (D.getInt16(o + 16, true) / 32767) * 4 * (M[v * 4 + 2] === 3 ? s : 1); UV[v * 2 + 1] = (D.getInt16(o + 18, true) / 32767) * 4;
       if (!gun) for (let c = 0; c < 4; c++) { const j = D.getUint8(o + 20 + c); J[v * 4 + c] = k ? mirrorJ(j) : j; W[v * 4 + c] = D.getUint8(o + 24 + c); }
@@ -40,13 +57,13 @@ const TX = {};
 function maps() { if (TX.dCloth) return TX; for (const n of ["cloth", "leather", "skin", "flesh", "wood", "metal"]) TX["d" + n[0].toUpperCase() + n.slice(1)] = { value: tex("d_" + n) }; TX.tGrime = { value: tex("grime") }; TX.tFace = { value: tex("faces", true, false) }; return TX; }
 export const kit = {}; /* geometry per model */
 export function skinMat(face = 0, gun = false) {
-  const own = { uBurn: { value: 0 }, uBurnC: { value: new T.Color(0.3, 2.2, 0.5) }, uBlood: { value: 0 }, uDirt: { value: 0.35 }, uFace: { value: face }, uGlow: { value: 1 }, uSeed: { value: Math.random() * 7 }, uHit: { value: 0 }, uW: { value: [0, 1, 2, 3].map(() => new T.Vector4(0, -9, 0, 0)) } };
+  const own = { uNight: U.night, uPortrait: { value: 0 }, uBurn: { value: 0 }, uBurnC: { value: new T.Color(0.3, 2.2, 0.5) }, uBlood: { value: 0 }, uDirt: { value: 0.35 }, uFace: { value: face }, uGlow: { value: 1 }, uSeed: { value: Math.random() * 7 }, uHit: { value: 0 }, uW: { value: [0, 1, 2, 3].map(() => new T.Vector4(0, -9, 0, 0)) } };
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
   hook(m, gun ? "gun" : "body", (s) => {
     Object.assign(s.uniforms, own, maps());
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aM; varying vec4 vM; varying vec2 vU; varying vec3 vB;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvM=aM; vU=uv; vB=position;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-     varying vec4 vM; varying vec2 vU; varying vec3 vB; uniform float uBurn,uBlood,uDirt,uFace,uGlow,uSeed,uHit,uTime,uWet; uniform vec3 uBurnC; uniform vec4 uW[4]; uniform sampler2D dCloth,dLeather,dSkin,dFlesh,dWood,dMetal,tGrime,tFace; vec3 det_; float rough_; float edge_;`)
+     varying vec4 vM; varying vec2 vU; varying vec3 vB; uniform float uNight,uPortrait,uBurn,uBlood,uDirt,uFace,uGlow,uSeed,uHit,uTime,uWet; uniform vec3 uBurnC; uniform vec4 uW[4]; uniform sampler2D dCloth,dLeather,dSkin,dFlesh,dWood,dMetal,tGrime,tFace; vec3 det_; float rough_; float edge_;`)
       .replace("#include <map_fragment>", "")
       .replace("#include <color_fragment>", `
       int K=int(vM.z+.5); vec3 alb=pow(vColor.rgb,vec3(2.2)); float ao_=vM.w/255.; rough_=vM.x/255.; edge_=0.; vec2 su=vU;
@@ -71,13 +88,40 @@ export function skinMat(face = 0, gun = false) {
       .replace("#include <normal_fragment_maps>", `{vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 s0=dFdx(vU),s1=dFdy(vU); vec3 t=q0*s1.t-q1*s0.t,b=q1*s0.s-q0*s1.s; float il=max(dot(t,t),dot(b,b)); if(il>1e-20&&K!=6){float k=inversesqrt(il); vec2 dn=(det_.xy*2.-1.)*(K==0?.75:K==8?.9:K==4?.35:K==3?.35:.6)*smoothstep(9.,2.,length(vViewPosition)); normal=normalize(normal+t*k*dn.x+b*k*dn.y);}}`)
       .replace("#include <emissivemap_fragment>", `if(K==6){totalEmissiveRadiance+=alb*(3.2+.8*sin(uTime*5.+vB.y*9.))*uGlow; diffuseColor.rgb*=.1;} if(K==9) totalEmissiveRadiance+=alb*.3*uGlow; totalEmissiveRadiance+=uBurnC*edge_*6.+vec3(1.,.55,.3)*uHit*.35*alb;`)
       .replace("#include <aomap_fragment>", `{float a=ao_; reflectedLight.indirectDiffuse*=a; reflectedLight.indirectSpecular*=clamp(pow(clamp(dot(normal,normalize(vViewPosition)),0.,1.)+a,2.)-1.+a,0.,1.);
+        // Sky reflection on upward-facing edges. Scale with ambient light at night.
+        vec3 viewDir=normalize(vViewPosition);
+        float grazing=1.-clamp(dot(normal,viewDir),0.,1.);
+        float skyEdge=grazing*grazing*smoothstep(-.45,.85,normal.y);
+        vec3 skyFill=irradiance*vec3(.52,.72,1.);
+        // Backlit dust at dusk and blue moonlight at night, strongest on the upper silhouette.
+        float edgeLight = max(0.,dot(normal,vec3(.72,.63,-.29))) * grazing;
+        vec3 bounce = mix(vec3(.68,.37,.15),vec3(.095,.175,.29),uNight);
+        float shoulder = smoothstep(.35,1.42,vB.y);
+        reflectedLight.indirectSpecular += bounce*uPortrait*shoulder*ao_*edgeLight*(.28+.72*grazing);
+        reflectedLight.indirectDiffuse += (diffuseColor.rgb+.012)*uPortrait*shoulder*mix(vec3(.37,.43,.55),vec3(.12,.20,.32),uNight);
+        if(K==4) reflectedLight.indirectSpecular+=skyFill*mix(vec3(.04),diffuseColor.rgb,metalnessFactor)*(.16+.54*skyEdge);
+        if(K==0||K==1||K==7) reflectedLight.indirectSpecular+=skyFill*(.014+.095*skyEdge)*(1.-roughnessFactor*.55);
         if(K==2||K==3||K==8){vec3 vd=normalize(vViewPosition); float f=pow(1.-clamp(dot(normal,vd),0.,1.),3.); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.35,.22)*f*.18;}
         if(K==0||K==7){vec3 vd=normalize(vViewPosition); float f=pow(1.-clamp(dot(normal,vd),0.,1.),4.); reflectedLight.indirectDiffuse+=(diffuseColor.rgb+.02)*f*.7*irradiance;}}`);
   });
   m.userData = own; return m;
 }
 const burnDepth = (own) => { const m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uBurn: own.uBurn, uSeed: own.uSeed, tGrime: maps().tGrime }); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vB;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvB=position;"); s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vB; uniform float uBurn,uSeed; uniform sampler2D tGrime;").replace("#include <map_fragment>", "if(uBurn>0.){float b=texture2D(tGrime,vB.zy*2.7+uSeed).r*.55+texture2D(tGrime,vB.xy*vec2(.9,.8)+vec2(vB.z*.7+uSeed,uSeed*.37)).r*.45+(vB.y-1.)*.16; if(b<uBurn*1.5-.25) discard;}"); }; m.customProgramCacheKey = () => "burn"; return m; };
-export function loadModel(n) { if (kit[n]) return kit[n]; const t = TABLE[n]; return (kit[n] = { ...t, geo: t.lod.map((c) => build(c, t.gun)) }); }
+export function loadModel(n) {
+  if (kit[n]) return kit[n];
+  const t = TABLE[n];
+  // Keep the mobile LOD and the existing draw count. Omit distant enemy trim.
+  const geo = t.lod.map((chunks, i) => {
+    const attach = offsets[n] !== undefined && (i < 2 || n === "hero");
+    return build(attach ? [...chunks, [fieldStart + offsets[n]]] : chunks, t.gun);
+  });
+  return kit[n] = { ...t, geo };
+}
+export function fieldProp(name, mat) {
+  const mesh = new T.Mesh(build([[fieldStart + offsets[name]]], true), mat);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
 export const names = Object.keys(TABLE);
 
 /* ---------- skeleton ----------
@@ -140,6 +184,7 @@ export class Body {
   constructor(name, scale = 1) {
     const K = loadModel(name); this.K = K; this.name = name; this.S = geoCache[name] ??= skeletonOf(K.J); this.scale = scale;
     this.mat = skinMat(K.face === 4 ? 3 : K.face === 3 ? 2 : K.face === 2 ? 0 : K.face); this.u = this.mat.userData; this.root = new T.Group(); this.root.matrixAutoUpdate = false;
+    this.u.uPortrait.value = name === "hero" ? 1 : ["vale","warden","oracle","titan"].includes(name) ? 0.85 : 0.3;
     this.bones = this.S.B.map(() => { const b = new T.Bone(); b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b; }); this.sk = new T.Skeleton(this.bones, this.S.inv);
     this.P = this.S.B.map((p) => p.clone()); this.Q = this.S.B.map(() => new T.Quaternion()); const dm = burnDepth(this.u);
     this.lod = K.geo.map((g, i) => { const m = new T.SkinnedMesh(g, this.mat); m.bindMode = "detached"; m.bind(this.sk, new T.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = dm; m.visible = !i; this.root.add(m); return m; });

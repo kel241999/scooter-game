@@ -7,7 +7,7 @@ FAKE = """()=>{ window.got={scrap:0,ember:0,items:[],luck:[]}; window.seen=[]; l
 CLEAR = "()=>{for(const f of ASH.foes)f.hp=0; ASH.ctx.queue.length=0}"
 def quiet(g):
     "an outbreak with nobody in it, and no next wave"
-    g.evaluate("ASH.start('outbreak')"); g.evaluate("()=>{ASH.ctx.queue.length=0; ASH.ctx.hazards.push({g:new ASH.ctx.T.Group().add(new ASH.ctx.T.Mesh(),new ASH.ctx.T.Mesh()),radius:0,t:1e9,delay:1e9})}")
+    g.evaluate("ASH.start('outbreak')"); g.evaluate("()=>{ASH.sys.loot.clear(); ASH.ctx.queue.length=0; ASH.ctx.hazards.push({g:new ASH.ctx.T.Group().add(new ASH.ctx.T.Mesh(),new ASH.ctx.T.Mesh()),radius:0,t:1e9,delay:1e9})}")
 L = 'ASH.sys.loot'
 BAD = """()=>ASH.sys.loot.pickups.filter(p=>p.landed&&!p.pulled&&ASH.ctx.W.block(p.p.x,p.p.z,.34)).length"""
 
@@ -56,7 +56,7 @@ with game() as g:
 
     # strongboxes
     g.evaluate(FAKE); quiet(g); g.evaluate("()=>{ASH.player.p.set(0,0,3)}"); g.evaluate(L + ".chest({x:0,y:0,z:-3},2)"); sim(g, 1); check('a chest waits', not g.evaluate(L + '.chests[0].opened')); check('and shows on the radar', g.evaluate("document.querySelectorAll('.loot-radar s:not([hidden])').length") == 1)
-    g.evaluate("()=>{const c=ASH.sys.loot.chests[0].p;ASH.player.p.set(c.x,0,c.z+1.2)}"); sim(g, .3); a = g.evaluate(L + '.chests[0].opened'); sim(g, .5); check('it opens after half a second', not a and g.evaluate(L + '.chests[0].opened'))
+    g.evaluate("()=>{const c=ASH.sys.loot.chests[0].p;ASH.player.p.set(c.x,0,c.z+1.2)}"); sim(g, .3); a = g.evaluate(L + '.chests[0].opened'); g.evaluate("()=>{window.oldRoll=Math.random; Math.random=()=>.59}"); sim(g, .5); g.evaluate("()=>{Math.random=oldRoll}"); check('it opens after half a second', not a and g.evaluate(L + '.chests[0].opened'))
     sim(g, 6); one = g.evaluate('got'); left = g.evaluate(L + ".pickups.reduce((s,p)=>s+(p.kind=='scrap'?p.n:0),0)"); sim(g, 5); check('and pays once', one['scrap'] + left == 20 and g.evaluate('got.luck.length') == 1, [one, left]); check('off the radar', g.evaluate("document.querySelectorAll('.loot-radar s:not([hidden])').length") == 0)
     res = g.evaluate("()=>{const l=ASH.sys.loot,can=(" + walk + ")();const out=[];for(let i=1;i<=40;i++){l.clear();const xs=[[0,3],[0,17],[-4,-10],[3,-17]][i%4];ASH.player.p.set(xs[0],0,xs[1]);ASH.ctx.run('waveStart',i*3);const c=l.chests[0];if(!c){out.push('none');continue}const d=c.p.distanceTo(ASH.player.p);if(d<6.9||d>16.1||ASH.ctx.W.block(c.p.x,c.p.z,.5)||!can(c.p.x,c.p.z)||c.tier!==Math.min(3,i))out.push([c.p.x,c.p.z,d,c.tier])}l.clear();ASH.ctx.run('waveStart',4);return [out,l.chests.length]}")
     check('every third wave brings one, 7 to 16 m off, in reach', res == [[], 0], res)

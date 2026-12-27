@@ -1,3 +1,4 @@
+import { artillery } from "./ordnance.js";
 /* loot: what the dead leave behind, strongboxes, and the small list of what you just picked up.
    Shapes and materials are made once and shared. Each kind of pickup is one instanced draw. */
 import { hook } from "./engine.js";
@@ -129,7 +130,7 @@ function shapes(T) {
     for (const z of [0.012, D - 0.012]) l.board(M, 0, 0.016, z, W + 0.012, 0.03, 0.03); l.board(BRASS, 0, 0.0, D + 0.014, 0.07, 0.13, 0.022); l.add(new T.TorusGeometry(0.02, 0.007, 5, 10), DARK, [0, -0.045, D + 0.026]);
     return { body: a.done(), lid: l.done() };
   }
-  return { G: { scrap: scrap(), ember: ember(), powder: powder(), tonic: tonic(), item: gear(), chest: [1, 2, 3].map(strongbox) }, HI };
+  return { G: { ...artillery(T,build,IRON,BRASS,wood,DARK), scrap: scrap(), ember: ember(), powder: powder(), tonic: tonic(), item: gear(), chest: [1, 2, 3].map(strongbox) }, HI };
 }
 
 /* one material for all of it: vertex colour, a little grain, and a thin rim so shapes read at night */
@@ -221,6 +222,7 @@ export function createLoot(ctx) {
   }
   function give(kind, n, item) {
     const items = sys.items;
+    if (kind === "scrap" && doubleScrap > 0) n *= 2;
     if (kind === "scrap" || kind === "ember") { items?.give?.({ [kind]: n }); feed(kind, NAMES[kind], n); if (kind === "ember") SND.play("star", 0.2); else tick_("click", 0.35); }
     else if (kind === "powder") { ctx.refill(); feed(kind, "Powder horn, guns loaded"); SND.play("ram", 0.8); }
     else if (kind === "tonic") { const was = ctx.player.hp; ctx.heal(N.tonic); ctx.stamina(N.tonicStamina); const got = Math.round(ctx.player.hp - was); feed(kind, got > 0 ? "Tonic, +" + got + " health" : "Tonic, second wind"); SND.play("gain", 0.4); }
@@ -254,7 +256,55 @@ export function createLoot(ctx) {
     g.position.set(x, 0, z); g.rotation.y = yaw ?? Math.atan2(ctx.player.p.x - x, ctx.player.p.z - z) + r2(-0.3, 0.3); root.add(g); scene.add(root);
     const c = { p: V(x, 0, z), tier, g, lid, stay: 0, opened: false, a: 0, v: 0 }; chests.push(c); return c;
   }
+  let doubleScrap = 0, bank=0, grave=null;
+  function leaveScrap() {
+    if(inRange() || !sys.items?.balance) return;
+    const loss=Math.floor((sys.items.balance.scrap-bank)/2);
+    if(loss<=0)return;
+    const p=ctx.player.p, old=grave?.n||0;
+    const records=ctx.P.graves ||= {};
+    records[ctx.mode]={x:p.x,z:p.z,n:loss+old};
+    ctx.P.items.scrap-=loss;
+    ctx.save();
+    ctx.notify(loss+" scrap left behind · Return to the violet mark",3);
+  }
+  function recover() {
+    if(!grave || ctx.player.hp<=0 || hypot(ctx.player.p.x-grave.x,ctx.player.p.z-grave.z)>1.8)return;
+    const n=grave.n;
+    grave=null;delete ctx.P.graves[ctx.mode];
+    sys.items.give({scrap:n});bank+=n;
+    ctx.notify("Recovered "+n+" lost scrap",2.5);SND.play("star",.62);
+    FX.sparks(ctx.player.p,V(0,1,0),16,[2,1,4],3);
+  }
+  function unlockGun(g) {
+    if (!g || !ctx.find(g.id)) return false;
+    ctx.reserve(ctx.guns.indexOf(g)); ctx.save();
+    feed("item", g.name + " · Tap Swap", 0, "#ffe294");
+    ctx.notify(g.name + " unlocked. Tap Swap to draw it.", 3);
+    return true;
+  }
+  function bonus(c) {
+    const eligible = ctx.guns.filter(g => !ctx.owns(g) &&
+      (["colt","spencer","shotgun"].includes(g.id) || (g.id === "henry" && c.tier >= 2)));
+    const roll = random();
+    // Guarantee a second gun for a new scout. Never roll a duplicate.
+    if (eligible.length && (ctx.guns.filter(ctx.owns).length === 1 || roll < .45)) {
+      unlockGun(eligible[Math.floor(random()*eligible.length)]);
+    } else if (roll < .73 && (eligible.length || roll >= .36)) {
+      ctx.refill(); ctx.sys.ordnance?.supply();
+      feed("powder", "All guns loaded");
+      ctx.notify("Ammo cache · All guns loaded", 2);
+    } else if (roll >= .73) {
+      doubleScrap = 45;
+      ctx.notify("Salvager · Double scrap for 45 seconds", 2.4);
+    } else {
+      give("scrap", 12*c.tier);
+      ctx.notify("Found " + 12*c.tier + " extra scrap", 2);
+    }
+    FX.sparks(c.p.clone().setY(.45), V(0,1,0), ctx.coarse ? 10 : 18, [6,3.5,.8], 3);
+  }
   function openChest(c) {
+    bonus(c);
     const t = N.chest[c.tier - 1], o = (i) => ({ from: 0.45, near: 0.95, far: 1.8, wait: 0.12 + i * 0.055 }); let i = 0; c.opened = true; c.v = 5;
     for (let k = 0; k < t.piles; k++) drop("scrap", c.p, { ...o(i++), n: t.scrap }); if (t.ember) drop("ember", c.p, { ...o(i++), n: t.ember }); drop(t.extra, c.p, o(i++)); for (let k = 0; k < t.items; k++) drop("item", c.p, { ...o(i++), luck: t.luck });
     SND.play("thud", 0.7, ctx.panOf(c.p)); SND.play("gain", 0.6); FX.smoke(pa.set(c.p.x, 0.5, c.p.z), pb.set(0, 0.5, 0), 0.4, [0.42, 0.33, 0.25]); FX.sparks(pa, pb.set(0, 0.6, 0), 8, [3, 1.5, 0.5], 2);
@@ -287,12 +337,18 @@ export function createLoot(ctx) {
 
   /* strongboxes on the radar, on a disc of our own over the real one */
   const radar = document.createElement("div"); radar.className = "loot-radar"; radar.setAttribute("aria-hidden", "true"); ctx.$("radar")?.after(radar); const dots = Array.from({ length: N.chests }, () => { const d = document.createElement("s"); d.hidden = true; radar.append(d); return d; });
-  function hud() { const a = ctx.yaw, me = ctx.player.p; for (let i = 0; i < dots.length; i++) { const c = chests[i], d = dots[i], on = !!c && !c.opened; if (d.hidden === on) d.hidden = !on; if (!on) continue; const x = c.p.x - me.x, z = c.p.z - me.z, s = min(1.7, 33 / max(0.1, hypot(x, z))); d.style.left = 38 + s * (x * cos(a) - z * sin(a)) + "px"; d.style.top = 38 + s * (z * cos(a) + x * sin(a)) + "px"; } }
+  function hud() {
+    const badge = ctx.$("salvager");
+    if (badge) {
+      badge.hidden = doubleScrap <= 0;
+      if (!badge.hidden) ctx.setT("salvager", "2× scrap · " + Math.ceil(doubleScrap) + "s");
+    }
+    const a = ctx.yaw, me = ctx.player.p; for (let i = 0; i < dots.length; i++) { const c = chests[i], d = dots[i], on = !!c && !c.opened; if (d.hidden === on) d.hidden = !on; if (!on) continue; const x = c.p.x - me.x, z = c.p.z - me.z, s = min(1.7, 33 / max(0.1, hypot(x, z))); d.style.left = 38 + s * (x * cos(a) - z * sin(a)) + "px"; d.style.top = 38 + s * (z * cos(a) + x * sin(a)) + "px"; } }
 
   /* ---------- put it all on screen ---------- */
   const m4 = new T.Matrix4(), q4 = new T.Quaternion(), eu = new T.Euler(), sc = V(), at = V(), GOLD = [0.42, 0.25, 0.09], count = { scrap: 0, ember: 0, powder: 0, tonic: 0, item: 0 };
   function show() {
-    if ((list.length || chests.length) && !root.parent) scene.add(root); if (!root.parent) return;
+    if ((grave || list.length || chests.length) && !root.parent) scene.add(root); if (!root.parent) return;
     for (const k of KINDS) count[k] = 0; halo.begin(); const t = U.time.value;
     for (const p of list) {
       if (p.age < 0) continue; if (p.landed && !p.pulled && p.t < N.blink && sin((N.blink - p.t) * (5 + (N.blink - p.t) * 1.6)) < -0.25) continue;
@@ -303,6 +359,7 @@ export function createLoot(ctx) {
       m.setMatrixAt(i, m4.compose(at, q4.setFromEuler(eu.set(air * 5 + (p.kind === "tonic" ? 0.16 : 0) + (soft ? 0 : ring * 0.9), p.spin + t * 0.8, air * 3 - (soft ? 0 : ring * 0.6), "YXZ")), sc.set(s * (1 + soft * 0.5), s * (1 - soft), s * (1 + soft * 0.5)))); if (p.color) tints.setXYZ(i, p.color.r * 1.05 + 0.05, p.color.g * 1.05 + 0.045, p.color.b * 1.05 + 0.04);
       const k = p.landed || p.pulled ? 1 : 0.5; halo.put(p.p.x, 0.035, p.p.z, p.kind === "item" ? 1.45 : p.kind === "ember" ? 1.4 : 1.0, p.halo, k); if (p.landed && !p.pulled && (p.kind === "item" || p.kind === "ember")) halo.put(p.p.x, 0.05, p.p.z, p.kind === "item" ? 0.55 : 0.4, p.halo, min(1, (p.age - 0.9) * 2), p.kind === "item" ? 2.1 + p.rarity * 0.15 : 1.1);
     }
+    if(grave) halo.put(grave.x,.04,grave.z,1.9,[.84,.27,1.7],.8+.18*sin(t*3),2.25);
     for (const c of chests) if (!c.opened) halo.put(c.p.x, 0.035, c.p.z, 2.6, GOLD, 0.5 + 0.08 * sin(t * 1.7)); else halo.put(c.p.x, 0.30, c.p.z, 1.0, GOLD, 1.0);
     for (const k of KINDS) { const m = meshes[k]; m.count = count[k]; m.visible = count[k] > 0; if (m.visible) m.instanceMatrix.needsUpdate = true; } if (count.item) tints.needsUpdate = true; halo.end();
   }
@@ -310,23 +367,35 @@ export function createLoot(ctx) {
   for (const k of KINDS) { meshes[k].setMatrixAt(0, m4.makeTranslation(0, -60, 0)); meshes[k].count = 1; } halo.put(0, -60, 0, 1, GOLD, 1); halo.end(); { const g = new T.Mesh(G.chest[0].body, mat); g.position.y = -60; g.castShadow = g.receiveShadow = true; g.frustumCulled = false; g.name = "warm"; root.add(g); } scene.add(root);
 
   function clear() {
+    doubleScrap = 0; grave=null;
     for (const p of list) p.live = false; list.length = 0; for (const c of chests) c.g.removeFromParent(); chests.length = 0; root.getObjectByName("warm")?.removeFromParent();
     for (const k of KINDS) meshes[k].count = 0; root.removeFromParent(); for (const l of lines) l.el.remove(); lines.length = 0; for (const d of dots) d.hidden = true; say = 0; gridOf = "";
   }
   function kill(a, o = {}) {
     if (inRange() || !a?.p) return; const at = a.p;
-    if (a.big || a.R?.boss) { const b = N.boss, w = { from: 1.3, near: 0.9, far: 2.3 }; let i = 0; for (; i < b.piles; i++) drop("scrap", at, { ...w, n: b.scrap, wait: i * 0.05 }); drop("ember", at, { ...w, n: b.ember, wait: i++ * 0.05 }); for (let k = 0; k < b.items; k++) drop("item", at, { ...w, luck: b.luck, wait: i++ * 0.05 }); return; }
+    if (a.big || a.R?.boss) {
+      const reward = { warden:"raygun", oracle:"judgment", titan:"judgment", vale:"henry" }[a.role];
+      if (reward) unlockGun(ctx.guns.find(g => g.id === reward));
+      const b = N.boss, w = { from: 1.3, near: 0.9, far: 2.3 }; let i = 0; for (; i < b.piles; i++) drop("scrap", at, { ...w, n: b.scrap, wait: i * 0.05 }); drop("ember", at, { ...w, n: b.ember, wait: i++ * 0.05 }); for (let k = 0; k < b.items; k++) drop("item", at, { ...w, luck: b.luck, wait: i++ * 0.05 }); return; }
     const run = a.role === "runner", head = o.k === "head", s = N.scrap; if (random() < (run ? s.runner : s.chance)) drop("scrap", at, { n: s.n[0] + ((random() * (s.n[1] - s.n[0] + 1)) | 0) });
     const k = (run ? N.runner : 1) * (head ? N.head : 1), hurt = ctx.player.hp / ctx.player.max; let r = random();
     for (const kind in N.extra) { const c = N.extra[kind] * k * (kind === "tonic" ? (hurt < 0.5 ? 1.6 : hurt > 0.95 ? 0.5 : 1) : 1); if (r < c) { drop(kind, at, { luck: head ? N.headLuck : 0 }); break; } r -= c; }
   }
   return {
+    artillery:{cannon:G.cannon,ball:G.ball,mat},
     drop, chest, collectAll, nearest, take, clear, kill, hud,
     get pickups() { return list; }, get chests() { return chests; },
-    start(mode) { if (mode === "story") for (const [x, z, yaw, tier] of SPOTS) chest(pa.set(x, 0, z), tier, yaw); },
-    waveStart(n) { if (n % N.every === 0) newChest(n); },
+    leaveScrap,get grave(){return grave},
+    start(mode) {
+      bank=sys.items?.balance?.scrap||0;
+      const old=ctx.P.graves?.[mode];
+      grave=old && Number.isFinite(old.x+old.z) && old.n>0 && !inRange() ? old : null;
+      if (mode === "story") for (const [x, z, yaw, tier] of SPOTS) chest(pa.set(x, 0, z), tier, yaw); },
+    waveStart(n) { if (n === 1 || n % N.every === 0) newChest(n); },
     waveClear() { if (inRange()) return; give("scrap", N.wave); collectAll(); },
     tick(dt) {
+      recover();
+      doubleScrap = max(0, doubleScrap-dt);
       clickT -= dt; for (let i = list.length - 1; i >= 0; i--) if (list[i]) move(list[i], dt); for (const c of chests) tend(c, dt); if (say > 0 && (say -= dt) <= 0) ctx.notify((ctx.wave % 2 ? "Wave " + ctx.wave + "\n" : "") + "An army strongbox lies nearby.\nFollow the gold mark on the radar.", 4.5);
       if (ctx.over && ctx.player.hp > 0) collectAll(); // the story is won: what still lies there comes along
     },

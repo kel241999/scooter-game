@@ -33,6 +33,10 @@ const KINDS = {
 };
 /* named pieces, always ember-touched, each with one thing nothing else does */
 const UNIQUES = {
+  ironskin: { boss:"warden", slot:"belt", name:"Jailer’s Chain", main:"guard", text:"Take 25% less damage below 35% health." },
+  hymn: { boss:"oracle", slot:"charm", name:"Silent Hymn", main:"steal", text:"Blade kills restore 30 stamina." },
+  breaker: { boss:"titan", slot:"gloves", name:"Foundry Fists", main:"blade", text:"Deal 20% more blade damage to staggered foes." },
+  marksman: { boss:"vale", slot:"hat", name:"Vale’s Kepi", main:"head", text:"Headshot kills restore 8 health." },
   sunrise: { slot: "hat", name: "Second Sunrise", main: "guard", text: "Once a wave, a killing blow leaves you at a quarter of your health instead. In the campaign, once a mission." },
   quickash: { slot: "gloves", name: "Quick Ash", main: "reload", text: "A headshot kill makes you reload 40% faster for 5 seconds." },
   longroad: { slot: "boots", name: "The Long Road", main: "regen", text: "When you are hit, you move 20% faster for 3 seconds." },
@@ -257,7 +261,7 @@ export function createItems(ctx) {
     let rarity = 0; if (Number.isInteger(o.rarity) && RARITY[o.rarity]) rarity = o.rarity;
     else { const w = [46, 30, 16, 7, 1].map((n, i) => n * (1 + luck) ** i); let r = Math.random() * w.reduce((a, b) => a + b); while (rarity < 4 && (r -= w[rarity]) > 0) rarity++; }
     let unique = typeof o.unique === "string" && has(UNIQUES, o.unique) ? o.unique : null;
-    if (!unique && rarity === 4 && Math.random() < 0.5) unique = pick(Object.keys(UNIQUES).filter((k) => UNIQUES[k].slot === slot));
+    if (!unique && rarity === 4 && Math.random() < 0.5) unique = pick(Object.keys(UNIQUES).filter((k) => !UNIQUES[k].boss && UNIQUES[k].slot === slot));
     const U = unique && UNIQUES[unique], where = U ? U.slot : slot, kind = KINDS[where], main = U ? U.main : pick(kind.main); if (U) rarity = 4;
     const size = (k, part) => Math.max(1, Math.round(STATS[k].main[rarity] * part * ctx.r2(0.85, 1.15))), stats = [[main, size(main, 1)]], pool = Object.keys(STATS).filter((k) => k !== main);
     for (let i = 0; i < EXTRAS[rarity]; i++) { const k = pool.splice((Math.random() * pool.length) | 0, 1)[0]; stats.push([k, size(k, 0.5)]); }
@@ -312,9 +316,10 @@ export function createItems(ctx) {
     dealt(n, a, o = {}) {
       const id = source(o.how); if (!id) return n; const t = total(), B = BENCH[id], sword = o.how === "blade" || o.how === "star";
       n *= (1 + (B ? B.damage * level(id) : 0)) * (1 + (sword ? t.blade : t.gun) / 100); if (!sword && o.k === "head") n *= 1 + t.head / 100;
+      if (sword && a?.stun > 0 && wears("breaker")) n *= 1.2;
       return wears("lastletter") && low() ? n * 1.25 : n;
     },
-    taken: (n) => (grace > 0 ? 0 : n * (1 - total().guard / 100)),
+    taken: (n) => (grace > 0 ? 0 : n * (1 - total().guard / 100) * (wears("ironskin") && low() ? .75 : 1)),
     maxHp: (n) => n + total().hp,
     xp: (n) => n * (1 + total().xp / 100),
     regen: (n) => n * (1 + total().regen / 100),
@@ -360,12 +365,38 @@ export function createItems(ctx) {
     }
     c.append(acts); return c;
   }
+  // Boss trophies are account unlocks. A full bag leaves a claim pending.
+  const trophies = Object.entries(UNIQUES).filter(([,u]) => u.boss);
+  function earn(role) {
+    if (ctx.inTrial() || !trophies.some(([,u]) => u.boss === role)) return;
+    if (!plain(P.trophies)) P.trophies = {};
+    if (P.trophies[role]) return;
+    P.trophies[role] = 1;
+    ctx.save();
+    ctx.afterInRun(1700, () => ctx.notify("Boss relic unlocked · Claim it in Gear", 2.6));
+  }
+  function relics(box) {
+    box.append(el("h3", "", "Boss relics"));
+    for (const [key,u] of trophies) {
+      const status = P.trophies?.[u.boss], full = state().bag.length >= BAG;
+      const buttonText = !status ? "Defeat " + ctx.BOSS[u.boss] : status === 2 ? "Claimed" : full ? "Make room in your bag" : "Claim relic";
+      const b = button("ig-arm", "claim-"+key, () => {
+        if (ctx.inTrial() || P.trophies?.[u.boss] !== 1 || state().bag.length >= BAG) return;
+        const it = roll({unique:key});
+        P.trophies[u.boss] = 2;
+        add(it); chosen = it.id; ctx.SND.play("gain"); redraw(gear);
+      });
+      b.disabled = ctx.inTrial() || status !== 1 || full;
+      b.append(el("strong","",u.name),el("span","",buttonText));
+      box.append(b,el("p","ig-note",u.text));
+    }
+  }
   function gear(box) {
     const S = state(), sorted = [...S.bag].sort((a, b) => b.rarity - a.rarity || Object.keys(SLOTS).indexOf(a.slot) - Object.keys(SLOTS).indexOf(b.slot) || b.stats[0][1] - a.stats[0][1]);
     if (!has(SLOTS, chosen) && !all(S).some((q) => q.id === chosen)) chosen = Object.values(S.on)[0]?.id || sorted[0]?.id || "hat";
     if (has(SLOTS, chosen) && S.on[chosen]) chosen = S.on[chosen].id;
     const it = all(S).find((q) => q.id === chosen), tap = (id) => () => { chosen = id; sure = null; redraw(gear); };
-    balance(); ctx.$("progress").textContent = "Wear one piece in each slot. Tap a piece to see what it does."; box.replaceChildren();
+    balance(); ctx.$("progress").textContent = "Wear one piece in each slot. Claim boss relics below your bag."; box.replaceChildren();
     const worn = el("div", "ig-worn"); box.append(el("h3", "", "Wearing"), worn);
     for (const slot in SLOTS) { const q = S.on[slot], b = button("ig-tile" + (q ? "" : " ig-none"), "slot-" + slot, tap(q ? q.id : slot)); b.style.setProperty("--c", q ? COLORS[q.rarity] : "#a89f90"); b.setAttribute("aria-pressed", String(chosen === (q ? q.id : slot))); b.setAttribute("aria-label", SLOTS[slot] + ", " + (q ? q.name + ", " + RARITY[q.rarity] : "empty")); b.append(icon(slot), el("span", "", SLOTS[slot])); worn.append(b); }
     if (it && S.on[it.slot] === it) box.append(card(it, true));
@@ -376,6 +407,7 @@ export function createItems(ctx) {
     if (!sorted.length) box.append(el("p", "ig-note", "Your bag is empty.")); else if (S.bag.length >= BAG) box.append(el("p", "ig-note", "Your bag is full. New finds turn into scrap."));
     const junk = sorted.filter((q) => q.rarity < 2);
     if (junk.length) { const b = twoTap("low", "Salvage all Worn and Sturdy", "Tap again: " + s2(junk.length, "piece") + " for " + junk.reduce((n, q) => n + WORTH[q.rarity], 0) + " scrap", () => { salvageLow(); ctx.SND.play("ram"); redraw(gear); }, gear); b.classList.add("ig-all"); box.append(b); }
+    relics(box);
     if (it) stand(it.slot, it.rarity, it.name); else stand(chosen, 0, SLOTS[chosen]);
   }
 
@@ -393,7 +425,7 @@ export function createItems(ctx) {
       if (z) { const p = cost(n), b = button("ig-go", "up", () => { if (upgrade(g.id)) { ctx.SND.play("gain"); redraw(bench); } }), acts = el("div", "ig-acts"), miss = [Math.max(0, p.scrap - S.scrap), Math.max(0, p.ember - S.ember)]; b.disabled = !!(miss[0] || miss[1]); b.textContent = "Improve for " + price(p.scrap, p.ember); acts.append(b); c.append(acts); if (b.disabled) c.append(el("p", "ig-note", "You need " + [miss[0] && miss[0] + " more scrap", miss[1] && s2(miss[1], "more ember")].filter(Boolean).join(" and ") + ".")); }
       list.append(c);
     }
-    if (rest.length) { const l = el("div", "ig-arms"); box.append(el("h3", "", "Not yours yet"), l); for (const g of rest) { const b = button("ig-arm", "", null); b.disabled = true; b.append(el("strong", "", g.name), el("span", "", "Unlocks at " + g.xp + " XP")); l.append(b); } }
+    if (rest.length) { const l = el("div", "ig-arms"); box.append(el("h3", "", "Not yours yet"), l); for (const g of rest) { const b = button("ig-arm", "", null); b.disabled = true; b.append(el("strong", "", g.name), el("span", "", g.unlock || "Unlocks at " + g.xp + " XP")); l.append(b); } }
     const o = ctx.weapon(arm); o.userData.u.uGlow.value = 1.3; ctx.showObj(o, arms.find((g) => g.id === arm).name);
   }
 
@@ -409,7 +441,10 @@ export function createItems(ctx) {
       if (p.hp <= 0 && !saved && wears("sunrise")) { saved = true; grace = 1.5; p.hp = p.max * 0.25; ctx.notify("Second Sunrise\nNot today.", 2.5); ctx.FX.sparks(p.p.clone().setY(1.6), new T.Vector3(0, 1, 0), 30, [9, 4, 1], 5); }
     },
     kill(a, { how, k, by } = {}) {
+      if (a.big || a.R?.boss) earn(a.role);
       if (!by || how === "ember" || !ctx.player) return; const t = total(); if (t.steal && ctx.player.hp > 0) ctx.heal(t.steal);
+      if (k === "head" && wears("marksman") && ctx.player.hp > 0) ctx.heal(8);
+      if ((how === "blade" || how === "star") && wears("hymn")) ctx.stamina(30);
       if (k === "head" && source(how) && how !== "blade" && how !== "star" && wears("quickash")) quick = 5;
       if (wears("bottomless") && ++belt % 12 === 0) { ctx.refill(); ctx.notify("The Bottomless Belt fills your guns.", 1.6); }
       if (wears("lantern") && ++lamp % 4 === 0) bursts.push(a.p.clone());

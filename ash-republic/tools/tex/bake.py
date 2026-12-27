@@ -1,4 +1,4 @@
-"""Bakes every surface of Ash Republic into ../../dist/tex. Tiling noise comes from filtered spectra, so nothing has a seam.
+"""Bakes every surface of Catcher Freeman into ../../dist/tex. Tiling noise comes from filtered spectra, so nothing has a seam.
 run: python3 bake.py"""
 import numpy as np, cv2
 from scipy.spatial import cKDTree

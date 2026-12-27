@@ -2,8 +2,8 @@
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover" />
-  <title>Ash Republic</title>
-  <meta name="claude:search" content="Ash Republic: The Long Night, a 3D third-person shooter set in an alternate Virginia of 1868. Play a story mission, survive waves of the undead with bosses, collect loot and gear, upgrade weapons at a workbench, bring a pet, take on daily challenges, or try every weapon in the proving ground: period rifles and revolvers, a ray gun, a glowing rifle and a magic sword. Touch, mouse and keyboard." />
+  <title>Catcher Freeman</title>
+  <meta name="claude:search" content="Catcher Freeman, a 3D third-person shooter set in an alternate Virginia of 1868. Play a story mission, survive waves of the undead with bosses, collect loot and gear, upgrade weapons at a workbench, bring a pet, take on daily challenges, or try every weapon in the proving ground: period rifles and revolvers, a ray gun, a glowing rifle and a magic sword. Touch, mouse and keyboard." />
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
     :root { --gold: #eac08b; --ink: #faf1dc; --l: env(safe-area-inset-left, 0px); --r: env(safe-area-inset-right, 0px); --t: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px); }
@@ -128,31 +128,154 @@
     #hud #downed { left: 50%; transform: translateX(-50%); top: 58%; width: min(300px, 74vw); text-align: center; padding: 8px 12px; background: #10171ae0; border-radius: 3px; border: 1px solid #ff8a7080; font-size: 13px; line-height: 1.35; } #downed b { display: block; font: normal 20px Georgia, serif; color: #ffb39f; } #downed .bar b { height: 100%; background: #94b696; }
     #hud:has(#supplies:not([hidden])) #downed { top: auto; bottom: calc(6px + var(--b)); }
     @media (orientation: portrait) { #hud #squad { top: calc(190px + var(--t)); } #hud #downed { top: 48%; } }
+    #radar {pointer-events:auto;cursor:pointer}
+    #radar u.pin {background:#fff2bc;border-radius:0;transform:rotate(45deg)}
+    #radar u.grave {background:#dcb0ff}
+    #report {font:700 11px system-ui;color:#ffe1a2;top:calc(89px + var(--t));right:calc(73px + var(--r));width:80px;text-align:center}
+    #chart {touch-action:pan-y;background:#161d1d;color:#f3e4bf;border:1px solid #ae925e;padding:12px;max-width:94vw;max-height:94dvh;margin:auto;overflow:auto}
+    #chart::backdrop {background:#080e10d9}
+    #chart[open] {display:flex;align-items:center;gap:16px}
+    #chart #paper {position:static;width:min(81vh,50vw,580px);height:auto;display:block;cursor:crosshair}
+    #chart article {width:min(32vw,245px);font:14px/1.35 system-ui}
+    #chart h2 {font:25px Georgia;margin:0 0 6px}
+    #chart small {color:#e2bc79;font-weight:700;text-transform:uppercase;letter-spacing:1px}
+    #chart p {font:inherit;margin:9px 0;color:#cfc6ae;text-align:left}
+    #chart button {width:100%;margin-top:4px;min-height:40px;padding:7px}
+    #chart #sendBird {color:#201d16;background:#e5c78b}
+    #chart button:disabled {opacity:.55}
+    @media(orientation:portrait){
+      #report{top:calc(146px + var(--t));right:calc(13px + var(--r))}
+      #chart[open]{flex-direction:column;gap:8px}
+      #chart #paper {width:min(82vw,49dvh)}
+      #chart article {width:80vw}
+    }
+    /* A brass field badge and inked type carry through the cover, kit and instruments. */
+    :root { --brass:#e2b977; --rail:#d7ad6b66; --panel:#11191bed; }
+    #menu { --column:min(445px,49vw); padding-inline:calc(var(--l) + 5vw) calc(var(--r) + 5vw) }
+    #menu > * { flex-shrink:0; width:var(--column); max-width:100% }
+    #menu #title { margin-bottom:clamp(7px,1.5vh,20px); letter-spacing:-.02em; font-size:clamp(54px,min(10vw,13vh),130px) }
+    #title span { color:#f8e9ce; font-size:.60em; letter-spacing:.045em }
+    #menu #story { margin-bottom:clamp(8px,2vh,18px); line-height:1.42; text-wrap:pretty; color:#f0e2cf }
+    #mast { display:flex; align-items:center; gap:12px; margin-bottom:clamp(9px,1.6vh,19px); font:700 11px/1.2 system-ui,sans-serif; letter-spacing:.24em; color:var(--brass); text-shadow:0 1px 3px #000 }
+    #mast svg { width:42px; height:22px; fill:currentColor }
+    #mast::after { content:""; background:linear-gradient(90deg,var(--brass),transparent); height:1px; flex:1 }
+    #menu.paused #mast { display:none }
+    #choices { gap:7px; grid-template-columns:minmax(0,1fr) minmax(104px,33%) }
+    #choices button, #back { background:linear-gradient(105deg,#1d2829ee,#111719ed); border-color:var(--rail); border-radius:2px; letter-spacing:.02em; box-shadow:0 3px 8px #0003 }
+    #choices #go { background:linear-gradient(100deg,#f0d19c,#d8ad6c); color:#231c14; border-color:#ffe2b5 }
+    #choices #go, #choices #last { display:flex; align-items:center; gap:12px; font:700 16px Georgia,serif; letter-spacing:.04em }
+    #choices #last { color:#f9dfbf; border-left:3px solid #ac5642; padding-left:12px }
+    #choices :is(#go,#last)::before { content:""; width:17px; height:17px; flex:none; background:currentColor; clip-path:polygon(50% 0%,62% 36%,100% 38%,70% 60%,80% 97%,50% 76%,20% 97%,30% 60%,0 38%,38% 36%) }
+    #choices #last::before { clip-path:polygon(40% 0,60% 0,60% 30%,94% 30%,94% 50%,60% 50%,60% 100%,40% 100%,40% 50%,6% 50%,6% 30%,40% 30%) }
+    #choices .difficulty { font-size:13px; font-weight:500; color:#f3d4a0 }
+    #choices .difficulty::after { content:"›"; color:var(--brass); margin-left:4px; font-size:16px; line-height:10px }
+    #choices button:active, #back:active { box-shadow:0 0 0 2px #f4c87b inset; filter:brightness(1.2) }
+    #opts { display:grid; grid-template-columns:1fr .86fr .86fr 1.18fr 1.1fr; gap:3px; margin-top:10px; border-block:1px solid #d7ad6b40; background:#0b1114ce }
+    #opts button { border:0; border-right:1px solid #d7ad6b30; background:none; border-radius:0; color:#e2dbcd; padding:4px 5px; min-height:42px; text-wrap:balance; font-size:12px }
+    #opts button:last-child { border-right:0 }
+    #opts button:active { background:#4f3b24; color:white }
+    #rank { color:var(--brass); font:500 12px/1.25 system-ui,sans-serif; letter-spacing:.05em; font-variant-numeric:tabular-nums; margin-top:10px }
+    #rank::before { content:"◆"; font-size:10px; margin-right:9px }
+    #menu *, #menu button { touch-action:pan-y }
+    #view { max-width:calc(38vw - var(--l)); text-wrap:balance }
+    #view::before { content:"FIELD ARMORY"; font:700 10px system-ui,sans-serif; color:var(--brass); letter-spacing:.2em }
+    #vname { font-size:clamp(21px,4.6vh,34px); margin-top:6px }
+    #shelf { background:linear-gradient(110deg,#141c1de8,#0d1214 65%),#0c1416dc; padding-top:0; overscroll-behavior:contain }
+    #tabs { position:sticky; top:0; z-index:3; padding-block:10px 8px; margin-bottom:10px; background:#151e1f; border-bottom:1px solid var(--rail); gap:2px }
+    #tabs button { border-radius:0; border:0; border-bottom:2px solid transparent; background:transparent; color:#dad5cb; padding-inline:10px; font-size:12px }
+    #tabs button[aria-pressed=true] { color:#f7d39d; background:linear-gradient(0deg,#d7ad6b25,transparent); border-bottom-color:var(--brass) }
+    #list h3 { display:flex; align-items:center; gap:10px; font-size:19px; margin-top:16px }
+    #list h3::after { content:""; height:1px; flex:1; background:linear-gradient(90deg,var(--rail),transparent) }
+    #list .locked { opacity:.76 }
+    #list button.active { box-shadow:3px 0 0 var(--brass) inset; background:linear-gradient(100deg,#473827,#221e19) }
+    #list button.wild.active { box-shadow:3px 0 0 #8fd0ff inset; background:linear-gradient(100deg,#193443,#0e202a) }
+    #list button:not([class*="ig-"]):not([class*="dd-"]) { border-radius:2px }
+    #progress { color:#d5cec0; line-height:1.35 }
+    #hud { font-variant-numeric:tabular-nums }
+    #left { width:min(27vw,225px); background:linear-gradient(90deg,#080e14ac,transparent); padding:5px 5px 5px 8px; border-left:1px solid var(--brass); top:calc(10px + var(--t)) }
+    #label { font-size:11.5px; letter-spacing:.02em; margin-bottom:5px }
+    .bar { height:5px; margin-block:4px; background:#131110cf; box-shadow:0 0 0 1px #f8e1ac4d,0 1px 3px #0007 }
+    #hp, #life { background:linear-gradient(90deg,#982f28,#e95d45) }
+    #st { background:linear-gradient(90deg,#598d75,#c0deaa) !important }
+    #bossname { font:600 15px Georgia,serif; letter-spacing:.04em }
+    #bossbar .bar:last-child { height:2px }
+    #posture { width:0; background:linear-gradient(90deg,#c9964f,#ffe1a4) }
+    #hud #event { top:calc(59px + var(--t)); font-size:12px; line-height:1.2; border-left:2px solid var(--brass); border-radius:0; background:#0e1517cb; max-width:44vw; white-space:normal }
+    #hud:has(#dispatch:not([hidden])) #event { visibility:hidden }
+    #radar { background:radial-gradient(circle,transparent 46%,#e7cfae40 47%,transparent 49%),linear-gradient(90deg,transparent 49%,#e8cca52d 50%,transparent 51%),linear-gradient(transparent 49%,#e8cca52d 50%,transparent 51%),#091516a6; border-color:#dcb779b8; box-shadow:0 0 0 2px #0e15187a,inset 0 0 0 3px #12131566 }
+    #report { text-transform:uppercase; font-size:10px; letter-spacing:.1em }
+    #hud #ammo { width:fit-content; margin:auto; padding:3px 18px; background:linear-gradient(90deg,transparent,#0d1016c9 16% 84%,transparent); font:600 13px Georgia,serif; letter-spacing:.025em }
+    #ammo b { font:700 17px system-ui,sans-serif; color:#fce0ad }
+    #hud > button:where(:not(#pause)) { background:radial-gradient(circle,#121719ca,#090f13a3); border-color:#edd5abb5; box-shadow:0 0 0 2px #080f1266,inset 0 0 0 3px #0d101463; font-weight:600 }
+    #hud #fire { background:radial-gradient(circle,#9d4529cd,#5a2017bf); border-color:#eac789; box-shadow:0 0 0 3px #0b0d1088,inset 0 0 0 4px #29150e66 }
+    #hud > button:not(#pause):is(:active,.on) { background:#cb633ad6; color:#fff; border-color:#ffebc6 }
+    #pad { background:radial-gradient(circle,#070b0f24 45%,#090e1355 46% 67%,#191e2277 69%); border-color:#ffe0aa66 }
+    #nub { background:#ffdfac88; border:1px solid #ffe8bfaa }
+    @media (orientation:landscape) {
+      #tabs { padding-top:calc(9px + var(--t)) }
+      #choices:has(#coop:not([hidden])) #coop { grid-column:1/-1 }
+    }
+    @media (orientation:landscape) and (max-height:520px) {
+      #menu { padding-block:calc(8px + var(--t)) calc(8px + var(--b)); --column:min(416px,50vw) }
+      #menu #title { font-size:clamp(28px,min(6vw,12vh),54px); margin-bottom:7px }
+      #menu #title span { display:inline; margin-left:.22em; font-size:.76em }
+      #menu #story { max-width:var(--column); line-height:1.3; font-size:13px; margin-bottom:10px }
+      #choices { gap:5px }
+      #choices button { min-height:40px; padding-block:7px }
+      #mast { font-size:10px; margin-bottom:6px }
+      #opts { margin-top:7px }
+      #opts button { font-size:11px; min-height:37px; padding-inline:2px }
+      #rank { margin-top:6px; font-size:11px }
+      #tip { font-size:13px; top:26% }
+      #notice { font-size:13px; top:33% }
+    }
+    @media (orientation:landscape) and (max-height:350px) {
+      #menu #mast { display:none }
+      #menu #title { font-size:30px }
+      #choices button { min-height:37px }
+      #menu #story { font-size:12px }
+    }
+    @media (orientation:portrait) {
+      #menu { --column:88vw; padding-inline:6vw }
+      #view { max-width:62vw }
+      #menu #title { font-size:min(16vw,8vh) }
+      #opts button { padding-inline:2px; font-size:11px }
+      #opts { grid-template-columns:repeat(5,minmax(0,1fr)) }
+      #left { width:59vw }
+      #bossbar { right:calc(104px + var(--r)) }
+      #hud #event, #dispatch { top:calc(165px + var(--t)); width:auto; max-width:none; left:20px; right:calc(79px + var(--r)); transform:none; text-align:left }
+      #hud #feed { top:calc(210px + var(--t)); width:50vw }
+      #hud #ammo { bottom:calc(224px + var(--b)) }
+      #hud:has(#event:not([hidden])) #tip { top:34% }
+      #hud:has(#event:not([hidden])) #notice { top:38% }
+    }
   </style>
   <div id="load"><div>Bell’s Crossing</div><i><b id="lb"></b></i></div>
   <section id="menu">
-    <h1 id="title">Ash<span>Republic</span></h1>
+    <div id="mast"><svg viewBox="0 0 42 22" aria-hidden="true"><path d="M21 0l2.6 7.8H32l-6.8 4.9 2.6 7.9-6.8-4.9-6.8 4.9 2.6-7.9L10 7.8h8.4ZM0 6h6l7 6-1 3ZM42 6h-6l-7 6 1 3Z"/></svg>The Long Night</div>
+    <h1 id="title">Catcher <span>Freeman</span></h1>
     <p id="story"></p>
     <div id="choices">
       <button id="go">Campaign</button>
       <button id="storyDifficulty" class="difficulty" hidden></button>
       <button id="last">Outbreak</button>
       <button id="outbreakDifficulty" class="difficulty" hidden></button>
+      <button id="yardMap">Outbreak map · Freeman Yard</button>
       <button id="coop" hidden>Co-op</button><button id="range">Try every weapon</button><button id="open">Armory</button>
     </div>
     <div id="opts"><button id="oAim"></button><button id="oBlood"></button><button id="oSound"></button><button id="oGfx"></button><button id="oWeather" hidden></button></div>
     <div id="rank"></div>
   </section>
   <section id="hud" hidden>
-    <div id="left"><div id="label"></div><span class="bar"><b id="hp"></b></span><span class="bar"><b id="st"></b></span><span class="bar" style="height: 3px"><b id="xp"></b></span><div id="goal"></div></div>
-    <div id="bossbar" hidden><div id="bossname"></div><span class="bar"><b id="life"></b></span></div>
+    <div id="left"><div id="label"></div><div id="salvager" style="color:#ffda80" hidden></div><span class="bar"><b id="hp"></b></span><span class="bar"><b id="st"></b></span><span class="bar" style="height: 3px"><b id="xp"></b></span><div id="goal"></div></div>
+    <div id="bossbar" hidden><div id="bossname"></div><span class="bar"><b id="life"></b></span><span class="bar"><b id="posture"></b></span></div>
     <div id="dispatch" role="status" hidden></div>
-    <div id="tip" role="status"></div><div id="notice" role="status"></div><div id="radar"></div>
+    <div id="tip" role="status"></div><div id="notice" role="status"></div><div id="radar" role="button" aria-label="Open field map"></div><div id="report"></div>
     <div id="ret"><i></i><i></i><i></i><i></i><i></i></div><div id="hitm"></div><div id="arc"></div>
     <div id="ammo"></div>
     <div id="pad"><div id="nub"></div></div>
     <button id="jump">Jump</button><button id="fire">Fire</button><button id="aim">Aim</button><button id="hit">Blade</button><button id="roll">Dodge</button><button id="load2">Reload</button><button id="swap">Swap</button><button id="hide">Sneak</button><button id="pause" aria-label="Pause">Ⅱ</button>
-    <div id="keys">WASD move, Shift sprint, G jump, mouse or drag to look, click or F fire, right click or E aim, R reload, Q swap, J blade, Space dodge, C sneak, Esc pause</div>
+    <div id="keys">WASD move, Shift sprint, G jump, mouse or drag to look, click or F fire, right click or E aim, R reload, Q swap, J blade, Space dodge, C sneak, M map, Esc pause</div>
     <div id="feed" role="log" aria-label="Pickups"></div>
     <div id="event" role="status" hidden></div>
     <div id="squad" hidden></div>
@@ -190,6 +313,16 @@
       <p id="pnote" role="status"></p>
     </div>
   </section>
+  <dialog id="chart" aria-label="Field chart">
+    <canvas id="paper" width="600" height="600"></canvas>
+    <article><small id="charted"></small><h2>Bell’s Crossing</h2>
+      <p>Tap a sector and send the raven. He brings back terrain and enemy positions.</p>
+      <p><span style="color:#65f4db">▲ You</span> · <span style="color:#ff786e">● Sighting (30s)</span><br>
+      <span style="color:#ffcf47">■ Chest</span> · <span style="color:#84c3fa">■ Cannon</span> · <span style="color:#dcb0ff">■ Lost scrap</span></p>
+      <div id="pinText"></div>
+      <button id="sendBird">Send Tolliver</button><button id="erasePin">Clear mark</button><button id="chartClose">Back to battle</button>
+    </article>
+  </dialog>
   <script src="./cover.js"></script>
   <script type="module" src="./game.js"></script>
 </html>

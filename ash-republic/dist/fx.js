@@ -47,13 +47,40 @@ const wm = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.
 export function throwArc(p, yaw, pitch, tilt, hit) { const m = new T.Mesh(wg, wm.clone()); m.material.uniforms.uTime = U.time; m.position.copy(p); m.rotation.set(pitch, yaw, tilt, "YXZ"); m.renderOrder = 6; scene.add(m); waves.push({ m, d: V(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)), t: 0, hit, seen: new Set() }); }
 export const arcs = waves;
 /* ---------- every frame ---------- */
+// Only upload the live prefix. Multiple simulation steps may precede a draw.
+const puffStreams=[aP,aC,aX], beamStreams=[ba,be,bc];
+function upload(mesh,streams,n) {
+  mesh.geometry.instanceCount=n;
+  mesh.visible=n>0;
+  if (!n) return;
+  for(const attr of streams) {
+    attr.clearUpdateRanges();
+    attr.addUpdateRange(0,n*4);
+    attr.needsUpdate=true;
+  }
+}
 export function update(dt) {
   let n = 0; for (const p of pool) { if (p.t <= 0) continue; p.t -= dt; const k = max(0, p.t / p.life), q = Math.exp(-p.drag * dt); p.vx *= q; p.vy = p.vy * q - p.g * dt; p.vz *= q; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.s += p.gs * dt * (p.kind ? 1 : k + 0.2); p.rot += p.spin * dt; if (p.kind === 2 && p.y < 0.02) { if (p.land) mark(p.x, p.z, r2(0.14, 0.34)); p.t = 0; continue; } if (p.kind === 1 && p.g > 0 && p.y < 0.02) { p.y = 0.02; p.vy *= -0.4; }
     aP.setXYZW(n, p.x, p.y, p.z, p.s); aC.setXYZW(n, p.c[0], p.c[1], p.c[2], p.a * (p.kind ? min(1, k * 2.5) : k * min(1, (p.life - p.t) * 14 + 0.25))); aX.setXYZW(n, p.rot, p.kind, p.fr, p.stretch); n++; }
-  pg.instanceCount = n; aP.needsUpdate = aC.needsUpdate = aX.needsUpdate = true;
+  upload(pts,puffStreams,n);
   for (let i = grow.length - 1; i >= 0; i--) { const g = grow[i]; g.t += dt; const k = min(1, g.t / g.d); mA.setW(g.i, g.s * (0.12 + 0.88 * Math.sqrt(k))); mA.needsUpdate = true; if (k >= 1) grow.splice(i, 1); }
-  n = 0; for (const b of beams) { if (b.t <= 0) continue; const k = b.live ? 2 : b.t / b.life; ba.setXYZW(n, b.a.x, b.a.y, b.a.z, b.w * (b.live ? r2(0.85, 1.15) : 0.4 + 0.6 * k)); be.setXYZW(n, b.b.x, b.b.y, b.b.z, 0); bc.setXYZW(n, b.c[0], b.c[1], b.c[2], b.live ? 2 : k * k); n++; b.t -= dt; } bg.instanceCount = n; ba.needsUpdate = be.needsUpdate = bc.needsUpdate = true;
+  n = 0; for (const b of beams) { if (b.t <= 0) continue; const k = b.live ? 2 : b.t / b.life; ba.setXYZW(n, b.a.x, b.a.y, b.a.z, b.w * (b.live ? r2(0.85, 1.15) : 0.4 + 0.6 * k)); be.setXYZW(n, b.b.x, b.b.y, b.b.z, 0); bc.setXYZW(n, b.c[0], b.c[1], b.c[2], b.live ? 2 : k * k); n++; b.t -= dt; } upload(bmesh,beamStreams,n);
   ribbon.visible = hist.length > 2; if (ribbon.visible) { for (let i = 0; i < TN; i++) { const [a, b] = hist[min(i, hist.length - 1)], k = max(0, 1 - i / (hist.length - 1)); tp.setXYZ(i * 2, a.x, a.y, a.z); tp.setXYZ(i * 2 + 1, b.x, b.y, b.z); ta.setXY(i * 2, k, 0); ta.setXY(i * 2 + 1, k, 1); } tp.needsUpdate = ta.needsUpdate = true; }
   for (let i = waves.length - 1; i >= 0; i--) { const w = waves[i]; w.t += dt; w.m.position.addScaledVector(w.d, dt * 15); const s = 1 + w.t * 0.9; w.m.scale.set(s, s, s); w.m.material.uniforms.k.value = min(1, (0.85 - w.t) * 4); w.hit(w); if (random() < 0.6) puff({ x: w.m.position.x + r2(-1, 1), y: w.m.position.y + r2(-0.3, 0.3), z: w.m.position.z + r2(-1, 1), kind: 1, c: [1, 2.4, 6], s: r2(0.02, 0.06), life: 0.6, a: 1, g: -0.2 }); if (w.t > 0.85 || w.dead) { scene.remove(w.m); w.m.material.dispose(); waves.splice(i, 1); } }
   void cam;
+}
+
+// Reuse the existing particle and beam batches, including for overlapping notes.
+export function eruption(p, radius, blue, level) {
+  const count = [9,14,22][level], color = blue ? [.55,3.2,5] : [5,1.48,.24];
+  for (let i=0; i<count; i++) {
+    const a=2*PI*(i+random()*.4)/count, x=Math.cos(a), z=Math.sin(a);
+    const r=radius*r2(.46,.98), speed=blue ? -2.3 : 3.8;
+    puff({x:p.x+x*r,y:.14,z:p.z+z*r,vx:x*speed,vz:z*speed,vy:r2(2,6),
+      kind:1,c:color,s:r2(.06,.17),stretch:blue ? 3.4 : 1.6,life:r2(.25,.65),g:blue ? 1 : 11});
+    if (!blue && i%2===0) puff({x:p.x+x*r,y:.14,z:p.z+z*r,vx:x*3,vz:z*3,
+      vy:.8,c:[.42,.28,.16],s:.45,gs:1.4,a:.7,life:.65});
+  }
+  if (blue) for (let i=0;i<1+level;i++) bolt(V(p.x+r2(-1,1),6,p.z+r2(-1,1)),p,color,.14);
+  else flash(p,V(0,1,0),color,.85);
 }

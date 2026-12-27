@@ -1,11 +1,12 @@
+import { fieldProp, skinMat } from "./people.js";
 // A fictional family search notice and a field telegraph at Bell’s Crossing.
-export const intro = "Virginia, 1868. The South won. Ruth and Eli hid a list of families torn apart by slavery. Free them before General Vale gets the names.";
-export const ending = "By dawn, twelve families have answered Ruth’s wire. The thirteenth reply comes from a burial trench outside Richmond. It opens with Isaiah’s old call sign. The date is tomorrow.";
+export const intro = "Virginia, 1868. Freeman Yard. Catcher Freeman, Ruth and Eli have spent their lives enslaved here. Tonight Ruth has the key.";
+export const ending = "By dawn, twelve families have answered Ruth’s wire. The thirteenth reply comes from a burial trench outside Richmond. It opens with Catcher’s childhood nickname. The date is tomorrow.";
 
-export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound }) {
+export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound, callArmy }) {
   const well = new T.Vector3(-3.8, 0, 8), key = new T.Vector3(2.9, 0, -13.5);
   const dispatch = document.getElementById("dispatch");
-  const state = { stage: "crossing", target: null, objective: "", reset, tick };
+  const state = { stage: "crossing", target: null, objective: "", reset, tick, beginEscape, openGate };
   let elapsed, caption, progress, next, beat, reinforcements;
   // Reuse the existing well and supply crate as physical props. No new collision.
   const marker = new T.Group();
@@ -15,23 +16,16 @@ export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound })
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.045;
   marker.add(pointer, ring);
-  const book = new T.Group(), relay = new T.Group();
-  book.position.copy(well);
-  relay.position.copy(key);
-  const cube = new T.BoxGeometry();
-  function part(group, x, y, z, w, h, d, color) {
-    const item = new T.Mesh(cube, new T.MeshStandardMaterial({ color, roughness: 0.64 }));
-    item.position.set(x, y, z);
-    item.scale.set(w, h, d);
-    group.add(item);
-    return item;
-  }
-  part(book, 0.36, 0.87, 0.49, 0.34, 0.08, 0.24, 0x6f251c);
-  part(book, 0.36, 0.92, 0.49, 0.32, 0.032, 0.22, 0xffdea0);
-  part(relay, 0, 0.86, 0, 0.56, 0.09, 0.36, 0x5d3521);
-  for (const x of [-0.18, -0.06]) part(relay, x, 0.99, 0, 0.10, 0.16, 0.16, 0xaf6438);
-  part(relay, 0.1, 0.98, 0, 0.04, 0.16, 0.06, 0xc8a959);
-  const lever = part(relay, 0.1, 1.065, 0, 0.34, 0.035, 0.06, 0xf1cd75);
+  const finish = skinMat(0, true);
+  finish.userData.uDirt.value = 0;
+  const book = fieldProp("register", finish), relay = fieldProp("relay", finish);
+  book.position.copy(well).add(new T.Vector3(0.38, 0.83, 0.55));
+  book.rotation.y = 0.60;
+  relay.position.copy(key).y = 0.815;
+  relay.rotation.y = 0.3;
+  const lever = fieldProp("lever", finish);
+  lever.position.set(0.077, 0.131, 0.067);
+  relay.add(lever);
   scene.add(book, relay, marker);
 
   function say(line, duration = 5) {
@@ -51,6 +45,20 @@ export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound })
     if (dispatch) dispatch.hidden = true;
   }
 
+  function beginEscape(lock) {
+    point("escape", lock, 1, "Unlock the gate · Blade / J");
+    say("Ruth · Catcher, take the key. I’ll get Eli. Turn it when you’re ready.", 8);
+  }
+
+  function openGate() {
+    marker.visible = false;
+    state.stage = "owners";
+    state.target = null;
+    state.objective = "Defeat the Mercer brothers";
+    say("Silas Mercer · Send for Vale! Tell him the yard is in revolt!\nEli · Catcher, we’ll cover you.", 7);
+    next = elapsed + 9;
+  }
+
   function point(stage, target, radius, label) {
     state.stage = stage;
     state.target = target;
@@ -68,6 +76,27 @@ export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound })
       pointer.rotation.y = elapsed * 2;
     }
     switch (state.stage) {
+      case "owners": {
+        if (elapsed >= next) {
+          callArmy();
+          next = Infinity;
+          say("Ruth · Army on the north road. Stay together!");
+        }
+        const owners = foes.filter(a => a.ownerName && a.hp > 0);
+        const target = owners[0];
+        if (target) {
+          state.target = target.p;
+          state.objective = "Defeat " + target.ownerName + " · " + (2 - owners.length) + "/2";
+        } else {
+          state.target = boss?.p;
+          state.objective = "Hold the yard with Ruth and Eli";
+          if (next === Infinity) {
+            state.stage = "crossing";
+            state.objective = "Defeat General Vale";
+          }
+        }
+        break;
+      }
       case "crossing":
         if (!free || boss?.role !== "vale" || boss.hp > 0) break;
         timeOfDay("night");
@@ -110,7 +139,8 @@ export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound })
             reinforcements++;
           }
         }
-        lever.rotation.z = inside && beat < 0.09 ? -0.2 : 0;
+        const press = inside && beat < 0.09 ? -0.19 : 0;
+        lever.rotation.z += (press - lever.rotation.z) * (1 - Math.exp(-45 * dt));
         state.objective = (inside ? "Hold the wire" : "Return to the wire") + " · " + Math.min(100, Math.floor(progress / 12 * 100)) + "%";
         if (progress < 12) break;
         marker.visible = false;
