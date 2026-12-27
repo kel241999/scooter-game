@@ -3,7 +3,7 @@ import { fieldProp, skinMat } from "./people.js";
 export const intro = "Virginia, 1868. Freeman Yard. Catcher Freeman, Ruth and Eli have spent their lives enslaved here. Tonight Ruth has the key.";
 export const ending = "By dawn, twelve families have answered Ruth’s wire. The thirteenth reply comes from a burial trench outside Richmond. It opens with Catcher’s childhood nickname. The date is tomorrow.";
 
-export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound, callArmy }) {
+export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound, callArmy, confrontOwners, reachCrossing }) {
   const well = new T.Vector3(-3.8, 0, 8), key = new T.Vector3(2.9, 0, -13.5);
   const dispatch = document.getElementById("dispatch");
   const state = { stage: "crossing", target: null, objective: "", reset, tick, beginEscape, openGate };
@@ -51,6 +51,12 @@ export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound, c
   }
 
   function openGate() {
+    point("packing", new T.Vector3(5,0,-4.5), 1.8, "Reach Ruth’s stash in the packing shed");
+    say("Ruth · Under the shed roof, across the green. I hid cartridges there for all three of us.");
+  }
+
+  function alarm() {
+    confrontOwners();
     marker.visible = false;
     state.stage = "owners";
     state.target = null;
@@ -76,6 +82,13 @@ export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound, c
       pointer.rotation.y = elapsed * 2;
     }
     switch (state.stage) {
+      case "packing":
+        if (player.p.distanceTo(state.target) < 1.8) {
+          gain(15, "Recovered Ruth’s supplies");
+          player.hp = player.max;
+          alarm();
+        }
+        break;
       case "owners": {
         if (elapsed >= next) {
           callArmy();
@@ -99,6 +112,7 @@ export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound, c
       }
       case "crossing":
         if (!free || boss?.role !== "vale" || boss.hp > 0) break;
+        reachCrossing?.();
         timeOfDay("night");
         book.visible = relay.visible = true;
         point("well", well, 2.4, "Find Ruth’s book at the well");
