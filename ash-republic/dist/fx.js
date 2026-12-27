@@ -57,3 +57,18 @@ export function update(dt) {
   for (let i = waves.length - 1; i >= 0; i--) { const w = waves[i]; w.t += dt; w.m.position.addScaledVector(w.d, dt * 15); const s = 1 + w.t * 0.9; w.m.scale.set(s, s, s); w.m.material.uniforms.k.value = min(1, (0.85 - w.t) * 4); w.hit(w); if (random() < 0.6) puff({ x: w.m.position.x + r2(-1, 1), y: w.m.position.y + r2(-0.3, 0.3), z: w.m.position.z + r2(-1, 1), kind: 1, c: [1, 2.4, 6], s: r2(0.02, 0.06), life: 0.6, a: 1, g: -0.2 }); if (w.t > 0.85 || w.dead) { scene.remove(w.m); w.m.material.dispose(); waves.splice(i, 1); } }
   void cam;
 }
+
+// Reuse the existing particle and beam batches, including for overlapping notes.
+export function eruption(p, radius, blue, level) {
+  const count = [9,14,22][level], color = blue ? [.55,3.2,5] : [5,1.48,.24];
+  for (let i=0; i<count; i++) {
+    const a=2*PI*(i+random()*.4)/count, x=Math.cos(a), z=Math.sin(a);
+    const r=radius*r2(.46,.98), speed=blue ? -2.3 : 3.8;
+    puff({x:p.x+x*r,y:.14,z:p.z+z*r,vx:x*speed,vz:z*speed,vy:r2(2,6),
+      kind:1,c:color,s:r2(.06,.17),stretch:blue ? 3.4 : 1.6,life:r2(.25,.65),g:blue ? 1 : 11});
+    if (!blue && i%2===0) puff({x:p.x+x*r,y:.14,z:p.z+z*r,vx:x*3,vz:z*3,
+      vy:.8,c:[.42,.28,.16],s:.45,gs:1.4,a:.7,life:.65});
+  }
+  if (blue) for (let i=0;i<1+level;i++) bolt(V(p.x+r2(-1,1),6,p.z+r2(-1,1)),p,color,.14);
+  else flash(p,V(0,1,0),color,.85);
+}

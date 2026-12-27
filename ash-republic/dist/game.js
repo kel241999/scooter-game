@@ -1,3 +1,4 @@
+import { bossMoves } from "./bosses.js";
 /* Ash Republic. Rules, enemies, controls and camera. Metres, y up, forward is -z when yaw is 0. */
 import { names as levels, selection, tuning } from "./difficulty.js";
 import { createStory, intro, ending } from "./story.js";
@@ -145,7 +146,11 @@ function poseDead(a, p, t, dt, tw) {
   const h = a.hitR, big = a.big, W_ = a.wind > 0 ? 1 - a.wind / a.windMax : 0, hitK = a.cd > 0 && a.struck ? clampf((a.cd - 0.45) * 2.2, 0, 1) : 0, s1 = sin(t * 1.1), s2 = sin(t * 1.7 + 2), st = a.stun > 0 ? 1 : 0;
   if (a.role === "oracle") { const hov = 0.16 + sin(t * 1.3) * 0.05, c = a.cast > 0 ? 1 : 0; a.cu = damp(a.cu || 0, c, 6, dt); p.hy = hov; for (let i = 0; i < 2; i++) { const s = i ? -1 : 1; p.foot[i].set(s * 0.09, 0.09 + hov, -0.12); p.pitch[i] = 0.7; p.hand[i].set(s * (0.62 - a.cu * 0.12), 1.12 + a.cu * 0.65 + sin(t * 1.4 + i) * 0.05, 0.22 + W_ * 0.25); p.pole[i].set(s, -1, -0.5); p.fd[i].set(s * 0.6, 0.3 + a.cu, 0.6); p.td[i].set(-s * 0.3, 1, 0); p.curl[i] = -0.1; } setE(p.hq, 0.08 + a.sp * 0.05, 0, 0); setE(p.sq, 0.10 - a.cu * 0.2 + h.x * 0.3, 0, h.z * 0.3); setE(p.cq, 0.08 - a.cu * 0.3 + h.x * 0.4, s1 * 0.06, h.z * 0.4); setE(p.nq, -0.05 - a.cu * 0.4, s2 * 0.14, s1 * 0.22); return; }
   if (big) { const lift = a.slamT > 0 ? ss(1.3, 0.35, a.slamT) : 0, drop = a.slamT > 0 ? ss(0.16, 0, a.slamT) : a.slamR > 0 ? a.slamR : 0; if (a.slamR > 0) a.slamR = max(0, a.slamR - dt * 1.4); const L = lift * (1 - drop); setE(p.hq, 0.12 + drop * 0.35, tw, 0); setE(p.sq, 0.16 + drop * 0.4 - L * 0.2 - W_ * 0.1 + h.x * 0.2, -tw - W_ * 0.5 + hitK * 0.5, h.z * 0.2); setE(p.cq, 0.18 + drop * 0.45 - L * 0.3 + h.x * 0.25, -tw * 1.6 - W_ * 0.6 + hitK * 0.8, h.z * 0.25); setE(p.nq, 0.05 - L * 0.4, sin(t * 0.9) * 0.12, s1 * 0.07); p.hy -= drop * 0.12;
-    for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, q = sin(a.phase * PI * 2 + (i ? PI : 0)) * 0.20 * min(1, a.sp); p.hand[i].set(s * 0.52, 0.86, 0.24 + q); if (i) p.hand[i].lerp(V(-0.62, 1.62, -0.1), W_).lerp(V(0.25, 0.95, 0.85), hitK); p.hand[i].lerp(V(s * 0.24, 2.02, 0.10), L).lerp(V(s * 0.22, 0.42, 0.72), drop); p.pole[i].set(s, -0.4, -0.8); p.fd[i].set(s * 0.05, -1, 0.4 + L); p.td[i].set(-s * 0.7, 0.1, 0.8); p.curl[i] = 1.0; } return; }
+    for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, q = sin(a.phase * PI * 2 + (i ? PI : 0)) * 0.20 * min(1, a.sp); p.hand[i].set(s * 0.52, 0.86, 0.24 + q); if (i) p.hand[i].lerp(V(-0.62, 1.62, -0.1), W_).lerp(V(0.25, 0.95, 0.85), hitK); p.hand[i].lerp(V(s * 0.24, 2.02, 0.10), L).lerp(V(s * 0.22, 0.42, 0.72), drop); if (a.move?.type === "charge") {
+      p.hand[i].set(.37*s, i ? 1.38 : 1.02, i ? .58 : .35);
+      setE(p.cq,.54,.31,-.12);
+    }
+    p.pole[i].set(s, -0.4, -0.8); p.fd[i].set(s * 0.05, -1, 0.4 + L); p.td[i].set(-s * 0.7, 0.1, 0.8); p.curl[i] = 1.0; } return; }
   const run = a.role === "runner" && a.sp > 1.5 ? 1 : 0, lean = 0.22 + run * 0.26; setE(p.hq, lean * 0.4, tw * 1.2, a.tilt * 0.35); setE(p.sq, lean + h.x * 0.8 + s1 * 0.03 - st * 0.2, -tw, a.tilt * 0.5 + h.z * 0.6 + s2 * 0.04); setE(p.cq, lean * 1.35 + h.x * 1.2 - W_ * 0.3 + hitK * 0.35 - st * 0.3, -tw * 2 - W_ * 0.4 + hitK * 0.5, a.tilt * 0.8 + h.z); setE(p.nq, -0.12 + h.x * 1.6 - W_ * 0.3 + s2 * 0.05, s1 * 0.16 + h.z, a.tilt * 1.4 + sin(t * 2.3) * 0.09);
   for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, j = sin(t * 2.1 + i * 2) * 0.05, up = i ? a.tilt : -a.tilt; if (run) { const q = sin(a.phase * PI * 2 + (i ? PI : 0)); p.hand[i].set(s * 0.30, 1.22 + j + q * 0.14, 0.42 + q * 0.16); } else p.hand[i].set(s * (0.17 + j), 1.24 + up * 0.8 + j, 0.52 + j * 0.8 - abs(up) * 0.3); p.hand[i].lerp(V(s * 0.34, 1.66, 0.12), W_).lerp(V(s * 0.03, 1.05, 0.74), hitK); if (st) p.hand[i].lerp(V(s * 0.5, 1.2, -0.05), 0.6); p.hand[i].y -= 0.05; p.pole[i].set(s * 0.8, -1, -0.1); p.fd[i].set(s * -0.1, -0.25 + j * 3, 1); p.td[i].set(-s * 0.9, 0.5, 0); p.curl[i] = 0.45 + j * 3; }
 }
@@ -362,18 +367,33 @@ function waves(dt) {
   }
 }
 const RG = new T.RingGeometry(0.955, 1, 72).rotateX(-PI / 2), DG = new T.CircleGeometry(1, 60).rotateX(-PI / 2);
-function warn(pos, radius, delay, blue) { sys.net?.warned?.(pos, radius, delay, blue); const g = new T.Group(), c = blue ? [0.4, 2.4, 3.4] : [4, 0.85, 0.18]; for (const [geo, a] of [[RG, 1], [DG, 0.16]]) { const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: new T.Color(...c).multiplyScalar(a), transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false })); m.renderOrder = 4; g.add(m); } g.position.set(pos.x, 0.05, pos.z); g.children[0].scale.setScalar(radius); scene.add(g); hazards.push({ g, radius, t: delay, delay, blue }); SND.play("warn", blue ? 1 : 0.8, panOf(pos)); }
-function specials(a) {
-  if (a.role !== "oracle") {
-    warn(a.p, 4.6, 1.3, false);
-    a.slamT = 1.3;
-  }
-  if (a.role !== "warden") {
-    a.cast = 1.5;
-    for (let j = -1; j <= 1; j++)
-      warn((a.tgt || player).p.clone().add(V(j * 3.5, 0, j * 1.4)), 2.3, 1.2 + abs(j) * 0.4, true);
-  }
+const ringPool = [];
+function releaseRing(g) {
+  scene.remove(g);
+  if (ringPool.length < 12 && g.children[0]?.geometry === RG) ringPool.push(g);
+  else for (const mesh of g.children) mesh.material.dispose();
 }
+function warn(pos, radius, delay, blue, type = "strike") {
+  sys.net?.warned?.(pos, radius, delay, blue, type);
+  const g = ringPool.pop() || new T.Group();
+  if (!g.children.length) for (const geo of [RG,DG]) {
+    const mesh = new T.Mesh(geo,new T.MeshBasicMaterial({ transparent:true, blending:T.AdditiveBlending, depthWrite:false, fog:false }));
+    mesh.renderOrder = 4;
+    g.add(mesh);
+  }
+  const [ring,disc] = g.children;
+  ring.material.color.setRGB(...(blue ? [.4,2.4,3.4] : [4,.85,.18]));
+  disc.material.color.copy(ring.material.color).multiplyScalar(.14);
+  ring.material.opacity = disc.material.opacity = 1;
+  disc.visible = type !== "wave";
+  disc.scale.setScalar(.01);
+  ring.scale.setScalar(disc.visible ? radius : .1);
+  g.position.set(pos.x,.075,pos.z);
+  scene.add(g);
+  hazards.push({g,radius,t:delay,delay,blue,type});
+  SND.play("warn",blue ? .8 : .65,panOf(pos));
+}
+const technique = bossMoves({ V, blocked, clear, warn, bite, FX, SND, notify, goTo, wrap });
 function enrage(a) {
   a.enraged = true;
   a.special = Math.min(a.special ?? 1, .6);
@@ -396,19 +416,19 @@ function soldier(a, d, dt) {
   const keep = a.R.boss ? 7 : 10; if (!see || d > keep + 3 + rules.range) { a.ready = see; goTo(a, way(a, q0), a.R.speed * rules.speed, dt); } else { a.ready = a.cd < 1; const s = (a.strafe ||= random() < 0.5 ? 1 : -1), t = atan2(a.p.x - q0.p.x, a.p.z - q0.p.z); a.yaw += wrap(t - a.yaw) * min(1, dt * 6); if (random() < dt * 0.4) a.strafe *= -1; const q = V(a.p.x + cos(t) * s * 2 + sin(t) * (d < keep - 3 ? 2 : 0), 0, a.p.z - sin(t) * s * 2 + cos(t) * (d < keep - 3 ? 2 : 0)); goTo(a, q, a.cd > 0 ? 1.35 : 0.5, dt, false); if (a.cd <= 0) { a.wind = a.windMax = (a.R.boss ? 0.75 : 1.15) * rules.wind; a.burst = rules.burst; } }
 }
 function walker(a, d, dt) {
-  const q0 = a.tgt, reach = a.big ? 1.7 + a.r : 1.45; if (a.big) { if (!a.enraged && a.hp <= a.max * .5) enrage(a); a.special = (a.special ?? 3 * rules.specials) - dt; if (a.slamT > 0) { a.slamT -= dt; a.want = 0; if (a.slamT <= 0) a.slamR = 1; return; } if (a.cast > 0) a.cast -= dt; if (a.special <= 0) { specials(a); a.special = (a.enraged ? 3.9 : 5.6) * rules.specials; return; } }
+  const q0 = a.tgt, reach = a.big ? 1.7 + a.r : 1.45; if (a.big) { if (!a.enraged && a.hp <= a.max * .5) enrage(a); if (technique(a,d,dt,rules)) return; }
   if (a.wind > 0) { a.want = 0; a.wind -= dt; a.yaw += wrap(atan2(a.p.x - q0.p.x, a.p.z - q0.p.z) - a.yaw) * min(1, dt * 3); if (a.wind <= 0) { if (d < reach + 0.55 && clear(a.p, q0.p, 0.9)) bite(q0, a.big ? 28 : a.role === "runner" ? 12 : 14, a.p); a.cd = 0.95; a.struck = true; SND.play("swing", 0.5 * volOf(a.p), panOf(a.p)); } return; }
   if (d > reach) goTo(a, way(a, q0), rules.speed * (a.big ? (a.role === "titan" ? 1.9 : 2.3) : a.role === "runner" ? 4.35 : min(2.9, 1.25 + wave * 0.12) * (0.85 + a.seed * 0.035)), dt); else { a.want = 0; a.yaw += wrap(atan2(a.p.x - q0.p.x, a.p.z - q0.p.z) - a.yaw) * min(1, dt * 5); if (a.cd < 0) { a.struck = false; a.wind = a.windMax = (a.big ? 0.85 : 0.60) * rules.wind; } }
   if (random() < dt * 0.09) SND.play("groan", 0.75 * volOf(a.p), panOf(a.p));
 }
 /* nobody stands inside anybody. The big ones push, the others give way; a teammate is pushed on his own screen */
-function apart(a, q, d = a.p.distanceTo(q.p)) { const x = a.p.x - q.p.x, z = a.p.z - q.p.z, m = a.r + 0.36; if (d < m && d > 0.01 && a.rise < 0.4) { const w = (m - d) / d; if (a.big) { if (q === player) solidMove(player, -x * w, -z * w); } else if (a.nid === undefined) { a.p.x += x * w; a.p.z += z * w; } } }
+function apart(a, q, d = a.p.distanceTo(q.p)) { const x = a.p.x - q.p.x, z = a.p.z - q.p.z, m = a.r + 0.36; if (d < m && d > 0.01 && a.rise < 0.4 && !(a.lift > .25) && a.move?.type !== "charge") { const w = (m - d) / d; if (a.big) { if (q === player) solidMove(player, -x * w, -z * w); } else if (a.nid === undefined) { a.p.x += x * w; a.p.z += z * w; } } }
 function crowd(dt) {
   if (guest()) return sys.net.puppets?.(dt);
   for (const a of foes) { const t = a.tgt = prey(a), d = a.p.distanceTo(t.p); a.cd -= dt; a.stun -= dt; if (!a.z && d < (sneak ? (backstab(a) ? 1.1 : 5) : rules.detection) && clear(a.p, t.p, 1.3)) a.alert = true; if (a.z) a.alert = true;
     if (a.rise > 0 || a.stun > 0) a.want = 0; else if (a.z) walker(a, d, dt); else soldier(a, d, dt); a.sp = damp(a.sp, a.want || 0, 7, dt); const f = exp(-dt * 7); if (abs(a.vx) + abs(a.vz) > 0.02) { solidMove(a, a.vx * dt, a.vz * dt); a.vx *= f; a.vz *= f; }
-    for (const b of foes) if (a.id < b.id) { const x = a.p.x - b.p.x, z = a.p.z - b.p.z, q = hypot(x, z) || 0.01, m = (a.r + b.r) * 1.15; if (q < m) { const w = ((m - q) / q) * 0.5, u = a.big ? 0.1 : b.big ? 1.9 : 1; if (!blocked(a.p.x + x * w * u, a.p.z + z * w * u, 0.2)) { a.p.x += x * w * u; a.p.z += z * w * u; } if (!blocked(b.p.x - x * w * (2 - u), b.p.z - z * w * (2 - u), 0.2)) { b.p.x -= x * w * (2 - u); b.p.z -= z * w * (2 - u); } } }
-    if (!player.down) apart(a, player, t === player ? d : undefined); for (const q of mates) if (stands(q)) apart(a, q);
+    for (const b of foes) if (a.id < b.id && !(a.lift > .25 || b.lift > .25)) { const x = a.p.x - b.p.x, z = a.p.z - b.p.z, m = (a.r + b.r) * 1.15, r2 = x*x + z*z; if (r2 < m*m) { const q = Math.sqrt(r2) || .01; const w = ((m - q) / q) * 0.5, u = a.big ? 0.1 : b.big ? 1.9 : 1; if (!blocked(a.p.x + x * w * u, a.p.z + z * w * u, 0.2)) { a.p.x += x * w * u; a.p.z += z * w * u; } if (!blocked(b.p.x - x * w * (2 - u), b.p.z - z * w * (2 - u), 0.2)) { b.p.x -= x * w * (2 - u); b.p.z -= z * w * (2 - u); } } }
+    if (!player.down) apart(a, player, t === player && !a.big ? d : undefined); for (const q of mates) if (stands(q)) apart(a, q);
     show(a, dt); }
   allies.forEach((a, i) => { a.cd -= dt; if (!free) { a.want = 0; a.yaw = atan2(a.p.x - player.p.x, a.p.z - player.p.z); a.sp = 0; show(a, dt); return; } const b = nearest(a), d = b ? a.p.distanceTo(b.p) : 99; const home = V(player.p.x + sin(yaw) * 2.2 + cos(yaw) * (i ? 1.9 : -1.9), 0, player.p.z + cos(yaw) * 2.2 - sin(yaw) * (i ? 1.9 : -1.9)); a.reloadT = a.cd > 0.5 ? 1 - a.cd / 3 : 0;
     if (b && d < 24 && clear(a.p, b.p, 1.3)) { a.want = 0; a.yaw += wrap(atan2(a.p.x - b.p.x, a.p.z - b.p.z) - a.yaw) * min(1, dt * 7); a.ready = a.cd < 0.7; if (a.cd <= 0) { enemyShoot(a, b, 24); a.cd = 2.8 + random(); } } else { a.ready = false; if (a.p.distanceTo(home) > 1.6) goTo(a, clear(a.p, home, 0.6) && !blocked(home.x, home.z, 0.3) ? home : way(a, player), a.p.distanceTo(home) > 5 ? 4.6 : 2.2, dt); else a.want = 0; } a.sp = damp(a.sp, a.want || 0, 7, dt); show(a, dt); });
@@ -419,7 +439,38 @@ function corpses(dt) {
     if (!a.burn && a.z && (a.deadT > 9 || dead.length - i > cap)) a.burn = 0.0001; if (a.burn) { a.burn += dt * (a.deadT < 3 ? 0.62 : 0.4); a.body.u.uBurn.value = a.burn; if (random() < 0.8 && a.burn < 0.8) { const q = a.fall.p[(random() * 16) | 0], c = a.body.u.uBurnC.value; FX.ash(V(q.x, q.y + 0.2, q.z), 0.4, [c.r * 2, c.g * 2, c.b * 2]); } if (a.burn > 1) { gone(a); dead.splice(i, 1); continue; } }
     if (!a.z && dead.length > 14) { gone(a); dead.splice(i, 1); continue; } see(a.body, a.fall.p[0]); }
 }
-function danger(dt) { for (let i = hazards.length - 1; i >= 0; i--) { const h = hazards[i], [r, d] = h.g.children; h.t -= dt; if (h.t > 0) { d.scale.setScalar(h.radius * (1 - h.t / h.delay)); } else { if (!h.hit) { h.hit = true; const p = h.g.position; if (hypot(p.x - player.p.x, p.z - player.p.z) < h.radius) hurt(36, p); SND.play("slam", volOf(p), panOf(p)); shake = max(shake, 0.5 * volOf(p)); FX.mark(p.x, p.z, h.radius * 1.3, 1); for (let k = 0; k < 22; k++) { const a = k * 0.285, q = h.radius * r2(0.2, 1); if (h.blue) FX.puff({ x: p.x + cos(a) * q, y: 0.1, z: p.z + sin(a) * q, kind: 1, c: [0.8, 4, 6], s: r2(0.1, 0.35), vy: r2(2, 6), life: r2(0.3, 0.8), g: 2, stretch: 3 }); else { FX.dirtUp(V(p.x + cos(a) * q, 0, p.z + sin(a) * q), 0.35); if (k % 2) FX.smoke(V(p.x + cos(a) * q, 0.1, p.z + sin(a) * q), V(cos(a), 0.4, sin(a)), 0.25, DIRT); } } if (h.blue) for (let k = 0; k < 4; k++) FX.bolt(V(p.x + r2(-1, 1), 7, p.z + r2(-1, 1)), V(p.x + r2(-1, 1), 0, p.z + r2(-1, 1)), [0.6, 3.4, 5], 0.2); flash.color.setRGB(...(h.blue ? [0.4, 0.9, 1] : [1, 0.5, 0.2])); flash.position.set(p.x, 1, p.z); flash.intensity = 90; } r.material.opacity = d.material.opacity = max(0, 1 + h.t * 3); if (h.t < -0.34) { scene.remove(h.g); r.material.dispose(); d.material.dispose(); hazards.splice(i, 1); } } } }
+function danger(dt) {
+  for (let i=hazards.length-1; i>=0; i--) {
+    const h=hazards[i], [ring,disc]=h.g.children, p=h.g.position;
+    h.t -= dt;
+    const u = min(1,1-h.t/h.delay), distance = hypot(p.x-player.p.x,p.z-player.p.z);
+    if (h.type === "wave") {
+      const front = u*h.radius;
+      ring.scale.setScalar(front);
+      if (!h.hit && abs(distance-front)<.55) {
+        h.hit = true;
+        if (lift<.28 && clear(p,player.p,.45)) hurt(22,p);
+      }
+    } else if (h.t>0) {
+      disc.scale.setScalar(h.radius*u);
+      ring.material.opacity = .72+.28*cos(u*u*22);
+    } else if (!h.hit) {
+      h.hit = true;
+      if (distance<h.radius) hurt(h.blue ? 24 : 36,p);
+      SND.play("slam",volOf(p),panOf(p));
+      shake=max(shake,.48*volOf(p));
+      FX.mark(p.x,p.z,h.radius*1.3,1);
+      FX.eruption(p,h.radius,h.blue,GFX.level);
+      flash.color.setRGB(...(h.blue ? [.4,.9,1] : [1,.5,.2]));
+      flash.position.set(p.x,1,p.z);
+      flash.intensity=90;
+    }
+    if (h.t<=0) {
+      ring.material.opacity=disc.material.opacity=max(0,1+h.t*3);
+      if (h.t<-.34) { releaseRing(h.g); hazards.splice(i,1); }
+    }
+  }
+}
 
 /* ---------- one step ---------- */
 function tick(dt) {
@@ -507,7 +558,7 @@ function hud(dt) {
   const r = $("ret"), sp = 1 + player.sp * 0.10 + (lastShot < 0.2 ? 0.5 : 0) + (gun.pellets ? 0.6 : 0) - (aiming ? 0.35 : 0); r.style.transform = "scale(" + sp.toFixed(2) + ")"; r.className = target ? "on" : ""; $("hitm").style.opacity = hitT * 7; $("arc").style.opacity = hurtT * 0.9; film.uniforms.hurt.value = max(hurtT * 0.85, player.hp < player.max * 0.3 ? 0.35 + sin(time * 5) * 0.12 : 0); $("notice").hidden = notice <= 0; $("bossbar").hidden = !boss || boss.hp <= 0; if (boss) wid("life", boss.hp / boss.max); wid("hp", player.hp / player.max); wid("st", energy / 100);
   if ((hudT -= dt) > 0) return; hudT = 0.09; run("hud"); look(); const lv = stats(); setT("label", (mode === "range" ? "Proving ground" : outbreak() ? "Wave " + wave : "Bell’s Crossing") + (inTrial() ? "" : " · " + levels[difficulty] + " · Lv " + lv.level)); wid("xp", (P.xp % 100) / 100); const goal = story.target || (free ? boss?.p : LOCK) || player.p;
   if (mode === "story") { const d = wrap(atan2(player.p.x - goal.x, player.p.z - goal.z) - yaw); setT("goal", over ? "" : (story.objective || (free ? "Defeat General Vale" : "Free Ruth and Eli")) + ", " + Math.ceil(player.p.distanceTo(goal)) + " m " + (cos(d) > 0.9 ? "↑" : cos(d) < -0.7 ? "↓" : d > 0 ? "←" : "→")); } else setT("goal", mode === "range" ? "Nothing here is saved" : intermission ? "Wave cleared · " + kills + " kills" : foes.length + queue.length + " left · " + kills + " kills" + (supply ? " · " + supplyNames[supply] : ""));
-  const n = nearest(), near = n && player.p.distanceTo(n.p) < 3; setT("hit", mode === "story" && !free && player.p.distanceTo(LOCK) < 2.4 ? "Free" : near && backstab(n) ? "Ambush" : "Blade"); setT("tip", hazards.some((h) => h.t > 0 && hypot(h.g.position.x - player.p.x, h.g.position.z - player.p.z) < h.radius) ? "Get out of the circle" : foes.some((q) => q.wind > 0 && q.wind < 0.5 && (q.z ? q.p.distanceTo(player.p) < 3.2 : q.p.distanceTo(player.p) < 24)) ? "Dodge" : time < 6 ? (coarse ? "Push past the stick to sprint. Slide Fire to aim." : "Click to take the mouse") : "");
+  const n = nearest(), near = n && player.p.distanceTo(n.p) < 3; setT("hit", mode === "story" && !free && player.p.distanceTo(LOCK) < 2.4 ? "Free" : near && backstab(n) ? "Ambush" : "Blade"); setT("tip", hazards.some(h => h.type === "wave" && h.t > 0) ? "Jump over the ring" : hazards.some((h) => h.t > 0 && hypot(h.g.position.x - player.p.x, h.g.position.z - player.p.z) < h.radius) ? "Get out of the circle" : foes.some((q) => q.wind > 0 && q.wind < 0.5 && (q.z ? q.p.distanceTo(player.p) < 3.2 : q.p.distanceTo(player.p) < 24)) ? "Dodge" : time < 6 ? (coarse ? "Push past the stick to sprint. Slide Fire to aim." : "Click to take the mouse") : "");
   if (boss) setT("bossname", BOSS[boss.role]); const am = gun.beam ? (reload ? "cooling" : ammo + "%") : reload ? "reloading" : ammo + " / " + capOf(); if ($("ammo").dataset.k !== gun.name + am) { $("ammo").dataset.k = gun.name + am; $("ammo").replaceChildren(gun.name, Object.assign(document.createElement("b"), { textContent: am })); }
   const ra = $("radar"), dots = [...foes.map((v) => [v.p, v.big || v.R.boss ? "big" : ""]), ...mates.map((v) => [v.p, v.down ? "mate down" : "mate"])];
   while (ra.children.length < dots.length) ra.append(document.createElement("u"));
@@ -547,7 +598,7 @@ function menu(t, m, pause) { running = false; keys = {}; stickSprint = false; jo
 const labels = () => { $("go").textContent = "Campaign"; $("last").textContent = "Outbreak"; $("range").textContent = "Try every weapon"; };
 function finish(win, note) { paused = false; run("end", !!win, mode); const m = mode; proving(false); menu(win ? "Crossing<span>freed</span>" : m === "range" ? "Ash<span>Republic</span>" : "Fallen", note || (m === "range" ? "The story and Outbreak keep what you earn. Judgment is yours from the start." : m === "outbreak" ? "Wave " + wave + ", " + kills + " dead. Your weapons and XP carry over. Visit the armory before your next run." : win ? ending : "Try sneaking up behind the sentry. Your guns are loud enough to bring the patrol.")); labels(); }
 function resume() { SND.start(); running = true; paused = false; $("menu").style.display = "none"; $("hud").hidden = false; last = performance.now(); }
-function clearAll() { run("clear"); for (const a of [player, ...foes, ...allies, ...dead]) if (a) { if (a === player) a.gun = null; gone(a); } for (const h of hazards) scene.remove(h.g); foes = []; allies = []; dead = []; hazards = []; queue = []; boss = null; FX.wipe(); }
+function clearAll() { run("clear"); for (const a of [player, ...foes, ...allies, ...dead]) if (a) { if (a === player) a.gun = null; gone(a); } for (const h of hazards) releaseRing(h.g); foes = []; allies = []; dead = []; hazards = []; queue = []; boss = null; FX.wipe(); }
 /* party, only from net.js: { level, seat, wave, resting } */
 function start(m, party) {
   if (!party) sys.net?.quit?.();

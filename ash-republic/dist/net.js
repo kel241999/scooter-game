@@ -173,7 +173,7 @@ export function createNet(ctx) {
       const f = ctx.foes.find((x) => x.nid === a[0] && x.hp > 0); if (Number.isSafeInteger(a[0])) buried.add(a[0]); if (!f) return; const who = int(a[1], 0, 13), d = num(a[4], -320, 320) / 100, i = int(a[6], 0, 20, 2), fl = int(a[7], 0, 3), mine = who % 10 === seat;
       f.theirs = !mine; co.fell(f, num(a[5], 0, 2500, 40), KS[a[2]] || "torso", { how: HOWS[a[3]] || undefined, i, at: f.body.P[i].clone(), soft: fl & 1, close: !!(fl & 2) }, V(-sin(d), 0.08, -cos(d)), mine && who < 10);
     } else if (k === "u" && fromHost) { if (a[0] === seat) ctx.hurt(num(a[1], 0, 60), V(num(a[2], -3000, 3000) / 100, 0, num(a[3], -3000, 3000) / 100)); }
-    else if (k === "z" && fromHost) { if (ctx.hazards.length < 24) ctx.warn(V(num(a[0], -3000, 3000) / 100, 0, num(a[1], -3000, 3000) / 100), num(a[2], 50, 800, 200) / 100, num(a[3], 30, 400, 130) / 100, !!a[4]); }
+    else if (k === "z" && fromHost) { if (ctx.hazards.length < 24) ctx.warn(V(num(a[0], -3000, 3000) / 100, 0, num(a[1], -3000, 3000) / 100), num(a[2], 50, 800, 200) / 100, num(a[3], 30, 400, 130) / 100, !!a[4], a[5] === 1 ? "wave" : "strike"); }
     else if (k === "f" && q.body && !q.body.down) fired(q.body, guns[a[0]] || guns[0], arr(a.slice(1), 4).filter(Array.isArray).map((l) => V(num(l[0], -9000, 9000) / 100, num(l[1], 0, 9000) / 100, num(l[2], -9000, 9000) / 100)));
     else if (k === "s" && q.body && !q.body.down) { const b = q.body; b.slash = 0.4; b.combo = int(a[0], 0, 2); b.arc = false; SND.play(blades[b.bi]?.wild ? "star" : "swing", 0.8 * ctx.volOf(b.p), ctx.panOf(b.p)); }
   }
@@ -184,7 +184,7 @@ export function createNet(ctx) {
     hit(a, n, k, o, by) { const h = hits.get(a.nid) || { n: 0, top: 0 }, d = o.dir || V(0, 0, 1); h.n += n; if (n >= h.top) Object.assign(h, { top: n, k, how: o.how || "", a: atan2(-d.x, -d.z), i: o.i ?? 2, f: (o.soft ? 1 : 0) | (o.close ? 2 : 0) | (by ? 0 : 4) }); hits.set(a.nid, h); const last = a.owe.at(-1); if (last?.[0] === seq + 1) last[1] += n; else a.owe.push([seq + 1, n]); },
     fell(a, n, k, o, dir, by) { if (role !== "host") return; const s = o.by === "mate" ? o.seat + (o.ally ? 10 : 0) : by ? 0 : 10; a.theirs = s % 10 !== 0; send("k", a.id, s, KS.indexOf(k), max(0, HOWS.indexOf(o.how || "")), ang(atan2(-dir.x, -dir.z)), min(2500, n), o.i ?? 2, (o.soft ? 1 : 0) | (o.close ? 2 : 0)); },
     hurtMate(t, n, from) { if (role === "host") send("u", t.seat, round(n), cm(from.x), cm(from.z)); },
-    warned(p, rad, delay, blue) { if (role === "host") send("z", cm(p.x), cm(p.z), cm(rad), cm(delay), blue ? 1 : 0); },
+    warned(p, rad, delay, blue, type) { if (role === "host") send("z", cm(p.x), cm(p.z), cm(rad), cm(delay), blue ? 1 : 0, type === "wave" ? 1 : 0); },
     shot(gun, ends) { send("f", guns.indexOf(gun), ...ends.map((p) => [cm(p.x), cm(p.y), cm(p.z)])); },
     swing(combo) { send("s", combo % 3); },
     puppets, quit,
