@@ -7,6 +7,11 @@ import { unpack, loadModel, names, Body, Fall, stride, setE, ss } from "./people
 import { weapon } from "./arms.js";
 import * as FX from "./fx.js";
 import * as SND from "./sound.js";
+import { createItems } from "./items.js";
+import { createLoot } from "./loot.js";
+import { createPets } from "./pets.js";
+import { createDeeds } from "./deeds.js";
+import { createNet } from "./net.js";
 import { profile as P, guns, blades, stats, save, armory, owns, find, proving, inTrial } from "./profile.js";
 const $ = (id) => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { sin, cos, abs, hypot, min, max, atan2, PI, random, exp } = Math;
 const clampf = (x, a, b) => max(a, min(b, x)), r2 = (a, b) => a + (b - a) * random(), damp = (a, b, k, dt) => a + (b - a) * (1 - exp(-k * dt)), wrap = (a) => atan2(sin(a), cos(a));
@@ -22,6 +27,16 @@ function afterInRun(ms, action) {
   const run = runNumber;
   setTimeout(() => { if (run === runNumber && !over) action(); }, ms);
 }
+
+/* ---------- systems ----------
+   items, loot, pets, deeds and net plug in here. run() tells every system that something happened,
+   filt() lets each of them adjust a number. See SYSTEMS.md for the list. */
+const mods = [], sys = {}, panels = [];
+function run(name, ...a) { for (const m of mods) m[name]?.(...a); }
+function filt(name, v, ...a) { for (const m of mods) if (m.filters?.[name]) v = m.filters[name](v, ...a); return v; }
+const capOf = (g = gun) => g.beam || g.charge ? g.cap : max(1, Math.round(filt("cap", g.cap, g)));
+const reloadOf = () => filt("reload", gun.reload * (has(0) ? 0.7 : 1), gun);
+const maxHp = () => Math.round(filt("maxHp", stats().hp));
 
 /* ---------- state ---------- */
 let mode = "story", running = false, paused = false, over = false, time = 0, yaw = 0, pitch = 0, energy = 100, sneak = false, aiming = false, dodge = 0, dx = 0, dz = 0, joyX = 0, joyY = 0, keys = {}, firing = false, coarse = matchMedia("(pointer: coarse)").matches;
@@ -127,11 +142,11 @@ function show(a, dt) { poseActor(a, dt); let y = a === player ? lift : 0; if (a.
 function see(b, p) { const d = cam.position.distanceTo(p); sph.center.set(p.x, 1, p.z); sph.radius = 2 * b.scale + 0.6; b.detail((d / b.scale) * (coarse ? 1.25 : 1) * (56 / cam.fov) ** -1 * (GFX.level ? 1 : 1.5), (fr.intersectsSphere(sph) || d < 6) && (b === player?.body || camD < 0.5 || hypot(cam.position.x - p.x, cam.position.z - p.z) > 0.62 * b.scale)); }
 
 /* ---------- the player's hands ---------- */
-function equip() { gun = guns[P.gun]; blade = blades[P.blade]; if (gunMesh) scene.remove(gunMesh); if (bladeMesh) scene.remove(bladeMesh); gunMesh = held[gun.id] ??= weapon(gun.id); bladeMesh = held[blade.id] ??= weapon(blade.id); scene.add(gunMesh, bladeMesh); bladeMesh.visible = false; player.gun = gunMesh; player.gid = gun.id; reload = 0; cool = 0.25; ammo = gun.charge ? charge : gun.beam ? 100 - heat : (clip[gun.id] ??= gun.cap); $("ammo").className = gun.wild ? "wild" : ""; }
+function equip() { gun = guns[P.gun]; blade = blades[P.blade]; if (gunMesh) scene.remove(gunMesh); if (bladeMesh) scene.remove(bladeMesh); gunMesh = held[gun.id] ??= weapon(gun.id); bladeMesh = held[blade.id] ??= weapon(blade.id); scene.add(gunMesh, bladeMesh); bladeMesh.visible = false; player.gun = gunMesh; player.gid = gun.id; reload = 0; cool = 0.25; ammo = gun.charge ? charge : gun.beam ? 100 - heat : (clip[gun.id] ??= capOf()); $("ammo").className = gun.wild ? "wild" : ""; }
 let clip = {};
 function swapGun(i) { if (i === undefined) { i = P.gun; do i = (i + 1) % guns.length; while (!owns(guns[i])); } if (i === P.gun || !guns[i] || !owns(guns[i])) return; if (!gun.charge && !gun.beam) clip[gun.id] = ammo; P.gun = i; P.peak = max(P.peak || 2, stats().rating); save(); equip(); SND.play("click"); notify(gun.name, 1.1); }
 function notify(m, t = 2) { $("notice").textContent = m; notice = t; }
-function gain(n, why = "") { if (inTrial()) { if (why) notify(why, 1.2); return; } const o = P.xp; P.xp += n; const un = [...guns, ...blades].filter((g) => o < g.xp && P.xp >= g.xp && !P.found.includes(g.id)).map((g) => g.name); save(); notify((why ? why + "  " : "") + "+" + n + " XP" + (un.length ? "\nUnlocked: " + un.join(", ") + ". Tap Swap or open the armory." : ""), un.length ? 4.5 : 1.6); if (un.length) SND.play("gain"); }
+function gain(n, why = "") { if (inTrial()) { if (why) notify(why, 1.2); return; } n = Math.round(filt("xp", n, why)); const o = P.xp; P.xp += n; const un = [...guns, ...blades].filter((g) => o < g.xp && P.xp >= g.xp && !P.found.includes(g.id)).map((g) => g.name); save(); notify((why ? why + "  " : "") + "+" + n + " XP" + (un.length ? "\nUnlocked: " + un.join(", ") + ". Tap Swap or open the armory." : ""), un.length ? 4.5 : 1.6); if (un.length) SND.play("gain"); }
 
 /* ---------- hitting things ---------- */
 const HB = [["head", 4, 0, 1.70, 0.012, 0.125], ["torso", 2, 0, 1.34, 0, 0.20], ["torso", 1, 0, 1.12, 0, 0.175], ["torso", 0, 0, 0.94, 0, 0.175], ["limb", 13, 0.098, 0.74, 0, 0.095], ["limb", 17, -0.098, 0.74, 0, 0.095], ["limb", 14, 0.105, 0.34, 0, 0.075], ["limb", 18, -0.105, 0.34, 0, 0.075], ["limb", 5, 0.29, 1.32, 0, 0.065], ["limb", 9, -0.29, 1.32, 0, 0.065], ["limb", 6, 0.48, 1.13, 0, 0.06], ["limb", 10, -0.48, 1.13, 0, 0.06]];
@@ -143,7 +158,7 @@ let target = null;
 function look() { const s = sight(0); let b = s.b; if (!b && P.assist) { b = sight(coarse ? (aiming ? 0.030 : 0.055) : 0.014).b; if (b && !clear(player.p, b.a.p, 1.35)) b = null; } if (b && b.t > (gun.range || 60) + 4) b = null; target = b; return { point: b ? b.c.clone() : s.o.clone().addScaledVector(s.d, min(s.wall, 70)), b, s }; }
 const bm = V();
 function muzzle(g = gunMesh) { return g.localToWorld(bm.copy(g.userData.muzzle)).clone(); }
-function die(a, dir, force, how, k) {
+function die(a, dir, force, how, k, by = true) {
   a.hp = 0; kills++; const v = dir.clone().multiplyScalar(force * 0.42); v.x += -sin(a.yaw) * a.sp * 0.7; v.z += -cos(a.yaw) * a.sp * 0.7; v.y += force * 0.10;
   a.fall = new Fall(a.body, v, blocked); const pt = { head: 3, torso: 1, limb: 0 }[k] ?? 1; a.fall.kick(pt, dir.clone().multiplyScalar(force * (k === "head" ? 1.6 : 1.3))); if (pt === 3) a.fall.kick(2, dir.clone().multiplyScalar(force * 0.6)); a.fall.kick(random() < 0.5 ? 4 : 7, V(r2(-1, 1), r2(0, 0.6), r2(-1, 1)).multiplyScalar(force * 0.35)); a.deadT = 0; dead.push(a);
   if (a.gun) { a.drop = { v: V(dir.x * 1.5 + r2(-1, 1), 2.2, dir.z * 1.5 + r2(-1, 1)), w: V(r2(-5, 5), r2(-3, 3), r2(-5, 5)) }; }
@@ -151,6 +166,7 @@ function die(a, dir, force, how, k) {
   if (a.big || a === boss) { slowmo = 1.1; SND.play("roar", 1); shake = 0.6; if (a.role === "warden" && find("raygun")) afterInRun(1200, () => notify("The Warden dropped the Lazarus ray.\nTap Swap to use it.", 5)); } else if (k === "head") slowmo = max(slowmo, 0.12);
   if (has(3)) player.hp = min(player.max, player.hp + 12); if (how === "star" || how === "blade") player.hp = min(player.max, player.hp + (blade.wild ? 8 : 0)); if (how !== "judgment") charge = min(5, charge + 1); if (gun.charge) ammo = charge;
   gain(a.big ? 100 : a === boss ? 80 : k === "head" ? 30 : 20, k === "head" && !a.big ? "Headshot" : a.big || a === boss ? BOSS[a.role] + " is down" : "");
+  run("kill", a, { how, k, by, dir });
 }
 // Fatal hits detach the closest posed limb. Ignore bosses and distant sword arcs.
 function finishLimb(a, o, dir) {
@@ -168,16 +184,16 @@ function finishLimb(a, o, dir) {
   FX.blood(a.body.P[first], push.clone().normalize(), 2.3);
 }
 function damage(a, n, o = {}) {
-  if (a.hp <= 0) return; const dir = o.dir || V(0, 0, 1), k = o.k || "torso", mult = o.flat ? 1 : k === "head" ? (a.big ? 1.6 : 2.6) : k === "limb" ? 0.7 : 1; n = Math.round(n * mult * (supply === "powder" ? 1.25 : 1)); a.hp -= n; a.alert = true; a.body.u.uHit.value = min(1, 0.35 + n / 160); const by = o.by !== "ally";
+  if (a.hp <= 0) return; const dir = o.dir || V(0, 0, 1), k = o.k || "torso", mult = o.flat ? 1 : k === "head" ? (a.big ? 1.6 : 2.6) : k === "limb" ? 0.7 : 1; const by = o.by !== "ally"; n = n * mult * (supply === "powder" && by ? 1.25 : 1); if (by) n = filt("dealt", n, a, { ...o, k }); n = Math.round(n); a.hp -= n; a.alert = true; a.body.u.uHit.value = min(1, 0.35 + n / 160);
   const c = cos(a.yaw), s = sin(a.yaw), fz = -(dir.x * -s + dir.z * -c), sx = dir.x * c - dir.z * s, pw = min(0.75, n / 130) / (a.big ? 5 : 1); a.hitR.x -= -fz * pw * -1; a.hitR.z += sx * pw; if (!a.big && a !== boss && n > 26) { a.stun = max(a.stun, min(0.55, n / 170)); a.wind = 0; a.vx += dir.x * n * 0.016; a.vz += dir.z * n * 0.016; }
   if (o.at) { if (o.how !== "ray" || random() < 0.15) FX.blood(o.at, dir, o.how === "ray" ? 0.3 : min(1.6, 0.5 + n / 110)); if (FX.S.blood && o.i !== undefined && o.how !== "ray") a.body.wound(o.i, o.at, k === "head" ? 0.075 : clampf(n / 900, 0.05, 0.15)); }
   if (by) { hitT = 0.16; $("hitm").style.color = a.hp <= 0 ? "#ff5a3c" : "#fff"; if (o.how !== "ray") { SND.play(k === "head" ? "skull" : "flesh", 0.9); } }
-  if (a.hp <= 0) { if (FX.S.blood && k === "head" && a.z && !a.big && n > 95 && o.how !== "ray") { a.body.head = 0.001; FX.blood(o.at || a.body.P[4], V(dir.x, 0.8, dir.z), 2.6); } else finishLimb(a, o, dir); if (FX.S.blood && o.how !== "ray") FX.mark(a.p.x + dir.x * 0.6, a.p.z + dir.z * 0.6, r2(0.5, 0.9)); die(a, dir, (o.force ?? min(7, 2.2 + n / 38)) / (a.big ? 2 : 1), o.how, k); if (by && !o.soft) stop = a.big ? 0.12 : k === "head" ? 0.055 : 0.025; }
+  if (a.hp <= 0) { if (FX.S.blood && k === "head" && a.z && !a.big && n > 95 && o.how !== "ray") { a.body.head = 0.001; FX.blood(o.at || a.body.P[4], V(dir.x, 0.8, dir.z), 2.6); } else finishLimb(a, o, dir); if (FX.S.blood && o.how !== "ray") FX.mark(a.p.x + dir.x * 0.6, a.p.z + dir.z * 0.6, r2(0.5, 0.9)); die(a, dir, (o.force ?? min(7, 2.2 + n / 38)) / (a.big ? 2 : 1), o.how, k, by); if (by && !o.soft) stop = a.big ? 0.12 : k === "head" ? 0.055 : 0.025; }
 }
-function hurt(n, from) { if (inv > 0 || dodge > 0 || over) return; if (inTrial()) n *= 0.35; if (supply === "plate") n *= 0.7; player.hp -= n * rules.damage; inv = 0.5; hurtT = 1; shake = max(shake, 0.35); SND.play("hurt"); player.hitR.x += 0.25; if (from) { const a = wrap(atan2(from.x - player.p.x, from.z - player.p.z) + PI - yaw); $("arc").style.transform = "rotate(" + -a + "rad)"; $("arc").style.opacity = 1; } if (random() < 0.7) FX.blood(player.body.P[2], V(r2(-1, 1), 0, r2(-1, 1)), 0.4); }
+function hurt(n, from) { if (inv > 0 || dodge > 0 || over) return; if (inTrial()) n *= 0.35; if (supply === "plate") n *= 0.7; n = filt("taken", n * rules.damage, from); if (n <= 0) return; player.hp -= n; run("hurt", n, from); inv = 0.5; hurtT = 1; shake = max(shake, 0.35); SND.play("hurt"); player.hitR.x += 0.25; if (from) { const a = wrap(atan2(from.x - player.p.x, from.z - player.p.z) + PI - yaw); $("arc").style.transform = "rotate(" + -a + "rad)"; $("arc").style.opacity = 1; } if (random() < 0.7) FX.blood(player.body.P[2], V(r2(-1, 1), 0, r2(-1, 1)), 0.4); }
 function backstab(a) { return sneak && a && !a.alert && (player.p.z - a.p.z) * cos(a.yaw) + (player.p.x - a.p.x) * sin(a.yaw) > 0; }
 const nearest = (a = player) => { let b, d = 1e9; for (const f of foes) if (f.hp > 0) { const q = a.p.distanceTo(f.p); if (q < d) { d = q; b = f; } } return b; };
-function loadGun() { if (gun.charge || gun.beam) return; if (ammo < gun.cap && !reload) { reload = player.reloadMax = gun.reload * (has(0) ? 0.7 : 1); SND.play("click"); player.clicks = 0; } }
+function loadGun() { if (gun.charge || gun.beam) return; if (ammo < capOf() && !reload) { reload = player.reloadMax = reloadOf(); SND.play("click"); player.clicks = 0; } }
 const DIRT = [0.42, 0.33, 0.25];
 function impact(p, d, big) { if (p.y < 0.06) { FX.dirtUp(p, 0.6); FX.smoke(p, V(0, 0.6, 0), 0.4, DIRT); } else { FX.sparks(p, d.clone().negate(), 7); FX.smoke(p, d.clone().multiplyScalar(-0.5), 0.35, DIRT); for (let i = 0; i < 5; i++) FX.puff({ x: p.x, y: p.y, z: p.z, kind: 2, c: [0.13, 0.09, 0.055], s: r2(0.015, 0.04), vx: -d.x * 2 + r2(-1, 1), vy: r2(0, 2), vz: -d.z * 2 + r2(-1, 1), g: 9, life: 0.7 }); } void big; }
 function shoot() {
@@ -217,7 +233,7 @@ function judgment(m, L, dm) {
 }
 function burnRay(dt) {
   const L = look(), m = muzzle(), wall = rayWorld(L.s.o, L.s.d, gun.range), end = L.b ? L.b.c : L.s.o.clone().addScaledVector(L.s.d, wall); FX.beam(m, end, 0.15, [0.35, 2.6, 0.6], 0.02, true); FX.bolt(m, end, [0.3, 2.2, 0.5], 0.045); flash.color.setRGB(0.25, 1, 0.35); flash.position.copy(end).lerp(m, 0.12); flash.position.y += 0.15; flash.intensity = (20 + random() * 8) * min(1, end.distanceTo(m) / 3); lastShot = 0; player.rec = 0.008; shake = max(shake, 0.05); FX.sparks(end, V(0, 0.6, 0), 2, [1, 7, 1.6], 3); FX.puff({ x: m.x, y: m.y, z: m.z, kind: 1, c: [1, 8, 2], s: 0.22, life: 0.04 });
-  if (L.b) { const d = end.clone().sub(m).setY(0).normalize(); damage(L.b.a, gun.damage * dt * (has(4) ? 1.3 : 1) + random(), { k: L.b.k === "head" ? "torso" : L.b.k, i: L.b.i, at: end, dir: d, how: "ray", force: 1.2 }); if (random() < 0.5) FX.ash(end, 0.6); } else if (wall < gun.range) { if (random() < 0.1) FX.mark(end.x, end.z, 0.35, 1); FX.smoke(end, V(0, 0.6, 0), 0.12, [0.2, 0.3, 0.2]); } heat += dt * 27; if (heat >= 100) { heat = 100; reload = player.reloadMax = gun.reload * (has(0) ? 0.7 : 1); notify("Too hot. Let it cool.", 1.5); SND.play("burn", 0.6); FX.smoke(m, V(0, 1, 0), 1, [0.4, 0.55, 0.42]); }
+  if (L.b) { const d = end.clone().sub(m).setY(0).normalize(); damage(L.b.a, gun.damage * dt * (has(4) ? 1.3 : 1) + random(), { k: L.b.k === "head" ? "torso" : L.b.k, i: L.b.i, at: end, dir: d, how: "ray", force: 1.2 }); if (random() < 0.5) FX.ash(end, 0.6); } else if (wall < gun.range) { if (random() < 0.1) FX.mark(end.x, end.z, 0.35, 1); FX.smoke(end, V(0, 0.6, 0), 0.12, [0.2, 0.3, 0.2]); } heat += dt * 27; if (heat >= 100) { heat = 100; reload = player.reloadMax = reloadOf(); notify("Too hot. Let it cool.", 1.5); SND.play("burn", 0.6); FX.smoke(m, V(0, 1, 0), 1, [0.4, 0.55, 0.42]); }
 }
 function strike() {
   if (player.slash > 0.12 || dodge > 0) return; if (!free && !outbreak() && player.p.distanceTo(LOCK) < 2.4) return freeThem(); if (energy < 16) return; energy -= 16; reload = 0; combo = time - (player.lastHit || 0) < 0.95 ? combo + 1 : 0; player.lastHit = time; player.slash = 0.40; player.combo = combo; player.cut = new Set(); cool = 0.42; SND.play(blade.wild ? "star" : "swing", blade.wild ? 0.7 : 0.9); let a = nearest(); if (a && a.p.distanceTo(player.p) < blade.reach + 1.2 && clear(player.p, a.p)) { const t = atan2(player.p.x - a.p.x, player.p.z - a.p.z); player.yaw = t; const d = a.p.distanceTo(player.p) - a.r - 1.0; if (d > 0) { player.vx += -sin(t) * d * 7; player.vz += -cos(t) * d * 7; } } else player.yaw = yaw;
@@ -226,7 +242,7 @@ function cutting() { /* the middle of the swing */
   const u = 1 - player.slash / 0.40; if (u < 0.2 || u > 0.72) return; for (const a of foes) { if (a.hp <= 0 || player.cut.has(a) || a.rise > 0.6) continue; const x = a.p.x - player.p.x, z = a.p.z - player.p.z, d = hypot(x, z) || 1; if (d > blade.reach + a.r * 0.6 || (-x * sin(player.yaw) - z * cos(player.yaw)) / d < 0.25 || !clear(player.p, a.p)) continue; player.cut.add(a); const bs = backstab(a), dir = V(x / d, 0.1, z / d); damage(a, bs ? 260 : blade.damage * (has(2) ? 1.4 : 1) * (combo % 3 === 2 ? 1.5 : 1), { k: bs ? "torso" : random() < 0.2 ? "head" : "torso", flat: 1, i: 2, at: a.body.at(2, r2(-0.1, 0.1), r2(1.2, 1.4), 0.14, V()), dir, force: combo % 3 === 2 ? 6 : 4, how: blade.wild ? "star" : "blade" }); if (bs) notify("Silent", 1.2); shake = max(shake, 0.16); }
   if (blade.wild && !player.thrown && u > 0.34) { player.thrown = true; const k = combo % 3; FX.throwArc(V(player.p.x - sin(player.yaw) * 0.9, 1.18, player.p.z - cos(player.yaw) * 0.9), player.yaw, P.assist && target ? clampf(atan2(target.c.y - 1.2, target.a.p.distanceTo(player.p)), -0.4, 0.5) : 0, k === 2 ? 1.35 : k ? 0.35 : -0.45, (w) => { const q = w.m.position; if (blocked(q.x, q.z, 0.02, q.y)) { w.dead = true; FX.sparks(q, w.d.clone().negate(), 12, [1.2, 3, 8]); } for (const a of foes) if (a.hp > 0 && !w.seen.has(a) && hypot(a.p.x - q.x, a.p.z - q.z) < 1.15 + a.r) { w.seen.add(a); damage(a, 60 * (has(2) ? 1.4 : 1), { flat: 1, i: 2, at: a.body.P[2].clone(), dir: V(w.d.x, 0.15, w.d.z), force: 5, how: "star", soft: 1 }); FX.sparks(a.body.P[2], w.d, 12, [1.5, 4, 9]); } flash.color.setRGB(0.35, 0.65, 1); flash.position.copy(q); flash.intensity = 34; }); }
 }
-function freeThem() { free = true; setGate(false); FX.dirtUp(V(PEN[0], 0, PEN[1] + 1.4), 2); SND.play("thud", 1.4); player.hp = player.max; allies.forEach((a, i) => { a.captive = false; a.gid = a.R.gun; a.gun = weapon(a.gid); scene.add(a.gun); a.cd = 1 + i; }); foes.forEach((f) => (f.alert = true)); gain(45, "Ruth and Eli are free."); if (find("northstar")) afterInRun(1700, () => notify("Ruth hands you the North Star.\nPick your blade in the armory.", 5)); }
+function freeThem() { free = true; run("freed"); setGate(false); FX.dirtUp(V(PEN[0], 0, PEN[1] + 1.4), 2); SND.play("thud", 1.4); player.hp = player.max; allies.forEach((a, i) => { a.captive = false; a.gid = a.R.gun; a.gun = weapon(a.gid); scene.add(a.gun); a.cd = 1 + i; }); foes.forEach((f) => (f.alert = true)); gain(45, "Ruth and Eli are free."); if (find("northstar")) afterInRun(1700, () => notify("Ruth hands you the North Star.\nPick your blade in the armory.", 5)); }
 
 /* ---------- enemies ---------- */
 // Keep ground coordinates for pathfinding. Only the feet, weapon, camera
@@ -279,10 +295,11 @@ for (const id of Object.values(supplyKeys)) $(id).onclick = () => selectSupply(i
 
 function resupply() {
   P.best = max(P.best, wave);
+  run("waveClear", wave);
   gain(wave * 15, "Wave " + wave + " cleared.");
   player.hp = min(player.max, player.hp + rules.heal);
   clip = {};
-  if (!gun.charge && !gun.beam) ammo = gun.cap;
+  if (!gun.charge && !gun.beam) ammo = capOf();
   reload = 0;
   slowmo = max(slowmo, 0.7);
   intermission = 6;
@@ -300,6 +317,7 @@ function beginWave() {
   const incoming = waveBoss(wave);
   if (incoming) queue.unshift(incoming);
   notify("Wave " + wave, 2.2);
+  run("waveStart", wave);
   SND.play("roar", 0.4);
 }
 function waves(dt) {
@@ -373,7 +391,7 @@ function danger(dt) { for (let i = hazards.length - 1; i >= 0; i--) { const h = 
 /* ---------- one step ---------- */
 function tick(dt) {
   time += dt; const x = joyX + (keys.KeyD || 0) - (keys.KeyA || 0), z = joyY + (keys.KeyS || 0) - (keys.KeyW || 0), n = min(1, hypot(x, z)), moving = n > 0.12; for (const k of [0]) void k; dodge -= dt; inv -= dt; cool -= dt; notice -= dt; lastShot += dt; clipEmptyT -= dt; hitT = max(0, hitT - dt); hurtT = max(0, hurtT - dt * 1.6);
-  if (reload) { reload = max(0, reload - dt); const u = 1 - reload / player.reloadMax; player.reloadT = u; const c = Math.floor(u * (gun.id === "shotgun" ? 2 : gun.side ? 6 : 4)); if (c > player.clicks) { player.clicks = c; SND.play(gun.id === "springfield" ? "ram" : "click", 0.9); } if (!reload) { player.reloadT = 0; if (gun.beam) heat = 0; else { ammo = gun.cap; clip[gun.id] = ammo; } SND.play("click", 1.2); } } else player.reloadT = 0;
+  if (reload) { reload = max(0, reload - dt); const u = 1 - reload / player.reloadMax; player.reloadT = u; const c = Math.floor(u * (gun.id === "shotgun" ? 2 : gun.side ? 6 : 4)); if (c > player.clicks) { player.clicks = c; SND.play(gun.id === "springfield" ? "ram" : "click", 0.9); } if (!reload) { player.reloadT = 0; if (gun.beam) heat = 0; else { ammo = capOf(); clip[gun.id] = ammo; } SND.play("click", 1.2); } } else player.reloadT = 0;
   airborne(dt);
   if (energy >= 25) tired = false;
   sprint = !!(moving && (stickSprint || keys.ShiftLeft || keys.ShiftRight) && !tired &&
@@ -382,9 +400,9 @@ function tick(dt) {
     energy = max(0, energy - 17 * dt);
     if (!energy) tired = true;
   }
-  heat = max(0, heat - dt * (rayLive ? 0 : 24)); if (gun.beam) ammo = Math.ceil(100 - heat); if (!sprint && !lift && !(player.slash > 0.1) && dodge < 0) energy = min(100, energy + dt * (supply === "tonic" ? 58 : 29));
+  heat = max(0, heat - dt * (rayLive ? 0 : 24)); if (gun.beam) ammo = Math.ceil(100 - heat); if (!sprint && !lift && !(player.slash > 0.1) && dodge < 0) energy = min(100, energy + dt * (supply === "tonic" ? 58 : 29) * filt("regen", 1));
   const wantFire = firing || keys.KeyF || keys.fire, act = aiming || wantFire || lastShot < 1.4; let ang = yaw + atan2(-x, -z), sp = 0;
-  if (dodge > 0) { sp = 8.6; solidMove(player, dx * dt * 8.6, dz * dt * 8.6); } else if (moving && !(player.slash > 0.12)) { sp = n * (sprint ? 7.2 : sneak ? (has(1) ? 3.4 : 2.2) : aiming ? 2.3 : act ? 3.6 : 5.0); }
+  if (dodge > 0) { sp = 8.6; solidMove(player, dx * dt * 8.6, dz * dt * 8.6); } else if (moving && !(player.slash > 0.12)) { sp = n * (sprint ? 7.2 : sneak ? (has(1) ? 3.4 : 2.2) : aiming ? 2.3 : act ? 3.6 : 5.0) * filt("speed", 1); }
   player.sp = damp(player.sp, sp, 12, dt); if (dodge <= 0 && player.sp > 0.05) { if (moving) player.dir = ang; solidMove(player, -sin(player.dir || 0) * player.sp * dt, -cos(player.dir || 0) * player.sp * dt); }
   const f = exp(-dt * 9); if (abs(player.vx) + abs(player.vz) > 0.03) { solidMove(player, player.vx * dt, player.vz * dt); player.vx *= f; player.vz *= f; }
   const face = player.slash > 0 ? player.yaw : act || !moving ? yaw : ang; player.yaw += wrap(face - player.yaw) * min(1, dt * (act ? 20 : 11)); const rel = wrap((dodge > 0 ? atan2(-dx, -dz) : player.dir || 0) - player.yaw); player.mx = sin(rel); player.mz = cos(rel); player.ready = act && !player.slash; player.sneak = sneak; player.aimY = clampf(wrap(yaw - player.yaw), -0.9, 0.9); player.aimP = pitch + 0.02; player.lookY = clampf(wrap(yaw - player.yaw), -1, 1) * 0.6; player.look = -pitch * 0.4;
@@ -395,6 +413,7 @@ function tick(dt) {
   scarf(dt); const live = gun.beam && wantFire && !reload && cool <= 0 && dodge <= 0 && !swing; if (wantFire && !gun.beam) shoot(); if (live && lastShot > 0.1 && !rayLive) player.up = max(player.up, 0.8); if (live) burnRay(dt); if (!!live !== !!rayLive) { rayLive = live; SND.rayOn(live); }
   if (gun.id === "judgment" || gun.beam) gunMesh.userData.u.uGlow.value = gun.beam ? 0.5 + (live ? 2.2 : 0) + heat * 0.012 : 0.15 + charge * 0.32 + (lastShot < 0.4 ? 2 : 0);
   const was = foes.length; foes = foes.filter((a) => a.hp > 0); void was; spread(dt); if (outbreak()) waves(dt); crowd(dt);
+  run("tick", dt);
   while (pendingRunners > 0) { spawn("runner"); pendingRunners--; }
   corpses(dt); danger(dt); if (mode === "story" && !over && player.hp > 0 && story.tick(dt, player, free, boss, foes, hazards)) {
     over = true;
@@ -421,10 +440,10 @@ const setT = (id, t) => { const e = $(id); if (e.textContent !== t) e.textConten
 let hudT = 0;
 function hud(dt) {
   const r = $("ret"), sp = 1 + player.sp * 0.10 + (lastShot < 0.2 ? 0.5 : 0) + (gun.pellets ? 0.6 : 0) - (aiming ? 0.35 : 0); r.style.transform = "scale(" + sp.toFixed(2) + ")"; r.className = target ? "on" : ""; $("hitm").style.opacity = hitT * 7; $("arc").style.opacity = hurtT * 0.9; film.uniforms.hurt.value = max(hurtT * 0.85, player.hp < player.max * 0.3 ? 0.35 + sin(time * 5) * 0.12 : 0); $("notice").hidden = notice <= 0; $("bossbar").hidden = !boss || boss.hp <= 0; if (boss) wid("life", boss.hp / boss.max); wid("hp", player.hp / player.max); wid("st", energy / 100);
-  if ((hudT -= dt) > 0) return; hudT = 0.09; look(); const lv = stats(); setT("label", (mode === "range" ? "Proving ground" : outbreak() ? "Wave " + wave : "Bell’s Crossing") + (inTrial() ? "" : " · " + levels[difficulty] + " · Lv " + lv.level)); wid("xp", (P.xp % 100) / 100); const goal = story.target || (free ? boss?.p : LOCK) || player.p;
+  if ((hudT -= dt) > 0) return; hudT = 0.09; run("hud"); look(); const lv = stats(); setT("label", (mode === "range" ? "Proving ground" : outbreak() ? "Wave " + wave : "Bell’s Crossing") + (inTrial() ? "" : " · " + levels[difficulty] + " · Lv " + lv.level)); wid("xp", (P.xp % 100) / 100); const goal = story.target || (free ? boss?.p : LOCK) || player.p;
   if (mode === "story") { const d = wrap(atan2(player.p.x - goal.x, player.p.z - goal.z) - yaw); setT("goal", over ? "" : (story.objective || (free ? "Defeat General Vale" : "Free Ruth and Eli")) + ", " + Math.ceil(player.p.distanceTo(goal)) + " m " + (cos(d) > 0.9 ? "↑" : cos(d) < -0.7 ? "↓" : d > 0 ? "←" : "→")); } else setT("goal", mode === "range" ? "Nothing here is saved" : intermission ? "Wave cleared · " + kills + " kills" : foes.length + queue.length + " left · " + kills + " kills" + (supply ? " · " + supplyNames[supply] : ""));
   const n = nearest(), near = n && player.p.distanceTo(n.p) < 3; setT("hit", mode === "story" && !free && player.p.distanceTo(LOCK) < 2.4 ? "Free" : near && backstab(n) ? "Ambush" : "Blade"); setT("tip", hazards.some((h) => h.t > 0 && hypot(h.g.position.x - player.p.x, h.g.position.z - player.p.z) < h.radius) ? "Get out of the circle" : foes.some((q) => q.wind > 0 && q.wind < 0.5 && (q.z ? q.p.distanceTo(player.p) < 3.2 : q.p.distanceTo(player.p) < 24)) ? "Dodge" : time < 6 ? (coarse ? "Push past the stick to sprint. Slide Fire to aim." : "Click to take the mouse") : "");
-  if (boss) setT("bossname", BOSS[boss.role]); const am = gun.beam ? (reload ? "cooling" : ammo + "%") : reload ? "reloading" : ammo + " / " + gun.cap; if ($("ammo").dataset.k !== gun.name + am) { $("ammo").dataset.k = gun.name + am; $("ammo").replaceChildren(gun.name, Object.assign(document.createElement("b"), { textContent: am })); }
+  if (boss) setT("bossname", BOSS[boss.role]); const am = gun.beam ? (reload ? "cooling" : ammo + "%") : reload ? "reloading" : ammo + " / " + capOf(); if ($("ammo").dataset.k !== gun.name + am) { $("ammo").dataset.k = gun.name + am; $("ammo").replaceChildren(gun.name, Object.assign(document.createElement("b"), { textContent: am })); }
   const ra = $("radar"); while (ra.children.length < foes.length) ra.append(document.createElement("u")); for (let i = 0; i < ra.children.length; i++) { const e = ra.children[i], v = foes[i]; e.hidden = !v; if (!v) continue; const x = v.p.x - player.p.x, z = v.p.z - player.p.z, s = min(1.7, 35 / max(0.1, hypot(x, z))); e.className = v.big || v.R.boss ? "big" : ""; e.style.left = 38 + s * (x * cos(yaw) - z * sin(yaw)) + "px"; e.style.top = 38 + s * (z * cos(yaw) + x * sin(yaw)) + "px"; }
 }
 function rank() { $("rank").textContent = "Level " + stats().level + ", " + P.xp + " XP, best wave " + P.best; }
@@ -459,17 +478,17 @@ function opts() {
 $("oAim").onclick = () => { P.assist = !P.assist; save(); opts(); }; $("oBlood").onclick = () => { P.blood = !P.blood; save(); opts(); }; $("oSound").onclick = () => { P.sound = !P.sound; save(); opts(); }; $("oGfx").onclick = () => { GFX.level = (GFX.level + 1) % 3; GFX.scale = 1; P.gfx = GFX.level; save(); resize(); opts(); };
 function menu(t, m, pause) { running = false; keys = {}; stickSprint = false; joyX = joyY = 0; firing = false; SND.rayOn(false); rayLive = null; $("hud").hidden = true; $("menu").style.display = "flex"; $("menu").classList.toggle("paused", !!pause); $("title").innerHTML = t; $("story").textContent = m; document.exitPointerLock?.(); rank(); opts(); $("range").hidden = !!pause; }
 const labels = () => { $("go").textContent = "Campaign"; $("last").textContent = "Outbreak"; $("range").textContent = "Try every weapon"; };
-function finish(win) { paused = false; const m = mode; proving(false); menu(win ? "Crossing<span>freed</span>" : m === "range" ? "Ash<span>Republic</span>" : "Fallen", m === "range" ? "The story and Outbreak keep what you earn. Judgment is yours from the start." : m === "outbreak" ? "Wave " + wave + ", " + kills + " dead. Your weapons and XP carry over. Visit the armory before your next run." : win ? ending : "Try sneaking up behind the sentry. Your guns are loud enough to bring the patrol."); labels(); }
+function finish(win) { paused = false; run("end", !!win, mode); const m = mode; proving(false); menu(win ? "Crossing<span>freed</span>" : m === "range" ? "Ash<span>Republic</span>" : "Fallen", m === "range" ? "The story and Outbreak keep what you earn. Judgment is yours from the start." : m === "outbreak" ? "Wave " + wave + ", " + kills + " dead. Your weapons and XP carry over. Visit the armory before your next run." : win ? ending : "Try sneaking up behind the sentry. Your guns are loud enough to bring the patrol."); labels(); }
 function resume() { SND.start(); running = true; paused = false; $("menu").style.display = "none"; $("hud").hidden = false; last = performance.now(); }
-function clearAll() { for (const a of [player, ...foes, ...allies, ...dead]) if (a) { if (a === player) a.gun = null; gone(a); } for (const h of hazards) scene.remove(h.g); foes = []; allies = []; dead = []; hazards = []; queue = []; boss = null; FX.wipe(); }
+function clearAll() { run("clear"); for (const a of [player, ...foes, ...allies, ...dead]) if (a) { if (a === player) a.gun = null; gone(a); } for (const h of hazards) scene.remove(h.g); foes = []; allies = []; dead = []; hazards = []; queue = []; boss = null; FX.wipe(); }
 function start(m) {
   lift = vertical = 0; sprint = tired = stickSprint = false;
   pendingRunners = 0; difficulty = selection(P, m); rules = tuning(m, difficulty);
   runNumber++; endDelay = 0; story.reset();
   supply = null; $("supplies").hidden = true;
   proving(m === "range"); clearAll(); mode = m; free = over = sneak = aiming = false; wave = kills = intermission = time = yaw = pitch = cool = reload = notice = hurtT = shake = punch = slowmo = stop = heat = combo = 0; dodge = -1; next = 0; energy = 100; inv = 1; charge = 5; clip = {}; lastShot = 9; $("hide").textContent = "Sneak"; $("aim").classList.remove("on"); scarfOn = false;
-  player = actor("scout", 0, m === "story" ? 17 : 3); player.max = player.hp = stats().hp; const tint = [[1, 1, 1], [1.1, 1.05, 1], [0.8, 0.85, 1], [0.62, 0.6, 0.62]][P.coat]; player.body.mat.color.setRGB(...tint); player.body.u.uBlood.value = 0; equip(); if (m === "range") notify("Every weapon is unlocked here. Tap Swap to try them.", 4); timeOfDay(m === "story" ? "dusk" : "night"); setGate(m === "story");
-  if (m === "outbreak") beginWave(); if (m === "range") wave = 3; if (m === "story") { boss = actor("vale", 0, -17.5); foes = [actor("guard", 0.6, 5.5), actor("guard", 3.0, -6.2), actor("guard", -2.4, -12.0), boss]; foes[0].yaw = 0; foes[1].yaw = 1.2; foes[2].yaw = PI; boss.yaw = PI; allies = [actor("ruth", PEN[0] - 0.6, PEN[1]), actor("eli", PEN[0] + 0.6, PEN[1] - 0.3)]; for (const a of allies) { a.captive = true; scene.remove(a.gun); a.gun = null; } } resume();
+  player = actor("scout", 0, m === "story" ? 17 : 3); player.max = player.hp = maxHp(); const tint = [[1, 1, 1], [1.1, 1.05, 1], [0.8, 0.85, 1], [0.62, 0.6, 0.62]][P.coat]; player.body.mat.color.setRGB(...tint); player.body.u.uBlood.value = 0; equip(); if (m === "range") notify("Every weapon is unlocked here. Tap Swap to try them.", 4); timeOfDay(m === "story" ? "dusk" : "night"); setGate(m === "story");
+  if (m === "outbreak") beginWave(); if (m === "range") wave = 3; if (m === "story") { boss = actor("vale", 0, -17.5); foes = [actor("guard", 0.6, 5.5), actor("guard", 3.0, -6.2), actor("guard", -2.4, -12.0), boss]; foes[0].yaw = 0; foes[1].yaw = 1.2; foes[2].yaw = PI; boss.yaw = PI; allies = [actor("ruth", PEN[0] - 0.6, PEN[1]), actor("eli", PEN[0] + 0.6, PEN[1] - 0.3)]; for (const a of allies) { a.captive = true; scene.remove(a.gun); a.gun = null; } } run("start", m); resume();
 }
 $("go").onclick = () => (paused ? resume() : start("story")); $("last").onclick = () => { if (paused) finish(false); else start("outbreak"); }; $("range").onclick = () => start("range");
 $("pause").onclick = () => { paused = true; menu("Paused", coarse ? "Left thumb walks. Drag on the right to look, or hold Fire and slide. Aim brings the view in. Heads take far more damage." : "WASD walks. Click fires, right click aims, Q swaps guns, J is the blade, Space dodges. Heads take far more damage.", true); $("go").textContent = "Resume"; $("last").textContent = "End run"; };
@@ -477,8 +496,19 @@ $("pause").onclick = () => { paused = true; menu("Paused", coarse ? "Left thumb 
 /* ---------- armory: the weapon turns on the stand while you read ---------- */
 const stand = new T.Scene(), sc = new T.PerspectiveCamera(30, 1, 0.05, 20); let onStand = null, kitOpen = false; { const k = new T.DirectionalLight(0xffe2bd, 9), b = new T.DirectionalLight(0x9cc6ff, 7); k.position.set(1.5, 2, 2); b.position.set(-2, 0.6, -1.5); stand.add(k, b); stand.background = new T.Color(0x0d1113); }
 function showArm(id) { if (onStand) stand.remove(onStand); onStand = weapon(id); onStand.userData.u.uGlow.value = 1.3; stand.add(onStand); $("vname").textContent = [...guns, ...blades].find((g) => g.id === id).name; }
-$("open").onclick = () => { stand.environment = scene.environment; armory(showArm); showArm(guns[P.gun].id); $("kit").hidden = false; $("shelf").scrollTop = 0; kitOpen = true; $("menu").style.visibility = "hidden"; };
-$("back").onclick = () => { $("kit").hidden = true; kitOpen = false; $("menu").style.visibility = ""; rank(); if (paused && player) { const keep = player.hp, s = stats(); if (gun.id !== guns[P.gun].id || blade.id !== blades[P.blade].id) { if (!gun.charge && !gun.beam) clip[gun.id] = ammo; equip(); } player.max = s.hp; player.hp = min(keep, s.hp); } };
+/* anything else on the stand. userData.mid is its middle, userData.size its longest side, userData.tick(dt) moves it */
+function showObj(o, name = "") { if (onStand) stand.remove(onStand); onStand = o; if (o) stand.add(o); $("vname").textContent = name; }
+let panel = "arms";
+panels.push({ id: "arms", label: "Weapons", render() { armory(showArm); showArm(guns[P.gun].id); } });
+function openPanel(id = panel) {
+  panel = panels.some((q) => q.id === id) ? id : "arms";
+  $("tabs").replaceChildren(...panels.map((q) => { const b = document.createElement("button"); b.textContent = q.label; b.setAttribute("aria-pressed", String(q.id === panel)); b.onclick = () => { openPanel(q.id); $("shelf").scrollTop = 0; }; return b; }));
+  if (panel !== "arms") { $("level").textContent = $("progress").textContent = ""; $("list").replaceChildren(); showObj(null); }
+  panels.find((q) => q.id === panel).render($("list"));
+}
+function openKit(id) { stand.environment = scene.environment; $("kit").hidden = false; $("shelf").scrollTop = 0; kitOpen = true; $("menu").style.visibility = "hidden"; openPanel(id); }
+$("open").onclick = () => openKit("arms");
+$("back").onclick = () => { $("kit").hidden = true; kitOpen = false; $("menu").style.visibility = ""; rank(); if (paused && player) { const keep = player.hp; if (gun.id !== guns[P.gun].id || blade.id !== blades[P.blade].id) { if (!gun.charge && !gun.beam) clip[gun.id] = ammo; equip(); } player.max = maxHp(); player.hp = min(keep, player.max); } };
 
 /* ---------- hands on ---------- */
 function action(k) { if (!running || over) return; if (k === "reload") loadGun(); if (k === "swap") swapGun(); if (k === "hit") strike(); if (k === "aim") { aiming = !aiming; $("aim").classList.toggle("on", aiming); } if (k === "hide") { sneak = !sneak; $("hide").textContent = sneak ? "Stand" : "Sneak"; } if (k === "jump") jump(); if (k === "roll" && !lift && !vertical && energy >= (has(1) ? 12.5 : 25) && dodge <= 0) { energy -= has(1) ? 12.5 : 25; dodge = 0.39; player.dodgeT = 0.39; player.slash = 0; const m = hypot(joyX, joyY) > 0.12 || keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD, a = m ? yaw + atan2(-(joyX + (keys.KeyD || 0) - (keys.KeyA || 0)), -(joyY + (keys.KeyS || 0) - (keys.KeyW || 0))) : yaw + PI; dx = -sin(a); dz = -cos(a); SND.play("swing", 0.4); } }
@@ -492,6 +522,18 @@ const cv = renderer.domElement; let lk = null; cv.onpointerdown = (e) => { if (!
 cv.onpointermove = (e) => { if (document.pointerLockElement === cv) return; if (lk && cv.hasPointerCapture(e.pointerId)) { turn(e.clientX - lk[0], e.clientY - lk[1], 0.0062); lk = [e.clientX, e.clientY]; } }; cv.onlostpointercapture = () => (lk = null); addEventListener("mousemove", (e) => { if (document.pointerLockElement === cv && running) turn(e.movementX, e.movementY, 0.0022); }); addEventListener("mouseup", (e) => { keys.fire = 0; if (e.button === 2 && aiming && running) action("aim"); }); addEventListener("contextmenu", (e) => e.preventDefault()); addEventListener("wheel", (e) => { if (running) swapGun(); void e; }, { passive: true });
 onblur = () => { keys = {}; if (running) $("pause").click(); }; document.addEventListener("visibilitychange", () => { if (document.hidden && running) $("pause").click(); }); addEventListener("resize", () => resize());
 
+/* ---------- plug the systems in ---------- */
+const ctx = {
+  T, V, $, scene, cam, FX, SND, U, W, P, save, stats, guns, blades, owns, find, inTrial, weapon, Body, BOSS, ROLE, sys, panels, run, filt, setT, wid,
+  notify, gain, spawn, actor, gone, damage, hurt, warn, panOf, volOf, nearest, show, showObj, openPanel, openKit, maxHp, capOf, afterInRun, r2, damp, wrap, clampf,
+  heal(n) { player.hp = min(player.max, player.hp + n); }, stamina(n) { energy = clampf(energy + n, 0, 100); },
+  refill() { clip = {}; charge = 5; heat = 0; reload = 0; ammo = gun.beam ? 100 : gun.charge ? charge : capOf(); }, shakeBy(n) { shake = max(shake, n); }, slow(t) { slowmo = max(slowmo, t); },
+  refit() { if (!player) return; const k = player.hp / player.max; player.max = maxHp(); player.hp = player.max * k; ammo = min(ammo, capOf()); },
+  get player() { return player; }, get foes() { return foes; }, get allies() { return allies; }, get dead() { return dead; }, get queue() { return queue; }, get hazards() { return hazards; },
+  get mode() { return mode; }, get wave() { return wave; }, get kills() { return kills; }, get intermission() { return intermission; }, get running() { return running; }, get over() { return over; }, get paused() { return paused; }, get time() { return time; }, get yaw() { return yaw; }, get gun() { return gun; }, get blade() { return blade; }, get boss() { return boss; }, get free() { return free; }, get sneak() { return sneak; }, get difficulty() { return difficulty; }, get rules() { return rules; }, get coarse() { return coarse; }, get night() { return U.night.value > 0.5; },
+};
+for (const [name, make] of [["items", createItems], ["loot", createLoot], ["pets", createPets], ["deeds", createDeeds], ["net", createNet]]) { const m = make(ctx); if (m) { sys[name] = m; mods.push(m); if (m.panel) panels.push(...[m.panel].flat()); } }
+
 /* ---------- run ---------- */
 let last = performance.now(), auto = true;
 function step(dt) {
@@ -500,8 +542,8 @@ function step(dt) {
     finish(player.hp > 0);
     return;
   }
-  if (stop > 0) { stop -= dt; dt *= 0.06; } if (slowmo > 0) { slowmo -= dt; dt *= 0.38; } U.time.value += dt; if (over && player.fall) { time += dt; player.fall.step(dt); scarf(dt); if (gunMesh.position.y > 0.06) { gunMesh.position.y -= dt * 1.5; gunMesh.rotateX(dt * 2); } FX.trail(null); crowd(dt); corpses(dt); danger(dt); see(player.body, player.p); hurtT = max(0.6, hurtT - dt * 0.3); notice -= dt; } else tick(dt); camera(dt); lights(dt); FX.update(dt); grassU.uFoot.value.copy(player.p); sky.position.copy(cam.position); followSun(player.p); hud(dt); }
-function frame(now) { requestAnimationFrame(frame); if (!auto) return; const ms = now - last; last = now; if (running) { step(min(0.05, max(0.001, ms / 1000))); draw(); if (pace(ms)) opts(); } else if (kitOpen) { U.time.value += ms / 1000; const a = onStand; if (a) { sc.aspect = innerWidth / innerHeight; const L = a.userData.len || 1, t = now / 1000, long = L > 0.5; a.rotation.set(0, PI / 2 + sin(t * 0.5) * 0.7, 0); a.position.set(0, 0, 0); const mid = a.localToWorld(V(0, 0, (L - (long ? 0.38 : 0.05)) / 2).clone()); a.position.sub(mid); const w = ((L + (long ? 0.55 : 0.2)) * 0.62) / (innerWidth > innerHeight ? 0.44 : 1), dist = max(w / (Math.tan((sc.fov * PI) / 360) * sc.aspect), long ? 1.5 : 0.9); const wide = innerWidth > innerHeight, X = wide ? 0.22 : 0.5, Y = wide ? 0.46 : 0.20; sc.position.set(0, dist * 0.06, dist); sc.lookAt(0, 0, 0); sc.setViewOffset(innerWidth, innerHeight, (0.5 - X) * innerWidth, (0.5 - Y) * innerHeight, innerWidth, innerHeight); } draw(stand, sc, { exposure: 1.5, plain: 1 }); } }
-self.ASH = { step, draw, start, swapGun, strike, spawn, action, damage, get s() { return { hp: player.hp, lift, sprint, difficulty, storyStage: story.stage, weather: getWeather(), wave, supply, intermission, energy, kills, foes: foes.length, q: queue.length, ammo, xp: P.xp, time, boss: boss?.role, bhp: boss?.hp, free, over, running, yaw, pitch, dead: dead.length, pos: player.p.toArray().map((v) => +v.toFixed(2)), info: { ...renderer.info.render } }; }, get foes() { return foes; }, get player() { return player; }, set auto(v) { auto = v; }, set(o) { if ("yaw" in o) yaw = o.yaw; if ("pitch" in o) pitch = o.pitch; if ("fire" in o) firing = o.fire; if ("aim" in o) aiming = o.aim; if ("hp" in o) player.hp = o.hp; if ("joy" in o) [joyX, joyY] = o.joy; if ("charge" in o) charge = ammo = o.charge; if ("heat" in o) heat = o.heat; if ("wave" in o) wave = o.wave; }, cam, scene, GFX, resize, posts, show: showArm, sun };
+  if (stop > 0) { stop -= dt; dt *= 0.06; } if (slowmo > 0) { slowmo -= dt; dt *= 0.38; } U.time.value += dt; if (over && player.fall) { time += dt; player.fall.step(dt); scarf(dt); if (gunMesh.position.y > 0.06) { gunMesh.position.y -= dt * 1.5; gunMesh.rotateX(dt * 2); } FX.trail(null); crowd(dt); corpses(dt); danger(dt); see(player.body, player.p); hurtT = max(0.6, hurtT - dt * 0.3); notice -= dt; } else tick(dt); run("always", dt); camera(dt); lights(dt); FX.update(dt); grassU.uFoot.value.copy(player.p); sky.position.copy(cam.position); followSun(player.p); hud(dt); }
+function frame(now) { requestAnimationFrame(frame); if (!auto) return; const ms = now - last; last = now; if (running) { step(min(0.05, max(0.001, ms / 1000))); draw(); if (pace(ms)) opts(); } else if (kitOpen) { U.time.value += ms / 1000; const a = onStand; a?.userData.tick?.(ms / 1000); if (a) { sc.aspect = innerWidth / innerHeight; const L = a.userData.len || 1, t = now / 1000, long = L > 0.5; a.rotation.set(0, PI / 2 + sin(t * 0.5) * 0.7, 0); a.position.set(0, 0, 0); const mid = a.localToWorld(a.userData.mid?.clone() || V(0, 0, (L - (long ? 0.38 : 0.05)) / 2)); a.position.sub(mid); const w = ((a.userData.size || L + (long ? 0.55 : 0.2)) * 0.62) / (innerWidth > innerHeight ? 0.44 : 1), dist = max(w / (Math.tan((sc.fov * PI) / 360) * sc.aspect), long ? 1.5 : 0.9); const wide = innerWidth > innerHeight, X = wide ? 0.22 : 0.5, Y = wide ? 0.46 : 0.20; sc.position.set(0, dist * 0.06, dist); sc.lookAt(0, 0, 0); sc.setViewOffset(innerWidth, innerHeight, (0.5 - X) * innerWidth, (0.5 - Y) * innerHeight, innerWidth, innerHeight); } draw(stand, sc, { exposure: 1.5, plain: 1 }); } }
+self.ASH = { sys, ctx, step, draw, start, swapGun, strike, spawn, action, damage, get s() { return { hp: player.hp, lift, sprint, difficulty, storyStage: story.stage, weather: getWeather(), wave, supply, intermission, energy, kills, foes: foes.length, q: queue.length, ammo, xp: P.xp, time, boss: boss?.role, bhp: boss?.hp, free, over, running, yaw, pitch, dead: dead.length, pos: player.p.toArray().map((v) => +v.toFixed(2)), info: { ...renderer.info.render } }; }, get foes() { return foes; }, get player() { return player; }, set auto(v) { auto = v; }, set(o) { if ("yaw" in o) yaw = o.yaw; if ("pitch" in o) pitch = o.pitch; if ("fire" in o) firing = o.fire; if ("aim" in o) aiming = o.aim; if ("hp" in o) player.hp = o.hp; if ("joy" in o) [joyX, joyY] = o.joy; if ("charge" in o) charge = ammo = o.charge; if ("heat" in o) heat = o.heat; if ("wave" in o) wave = o.wave; }, cam, scene, GFX, resize, posts, show: showArm, sun };
 { GFX.level = P.gfx ?? (coarse ? 1 : 2); const bar = $("lb"), iv = setInterval(() => (bar.style.width = (15 + 60 * (got / max(1, want))) + "%"), 60); await new Promise((r) => setTimeout(r, 0)); for (const n of names) { loadModel(n); bar.style.width = "80%"; } for (const g of [...guns, ...blades]) held[g.id] ??= weapon(g.id); await ready(); clearInterval(iv); bar.style.width = "90%"; await new Promise((r) => setTimeout(r, 0)); resize(); timeOfDay("night"); timeOfDay("dusk"); player = actor("scout", 0, 17); player.max = 100; equip(); camera(0.016); poseActor(player, 0.016); player.body.solve(player.p, 0); held.raygun && scene.add(held.raygun); FX.puff({ s: 0.01, x: 0, y: 1, z: 10 }); followSun(player.p); draw(); scene.remove(held.raygun); if (gunMesh) scene.add(gunMesh); }
 $("story").textContent = intro; rank(); opts(); $("load").remove(); requestAnimationFrame(frame);
