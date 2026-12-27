@@ -12,13 +12,13 @@ def go(ps, seconds, wait=12):
         ps[0].wait_for_timeout(wait)
 def lobby(ps, names=('Ann', 'Bo', 'Cy', 'Di')):
     for g, n in zip(ps, names): g.click('#coop'); g.fill('#pname', n)
-    ps[0].click('#phost'); ps[0].wait_for_function("ASH.sys.net.code&&ASH.sys.net.role==='host'", timeout=60000); code = ps[0].evaluate("ASH.sys.net.code")
+    ps[0].click('#phost'); ps[0].wait_for_function("ASH.sys.net.code&&ASH.sys.net.role==='host'", polling=100, timeout=60000); code = ps[0].evaluate("ASH.sys.net.code")
     for g in ps[1:]: join(g, code)
     return code
-def join(g, code): g.fill('#pcode', code); g.click('#pjoin'); g.wait_for_function("ASH.sys.net.role==='guest'&&ASH.sys.net.seat>0", timeout=60000)
+def join(g, code): g.fill('#pcode', code); g.click('#pjoin'); g.wait_for_function("ASH.sys.net.role==='guest'&&ASH.sys.net.seat>0", polling=100, timeout=60000)
 def begin(ps):
-    ps[0].wait_for_function(f"document.querySelectorAll('#plist li').length==={len(ps)}", timeout=20000); ps[0].click('#pstart')
-    for g in ps[1:]: g.wait_for_function("ASH.s.running", timeout=20000)
+    ps[0].wait_for_function(f"document.querySelectorAll('#plist li').length==={len(ps)}", polling=100, timeout=20000); ps[0].click('#pstart')
+    for g in ps[1:]: g.wait_for_function("ASH.s.running", polling=100, timeout=20000)
     for g in ps: clock(g)
     go(ps, .8)
 S = lambda g, e='ASH.s': g.evaluate(e)
@@ -90,8 +90,8 @@ with game(pages=4, init=FAKE) as ps:
     ps[2].evaluate("ASH.sys.net.quit()"); ps[0].wait_for_timeout(100); ps[0].evaluate(QUIET); rest = [ps[0], ps[1], four]; go(rest, .5, 40); check('guest leaving just disappears', [S(p, 'ASH.ctx.mates.length') for p in rest] == [2] * 3 and all(S(p)['running'] for p in rest))
     for p in rest: p.evaluate("ASH.set({hp:0})")
     go(rest, 4, 40); check('all down ends the run', not any(S(p)['running'] for p in rest) and S(rest[0], 'ASH.sys.net.phase') == 'lobby')
-    ps[2].evaluate("ASH.sys.net.test.joinGame('" + code + "')"); ps[2].wait_for_function("ASH.sys.net.seat>0", timeout=20000); ps[0].evaluate("ASH.sys.net.quit()")
+    ps[2].evaluate("ASH.sys.net.test.joinGame('" + code + "')"); ps[2].wait_for_function("ASH.sys.net.seat>0", polling=100, timeout=20000); ps[0].evaluate("ASH.sys.net.quit()")
 with game(pages=2, init=CLOCK) as ps:
     ps[0].click('#coop'); ps[0].click('#phost'); ps[0].wait_for_function("ASH.sys.net.role==='host'"); code = S(ps[0], 'ASH.sys.net.code')
-    ps[0].evaluate("()=>{const r=ASH.sys.net.test.r,o=r.presence;r.presence=(p)=>o({...p,v:99})}"); ps[0].wait_for_timeout(400); ps[1].click('#coop'); ps[1].fill('#pcode', code); ps[1].click('#pjoin'); ps[1].wait_for_function("document.getElementById('pnote').textContent.includes('versions')", timeout=15000); check('wrong version is explained', True)
+    ps[0].evaluate("()=>{const r=ASH.sys.net.test.r,o=r.presence;r.presence=(p)=>o({...p,v:99})}"); ps[0].wait_for_timeout(400); ps[1].click('#coop'); ps[1].fill('#pcode', code); ps[1].click('#pjoin'); ps[1].wait_for_function("document.getElementById('pnote').textContent.includes('versions')", polling=100, timeout=15000); check('wrong version is explained', True)
 done()

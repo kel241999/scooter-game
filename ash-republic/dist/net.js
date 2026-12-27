@@ -326,7 +326,9 @@ export function createNet(ctx) {
   $("party").onkeydown = (e) => { e.stopPropagation(); if (e.key === "Escape") $("pclose").click(); if (e.key === "Enter" && e.target.id === "pcode") $("pjoin").click(); };
   setInterval(() => { if (r && !inRun) { pump(); beat(); if (role === "guest" && now() - (host()?.at ?? now()) > LOST) over_("The host has gone."); } }, 100);
 
-  return Object.assign(api, {
+  /* keeps the getters live, which Object.assign would not */
+  const live = (o) => Object.defineProperties(api, Object.getOwnPropertyDescriptors(o));
+  return live({
     always, hud, view, end, clear() { strip(); buried.clear(); hits.clear(); cleared = role === "guest" ? cleared : 0; },
     get code() { return code; }, get seat() { return seat; }, get bytes() { return size; }, get phase() { return phase; },
     /* for the tests */

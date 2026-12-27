@@ -400,7 +400,7 @@ function walker(a, d, dt) {
 /* nobody stands inside anybody. The big ones push, the others give way; a teammate is pushed on his own screen */
 function apart(a, q, d = a.p.distanceTo(q.p)) { const x = a.p.x - q.p.x, z = a.p.z - q.p.z, m = a.r + 0.36; if (d < m && d > 0.01 && a.rise < 0.4) { const w = (m - d) / d; if (a.big) { if (q === player) solidMove(player, -x * w, -z * w); } else if (a.nid === undefined) { a.p.x += x * w; a.p.z += z * w; } } }
 function crowd(dt) {
-  if (guest()) return sys.net.puppets(dt);
+  if (guest()) return sys.net.puppets?.(dt);
   for (const a of foes) { const t = a.tgt = prey(a), d = a.p.distanceTo(t.p); a.cd -= dt; a.stun -= dt; if (!a.z && d < (sneak ? (backstab(a) ? 1.1 : 5) : rules.detection) && clear(a.p, t.p, 1.3)) a.alert = true; if (a.z) a.alert = true;
     if (a.rise > 0 || a.stun > 0) a.want = 0; else if (a.z) walker(a, d, dt); else soldier(a, d, dt); a.sp = damp(a.sp, a.want || 0, 7, dt); const f = exp(-dt * 7); if (abs(a.vx) + abs(a.vz) > 0.02) { solidMove(a, a.vx * dt, a.vz * dt); a.vx *= f; a.vz *= f; }
     for (const b of foes) if (a.id < b.id) { const x = a.p.x - b.p.x, z = a.p.z - b.p.z, q = hypot(x, z) || 0.01, m = (a.r + b.r) * 1.15; if (q < m) { const w = ((m - q) / q) * 0.5, u = a.big ? 0.1 : b.big ? 1.9 : 1; if (!blocked(a.p.x + x * w * u, a.p.z + z * w * u, 0.2)) { a.p.x += x * w * u; a.p.z += z * w * u; } if (!blocked(b.p.x - x * w * (2 - u), b.p.z - z * w * (2 - u), 0.2)) { b.p.x -= x * w * (2 - u); b.p.z -= z * w * (2 - u); } } }
