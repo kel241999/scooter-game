@@ -11,7 +11,16 @@ let ray;
 export function rayOn(on) { if (!ac) return; if (on && !ray) { const a = ac.createOscillator(), b = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter(); a.type = "sawtooth"; b.type = "square"; a.frequency.value = 116; b.frequency.value = 233.6; f.type = "bandpass"; f.frequency.value = 900; f.Q.value = 2.2; g.gain.value = 0.0001; g.gain.exponentialRampToValueAtTime(0.17, ac.currentTime + 0.06); a.connect(f); b.connect(f); f.connect(g).connect(out.in); const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 27; lg.gain.value = 420; l.connect(lg).connect(f.frequency); a.start(); b.start(); l.start(); ray = [a, b, l, g]; } if (!on && ray) { const [a, b, l, g] = ray; g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.04); for (const o of [a, b, l]) o.stop(ac.currentTime + 0.25); ray = null; } }
 export function play(k, v = 1, pan = 0) {
   if (!ac || !on || ac.state !== "running") return; const p = { pan }, r = 0.94 + Math.random() * 0.12;
-  if (k === "musket") { hiss(9000, 240, 0.4, 1.5 * v, 0.34, { ...p, send: 0.9 }); hiss(900, 60, 0.6, 1.3 * v, 0.6, { ...p, send: 0.6 }); tone("sine", 150 * r, 34, 1.3 * v, 0.28, p); }
+  if (k === "cannon") {
+    hiss(3600,100,.45,1.6*v,.64,{...p,send:1});
+    tone("sine",107,24,1.75*v,.72,p);
+    hiss(760,90,.55,.75*v,.8,{...p,at:.17,send:.8});
+  }
+  else if (k === "lever") {
+    hiss(4300,1800,2,.23*v,.065,p);
+    hiss(3100,920,2,.33*v,.055,{...p,at:.095});
+  }
+  else if (k === "musket") { hiss(9000, 240, 0.4, 1.5 * v, 0.34, { ...p, send: 0.9 }); hiss(900, 60, 0.6, 1.3 * v, 0.6, { ...p, send: 0.6 }); tone("sine", 150 * r, 34, 1.3 * v, 0.28, p); }
   else if (k === "pistol") { hiss(11000, 420, 0.5, 1.05 * v, 0.20, { ...p, send: 0.75 }); tone("sine", 210 * r, 52, 0.8 * v, 0.16, p); }
   else if (k === "shotgun") { hiss(7000, 160, 0.4, 1.8 * v, 0.45, { ...p, send: 1 }); tone("sine", 120 * r, 26, 1.6 * v, 0.4, p); }
   else if (k === "judgment") { hiss(12000, 180, 0.5, 1.6 * v, 0.6, { ...p, send: 1.2 }); tone("sine", 190, 24, 1.7 * v, 0.75, p); tone("sawtooth", 1400, 70, 0.22 * v, 0.55, { ...p, send: 1 }); tone("triangle", 523, 520, 0.16 * v, 1.3, { ...p, send: 1.4 }); tone("triangle", 784, 780, 0.12 * v, 1.5, { ...p, send: 1.4 }); }

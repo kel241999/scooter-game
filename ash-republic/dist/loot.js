@@ -1,3 +1,4 @@
+import { artillery } from "./ordnance.js";
 /* loot: what the dead leave behind, strongboxes, and the small list of what you just picked up.
    Shapes and materials are made once and shared. Each kind of pickup is one instanced draw. */
 import { hook } from "./engine.js";
@@ -129,7 +130,7 @@ function shapes(T) {
     for (const z of [0.012, D - 0.012]) l.board(M, 0, 0.016, z, W + 0.012, 0.03, 0.03); l.board(BRASS, 0, 0.0, D + 0.014, 0.07, 0.13, 0.022); l.add(new T.TorusGeometry(0.02, 0.007, 5, 10), DARK, [0, -0.045, D + 0.026]);
     return { body: a.done(), lid: l.done() };
   }
-  return { G: { scrap: scrap(), ember: ember(), powder: powder(), tonic: tonic(), item: gear(), chest: [1, 2, 3].map(strongbox) }, HI };
+  return { G: { ...artillery(T,build,IRON,BRASS,wood,DARK), scrap: scrap(), ember: ember(), powder: powder(), tonic: tonic(), item: gear(), chest: [1, 2, 3].map(strongbox) }, HI };
 }
 
 /* one material for all of it: vertex colour, a little grain, and a thin rim so shapes read at night */
@@ -271,7 +272,7 @@ export function createLoot(ctx) {
     if (eligible.length && (ctx.guns.filter(ctx.owns).length === 1 || roll < .45)) {
       unlockGun(eligible[Math.floor(random()*eligible.length)]);
     } else if (roll < .73 && (eligible.length || roll >= .36)) {
-      ctx.refill();
+      ctx.refill(); ctx.sys.ordnance?.supply();
       feed("powder", "All guns loaded");
       ctx.notify("Ammo cache · All guns loaded", 2);
     } else if (roll >= .73) {
@@ -361,6 +362,7 @@ export function createLoot(ctx) {
     for (const kind in N.extra) { const c = N.extra[kind] * k * (kind === "tonic" ? (hurt < 0.5 ? 1.6 : hurt > 0.95 ? 0.5 : 1) : 1); if (r < c) { drop(kind, at, { luck: head ? N.headLuck : 0 }); break; } r -= c; }
   }
   return {
+    artillery:{cannon:G.cannon,ball:G.ball,mat},
     drop, chest, collectAll, nearest, take, clear, kill, hud,
     get pickups() { return list; }, get chests() { return chests; },
     start(mode) { if (mode === "story") for (const [x, z, yaw, tier] of SPOTS) chest(pa.set(x, 0, z), tier, yaw); },

@@ -44,6 +44,7 @@ export function survey(ctx) {
     ink.font="bold 22px Georgia";ink.fillStyle="#ffedbd";ink.fillText("N ↑",26,45);
     if(age<30) for(const p of contacts) dot(p,"#d44230",p.big?12:7);
     for(const c of ctx.sys.loot.chests) if(!c.opened && grid[Math.floor((c.p.z+21.5)/2)*22+Math.floor((c.p.x+22)/2)]==="1") dot(c.p,"#ffcf47",9,true);
+    for (const g of ctx.sys.ordnance.posts) dot(g.p,"#84c3fa",9,true);
     const grave=ctx.sys.loot.grave;
     if(grave) dot(grave,"#dcb0ff",10,true);
     if(pin) {
