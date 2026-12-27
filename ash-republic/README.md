@@ -1,10 +1,16 @@
 # Ash Republic: The Long Night
-Alternate history, Virginia, 1868. Former Union scout Isaiah Reed joins an uprising after a Confederate victory. Story: free Ruth and Eli at Bell's Crossing, then beat General Vale. Outbreak: waves of the undead, a boss every second wave (Warden, Choir, Goliath). Try every weapon: a proving ground with everything unlocked, nothing saved. Grant is the planned final opponent, not playable yet.
+Alternate history, Virginia, 1868. Former Union scout Isaiah Reed joins an uprising after a Confederate victory. Story: free Ruth and Eli at Bell's Crossing, defeat General Vale, then follow Ruth’s family register to the field telegraph. Stay within the marked circle for 12 seconds in total and defeat the Choir. Outbreak: waves of the undead, a boss every second wave (Warden, Choir, Goliath). Try every weapon: a proving ground with everything unlocked, nothing saved. Grant is the planned final opponent, not playable yet.
 
 ## Run it
 `python3 -m http.server 8000` in this folder, then open http://localhost:8000/dist/. No build step. Needs WebGL2 and DecompressionStream (iOS 16.4 or newer). three.js is r160.
 
+## Field notes
+- Between Outbreak waves, tap a supply or press Z for Powder (+25% damage), X for Plate (30% less damage taken), or B for Tonic (double stamina regeneration). The selection lasts one wave and defaults to Powder.
+- Cycle Weather from the main or pause menu. Auto moves through rain, sleet, snow, fog and clear skies in 75-second intervals. Select a fixed condition to keep it for the session.
+- Judgment adds a 3.5 m blast at its first impact. Cover blocks splash damage. Fatal close-range blade and heavy firearm hits can sever limbs on ordinary enemies. Turn Blood off to disable severing.
+
 ## Files in dist
+- `story.js` manages objectives, props, dialogue and the telegraph defense.
 - `engine.js` renderer, sky, fog, surfaces, and the film stage (occlusion, bloom, light shafts, tone, grade). `GFX.level` 0 light, 1 good, 2 full; `pace()` lowers it when a phone is too slow.
 - `world.js` the town, road, grass, trees, and `walls` / `posts` (what blocks). `rayWorld()` stops bullets, `clear()` is line of sight.
 - `people.js` unpacks the bodies, the shared cloth/skin/metal/wood shader, the 21-bone skeleton (`Body.solve`), walking (`stride`) and falling (`Fall`, a verlet ragdoll).
