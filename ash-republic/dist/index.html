@@ -110,6 +110,24 @@
     #hud #squad { right: calc(18px + var(--r)); top: calc(96px + var(--t)); width: 134px; font-size: 12px; }
     @media (orientation: portrait) { #hud #event { top: calc(158px + var(--t)); } #hud #squad { top: calc(152px + var(--t)); } }
     @media (orientation: landscape) and (max-height: 480px) { #hud #feed { top: calc(96px + var(--t)); } }
+    /* co-op */
+    #party { position: fixed; inset: 0; z-index: 6; overflow: auto; background: #0b1012f5; padding: calc(16px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l)); font: 14px/1.4 system-ui, Arial, sans-serif; }
+    #party, #party * { touch-action: pan-y; } #party > div { max-width: 620px; margin: 0 auto; }
+    #party header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; } #party p { max-width: none; font: inherit; margin: 8px 0; text-shadow: none; }
+    #party input { font: 600 17px system-ui, Arial, sans-serif; color: var(--ink); background: #1b2529; border: 1px solid #eed6a35e; border-radius: 3px; padding: 9px 11px; min-height: 44px; width: 100%; min-width: 0; user-select: text; -webkit-user-select: text; touch-action: auto !important; }
+    #party input:focus-visible { outline: 2px solid var(--gold); } #party label { display: block; color: #d8c9ae; font-size: 13px; }
+    #pdoor { display: grid; gap: 12px; } #pdoor > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; } #pcode { text-transform: uppercase; letter-spacing: 0.3em; }
+    #party .go { background: #e9c898; color: #221410; }
+    #pbig { font: normal 58px/1 Georgia, serif; letter-spacing: 0.16em; color: var(--gold); user-select: text; -webkit-user-select: text; }
+    #plobby { display: grid; gap: 10px; } #plobby > div { display: flex; gap: 8px; flex-wrap: wrap; } #plobby ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; } #plobby li { padding: 8px 10px; background: #1b2529; border-left: 4px solid; overflow: hidden; } #plobby li small { opacity: 0.75; margin-left: 6px; }
+    #pnote { min-height: 1.4em; color: #ffda94; }
+    @media (orientation: landscape) and (max-height: 480px) { #plobby { grid-template-columns: auto 1fr; align-items: center; } #plobby ul, #plobby #pbtn { grid-column: 1/-1; } #pbig { font-size: 50px; } }
+    #radar u.mate { background: #7fd0ff; } #radar u.down { background: #fff; box-shadow: 0 0 0 2px #d43c2a; }
+    #squad div { margin-bottom: 5px; } #squad span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } #squad .bar { height: 4px; margin: 2px 0 0; } #squad .down { color: #ff8a70; }
+    #tags { inset: 0; overflow: hidden; } #tags div { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12px; font-weight: 600; } #tags .down { background: #a6321fe0; color: #fff !important; padding: 4px 8px; border-radius: 3px; border: 1px solid #ffd9c8; font-size: 13px; }
+    #hud #downed { left: 50%; transform: translateX(-50%); top: 58%; width: min(300px, 74vw); text-align: center; padding: 8px 12px; background: #10171ae0; border-radius: 3px; border: 1px solid #ff8a7080; font-size: 13px; line-height: 1.35; } #downed b { display: block; font: normal 20px Georgia, serif; color: #ffb39f; } #downed .bar b { height: 100%; background: #94b696; }
+    #hud:has(#supplies:not([hidden])) #downed { top: auto; bottom: calc(6px + var(--b)); }
+    @media (orientation: portrait) { #hud #squad { top: calc(190px + var(--t)); } #hud #downed { top: 48%; } }
   </style>
   <div id="load"><div>Bell’s Crossing</div><i><b id="lb"></b></i></div>
   <section id="menu">
@@ -138,6 +156,8 @@
     <div id="feed" role="log" aria-label="Pickups"></div>
     <div id="event" role="status" hidden></div>
     <div id="squad" hidden></div>
+    <div id="tags"></div>
+    <div id="downed" role="status" hidden><b></b><span></span><span class="bar"><b></b></span></div>
     <aside id="supplies" hidden aria-label="Outbreak supplies">
       <div id="forecast"></div>
       Choose one for the next wave · <span id="countdown"></span>
@@ -152,6 +172,23 @@
     <button id="back">Close</button>
     <div id="view"><h2 id="vname"></h2></div>
     <div id="shelf"><div id="tabs" role="group" aria-label="Kit sections"></div><div id="level"></div><p id="progress"></p><div id="list"></div><div id="save"></div></div>
+  </section>
+  <section id="party" hidden aria-label="Co-op">
+    <div>
+      <header><h2>Co-op Outbreak</h2><button id="pclose">Close</button></header>
+      <div id="pdoor">
+        <label>Your name<input id="pname" maxlength="12" autocomplete="off" spellcheck="false" /></label>
+        <div><label>Start a game for up to four<button id="phost" class="go" style="width: 100%">Host a game</button></label></div>
+        <div><label>Code from a friend<input id="pcode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" /></label><button id="pjoin">Join</button></div>
+      </div>
+      <div id="plobby" hidden>
+        <div id="pbig"></div>
+        <p id="ptell"></p>
+        <ul id="plist"></ul>
+        <div id="pbtn"><button id="pstart" class="go">Start</button><button id="plevel"></button><button id="pleave">Leave</button></div>
+      </div>
+      <p id="pnote" role="status"></p>
+    </div>
   </section>
   <script src="./cover.js"></script>
   <script type="module" src="./game.js"></script>
