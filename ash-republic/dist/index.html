@@ -73,18 +73,35 @@
     #hud:has(#supplies:not([hidden])) :is(#tip,#ret) { visibility: hidden; }
     #hud:has(#supplies:not([hidden])) #notice { top: calc(46% - 61px); transform: translateY(-100%); font-size: 12px; }
     @media (max-height: 440px) and (orientation: landscape) { #supplies { top: 44%; width: 280px; padding: 6px; } }
+    #dispatch { left: 50%; transform: translateX(-50%); top: calc(54px + var(--t)); width: min(42vw, 430px); white-space: pre-line; text-align: center; padding: 7px 10px; background: #10171aeb; color: #f2e1be; border-left: 2px solid var(--gold); line-height: 1.35; }
+    #hud:has(#dispatch:not([hidden])) #tip { visibility: hidden; }
+    @media (orientation: portrait) {
+      #dispatch { top: calc(158px + var(--t)); width: 90vw; }
+      #hud:has(#dispatch:not([hidden])) #notice { top: 39%; }
+    }
+    @media (orientation: landscape) and (max-height: 480px) {
+      #menu { justify-content: safe center; padding-block: 8px; }
+      #menu h1 { font-size: 40px; margin-bottom: 5px; }
+      #menu h1 span { display: inline; margin-left: 8px; }
+      #menu p { max-width: min(540px, 85vw); line-height: 1.25; }
+      #opts { gap: 4px; }
+      #opts button { padding: 5px 7px; }
+      #dispatch { top: calc(88px + var(--t)); width: min(70vw, 450px); padding: 4px 7px; font-size: 11px; }
+      #hud:has(#dispatch:not([hidden])) #notice { top: 60%; font-size: 12px; }
+    }
   </style>
   <div id="load"><div>Bell’s Crossing</div><i><b id="lb"></b></i></div>
   <section id="menu">
     <h1 id="title">Ash<span>Republic</span></h1>
     <p id="story"></p>
     <div id="choices"><button id="go">Story: Bell’s Crossing</button><button id="last">Outbreak</button><button id="range">Try every weapon</button><button id="open">Armory</button></div>
-    <div id="opts"><button id="oAim"></button><button id="oBlood"></button><button id="oSound"></button><button id="oGfx"></button></div>
+    <div id="opts"><button id="oAim"></button><button id="oBlood"></button><button id="oSound"></button><button id="oGfx"></button><button id="oWeather" hidden></button></div>
     <div id="rank"></div>
   </section>
   <section id="hud" hidden>
     <div id="left"><div id="label"></div><span class="bar"><b id="hp"></b></span><span class="bar"><b id="st"></b></span><span class="bar" style="height: 3px"><b id="xp"></b></span><div id="goal"></div></div>
     <div id="bossbar" hidden><div id="bossname"></div><span class="bar"><b id="life"></b></span></div>
+    <div id="dispatch" role="status" hidden></div>
     <div id="tip" role="status"></div><div id="notice" role="status"></div><div id="radar"></div>
     <div id="ret"><i></i><i></i><i></i><i></i><i></i></div><div id="hitm"></div><div id="arc"></div>
     <div id="ammo"></div>
