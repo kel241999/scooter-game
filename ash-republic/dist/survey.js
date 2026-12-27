@@ -8,8 +8,19 @@ export function survey(ctx) {
   let pin, flight, wait=0, contacts=[], center, radius, grid, age=0;
   const ready=()=>!flight && wait<=0;
   const here=()=>ctx.player.p;
+  function savePin() {
+    if (ctx.inTrial()) return;
+    if (pin) P.chartPin = [pin.x, pin.z];
+    else delete P.chartPin;
+    ctx.save();
+  }
   function start() {
     contacts=[]; wait=0; flight=pin=null;
+    const saved = P.chartPin;
+    if (!ctx.inTrial() && Array.isArray(saved) && saved.length === 2 &&
+        saved.every(Number.isFinite) && Math.abs(saved[0]) <= 21 && saved[1] >= -21 && saved[1] <= 22) {
+      pin = V(saved[0], 0, saved[1]);
+    }
     const old=P.chart;
     grid=typeof old==="string" && /^[01]{484}$/.test(old) ? old.split("") : Array(484).fill("0");
     reveal(here(),4);
@@ -75,9 +86,10 @@ export function survey(ctx) {
     const b=canvas.getBoundingClientRect();
     pin=V(max(-21,min(21,((e.clientX-b.left)*600/b.width-300)/13)),0,
       max(-21,min(22,((e.clientY-b.top)*600/b.height-294)/13)));
+    savePin();
     paint();
   };
-  $("erasePin").onclick=()=>{pin=null;paint()};
+  $("erasePin").onclick=()=>{pin=null;savePin();paint()};
   $("sendBird").onclick=()=>{
     if(!ready() || !pin)return;
     center=pin.clone();radius=range();
