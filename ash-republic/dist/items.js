@@ -398,7 +398,7 @@ export function createItems(ctx) {
   }
 
   return {
-    give, roll, add, equip, unequip, salvage, salvageLow, compare, upgrade, level, cost, numbers, total, worth,
+    give, roll, add, equip, unequip, salvage, salvageLow, compare, improve: upgrade, level, cost, numbers, total, worth,
     color: (r) => COLORS[r] || COLORS[0], label: (r) => RARITY[r] || RARITY[0], model: gearModel, slots: { ...SLOTS }, uniques: Object.keys(UNIQUES), size: BAG,
     get balance() { const S = state(); return { scrap: S.scrap, ember: S.ember }; }, get bag() { return state().bag; }, get worn() { return state().on; },
     filters,

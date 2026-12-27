@@ -318,7 +318,8 @@ export function createNet(ctx) {
     $("plist").replaceChildren(...rows.map(([n, s, x]) => { const l = document.createElement("li"), t = document.createElement("small"); l.style.borderColor = COLORS[s] || "#888"; t.textContent = x; l.append(n, t); return l; }));
     $("pstart").hidden = $("plevel").hidden = !H || inRun; $("plevel").textContent = "Difficulty: " + $("outbreakDifficulty").textContent; $("pleave").hidden = inRun;
   }
-  $("coop").hidden = false; $("pname").value = clean(P.net?.name);
+  /* parked: unfinished testing. Open the game with ?coop=1 to work on it */
+  $("coop").hidden = !(self.ASH_LOCAL || new URLSearchParams(location.search).has("coop")); $("pname").value = clean(P.net?.name);
   $("coop").onclick = () => { $("party").hidden = false; if (!role) note = ""; render(); if (!role && !room) { note = "Looking for the co-op service…"; render(); transport().then((t) => { room = t; if (!role && !working) say(t ? "" : NOPE); }); } };
   $("pclose").onclick = () => ($("party").hidden = true);
   $("pname").onchange = () => { const n = clean($("pname").value); $("pname").value = n; P.net = { ...(P.net && typeof P.net === "object" ? P.net : {}), name: n }; ctx.save(); };

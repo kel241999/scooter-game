@@ -4,6 +4,11 @@ Alternate history, Virginia, 1868. Former Union scout Isaiah Reed joins an upris
 ## Run it
 `python3 -m http.server 8000` in this folder, then open http://localhost:8000/dist/. No build step. Needs WebGL2 and DecompressionStream (iOS 16.4 or newer). three.js is r160.
 
+## Systems
+Loot, gear, weapon upgrades, pets, challenges and events each have a file in `dist/` (`loot.js`, `items.js`, `pets.js` with `petmodels.js`, `deeds.js`) and plug into `game.js` as described in `SYSTEMS.md`. Open the armory for Gear, Workbench, Pets and Challenges. Tests: `python3 test/<name>.py`.
+
+Parked: co-op Outbreak (`net.js`). The code is in place but its play test has not passed yet. Its button only shows with `?coop=1`.
+
 ## Difficulty
 Tap the difficulty beside Campaign or Outbreak to cycle Easy, Medium and Hard before starting. Each mode remembers its own choice. Old saves default to Medium. Pausing keeps the current difficulty, and the proving ground stays independent.
 

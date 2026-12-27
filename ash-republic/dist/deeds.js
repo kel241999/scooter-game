@@ -366,7 +366,7 @@ export function createDeeds(ctx) {
     always(dt) { if (ctx.over && (ev || held)) stop(); breathe(dt); },
     hud() { if (ev) banner(); },
     kill(a, o = {}) {
-      if (o.by === false || !counts()) return; const { how, k } = o, d = a.p.distanceTo(ctx.player.p);
+      if (o.by === false || !counts()) return; const { how, k } = o, d = Math.hypot(a.p.x - ctx.player.p.x, a.p.z - ctx.player.p.z);
       if (a.z) count("kills"); if (a.role === "runner") count("runner"); if (a.role === "guard") count("guards"); if (a.big || a.role === "vale") count("boss");
       if (how === "blade" || how === "star") count("blade"); else if (how === "judgment") count("judgment"); else if (how === "ray") count("ray"); else count("iron");
       if (how === "star") count("star"); if (k === "head" && how !== "blade" && how !== "star") count("head"); if (d > 12) count("far"); if (d <= 4) count("close"); if (ctx.sneak) count("quiet"); count("streak", ++streak);

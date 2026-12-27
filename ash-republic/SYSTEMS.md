@@ -15,6 +15,7 @@ Any system may call `ctx.run("loot", ...)`, `ctx.run("upgrade", ...)`, `ctx.run(
 `ctx.P` is the saved profile. Keep your own state under one key: `P.items`, `P.loot`, `P.pets`, `P.deeds`, `P.net`. Fill in what is missing when you load (old saves have none of it), check types, never throw. Read `ctx.P.<key>` fresh each time: the proving ground swaps the contents and puts them back. `ctx.save()` writes; it does nothing in the proving ground (`ctx.inTrial()`).
 
 ## Between systems
+- Never give a public function the name of a hook: `run()` would call it.
 - `sys.items.give({ scrap, ember })` · `sys.items.roll({ luck = 0, slot })` makes an item without keeping it · `sys.items.add(item)` true when kept, false when the bag is full (then it becomes scrap) · `sys.items.color(rarity)` css colour · items look like `{ id, slot, rarity 0..4, name, ... }`.
 - `sys.loot.drop(kind, pos, opts)` puts a pickup in the world. kinds: "scrap", "ember", "powder", "tonic", "item". `sys.loot.chest(pos, tier)` places a chest.
 - `sys.pets.unlock(id)` true when new · `sys.pets.ids` · `sys.pets.active` id or null · `sys.pets.make(id)` gives `{ group, update(dt, pos, yaw, speed), free() }`, also used for a teammate's pet.
