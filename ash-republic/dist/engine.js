@@ -211,6 +211,12 @@ export function setWeather(name) {
 const roofMap = new Uint8Array(256 * 256);
 const roofs = new T.DataTexture(roofMap, 256, 256, T.RedFormat);
 roofs.needsUpdate = true;
+export function swapRoofMap(other) {
+  const previous = roofMap.slice();
+  roofMap.set(other);
+  roofs.needsUpdate = true;
+  return previous;
+}
 export function shelter(x, z, width, depth, height) {
   const left = Math.max(0, Math.floor(128 + 4*x - 2*width));
   const right = Math.min(256, Math.ceil(128 + 4*x + 2*width));

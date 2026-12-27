@@ -1,5 +1,5 @@
 /* world: Bell's Crossing, Virginia. Houses, road, woods, grass, and what stands in the way. */
-import { T, scene, tex, surface, hook, PACKED, U, renderer, shelter } from "./engine.js";
+import { T, scene, tex, surface, hook, PACKED, U, renderer, shelter, swapRoofMap } from "./engine.js";
 const { sin, cos, abs, max, min, PI, hypot } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 let seed = 83; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * R();
 /* solid boxes: x, z, half width, half depth, height. soft: things you walk around, bullets may still hit them */
@@ -151,29 +151,68 @@ const pane = (lit) => hook(new T.MeshStandardMaterial({ color: 0x0c0d0f, roughne
 });
 M.glass = pane(1); M.pane = pane(0);
 function flush(from, into) { for (const k in from) { const b = from[k], g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(b.p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(b.n, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(b.u, 2)); g.setAttribute("color", new T.Float32BufferAttribute(b.c, 3)); g.setIndex(b.i); const m = new T.Mesh(g, M[k]); m.castShadow = !["glass", "pane", "flame"].includes(k); m.receiveShadow = true; into.add(m); } }
-flush(bins, scene); flush(penBins, gate); scene.add(gate); setGate(true);
+const town = new T.Group(); scene.add(town); flush(bins, town); flush(penBins, gate); scene.add(gate);
 
 // Stacked tobacco hogsheads divide the loading yard into two fighting lanes.
-const yard = new T.Group(), yardWalls = [];
+const yard = new T.Group();
+const layoutLists = [walls, posts, lamps, fires];
+const townLayout = layoutLists.map(list => list.splice(0));
+const townRoof = swapRoofMap(new Uint8Array(256 * 256));
 for (const k in bins) delete bins[k];
+
+// Quarters and cookhouse face a common green. Across the fields stands the drying barn.
+for (const x of [-14, -7, 0]) {
+  house(x, 12, PI, 4.4, 3.6, 2.1, { wall: "barn", chim: 1, tint: .72, win: 2 });
+}
+house(-13, -8, PI/2, 6, 4, 2.7, { wall: "barn", chim: 1, tint: .65 });
+house(12, -13, 0, 9, 5, 4.8, { wall: "barn", barn: 1, gable: 3.4 });
+house(-10, -19, 0, 10, 5, 4.5, { porch: 1, two: 1, win: 4, lamp: 1 });
+for (const x of [5, 7, 9, 11, 13]) {
+  for (let z=0; z<=12; z+=1.1) {
+    box("beam", x, .46, z, .055, .92, .055);
+    for (const side of [-1, 1]) {
+      box("hay", x+side*.22, .53, z, .55, .06, .32, {rz:side*.37,c:[.28,.47,.19]});
+    }
+  }
+}
+// Open-sided packing shed where Ruth stashes the friends’ supplies.
+for (const x of [3, 7]) for (const z of [-6, -3]) {
+  box("beam", x, 1.4, z, .22, 2.8, .22);
+  posts.push([x,z,.16]);
+}
+box("shingle",5,2.85,-4.5,5.1,.16,4.2,{rx:.12});
+shelter(5,-4.5,5.1,4.2,2.85);
+crate(6,0,-5,1,0);
+for (const [x,z] of [[4,-3],[-6,9],[12,-10],[-12,-6]]) {
+  box("beam",x,1.15,z,.14,2.3,.14);
+  lamp(x,2.2,z,true);
+  posts.push([x,z,.12]);
+}
 for (const [x, z, count] of [[-1.9, 3.4, 3], [2.4, -8.5, 3], [2, 10, 2]]) {
   for (let i = 0; i < count; i++) {
     const cz = z + i * 1.04;
     pole("plank", V(x, 0, cz), V(x, 1.22, cz), .51, .50, { n: 12 });
     for (const y of [.15, .96]) pole("iron", V(x, y, cz), V(x, y+.055, cz), .52, .52, { n: 12 });
   }
-  yardWalls.push([x, z+(count-1)*.52, .52, count*.52, 1.22]);
+  walls.push([x, z+(count-1)*.52, .52, count*.52, 1.22]);
 }
 flush(bins, yard);
 scene.add(yard);
 yard.visible = false;
+const yardRoof = swapRoofMap(townRoof);
+const yardLayout = layoutLists.map((list,i) => list.splice(0,list.length,...townLayout[i]));
 export function setYard(active) {
   if (yard.visible === active) return;
+  setGate(false);
+  const old = active ? townLayout : yardLayout;
+  const next = active ? yardLayout : townLayout;
+  layoutLists.forEach((list,i) => {
+    const shared = list.filter(item => !old[i].includes(item));
+    list.splice(0,list.length,...next[i],...shared);
+  });
   yard.visible = active;
-  for (const wall of yardWalls) {
-    if (active) walls.push(wall);
-    else walls.splice(walls.indexOf(wall), 1);
-  }
+  town.visible = !active;
+  swapRoofMap(active ? yardRoof : townRoof);
 }
 
 /* ---------- ground ---------- */
