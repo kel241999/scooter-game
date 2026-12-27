@@ -7,8 +7,8 @@ export const guns = [
   { id: "colt", name: "Colt Army 1860", desc: "Six-shot cap and ball revolver.", damage: 42, cap: 6, reload: 3.4, delay: 0.27, range: 34, spread: 0.010, kick: 0.034, xp: 65, tier: 1, smoke: 0.6, side: 1 },
   { id: "spencer", name: "Spencer carbine", desc: "Seven shots from a tube in the stock.", damage: 78, cap: 7, reload: 3.7, delay: 0.52, range: 56, spread: 0.005, kick: 0.045, xp: 260, tier: 2, smoke: 0.9 },
   { id: "henry", name: "Henry 1860", desc: "Fifteen shots, brass frame, lever action.", damage: 58, cap: 15, reload: 4.6, delay: 0.30, range: 52, spread: 0.006, kick: 0.034, xp: 650, tier: 3, smoke: 0.7 },
-  { id: "shotgun", name: "Coach gun, 10 gauge", desc: "Two barrels of buckshot. Close work.", damage: 21, pellets: 9, cap: 2, reload: 2.7, delay: 0.34, range: 20, spread: 0.055, kick: 0.085, xp: 420, tier: 3, smoke: 1.7 },
-  { id: "judgment", name: "Judgment", desc: "Isaiah’s own. A rifle rebuilt around an ember from the Lazarus vault. Goes through everyone in line, then jumps to whoever stands near. Every kill feeds it.", damage: 190, cap: 5, reload: 0, delay: 0.62, range: 90, spread: 0, kick: 0.075, xp: 0, tier: 1, wild: 1, charge: 1 },
+  { id: "shotgun", name: "Coach gun, 10 gauge", desc: "Two barrels of buckshot. Devastating inside 5 m.", damage: 21, pellets: 9, cap: 2, reload: 2.7, delay: 0.34, range: 20, spread: 0.055, kick: 0.085, xp: 420, tier: 3, smoke: 1.7 },
+  { id: "judgment", name: "Judgment", desc: "Isaiah’s own. A rifle rebuilt around an ember from the Lazarus vault. Goes through everyone in line, then jumps to whoever stands near. First impact blasts a 3.5 m radius. Other kills feed it.", blast: 3.5, damage: 190, cap: 5, reload: 0, delay: 0.62, range: 90, spread: 0, kick: 0.075, xp: 0, tier: 1, wild: 1, charge: 1 },
   { id: "raygun", name: "Lazarus ray", desc: "Brass, glass and something green. Hold to burn. Whoever it finishes turns to ash. Let it cool before it chokes.", damage: 165, cap: 100, reload: 2.4, delay: 0, range: 40, spread: 0, kick: 0, xp: 300, tier: 3, wild: 1, beam: 1, side: 1, how: "or beat the Warden" },
 ];
 export const blades = [

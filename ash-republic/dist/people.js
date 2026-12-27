@@ -100,6 +100,42 @@ const ta = V(), tb = V(), tc = V(), td = V(), qa = new T.Quaternion(), qb = new 
 /* two bones reaching from a to c, bending toward pole. gives the middle joint in out, may pull c in */
 function reach(a, c, l1, l2, pole, out) { ta.subVectors(c, a); let d = ta.length(); const m = (l1 + l2) * 0.9985; if (d > m) { c.copy(a).addScaledVector(ta, m / d); ta.subVectors(c, a); d = m; } d = max(d, abs(l1 - l2) + 0.01); ta.normalize(); const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(max(0, l1 * l1 - x * x)); tb.copy(pole).addScaledVector(ta, -pole.dot(ta)).normalize(); return out.copy(a).addScaledVector(ta, x).addScaledVector(tb, h); }
 const geoCache = {};
+// Bake one posed limb from the lowest detail mesh. The source geometry is shared.
+const pieceMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: T.DoubleSide });
+function limbMesh(mesh, first) {
+  const { attributes: a, index } = mesh.geometry;
+  const ids = new Int32Array(a.position.count).fill(-1);
+  const positions = [], colors = [], triangles = [], pt = V();
+  for (let v = 0; v < ids.length; v++) {
+    let weight = 0;
+    for (let k = 4 * v; k < 4 * v + 4; k++) {
+      const j = a.skinIndex.array[k];
+      if (j >= first && j < first + 4) weight += a.skinWeight.array[k];
+    }
+    if (weight < 128) continue;
+    ids[v] = positions.length / 3;
+    mesh.applyBoneTransform(v, pt.fromBufferAttribute(a.position, v));
+    positions.push(pt.x, pt.y, pt.z);
+    colors.push(a.color.getX(v), a.color.getY(v), a.color.getZ(v));
+  }
+  for (let k = 0; k < index.count; k += 3) {
+    const x = ids[index.array[k]], y = ids[index.array[k+1]], z = ids[index.array[k+2]];
+    if (x >= 0 && y >= 0 && z >= 0) triangles.push(x, y, z);
+  }
+  if (!triangles.length) return null;
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  g.setIndex(triangles);
+  g.computeVertexNormals();
+  g.computeBoundingBox();
+  const piece = new T.Mesh(g, pieceMat);
+  g.boundingBox.getCenter(piece.position);
+  g.center();
+  piece.castShadow = true;
+  return piece;
+}
+
 export class Body {
   constructor(name, scale = 1) {
     const K = loadModel(name); this.K = K; this.name = name; this.S = geoCache[name] ??= skeletonOf(K.J); this.scale = scale;
@@ -127,12 +163,52 @@ export class Body {
     for (let i = 0; i < 21; i++) { P[i].multiplyScalar(s).applyQuaternion(Y).add(pos); Q[i].premultiply(Y); }
     this.write();
   }
-  write() { const s = this.scale; for (let i = 0; i < 21; i++) { const k = i === 4 ? s * this.head : s; this.bones[i].matrixWorld.compose(this.P[i], this.Q[i], td.set(k, k, k)); } }
+  sever(first, velocity) {
+    if (this.piece) return;
+    const mesh = limbMesh(this.lod[2], first);
+    if (!mesh) return;
+    this.piece = { first, mesh, velocity, axis: this.P[first + 2].clone().sub(this.P[first]).normalize(), spin: V(6, 4, -8), landed: false };
+    this.root.add(mesh);
+    this.wound(first, this.P[first], 0.18);
+    this.write();
+  }
+  stepPiece(dt, block) {
+    const p = this.piece;
+    if (!p || p.landed) return;
+    const { mesh, velocity, spin } = p, pos = mesh.position;
+    velocity.y -= 9.8 * dt;
+    if (block(pos.x + velocity.x * dt, pos.z + velocity.z * dt, 0.08, pos.y)) {
+      velocity.x *= -0.3;
+      velocity.z *= -0.3;
+    }
+    pos.addScaledVector(velocity, dt);
+    mesh.rotateX(spin.x * dt).rotateY(spin.y * dt).rotateZ(spin.z * dt);
+    if (pos.y < 0.09) {
+      pos.y = 0.09;
+      velocity.multiplyScalar(0.32);
+      velocity.y *= -1;
+      spin.multiplyScalar(0.4);
+      if (velocity.y < 0.55) {
+        p.landed = true;
+        const axis = p.axis;
+        mesh.quaternion.setFromUnitVectors(axis.normalize(), V(0, 0, 1));
+        mesh.rotateOnWorldAxis(V(0, 1, 0), Math.atan2(velocity.x, velocity.z));
+      }
+    }
+  }
+  write() {
+    const s = this.scale, first = this.piece?.first;
+    for (let i = 0; i < 21; i++) {
+      const cut = first !== undefined && i >= first && i < first + 4;
+      const k = cut ? 0.001 : i === 4 ? s * this.head : s;
+      this.bones[i].matrixWorld.compose(this.P[cut ? first : i], this.Q[i], td.set(k, k, k));
+    }
+  }
   /* a point given in the standing body, carried by one bone */
   at(i, x, y, z, out) { return out.set(x, y, z).sub(this.S.B[i]).multiplyScalar(this.scale).applyQuaternion(this.Q[i]).add(this.P[i]); }
   detail(d, seen) { const k = d < 7.5 ? 0 : d < 17 ? 1 : 2; for (let i = 0; i < 3; i++) this.lod[i].visible = seen && i === k; }
   wound(i, p, r) { /* world point -> standing body */ const q = qb.copy(this.Q[i]).invert(), w = this.u.uW.value[this.wounds++ % 4]; ta.copy(p).sub(this.P[i]).applyQuaternion(q).divideScalar(this.scale).add(this.S.B[i]); w.set(ta.x, ta.y, ta.z, r); }
-  free() { scene.remove(this.root); this.mat.dispose(); this.sk.dispose(); }
+  free() { this.piece?.mesh.geometry.dispose(); scene.remove(this.root); this.mat.dispose(); this.sk.dispose(); }
 }
 
 /* ---------- poses ---------- */
