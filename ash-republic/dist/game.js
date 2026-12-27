@@ -13,7 +13,7 @@ import { createLoot } from "./loot.js";
 import { createPets } from "./pets.js";
 import { createDeeds } from "./deeds.js";
 import { createNet } from "./net.js";
-import { profile as P, guns, blades, stats, save, armory, owns, find, proving, inTrial } from "./profile.js";
+import { profile as P, guns, blades, stats, save, armory, owns, find, spare, reserve, proving, inTrial } from "./profile.js";
 const $ = (id) => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { sin, cos, abs, hypot, min, max, atan2, PI, random, exp } = Math;
 const clampf = (x, a, b) => max(a, min(b, x)), r2 = (a, b) => a + (b - a) * random(), damp = (a, b, k, dt) => a + (b - a) * (1 - exp(-k * dt)), wrap = (a) => atan2(sin(a), cos(a));
 await unpack();
@@ -162,9 +162,10 @@ function see(b, p) { const d = cam.position.distanceTo(p); sph.center.set(p.x, 1
 /* ---------- the player's hands ---------- */
 function equip() { gun = guns[P.gun]; blade = blades[P.blade]; if (gunMesh) scene.remove(gunMesh); if (bladeMesh) scene.remove(bladeMesh); gunMesh = held[gun.id] ??= weapon(gun.id); bladeMesh = held[blade.id] ??= weapon(blade.id); scene.add(gunMesh, bladeMesh); bladeMesh.visible = false; player.gun = gunMesh; player.gid = gun.id; reload = 0; cool = 0.25; ammo = gun.charge ? charge : gun.beam ? 100 - heat : (clip[gun.id] ??= capOf()); $("ammo").className = gun.wild ? "wild" : ""; }
 let clip = {};
-function swapGun(i) { if (player.down) return; if (i === undefined) { i = P.gun; do i = (i + 1) % guns.length; while (!owns(guns[i])); } if (i === P.gun || !guns[i] || !owns(guns[i])) return; if (!gun.charge && !gun.beam) clip[gun.id] = ammo; P.gun = i; P.peak = max(P.peak || 2, stats().rating); save(); equip(); SND.play("click"); notify(gun.name, 1.1); }
+function swapGun(i) { if (player.down) return; if (i === undefined) { i = inTrial() ? (P.gun + 1) % guns.length : spare();
+    if (i < 0) return notify("Find a gold strongbox to add a second gun.", 2); } if (i === P.gun || !guns[i] || !owns(guns[i])) return; if (!gun.charge && !gun.beam) clip[gun.id] = ammo; const previous = P.gun; P.gun = i; reserve(previous); P.peak = max(P.peak || 2, stats().rating); save(); equip(); SND.play("click"); notify(gun.name, 1.1); }
 function notify(m, t = 2) { $("notice").textContent = m; notice = t; }
-function gain(n, why = "") { if (inTrial()) { if (why) notify(why, 1.2); return; } n = Math.round(filt("xp", n, why)); const o = P.xp; P.xp += n; const un = [...guns, ...blades].filter((g) => o < g.xp && P.xp >= g.xp && !P.found.includes(g.id)).map((g) => g.name); save(); notify((why ? why + "  " : "") + "+" + n + " XP" + (un.length ? "\nUnlocked: " + un.join(", ") + ". Tap Swap or open the armory." : ""), un.length ? 4.5 : 1.6); if (un.length) SND.play("gain"); }
+function gain(n, why = "") { if (inTrial()) { if (why) notify(why, 1.2); return; } n = Math.round(filt("xp", n, why)); const o = P.xp; P.xp += n; const un = [...guns, ...blades].filter((g) => !g.unlock && o < g.xp && P.xp >= g.xp && !P.found.includes(g.id)).map((g) => g.name); save(); notify((why ? why + "  " : "") + "+" + n + " XP" + (un.length ? "\nUnlocked: " + un.join(", ") + ". Check your armory." : ""), un.length ? 4.5 : 1.6); if (un.length) SND.play("gain"); }
 
 /* ---------- hitting things ---------- */
 const HB = [["head", 4, 0, 1.70, 0.012, 0.125], ["torso", 2, 0, 1.34, 0, 0.20], ["torso", 1, 0, 1.12, 0, 0.175], ["torso", 0, 0, 0.94, 0, 0.175], ["limb", 13, 0.098, 0.74, 0, 0.095], ["limb", 17, -0.098, 0.74, 0, 0.095], ["limb", 14, 0.105, 0.34, 0, 0.075], ["limb", 18, -0.105, 0.34, 0, 0.075], ["limb", 5, 0.29, 1.32, 0, 0.065], ["limb", 9, -0.29, 1.32, 0, 0.065], ["limb", 6, 0.48, 1.13, 0, 0.06], ["limb", 10, -0.48, 1.13, 0, 0.06]];
@@ -181,7 +182,7 @@ function die(a, dir, force, how, k, by = true) {
   a.fall = new Fall(a.body, v, blocked); const pt = { head: 3, torso: 1, limb: 0 }[k] ?? 1; a.fall.kick(pt, dir.clone().multiplyScalar(force * (k === "head" ? 1.6 : 1.3))); if (pt === 3) a.fall.kick(2, dir.clone().multiplyScalar(force * 0.6)); a.fall.kick(random() < 0.5 ? 4 : 7, V(r2(-1, 1), r2(0, 0.6), r2(-1, 1)).multiplyScalar(force * 0.35)); a.deadT = 0; dead.push(a);
   if (a.gun) { a.drop = { v: V(dir.x * 1.5 + r2(-1, 1), 2.2, dir.z * 1.5 + r2(-1, 1)), w: V(r2(-5, 5), r2(-3, 3), r2(-5, 5)) }; }
   if (how === "ray") { a.burn = 0.0001; a.body.u.uBurnC.value.setRGB(0.25, 2.4, 0.5); SND.play("burn", 0.8); } else if (how === "judgment") { a.body.u.uBurnC.value.setRGB(2.6, 0.9, 0.15); if (a.z && !a.big) a.burn = 0.0001; } else if (how === "star") a.body.u.uBurnC.value.setRGB(0.4, 1.2, 3.2); else a.body.u.uBurnC.value.setRGB(1.6, 0.55, 0.12);
-  if (a.big || a === boss) { slowmo = 1.1; SND.play("roar", 1); shake = 0.6; if (a.role === "warden" && find("raygun")) afterInRun(1200, () => notify("The Warden dropped the Lazarus ray.\nTap Swap to use it.", 5)); } else if (k === "head") slowmo = max(slowmo, 0.12);
+  if (a.big || a === boss) { slowmo = 1.1; SND.play("roar", 1); shake = 0.6; } else if (k === "head") slowmo = max(slowmo, 0.12);
   const mine = !a.theirs; /* a teammate's kill gives XP, not health or charge */
   if (has(3) && mine) player.hp = min(player.max, player.hp + 12); if (mine && (how === "star" || how === "blade")) player.hp = min(player.max, player.hp + (blade.wild ? 8 : 0)); if (how !== "judgment" && mine) charge = min(5, charge + 1); if (gun.charge) ammo = charge;
   gain(a.big ? 100 : a === boss ? 80 : k === "head" ? 30 : 20, k === "head" && !a.big ? "Headshot" : a.big || a === boss ? BOSS[a.role] + " is down" : "");
@@ -596,7 +597,7 @@ function opts() {
 $("oAim").onclick = () => { P.assist = !P.assist; save(); opts(); }; $("oBlood").onclick = () => { P.blood = !P.blood; save(); opts(); }; $("oSound").onclick = () => { P.sound = !P.sound; save(); opts(); }; $("oGfx").onclick = () => { GFX.level = (GFX.level + 1) % 3; GFX.scale = 1; P.gfx = GFX.level; save(); resize(); opts(); };
 function menu(t, m, pause) { running = false; keys = {}; stickSprint = false; joyX = joyY = 0; firing = false; SND.rayOn(false); rayLive = null; $("hud").hidden = true; $("menu").style.display = "flex"; $("menu").classList.toggle("paused", !!pause); $("title").innerHTML = t; $("story").textContent = m; document.exitPointerLock?.(); rank(); opts(); $("range").hidden = !!pause; $("coop").hidden = !!pause && !online(); }
 const labels = () => { $("go").textContent = "Campaign"; $("last").textContent = "Outbreak"; $("range").textContent = "Try every weapon"; };
-function finish(win, note) { paused = false; run("end", !!win, mode); const m = mode; proving(false); menu(win ? "Crossing<span>freed</span>" : m === "range" ? "Ash<span>Republic</span>" : "Fallen", note || (m === "range" ? "The story and Outbreak keep what you earn. Judgment is yours from the start." : m === "outbreak" ? "Wave " + wave + ", " + kills + " dead. Your weapons and XP carry over. Visit the armory before your next run." : win ? ending : "Try sneaking up behind the sentry. Your guns are loud enough to bring the patrol.")); labels(); }
+function finish(win, note) { paused = false; run("end", !!win, mode); const m = mode; proving(false); menu(win ? "Crossing<span>freed</span>" : m === "range" ? "Ash<span>Republic</span>" : "Fallen", note || (m === "range" ? "The story and Outbreak keep what you earn. Look for gold marks on the radar." : m === "outbreak" ? "Wave " + wave + ", " + kills + " dead. Your weapons and XP carry over. Visit the armory before your next run." : win ? ending : "Try sneaking up behind the sentry. Your guns are loud enough to bring the patrol.")); labels(); }
 function resume() { SND.start(); running = true; paused = false; $("menu").style.display = "none"; $("hud").hidden = false; last = performance.now(); }
 function clearAll() { run("clear"); for (const a of [player, ...foes, ...allies, ...dead]) if (a) { if (a === player) a.gun = null; gone(a); } for (const h of hazards) releaseRing(h.g); foes = []; allies = []; dead = []; hazards = []; queue = []; boss = null; FX.wipe(); }
 /* party, only from net.js: { level, seat, wave, resting } */
@@ -644,7 +645,7 @@ onblur = () => { keys = {}; if (running) $("pause").click(); }; document.addEven
 
 /* ---------- plug the systems in ---------- */
 const ctx = {
-  T, V, $, scene, cam, FX, SND, U, W, P, save, stats, guns, blades, owns, find, inTrial, weapon, Body, BOSS, ROLE, sys, panels, run, filt, setT, wid,
+  T, V, $, scene, cam, FX, SND, U, W, P, save, stats, guns, blades, owns, find, reserve, inTrial, weapon, Body, BOSS, ROLE, sys, panels, run, filt, setT, wid,
   notify, gain, spawn, actor, gone, damage, hurt, warn, panOf, volOf, nearest, show, showObj, openPanel, openKit, maxHp, capOf, afterInRun, r2, damp, wrap, clampf,
   mates, wield, solidMove, scarf: scarfM.material, stands,
   /* for net.js: what a co-op run needs from the rules */
