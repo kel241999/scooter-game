@@ -1,7 +1,454 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Ash Republic</title>
-<style>
-*{touch-action:none;user-select:none;-webkit-user-select:none}body{margin:0;color:#ffefd4;background:#201917;font:16px Georgia;overflow:hidden}canvas,#menu,#hud{position:fixed;inset:0}canvas{z-index:-1}#menu{display:flex;justify-content:center;flex-direction:column;padding:0 8%;background:linear-gradient(90deg,#100f11f7,#140e0ec9 35%,transparent 85%)}h1{font:normal min(10vw,14vh)/.9 Georgia;letter-spacing:-.055em;margin:4vh 0 1vh;text-transform:uppercase}p{max-width:min(430px,82vw);line-height:1.5;font-size:clamp(14px,2.5vh,19px);text-shadow:0 1px 4px black}small,button,#hud{font: bold 12px Arial;letter-spacing:2px;text-transform:uppercase}small{color:#efbc78;letter-spacing:4px}button{color:inherit;background:#16151bbd;border:1px solid #eed6a388;cursor:pointer}button:active,#go{background:#edc28a;color:#221410}#go{width:224px;padding:16px;margin-top:2vh}#hud{padding:4vh 5vw;text-shadow:0 2px 4px #000;box-shadow:inset 0 0 100px #0007;letter-spacing:1px}i{display:block;width:min(35vw,260px);height:6px;background:#241716;margin:5px 0}b{display:block;height:100%;background:#d54a32}#st{background:#88c096}#goal{margin-top:14px;color:#ffe2a9}#tip{position:absolute;top:24%;width:90%;text-align:center}#hud button,#pad{border-radius:50%;position:absolute;width:66px;height:66px;font-size:10px;letter-spacing:0}#pad{bottom:7%;left:7%;width:115px;height:115px;border:1px solid #fffa;background:#15151b55}#nub{position:absolute;top:35px;left:35px;border-radius:100%;background:#ffedcf99;width:45px;height:45px}#hud #hit{right:4%;bottom:8%;width:82px;height:82px;border:2px solid #f3ce93}#roll{right:calc(4% + 90px);bottom:6%}#hide{right:5%;bottom:calc(8% + 90px)}#pause{right:4%;top:4%;max-width:42px;max-height:42px}#keys{position:absolute;bottom:4%;width:90%;text-align:center}@media(pointer:fine) and (min-width:960px){#pad{display:none}}@media(max-width:959px),(pointer:coarse){#keys{display:none}}@media(orientation:portrait){#menu{background:linear-gradient(#100f11ee,transparent 90%);justify-content:flex-start;padding-top:10vh}h1{font-size:15vw}}
-</style>
-<section id=menu><small>Virginia &nbsp; / &nbsp; 1868</small><h1>Ash<br>Republic</h1><p>The Confederacy won. President Grant signed a treaty returning escaped families to slavery. Tonight, scout Isaiah Reed rides for the resistance. Free the prisoners at Bell’s Crossing and take down General Vale.</p><button id=go>Begin chapter I</button></section>
-<section id=hud hidden>Bell’s Crossing<i><b id=hp></b></i><i><b id=st></b></i><div id=goal></div><div id=tip></div><div id=pad><div id=nub></div></div><button id=hit>Strike</button><button id=roll>Dodge</button><button id=hide>Sneak</button><button id=pause>II</button><div id=keys>WASD move · Drag to look · J strike / free · Space dodge · C sneak</div></section>
-<script type=module src="./game.js"></script></html>
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+  /><title>Ash Republic • The Long Night</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #0d1113;
+      color: #faf1dc;
+      font: 16px Georgia;
+    }
+    canvas,
+    #menu,
+    #hud,
+    #kit {
+      position: fixed;
+      inset: 0;
+    }
+    canvas {
+      z-index: -1;
+    }
+    #menu {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: start;
+      padding: 5vh 7vw;
+      background:
+        linear-gradient(90deg, #080d10e0, transparent 83%),
+        linear-gradient(0deg, #090d12b0, transparent 50%),
+        var(--art, none) center 35% / cover no-repeat #131718;
+    }
+    h1 {
+      font: normal clamp(64px, min(10vw, 15vh), 158px)/0.82 Georgia;
+      letter-spacing: -0.06em;
+      margin: 4vh 0 2vh;
+      text-transform: uppercase;
+      text-shadow: 0 6px 30px #000;
+    }
+    h1 span {
+      display: block;
+      font-size: 0.68em;
+      letter-spacing: 0.015em;
+      margin-top: 0.14em;
+    }
+    p {
+      max-width: min(405px, 45vw);
+      line-height: 1.43;
+      font-size: clamp(14px, 2.15vh, 18px);
+      text-shadow: 0 1px 4px black;
+      color: #ded5c7;
+    }
+    small,
+    button,
+    #hud,
+    #rank,
+    .tag {
+      font: bold 12px Arial;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    small,
+    .tag,
+    #rank {
+      color: #eac08b;
+      letter-spacing: 3px;
+      font-size: 11px;
+    }
+    small:before {
+      content: "✦";
+      margin-right: 12px;
+    }
+    button {
+      color: inherit;
+      background: #10191cea;
+      border: 1px solid #eed6a35e;
+      cursor: pointer;
+      padding: 14px 18px;
+      min-height: 44px;
+    }
+    button:active,
+    button:hover,
+    #go {
+      background: #e9c898;
+      color: #221410;
+    }
+    #choices {
+      width: min(356px, 90vw);
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 8px;
+      margin: 2vh 0;
+    }
+    #go {
+      grid-column: 1/-1;
+      display: flex;
+      justify-content: space-between;
+    }
+    #go:after {
+      content: "❯";
+    }
+    #choices button {
+      font-size: 11px;
+      letter-spacing: 1.5px;
+    }
+    #rank {
+      letter-spacing: 1.4px;
+      font-size: 10px;
+    }
+    #kit {
+      z-index: 5;
+      background: linear-gradient(120deg, #0b1216fc, #1f2929ef);
+      overflow: auto;
+      padding: 5vh 6vw;
+      touch-action: pan-y;
+    }
+    #kit * {
+      touch-action: pan-y;
+    }
+    h2 {
+      font-weight: normal;
+      font-size: clamp(28px, 5vw, 54px);
+      margin: 16px 0;
+    }
+    #list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+      gap: 10px;
+      margin: 22px 0;
+    }
+    #list button {
+      text-align: left;
+      padding: 16px;
+      line-height: 1.6;
+      letter-spacing: 1px;
+    }
+    #list em {
+      display: block;
+      font: 16px/1.4 Georgia;
+      text-transform: none;
+      letter-spacing: 0;
+      margin: 5px 0;
+    }
+    #list button:disabled {
+      opacity: 0.6;
+      background: #171a1c;
+      color: #ccc;
+    }
+    #list .active {
+      border-left: 4px solid #e7b479;
+    }
+    #back {
+      float: right;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    #hud {
+      padding: max(4vh, env(safe-area-inset-top)) 5vw;
+      text-shadow: 0 2px 4px #000;
+      box-shadow: inset 0 0 110px #0009;
+      letter-spacing: 1px;
+      pointer-events: none;
+    }
+    #hud button,
+    #pad {
+      pointer-events: auto;
+    }
+    i {
+      display: block;
+      width: min(36vw, 238px);
+      height: 7px;
+      background: #241716;
+      margin: 5px 0;
+      box-shadow: 0 0 0 1px #eed6a377;
+    }
+    b {
+      display: block;
+      height: 100%;
+      background: #ce4837;
+    }
+    #st {
+      background: #94b696;
+    }
+    #xp {
+      background: #eac08b;
+    }
+    #goal {
+      margin-top: 12px;
+      color: #ffe2a9;
+      max-width: 70vw;
+    }
+    #tip {
+      position: absolute;
+      top: 25%;
+      width: 90%;
+      text-align: center;
+      color: white;
+    }
+    #hud button,
+    #pad {
+      border-radius: 50%;
+      position: absolute;
+      width: 58px;
+      height: 58px;
+      font-size: 10px;
+      letter-spacing: 0.3px;
+      padding: 0;
+      background: #0a1015a8;
+      box-shadow:
+        inset 0 0 0 3px #0006,
+        0 0 0 1px #ffe4bb88;
+    }
+    #hud button:active {
+      background: #a6462c;
+    }
+    #pad {
+      bottom: 8%;
+      left: 7%;
+      width: 116px;
+      height: 116px;
+      border: 1px solid #fff7;
+      background: #15151b55;
+    }
+    #nub {
+      position: absolute;
+      top: 35px;
+      left: 35px;
+      border-radius: 100%;
+      background: #ffedcf99;
+      width: 45px;
+      height: 45px;
+    }
+    #hud #fire {
+      right: 5%;
+      bottom: 10%;
+      width: 80px;
+      height: 80px;
+      border: 2px solid #f3ce93;
+      font-size: 13px;
+      background: #612c20ba;
+    }
+    #roll {
+      right: calc(5% + 90px);
+      bottom: 6%;
+    }
+    #hit {
+      right: calc(5% + 85px);
+      bottom: calc(6% + 69px);
+    }
+    #hide {
+      right: 6%;
+      bottom: calc(10% + 92px);
+    }
+    #hud #pause {
+      right: 5%;
+      top: 5%;
+      width: 44px;
+      height: 44px;
+    }
+    #keys {
+      position: absolute;
+      bottom: 3%;
+      width: 90%;
+      text-align: center;
+      font-size: 10px;
+    }
+    #ammo {
+      position: absolute;
+      bottom: 12%;
+      width: 90%;
+      text-align: center;
+      font-size: 12px;
+    }
+    #ret {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font: 30px Arial;
+      color: #ffe5a4;
+    }
+    #notice {
+      position: absolute;
+      top: 32%;
+      text-align: center;
+      width: 90%;
+      color: #ffda94;
+      font-size: 11px;
+    }
+    #radar {
+      position: absolute;
+      right: calc(5% + 60px);
+      top: 4%;
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      border: 1px solid #f4d3948a;
+      background: radial-gradient(circle, #0d1517c9, #1a222697);
+      overflow: hidden;
+    }
+    #radar:before {
+      content: "▲";
+      position: absolute;
+      left: 36px;
+      top: 35px;
+    }
+    #radar u {
+      width: 6px;
+      height: 6px;
+      background: #ff7650;
+      position: absolute;
+      border-radius: 50%;
+    }
+    @media (pointer: fine) and (min-width: 960px) {
+      #pad {
+        display: none;
+      }
+    }
+    @media (max-width: 959px), (pointer: coarse) {
+      #keys {
+        display: none;
+      }
+    }
+    @media (max-height: 540px) {
+      h1 {
+        font-size: 15vh;
+        margin: 3vh 0 1vh;
+      }
+      #choices {
+        margin: 1vh 0;
+      }
+      p {
+        margin: 2vh 0;
+      }
+      #menu {
+        overflow: auto;
+      }
+      #ammo {
+        bottom: 4%;
+      }
+    }
+    @media (orientation: portrait) {
+      #menu {
+        background:
+          linear-gradient(0deg, #080d10 5%, #080d10df 37%, transparent 80%),
+          var(--art, none) 74% top / auto 74% no-repeat #101518;
+        justify-content: flex-end;
+        padding-bottom: 7vh;
+      }
+      h1 {
+        font-size: 17vw;
+        margin: 3vh 0 1vh;
+      }
+      p {
+        max-width: 90vw;
+      }
+      #choices {
+        width: 86vw;
+      }
+      #ammo {
+        bottom: calc(11% + 161px);
+      }
+      #goal {
+        max-width: 58vw;
+      }
+      #hud {
+        font-size: 10px;
+      }
+      #radar {
+        right: 5%;
+        top: calc(5% + 55px);
+      }
+      #tip {
+        top: 29%;
+      }
+      #notice {
+        top: 35%;
+      }
+    }
+    #bossbar {
+      position: absolute;
+      left: 30%;
+      width: 40%;
+      top: 16%;
+      text-align: center;
+      color: #ffe6ad;
+    }
+    #bossbar i {
+      width: 100%;
+    }
+    #life {
+      background: #bc4037;
+    }
+    @media (orientation: portrait) {
+      #bossbar {
+        left: 5%;
+        width: 58%;
+        top: 21%;
+      }
+    }
+  </style>
+  <section id="menu">
+    <small id="chapter">Virginia • 1868</small>
+    <h1 id="title">Ash<span>Republic</span></h1>
+    <p id="story"></p>
+    <div id="choices">
+      <button id="go">Bell’s Crossing</button><button id="last">Outbreak</button
+      ><button id="open">Armory</button>
+    </div>
+    <div id="rank"></div>
+  </section>
+  <section id="hud" hidden>
+    <div id="label"></div>
+    <i><b id="hp"></b></i><i><b id="st"></b></i
+    ><i style="height: 3px"><b id="xp"></b></i>
+    <div id="goal"></div>
+    <div id="bossbar" hidden>
+      <div id="bossname"></div>
+      <i><b id="life"></b></i>
+    </div>
+    <div id="tip"></div>
+    <div id="notice"></div>
+    <div id="radar"></div>
+    <div id="ret">⌖</div>
+    <div id="ammo"></div>
+    <div id="pad"><div id="nub"></div></div>
+    <button id="fire">Fire</button><button id="hit">Saber</button
+    ><button id="roll">Dodge</button><button id="hide">Sneak</button
+    ><button id="pause">Ⅱ</button>
+    <div id="keys">
+      WASD move · Drag to aim · F fire · R reload · J saber / free · Space dodge
+      · C sneak · Esc pause
+    </div>
+  </section>
+  <section id="kit" hidden>
+    <button id="back">Close ✕</button><small>Isaiah Reed</small>
+    <h2>Field armory</h2>
+    <div id="level" class="tag"></div>
+    <p id="progress"></p>
+    <div id="list"></div>
+    <div id="save"></div>
+  </section>
+  <script src="./cover.js"></script>
+  <script type="module" src="./game.js"></script>
+</html>
