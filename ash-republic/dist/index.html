@@ -249,6 +249,7 @@
       #hud:has(#event:not([hidden])) #tip { top:34% }
       #hud:has(#event:not([hidden])) #notice { top:38% }
     }
+  #hud #riverAction:not([hidden]) {display:block;left:50%;bottom:calc(16px + var(--b,0px));transform:translateX(-50%);width:auto;height:auto;min-height:38px;padding:6px 12px;border-radius:4px;background:#252a20f2;color:#ffe6ae}
   </style>
   <div id="load"><div>Bell’s Crossing</div><i><b id="lb"></b></i></div>
   <section id="menu">
@@ -260,6 +261,7 @@
       <button id="storyDifficulty" class="difficulty" hidden></button>
       <button id="last">Outbreak</button>
       <button id="outbreakDifficulty" class="difficulty" hidden></button>
+      <button id="newRiver">Chapter II · New River</button>
       <button id="yardMap">Outbreak map · Freeman Yard</button>
       <button id="coop" hidden>Co-op</button><button id="range">Try every weapon</button><button id="open">Armory</button>
     </div>
@@ -269,7 +271,7 @@
   <section id="hud" hidden>
     <div id="left"><div id="label"></div><div id="salvager" style="color:#ffda80" hidden></div><span class="bar"><b id="hp"></b></span><span class="bar"><b id="st"></b></span><span class="bar" style="height: 3px"><b id="xp"></b></span><div id="goal"></div></div>
     <div id="bossbar" hidden><div id="bossname"></div><span class="bar"><b id="life"></b></span><span class="bar"><b id="posture"></b></span></div>
-    <div id="dispatch" role="status" hidden></div>
+    <button id="riverAction" hidden></button><div id="dispatch" role="status" hidden></div>
     <div id="tip" role="status"></div><div id="notice" role="status"></div><div id="radar" role="button" aria-label="Open field map"></div><div id="report"></div>
     <div id="ret"><i></i><i></i><i></i><i></i><i></i></div><div id="hitm"></div><div id="arc"></div>
     <div id="ammo"></div>

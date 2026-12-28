@@ -1,6 +1,9 @@
 # Catcher Freeman
 Alternate history, Virginia, 1868. Catcher Freeman escapes slavery at Freeman Yard with Ruth and Eli. Open the gate, defeat the Mercer brothers who enslaved them, then face General Vale and the army they summoned. Recover Ruth’s family register and reach the field telegraph. Stay within the marked circle for 12 seconds in total and defeat the Choir. Select Freeman Yard or Bell’s Crossing for solo Outbreak: waves of the undead, a boss every second wave (Warden, Choir, Goliath). Try every weapon: a proving ground with everything unlocked, nothing saved. Grant is the planned final opponent, not playable yet.
 
+## Chapter II · New River
+Select Chapter II from the main menu to join Ruth and Eli near Jacksonville, North Carolina. Speak to Major Ward, hold the bridge, take the far-bank fieldworks and return to camp. Tap the contextual button or press H to speak, board either horse-drawn wagon or dismount. Steer with the movement stick or WASD. The chapter uses Campaign difficulty and the existing career.
+
 ## Run it
 `python3 -m http.server 8000` in this folder, then open http://localhost:8000/dist/. No build step. Needs WebGL2 and DecompressionStream (iOS 16.4 or newer). three.js is r160.
 

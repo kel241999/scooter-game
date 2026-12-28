@@ -4,30 +4,37 @@ export function survey(ctx) {
   const { $, W, P, V } = ctx, {hypot, sin, cos, min, max, PI} = Math;
   const dialog=$("chart"), canvas=$("paper"), ink=canvas.getContext("2d");
   document.body.append(dialog);
-  const X=x=>300+x*13, Z=z=>294+z*13;
+  let scale=13, originZ=294, chartKey="chart", pinKey="chartPin";
+  const X=x=>300+x*scale, Z=z=>originZ+z*scale;
+  const worldX=pixel=>(pixel-300)/scale, worldZ=pixel=>(pixel-originZ)/scale;
   let pin, flight, wait=0, contacts=[], center, radius, grid, age=0;
   const ready=()=>!flight && wait<=0;
   const here=()=>ctx.player.p;
   function savePin() {
     if (ctx.inTrial()) return;
-    if (pin) P.chartPin = [pin.x, pin.z];
-    else delete P.chartPin;
+    if (pin) P[pinKey] = [pin.x, pin.z];
+    else delete P[pinKey];
     ctx.save();
   }
   function start() {
     contacts=[]; wait=0; flight=pin=null;
-    const saved = P.chartPin;
+    const river=ctx.riverBattle;
+    scale=river ? 572/(W.EDGE.z1-W.EDGE.z0+4) : 13;
+    originZ=river ? 301-(W.EDGE.z1+W.EDGE.z0)*scale/2 : 294;
+    chartKey=river ? "riverChart":"chart";pinKey=river ? "riverPin":"chartPin";
+    dialog.querySelector("h2").textContent=river ? "New River" : "Bell’s Crossing";
+    const saved = P[pinKey];
     if (!ctx.inTrial() && Array.isArray(saved) && saved.length === 2 &&
-        saved.every(Number.isFinite) && Math.abs(saved[0]) <= 21 && saved[1] >= -21 && saved[1] <= 22) {
+        saved.every(Number.isFinite) && Math.abs(saved[0]) <= W.EDGE.x && saved[1] >= W.EDGE.z0 && saved[1] <= W.EDGE.z1) {
       pin = V(saved[0], 0, saved[1]);
     }
-    const old=P.chart;
+    const old=P[chartKey];
     grid=typeof old==="string" && /^[01]{484}$/.test(old) ? old.split("") : Array(484).fill("0");
     reveal(here(),4);
     $("report").textContent="";
   }
   function reveal(p,r) {
-    for(let i=0;i<484;i++) if(hypot((i%22)*2-21-p.x,Math.floor(i/22)*2-20.5-p.z)<=r) grid[i]="1";
+    for(let i=0;i<484;i++) if(hypot(worldX(27+i%22*26)-p.x,worldZ(28+Math.floor(i/22)*26)-p.z)<=r) grid[i]="1";
   }
   function dot(p,color,r,box=false) {
     ink.fillStyle=color; ink.beginPath();
@@ -40,12 +47,12 @@ export function survey(ctx) {
     ink.save();ink.beginPath();
     grid.forEach((v,i)=>{if(v==="1")ink.rect(14+i%22*26,15+Math.floor(i/22)*26,26,26)});
     ink.clip();ink.fillStyle="#cdbb8d";ink.fillRect(0,0,600,600);
-    ink.fillStyle="#b59a69";ink.fillRect(X(-2.1),0,54,600);
+    ink.fillStyle="#b59a69";ink.fillRect(X(-2.1),0,4.2*scale,600);
     for(const [x,z,w,d,h] of W.walls) {
-      ink.fillStyle=h>2?"#574a37":"#877045";
-      ink.fillRect(X(x-w),Z(z-d),max(3,w*26),max(3,d*26));
+      ink.fillStyle=h<.1?"#60858a":h>2?"#574a37":"#877045";
+      ink.fillRect(X(x-w),Z(z-d),max(3,w*2*scale),max(3,d*2*scale));
     }
-    for(const [x,z,r] of W.posts) if(r>.18) dot({x,z},"#7e6845",max(2,r*12));
+    for(const [x,z,r] of W.posts) if(r>.18) dot({x,z},"#7e6845",max(2,r*scale));
     ink.restore();
     ink.strokeStyle="#98886565";ink.lineWidth=1;
     for(let i=0;i<=11;i++) {
@@ -54,12 +61,12 @@ export function survey(ctx) {
     }
     ink.font="bold 22px Georgia";ink.fillStyle="#ffedbd";ink.fillText("N ↑",26,45);
     if(age<30) for(const p of contacts) dot(p,"#d44230",p.big?12:7);
-    for(const c of ctx.sys.loot.chests) if(!c.opened && grid[Math.floor((c.p.z+21.5)/2)*22+Math.floor((c.p.x+22)/2)]==="1") dot(c.p,"#ffcf47",9,true);
+    for(const c of ctx.sys.loot.chests) if(!c.opened && grid[Math.floor((Z(c.p.z)-15)/26)*22+Math.floor((X(c.p.x)-14)/26)]==="1") dot(c.p,"#ffcf47",9,true);
     for (const g of ctx.sys.ordnance.posts) dot(g.p,"#84c3fa",9,true);
     const grave=ctx.sys.loot.grave;
     if(grave) dot(grave,"#dcb0ff",10,true);
     if(pin) {
-      ink.beginPath();ink.arc(X(pin.x),Z(pin.z),13*range(),0,PI*2);
+      ink.beginPath();ink.arc(X(pin.x),Z(pin.z),scale*range(),0,PI*2);
       ink.strokeStyle="#f5db87";ink.lineWidth=3;ink.setLineDash([8,7]);ink.stroke();ink.setLineDash([]);
       dot(pin,"#fff4d0",8,true);
     }
@@ -84,8 +91,8 @@ export function survey(ctx) {
   dialog.oncancel=e=>{e.preventDefault();close()};
   canvas.onclick=e=>{
     const b=canvas.getBoundingClientRect();
-    pin=V(max(-21,min(21,((e.clientX-b.left)*600/b.width-300)/13)),0,
-      max(-21,min(22,((e.clientY-b.top)*600/b.height-294)/13)));
+    pin=V(max(-W.EDGE.x,min(W.EDGE.x,worldX((e.clientX-b.left)*600/b.width))),0,
+      max(W.EDGE.z0,min(W.EDGE.z1,worldZ((e.clientY-b.top)*600/b.height))));
     savePin();
     paint();
   };
@@ -119,7 +126,7 @@ export function survey(ctx) {
       h=min(6.8,2+dist*.7);
       if(dist<1.3 && at.y<3.1){
         reveal(center,radius);contacts=f.seen;age=0;
-        if(!ctx.inTrial()){P.chart=grid.join("");ctx.save()}
+        if(!ctx.inTrial()){P[chartKey]=grid.join("");ctx.save()}
         flight=null;wait=radius>9?6:12;
         ctx.SND.play("gain",.45);
         ctx.notify("Chart updated · "+contacts.length+" enemies sighted",2.4);

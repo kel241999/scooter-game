@@ -1,6 +1,7 @@
 /* world: Bell's Crossing, Virginia. Houses, road, woods, grass, and what stands in the way. */
 import { T, scene, tex, surface, hook, PACKED, U, renderer, shelter, swapRoofMap } from "./engine.js";
 const { sin, cos, abs, max, min, PI, hypot } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+const preWorld = new Set(scene.children);
 let seed = 83; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * R();
 /* solid boxes: x, z, half width, half depth, height. soft: things you walk around, bullets may still hit them */
 export const walls = [], posts = [];
@@ -296,3 +297,25 @@ function tree(kind) { const save = {}; for (const k in bins) { save[k] = bins[k]
           : new T.Color(.83+.53*hue,1.02-.24*hue,.94-.32*hue));
       } }); im.castShadow = k === "n"; im.receiveShadow = k === "n"; im.computeBoundingSphere(); im.boundingSphere.radius += 3; if (k !== "n") ring.push([im, A.length]); scene.add(im); } } }); }
 void renderer; void U;
+
+// Keep Virginia scenery together so its grass and woodland LOD can update off screen.
+const virginia = new T.Group();
+for (const child of [...scene.children]) if (!preWorld.has(child)) virginia.add(child);
+scene.add(virginia);
+let savedLayout, savedRoof;
+export function riverLayout(map) {
+  if (map) {
+    savedLayout = layoutLists.map(list => list.splice(0));
+    savedRoof = swapRoofMap(new Uint8Array(256*256));
+    walls.push(...map.walls);
+    lamps.push(V(6,3,26),V(12,3,-42),V(-11,2,34),V(15,2,23));
+    Object.assign(EDGE,{x:52,z0:-60,z1:57});
+    virginia.visible = false;
+  } else if (savedLayout) {
+    layoutLists.forEach((list,i)=>list.splice(0,list.length,...savedLayout[i]));
+    savedLayout = null;
+    swapRoofMap(savedRoof);
+    Object.assign(EDGE,{x:21,z0:-21,z1:22});
+    virginia.visible = true;
+  }
+}

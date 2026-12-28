@@ -1,0 +1,45 @@
+"""Exercise the chapter through the menu, including both vehicle controls and map cleanup."""
+from lib import game, sim, check, done
+
+with game() as g:
+    g.locator('#newRiver').click()
+    def place(x,z):
+        g.evaluate('([x,z])=>ASH.player.p.set(x,0,z)',[x,z])
+        sim(g,.12)
+    def stage(): return g.evaluate('ASH.s.storyStage')
+    def talk():
+        for _ in range(4): g.locator('#riverAction').click()
+    place(-4,43)
+    talk()
+    check("friends introduce the commander",stage()=="major")
+    place(5,26)
+    talk()
+    check("the bargain opens the river battle",stage()=="approach")
+    for name,x,z in [('supply',6,35),('ambulance',-5,25)]:
+        place(x,z)
+        check(name+" has a boarding prompt",name in g.locator('#riverAction').inner_text())
+        g.keyboard.press('h')
+        g.evaluate('ASH.set({joy:[0,-1]})')
+        sim(g,.6)
+        check(name+" can be driven",g.evaluate('ASH.s.pos[2]')<z-3)
+        g.evaluate('ASH.set({joy:[0,0]})')
+        g.locator('#riverAction').click()
+        check(name+" dismounts", 'Dismount' not in g.locator('#riverAction').text_content())
+    def clear():
+        g.evaluate('ASH.foes.forEach(a=>ASH.damage(a,9999,{by:"ally",at:a.p,i:2,dir:ASH.ctx.V(0,0,1)}))')
+        sim(g,.25)
+    place(0,-1)
+    clear()
+    check("second bridge company arrives",g.evaluate('ASH.foes.length')==5)
+    clear()
+    check("advance to the fieldworks",stage()=="advance")
+    place(10,-42)
+    clear()
+    check("escort returns with Isaiah",stage()=="rescue")
+    place(5,28)
+    g.locator('#riverAction').click()
+    sim(g,3)
+    check("chapter complete","New River" in g.locator('#title').text_content())
+    g.locator('#go').click()
+    check("Virginia campaign restored",stage()=="escape" and g.evaluate('ASH.ctx.W.EDGE.x')==21)
+done()
