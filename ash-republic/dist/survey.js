@@ -21,7 +21,7 @@ export function survey(ctx) {
     const river=ctx.riverBattle;
     scale=river ? 572/(W.EDGE.z1-W.EDGE.z0+4) : 13;
     originZ=river ? 301-(W.EDGE.z1+W.EDGE.z0)*scale/2 : 294;
-    chartKey=river ? "riverChart":"chart";pinKey=river ? "riverPin":"chartPin";
+    chartKey=river ? "riverChart":ctx.estateBattle ? "estateChart":"chart";pinKey=river ? "riverPin":ctx.estateBattle ? "estatePin":"chartPin";
     dialog.querySelector("h2").textContent=ctx.estateBattle ? "Red Bank" : river ? "New River" : ctx.yardMap ? "Freeman Yard" : "Bell’s Crossing";
     const saved = P[pinKey];
     if (!ctx.inTrial() && Array.isArray(saved) && saved.length === 2 &&

@@ -29,7 +29,8 @@ const { lamps, fires, walls, posts, block: blocked, rayWorld, clear, EDGE, LOCK,
 const story = createStory({ T, scene, spawn, notify, gain, timeOfDay, sound: SND.play, callArmy, confrontOwners, reachCrossing });
 let estate=null, estateMap=null;
 let river = null, riverMap = null;
-let outbreakYard = true, activeYard = false;
+const outbreakMaps=["Freeman Yard","Bell’s Crossing","Red Bank"];
+let selectedOutbreak=0, activeYard=false, activeEstate=false;
 let difficulty = 1, rules = tuning("range", 1);
 let endDelay = 0;
 let runNumber = 0;
@@ -662,7 +663,7 @@ const setT = (id, t) => { const e = $(id); if (e.textContent !== t) e.textConten
 let hudT = 0;
 function hud(dt) {
   const r = $("ret"), sp = 1 + player.sp * 0.10 + (lastShot < 0.2 ? 0.5 : 0) + (gun.pellets ? 0.6 : 0) - (aiming ? 0.35 : 0); r.style.transform = "scale(" + sp.toFixed(2) + ")"; r.className = target ? "on" : ""; $("hitm").style.opacity = hitT * 7; $("arc").style.opacity = hurtT * 0.9; film.uniforms.hurt.value = max(hurtT * 0.85, player.hp < player.max * 0.3 ? 0.35 + sin(time * 5) * 0.12 : 0); $("notice").hidden = notice <= 0; $("bossbar").hidden = !boss || boss.hp <= 0; if (boss) { wid("life", boss.hp / boss.max); wid("posture",boss.posture||0); } wid("hp", player.hp / player.max); wid("st", energy / 100);
-  if ((hudT -= dt) > 0) return; hudT = 0.09; run("hud"); look(); const lv = stats(); setT("label", (mode === "range" ? "Proving ground" : outbreak() ? (activeYard ? "Freeman Yard" : "Bell’s Crossing") + " · Wave " + wave : estate ? "Red Bank · Cedar Ferry" : river ? "New River · Jacksonville" : activeYard ? "Freeman Yard" : "Bell’s Crossing") + (inTrial() ? "" : " · " + levels[difficulty] + " · Lv " + lv.level)); wid("xp", (P.xp % 100) / 100); const goal = (estate || river || story).target || (free ? boss?.p : LOCK) || player.p;
+  if ((hudT -= dt) > 0) return; hudT = 0.09; run("hud"); look(); const lv = stats(); setT("label", (mode === "range" ? "Proving ground" : outbreak() ? (activeEstate ? "Red Bank" : activeYard ? "Freeman Yard" : "Bell’s Crossing") + " · Wave " + wave : estate ? "Red Bank · Cedar Ferry" : river ? "New River · Jacksonville" : activeYard ? "Freeman Yard" : "Bell’s Crossing") + (inTrial() ? "" : " · " + levels[difficulty] + " · Lv " + lv.level)); wid("xp", (P.xp % 100) / 100); const goal = (estate || river || story).target || (free ? boss?.p : LOCK) || player.p;
   if (mode === "story") { const d = wrap(atan2(player.p.x - goal.x, player.p.z - goal.z) - yaw); setT("goal", over ? "" : ((estate || river || story).objective || (free ? "Defeat General Vale" : "Free Ruth and Eli")) + ", " + Math.ceil(player.p.distanceTo(goal)) + " m " + (cos(d) > 0.9 ? "↑" : cos(d) < -0.7 ? "↓" : d > 0 ? "←" : "→")); } else setT("goal", mode === "range" ? "Nothing here is saved" : intermission ? "Wave cleared · " + kills + " kills" : foes.length + queue.length + " left · " + kills + " kills" + (supply ? " · " + supplyNames[supply] : ""));
   const n = nearest(), near = n && player.p.distanceTo(n.p) < 3; setT("hit", mode === "story" && !free && player.p.distanceTo(LOCK) < 2.4 ? "Unlock" : near && backstab(n) ? "Ambush" : foes.some(parryable) ? "Parry" : near && time<n.openUntil ? "Riposte" : "Blade"); setT("tip", hazards.some(h => h.type === "wave" && h.t > 0) ? "Jump over the ring" : hazards.some((h) => h.t > 0 && hypot(h.g.position.x - player.p.x, h.g.position.z - player.p.z) < h.radius) ? "Get out of the circle" : foes.some((q) => q.wind > 0 && q.wind < 0.5 && (q.z ? q.p.distanceTo(player.p) < 3.2 : q.p.distanceTo(player.p) < 24)) ? "Dodge" : time < 6 ? (coarse ? "Push past the stick to sprint. Slide Fire to aim." : "Click to take the mouse") : "");
   if (boss) setT("bossname", (boss.title||BOSS[boss.role])+(time<boss.openUntil ? " · Staggered" : "")); const am = gun.beam ? (reload ? "cooling" : ammo + "%") : reload ? (gun.id==="springfield" ? (player.reloadT<.34?"Loading":player.reloadT<.73?"Ramming":"Capping") : "reloading") : ammo + " / " + capOf(); if ($("ammo").dataset.k !== gun.name + am) { $("ammo").dataset.k = gun.name + am; $("ammo").replaceChildren(gun.name, Object.assign(document.createElement("b"), { textContent: am })); }
@@ -712,7 +713,7 @@ function clearAll() { run("clear"); for (const a of [player, ...foes, ...allies,
 /* party, only from net.js: { level, seat, wave, resting } */
 function start(m, party) {
   const takeover=m==="redbank", newRiver = m === "newriver";
-  if(estate){estate.close();estate=null;estateMap.root.visible=false;W.riverLayout(null);}
+  if(activeEstate){estate?.close();estate=null;activeEstate=false;estateMap.root.visible=false;W.riverLayout(null);}
   if (newRiver || takeover) m = "story";
   if (river) { river.close(); river=null; riverMap.root.visible=false; W.riverLayout(null); }
   if (!party) sys.net?.quit?.();
@@ -721,18 +722,19 @@ function start(m, party) {
   runNumber++; endDelay = 0; story.reset();
   supply = null; $("supplies").hidden = true;
   proving(m === "range"); clearAll(); mode = m; free = over = sneak = aiming = false; wave = kills = intermission = time = yaw = pitch = cool = reload = notice = hurtT = shake = punch = slowmo = stop = heat = combo = 0; dodge = -1; next = 0; energy = 100; inv = 1; charge = 5; clip = {}; lastShot = 9; $("hide").textContent = "Sneak"; $("aim").classList.remove("on"); scarfOn = false;
-  activeYard = (m === "story" && !newRiver && !takeover) || (m === "outbreak" && !party && outbreakYard);
+  activeYard = (m === "story" && !newRiver && !takeover) || (m === "outbreak" && !party && selectedOutbreak===0);
+  activeEstate=takeover || (m==="outbreak" && !party && selectedOutbreak===2);
   W.setYard(activeYard);
   if (newRiver) {
     if (!riverMap) { riverMap=buildRiver(T,tex); scene.add(riverMap.root); }
     W.riverLayout(riverMap); riverMap.root.visible=true;
   }
-  if(takeover){
+  if(activeEstate){
     if(!estateMap){estateMap=W.buildEstate();scene.add(estateMap.root);}
     W.riverLayout(estateMap);estateMap.root.visible=true;
   }
   resetGrid(newRiver ? 1 : .6);
-  player = actor("scout", m === "story" ? PEN[0] : party ? [0, 1.3, -1.3, 2.6][party.seat] : 0, m === "story" ? PEN[1] : activeYard ? 16 : 3); player.max = player.hp = maxHp(); const tint = [[1, 1, 1], [1.1, 1.05, 1], [0.8, 0.85, 1], [0.62, 0.6, 0.62]][P.coat]; player.body.mat.color.setRGB(...tint); player.body.u.uBlood.value = 0; equip(); if (m === "range") notify("Every weapon is unlocked here. Tap Swap to try them.", 4); timeOfDay(m === "story" ? "dusk" : "night"); setGate(m === "story" && !newRiver && !takeover);
+  player = actor("scout", m === "story" ? PEN[0] : party ? [0, 1.3, -1.3, 2.6][party.seat] : 0, m === "story" ? PEN[1] : activeEstate ? 18 : activeYard ? 16 : 3); player.max = player.hp = maxHp(); const tint = [[1, 1, 1], [1.1, 1.05, 1], [0.8, 0.85, 1], [0.62, 0.6, 0.62]][P.coat]; player.body.mat.color.setRGB(...tint); player.body.u.uBlood.value = 0; equip(); if (m === "range") notify("Every weapon is unlocked here. Tap Swap to try them.", 4); timeOfDay(m === "story" ? "dusk" : "night"); setGate(m === "story" && !newRiver && !takeover);
   if (m === "outbreak") { if (party) wave = max(0, party.wave - 1); beginWave(); if (party?.resting) offer(); } if (m === "range") wave = 3; if(takeover){
     free=true;
     estate=redBank({T,scene,V,player,actor,allies,foes:()=>foes,notify,warn,show,gone,gain,boss:a=>boss=a,
@@ -747,8 +749,8 @@ $("redBank").onclick=()=>start("redbank");
 $("newRiver").onclick=()=>start("newriver");
 $("riverAction").onclick=()=>{if(running && !over) river?.interact();};
 $("yardMap").onclick = () => {
-  outbreakYard = !outbreakYard;
-  $("yardMap").textContent = "Outbreak map · " + (outbreakYard ? "Freeman Yard" : "Bell’s Crossing");
+  selectedOutbreak=(selectedOutbreak+1)%outbreakMaps.length;
+  $("yardMap").textContent = "Outbreak map · " + outbreakMaps[selectedOutbreak];
 };
 $("go").onclick = () => {
   if(paused)return resume();
@@ -813,7 +815,7 @@ const ctx = {
   refill() { clip = {}; charge = 5; heat = 0; reload = 0; ammo = gun.beam ? 100 : gun.charge ? charge : capOf(); }, shakeBy(n) { shake = max(shake, n); }, slow(t) { slowmo = max(slowmo, t); },
   refit() { if (!player) return; const k = player.hp / player.max; player.max = maxHp(); player.hp = player.max * k; ammo = min(ammo, capOf()); },
   get player() { return player; }, get foes() { return foes; }, get allies() { return allies; }, get dead() { return dead; }, get queue() { return queue; }, get hazards() { return hazards; },
-  get energy(){return energy;},get estateBattle(){return !!estate;},get yardMap(){return activeYard;}, get riverBattle() { return !!river; }, get mode() { return mode; }, get wave() { return wave; }, get kills() { return kills; }, get intermission() { return intermission; }, get running() { return running; }, get over() { return over; }, get paused() { return paused; }, get time() { return time; }, get yaw() { return yaw; }, get gun() { return gun; }, get blade() { return blade; }, get boss() { return boss; }, get free() { return free; }, get sneak() { return sneak; }, get difficulty() { return difficulty; }, get rules() { return rules; }, get coarse() { return coarse; }, get night() { return U.night.value > 0.5; },
+  get energy(){return energy;},get estateBattle(){return activeEstate;},get yardMap(){return activeYard;}, get riverBattle() { return !!river; }, get mode() { return mode; }, get wave() { return wave; }, get kills() { return kills; }, get intermission() { return intermission; }, get running() { return running; }, get over() { return over; }, get paused() { return paused; }, get time() { return time; }, get yaw() { return yaw; }, get gun() { return gun; }, get blade() { return blade; }, get boss() { return boss; }, get free() { return free; }, get sneak() { return sneak; }, get difficulty() { return difficulty; }, get rules() { return rules; }, get coarse() { return coarse; }, get night() { return U.night.value > 0.5; },
 };
 for (const [name, make] of [["items", createItems], ["fieldkit",fieldKit], ["stealth", createStealth], ["loot", createLoot], ["ordnance",createOrdnance], ["pets", createPets], ["deeds", createDeeds], ["net", createNet]]) { const m = make(ctx); if (m) { sys[name] = m; mods.push(m); if (m.panel) panels.push(...[m.panel].flat()); } }
 

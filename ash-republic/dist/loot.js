@@ -391,7 +391,7 @@ export function createLoot(ctx) {
     get pickups() { return list; }, get chests() { return chests; },
     leaveScrap,get grave(){return grave},
     start(mode) {
-      if (mode==="outbreak") cache.start(ctx.yardMap);
+      if (mode==="outbreak") cache.start(ctx.estateBattle ? "estate" : ctx.yardMap ? "yard" : "crossing");
       bank=sys.items?.balance?.scrap||0;
       const old=ctx.P.graves?.[mode];
       grave=old && Number.isFinite(old.x+old.z) && old.n>0 && !inRange() ? old : null;

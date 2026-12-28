@@ -6,6 +6,11 @@ const sites = {
     ["Sheaf","under the packing-shed eaves",5,-4.5],
     ["Wheel","beside the drying barn",10,-9],
   ],
+  estate: [
+    ["Quill","inside the plantation house where the charter was kept",1,-14],
+    ["Sheaf","inside the southern cabin by the harvest rows",-9,12],
+    ["Wheel","on the planks at Cedar Ferry’s landing",-12,4],
+  ],
   crossing: [
     ["Quill","beside the field telegraph",2,-12],
     ["Sheaf","outside the western barn",-7,-10],
@@ -42,15 +47,17 @@ export function createCache(ctx,{spot,chestShape,hinge,material,drop,unlockGun})
     const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
     const mat=new T.SpriteMaterial({map:texture});const sprite=new T.Sprite(mat);sprite.scale.set(1.4,.7,1);sprite.position.y=clue?1.5:1.85;parent.add(sprite);
   }
-  function start(yard){
+  function start(map){
     clear();active=true;scene.add(root);
     const digits=shuffled([1,2,3,4,5,6,7,8,9]);order=shuffled([0,1,2]);keyIndex=order[0];
-    sites[yard?"yard":"crossing"].forEach(([name,hint,x,z],i)=>{
+    sites[map].forEach(([name,hint,x,z],i)=>{
       const g=place(x,z);mesh(g,block,brass,0,.63,0,.08,1.26,.08);
       sign(g,seals[i]+" "+name,tally(digits[i]),true);
       plaques.push({g,name,hint,n:digits[i],read:false});
     });
-    const chest=place(yard ? -5:5,yard ? 16:7), vault=place(yard ? -8:2,yard ? -15:-18);
+    const locations={yard:[[-5,16],[-8,-15]],crossing:[[5,7],[2,-18]],estate:[[11,7],[-17,3]]};
+    const [chestAt,safeAt]=locations[map];
+    const chest=place(...chestAt),vault=place(...safeAt);
     mesh(chest,chestShape.body,material,0,0,0);
     const lid=mesh(chest,chestShape.lid,material,...hinge);
     arm={g:chest,part:lid,opened:false};sign(chest,"ARMORY","BRASS KEY");
