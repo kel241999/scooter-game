@@ -662,6 +662,7 @@ function hud(dt) {
   const n = nearest(), near = n && player.p.distanceTo(n.p) < 3; setT("hit", mode === "story" && !free && player.p.distanceTo(LOCK) < 2.4 ? "Unlock" : near && backstab(n) ? "Ambush" : foes.some(parryable) ? "Parry" : near && time<n.openUntil ? "Riposte" : "Blade"); setT("tip", hazards.some(h => h.type === "wave" && h.t > 0) ? "Jump over the ring" : hazards.some((h) => h.t > 0 && hypot(h.g.position.x - player.p.x, h.g.position.z - player.p.z) < h.radius) ? "Get out of the circle" : foes.some((q) => q.wind > 0 && q.wind < 0.5 && (q.z ? q.p.distanceTo(player.p) < 3.2 : q.p.distanceTo(player.p) < 24)) ? "Dodge" : time < 6 ? (coarse ? "Push past the stick to sprint. Slide Fire to aim." : "Click to take the mouse") : "");
   if (boss) setT("bossname", BOSS[boss.role]+(time<boss.openUntil ? " · Staggered" : "")); const am = gun.beam ? (reload ? "cooling" : ammo + "%") : reload ? (gun.id==="springfield" ? (player.reloadT<.34?"Loading":player.reloadT<.73?"Ramming":"Capping") : "reloading") : ammo + " / " + capOf(); if ($("ammo").dataset.k !== gun.name + am) { $("ammo").dataset.k = gun.name + am; $("ammo").replaceChildren(gun.name, Object.assign(document.createElement("b"), { textContent: am })); }
   const ra = $("radar"), dots = [...foes.map((v) => [v.p, v.big || v.R.boss ? "big" : ""]), ...mates.map((v) => [v.p, v.down ? "mate down" : "mate"])];
+  for (const pos of sys.loot.cache.markers) dots.push([pos,"cache"]);
   for (const gun of sys.ordnance.posts) dots.push([gun.p,"artillery"]);
   if (sys.pets.chart.pin) dots.push([sys.pets.chart.pin,"pin"]);
   if (sys.loot.grave) dots.push([sys.loot.grave,"grave"]);
@@ -760,6 +761,8 @@ const turn = (x, y, k) => { const s = (aiming ? 0.55 : 1) * (coarse && P.assist 
 for (const k of ["hit", "hide", "roll", "aim", "swap", "jump"]) $(k).onpointerdown = (e) => { e.preventDefault(); action(k); }; $("load2").onpointerdown = () => action("reload");
 { const f = $("fire"); let q = null; f.onpointerdown = (e) => { e.preventDefault(); f.setPointerCapture(e.pointerId); firing = true; q = [e.clientX, e.clientY]; }; f.onpointermove = (e) => { if (q) { turn(e.clientX - q[0], e.clientY - q[1], 0.0062); q = [e.clientX, e.clientY]; } }; f.onlostpointercapture = f.onpointerup = f.onpointercancel = () => { firing = false; q = null; }; }
 onkeydown = (e) => { if (e.repeat) return;
+  if (sys.loot.cache.dialOpen) return;
+  if (e.code==="KeyH" && mode==="outbreak") return sys.loot.cache.use();
   if (e.code==="KeyH" && running && !over && river) return river.interact();
   if (e.code==="KeyT") return sys.ordnance.fire();
   if (e.code==="KeyM") return sys.pets.chart.open();
@@ -789,7 +792,7 @@ const ctx = {
   refill() { clip = {}; charge = 5; heat = 0; reload = 0; ammo = gun.beam ? 100 : gun.charge ? charge : capOf(); }, shakeBy(n) { shake = max(shake, n); }, slow(t) { slowmo = max(slowmo, t); },
   refit() { if (!player) return; const k = player.hp / player.max; player.max = maxHp(); player.hp = player.max * k; ammo = min(ammo, capOf()); },
   get player() { return player; }, get foes() { return foes; }, get allies() { return allies; }, get dead() { return dead; }, get queue() { return queue; }, get hazards() { return hazards; },
-  get riverBattle() { return !!river; }, get mode() { return mode; }, get wave() { return wave; }, get kills() { return kills; }, get intermission() { return intermission; }, get running() { return running; }, get over() { return over; }, get paused() { return paused; }, get time() { return time; }, get yaw() { return yaw; }, get gun() { return gun; }, get blade() { return blade; }, get boss() { return boss; }, get free() { return free; }, get sneak() { return sneak; }, get difficulty() { return difficulty; }, get rules() { return rules; }, get coarse() { return coarse; }, get night() { return U.night.value > 0.5; },
+  get yardMap(){return activeYard;}, get riverBattle() { return !!river; }, get mode() { return mode; }, get wave() { return wave; }, get kills() { return kills; }, get intermission() { return intermission; }, get running() { return running; }, get over() { return over; }, get paused() { return paused; }, get time() { return time; }, get yaw() { return yaw; }, get gun() { return gun; }, get blade() { return blade; }, get boss() { return boss; }, get free() { return free; }, get sneak() { return sneak; }, get difficulty() { return difficulty; }, get rules() { return rules; }, get coarse() { return coarse; }, get night() { return U.night.value > 0.5; },
 };
 for (const [name, make] of [["items", createItems], ["stealth", createStealth], ["loot", createLoot], ["ordnance",createOrdnance], ["pets", createPets], ["deeds", createDeeds], ["net", createNet]]) { const m = make(ctx); if (m) { sys[name] = m; mods.push(m); if (m.panel) panels.push(...[m.panel].flat()); } }
 

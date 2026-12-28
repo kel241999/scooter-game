@@ -22,7 +22,7 @@ export function survey(ctx) {
     scale=river ? 572/(W.EDGE.z1-W.EDGE.z0+4) : 13;
     originZ=river ? 301-(W.EDGE.z1+W.EDGE.z0)*scale/2 : 294;
     chartKey=river ? "riverChart":"chart";pinKey=river ? "riverPin":"chartPin";
-    dialog.querySelector("h2").textContent=river ? "New River" : "Bell’s Crossing";
+    dialog.querySelector("h2").textContent=river ? "New River" : ctx.yardMap ? "Freeman Yard" : "Bell’s Crossing";
     const saved = P[pinKey];
     if (!ctx.inTrial() && Array.isArray(saved) && saved.length === 2 &&
         saved.every(Number.isFinite) && Math.abs(saved[0]) <= W.EDGE.x && saved[1] >= W.EDGE.z0 && saved[1] <= W.EDGE.z1) {
@@ -62,6 +62,7 @@ export function survey(ctx) {
     ink.font="bold 22px Georgia";ink.fillStyle="#ffedbd";ink.fillText("N ↑",26,45);
     if(age<30) for(const p of contacts) dot(p,"#d44230",p.big?12:7);
     for(const c of ctx.sys.loot.chests) if(!c.opened && grid[Math.floor((Z(c.p.z)-15)/26)*22+Math.floor((X(c.p.x)-14)/26)]==="1") dot(c.p,"#ffcf47",9,true);
+    for(const pos of ctx.sys.loot.cache.markers) dot(pos,"#66e6cb",9,true);
     for (const g of ctx.sys.ordnance.posts) dot(g.p,"#84c3fa",9,true);
     const grave=ctx.sys.loot.grave;
     if(grave) dot(grave,"#dcb0ff",10,true);

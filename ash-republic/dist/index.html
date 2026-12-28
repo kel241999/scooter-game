@@ -250,7 +250,17 @@
       #hud:has(#event:not([hidden])) #notice { top:38% }
     }
   #hud #riverAction:not([hidden]) {display:block;left:50%;bottom:calc(16px + var(--b,0px));transform:translateX(-50%);width:auto;height:auto;min-height:38px;padding:6px 12px;border-radius:4px;background:#252a20f2;color:#ffe6ae}
-  </style>
+  #hud #cacheUse:not([hidden]) {display:block;left:50%;bottom:calc(17px + var(--b));transform:translateX(-50%);border-radius:4px;width:auto;height:38px;padding:4px 12px;background:#172624;color:#b0eddd}
+    #radar u.cache {background:#66e6cb;border-radius:1px}
+    #safeDial {background:#18201f;color:#f3dfb2;border:1px solid #aa8a56;width:min(330px,86vw);max-height:90dvh;text-align:center;padding:12px 18px;overflow:auto}
+    #safeDial::backdrop {background:#070b0dbb}
+    #safeDial h2,#safeDial p {margin:5px auto}
+    #dialNotes {font:15px monospace;white-space:pre-wrap}
+    #dialKeys {display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:8px 0}
+    #dialKeys button,#dialBack {min-height:36px;padding:4px 12px}
+    #chart article {max-height:83dvh;overflow:auto}
+    #chart #cacheJournal {color:#b1e9db;font-size:13px}
+    </style>
   <div id="load"><div>Bell’s Crossing</div><i><b id="lb"></b></i></div>
   <section id="menu">
     <div id="mast"><svg viewBox="0 0 42 22" aria-hidden="true"><path d="M21 0l2.6 7.8H32l-6.8 4.9 2.6 7.9-6.8-4.9-6.8 4.9 2.6-7.9L10 7.8h8.4ZM0 6h6l7 6-1 3ZM42 6h-6l-7 6 1 3Z"/></svg>The Long Night</div>
@@ -271,7 +281,7 @@
   <section id="hud" hidden>
     <div id="left"><div id="label"></div><div id="salvager" style="color:#ffda80" hidden></div><span class="bar"><b id="hp"></b></span><span class="bar"><b id="st"></b></span><span class="bar" style="height: 3px"><b id="xp"></b></span><div id="goal"></div></div>
     <div id="bossbar" hidden><div id="bossname"></div><span class="bar"><b id="life"></b></span><span class="bar"><b id="posture"></b></span></div>
-    <button id="riverAction" hidden></button><div id="dispatch" role="status" hidden></div>
+    <button id="cacheUse" hidden></button><button id="riverAction" hidden></button><div id="dispatch" role="status" hidden></div>
     <div id="tip" role="status"></div><div id="notice" role="status"></div><div id="radar" role="button" aria-label="Open field map"></div><div id="report"></div>
     <div id="ret"><i></i><i></i><i></i><i></i><i></i></div><div id="hitm"></div><div id="arc"></div>
     <div id="ammo"></div>
@@ -315,13 +325,18 @@
       <p id="pnote" role="status"></p>
     </div>
   </section>
+  <dialog id="safeDial" aria-labelledby="safeTitle">
+    <h2 id="safeTitle">Quartermaster’s pay safe</h2><p id="dialOrder"></p>
+    <p id="dialNotes"></p><output id="dialEntry" aria-live="polite"></output>
+    <div id="dialKeys"></div><button id="dialBack">Step away</button>
+  </dialog>
   <dialog id="chart" aria-label="Field chart">
     <canvas id="paper" width="600" height="600"></canvas>
     <article><small id="charted"></small><h2>Bell’s Crossing</h2>
       <p>Tap a sector and send the raven. He brings back terrain and enemy positions.</p>
       <p><span style="color:#65f4db">▲ You</span> · <span style="color:#ff786e">● Sighting (30s)</span><br>
       <span style="color:#ffcf47">■ Chest</span> · <span style="color:#84c3fa">■ Cannon</span> · <span style="color:#dcb0ff">■ Lost scrap</span></p>
-      <div id="pinText"></div>
+      <p id="cacheJournal" hidden></p><div id="pinText"></div>
       <button id="sendBird">Send Tolliver</button><button id="erasePin">Clear mark</button><button id="chartClose">Back to battle</button>
     </article>
   </dialog>

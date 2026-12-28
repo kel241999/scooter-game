@@ -4,6 +4,9 @@ Alternate history, Virginia, 1868. Catcher Freeman escapes slavery at Freeman Ya
 ## Chapter II · New River
 Select Chapter II from the main menu to join Ruth and Eli near Jacksonville, North Carolina. Speak to Major Ward, hold the bridge, take the far-bank fieldworks and return to camp. Tap the contextual button or press H to speak, board either horse-drawn wagon or dismount. Steer with the movement stick or WASD. The chapter uses Campaign difficulty and the existing career.
 
+## Outbreak · Quartermaster’s trail
+Open the radar chart for three landmark riddles. Rub the brass tallies on the map by tapping the prompt or pressing H. One hides the armory chest key. Count the strokes on all three rubbings, then enter the digits in the order stamped on the pay safe. Teal squares mark both containers. Each gives local supplies and unlocks a missing firearm from its pool, or refills ammunition once that pool is complete. Weapons carry over to later runs. The combination changes each run.
+
 ## Run it
 `python3 -m http.server 8000` in this folder, then open http://localhost:8000/dist/. No build step. Needs WebGL2 and DecompressionStream (iOS 16.4 or newer). three.js is r160.
 
