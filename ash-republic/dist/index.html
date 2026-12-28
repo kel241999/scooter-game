@@ -265,6 +265,14 @@
     #opening p {max-width:60ch;font:clamp(14px,2.3vw,20px)/1.4 Georgia;color:#f2eada;margin:8px 0}
     #hud #guard {right:calc(80px + var(--r));top:calc(78px + var(--t));width:48px;height:46px}
     @media(orientation:portrait){#hud #guard{top:calc(174px + var(--t))}}
+  /* Give the title art more room while retaining the existing tap targets. */
+    #menu:not(.paused) > * {width:calc(var(--column) * .94)}
+    #menu:not(.paused) #title {font-size:clamp(50px,min(9.2vw,12vh),120px)}
+    #menu:not(.paused) #choices :is(#go,#last) {font-size:15px}
+    #menu:not(.paused) #choices {row-gap:5px}
+    @media (orientation:portrait) {#menu:not(.paused) #title {font-size:min(14.7vw,7.36vh)}}
+    @media (orientation:landscape) and (max-height:520px) {#menu:not(.paused) #title {font-size:clamp(26px,min(5.52vw,11vh),50px)}}
+    @media (orientation:landscape) and (max-height:350px) {#menu:not(.paused) #title {font-size:28px}}
   </style>
   <div id="load"><div>Catcher Freeman</div><i><b id="lb"></b></i></div>
   <section id="menu">
