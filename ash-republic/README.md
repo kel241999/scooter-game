@@ -7,6 +7,13 @@ Select Chapter II from the main menu to join Ruth and Eli near Jacksonville, Nor
 ## Outbreak · Quartermaster’s trail
 Open the radar chart for three landmark riddles. Rub the brass tallies on the map by tapping the prompt or pressing H. One hides the armory chest key. Count the strokes on all three rubbings, then enter the digits in the order stamped on the pay safe. Teal squares mark both containers. Each gives local supplies and unlocks a missing firearm from its pool, or refills ammunition once that pool is complete. Weapons carry over to later runs. The combination changes each run.
 
+## Chapter III · Red Bank
+Meet Mara Reed of the fictional Cedar Ferry Nation, recover the residents’ route book inside the south cabin, seize the Freemasons’ Ash Lodge charter and escort the families to the landing. Pike marks the ground with a delayed strike. Voss casts expanding compass rings. Both generals fight alongside the campaign’s existing firearms and stamina systems.
+
+The route book unlocks the Foundry buckler. Hold Guard or L to block attacks from the front. Defeating Voss unlocks the riveted cuirass. In Armory → Loadout, toggle either piece and choose Force or Finesse for level-scaled weapon damage. Equipment weight changes movement speed, roll distance and stamina recovery. The Workbench reinforces individual weapons.
+
+Campaign opens with a skippable four-shot prologue. Houses and barns have open doorways and furnished ground floors. The sky uses original floating-point panoramas for dusk and night. New River and the Red Bank landing render planar water reflections. The camera blur respects reduced-motion preferences. The reflector is from three.js r160, under the included MIT license.
+
 ## Run it
 `python3 -m http.server 8000` in this folder, then open http://localhost:8000/dist/. No build step. Needs WebGL2 and DecompressionStream (iOS 16.4 or newer). three.js is r160.
 

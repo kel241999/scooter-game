@@ -260,7 +260,12 @@
     #dialKeys button,#dialBack {min-height:36px;padding:4px 12px}
     #chart article {max-height:83dvh;overflow:auto}
     #chart #cacheJournal {color:#b1e9db;font-size:13px}
-    </style>
+    #opening {position:fixed;inset:0;z-index:12;border-block:5vh solid #090a09;display:grid;align-items:end;background:linear-gradient(transparent 40%,#10120ff5);padding:0 7vw 3vh;color:#f2dfbe}
+    #opening h2 {font:clamp(22px,5vw,44px) Georgia;margin:0}
+    #opening p {max-width:60ch;font:clamp(14px,2.3vw,20px)/1.4 Georgia;color:#f2eada;margin:8px 0}
+    #hud #guard {right:calc(80px + var(--r));top:calc(78px + var(--t));width:48px;height:46px}
+    @media(orientation:portrait){#hud #guard{top:calc(174px + var(--t))}}
+  </style>
   <div id="load"><div>Bell’s Crossing</div><i><b id="lb"></b></i></div>
   <section id="menu">
     <div id="mast"><svg viewBox="0 0 42 22" aria-hidden="true"><path d="M21 0l2.6 7.8H32l-6.8 4.9 2.6 7.9-6.8-4.9-6.8 4.9 2.6-7.9L10 7.8h8.4ZM0 6h6l7 6-1 3ZM42 6h-6l-7 6 1 3Z"/></svg>The Long Night</div>
@@ -271,6 +276,7 @@
       <button id="storyDifficulty" class="difficulty" hidden></button>
       <button id="last">Outbreak</button>
       <button id="outbreakDifficulty" class="difficulty" hidden></button>
+      <button id="redBank">Chapter III · Red Bank</button>
       <button id="newRiver">Chapter II · New River</button>
       <button id="yardMap">Outbreak map · Freeman Yard</button>
       <button id="coop" hidden>Co-op</button><button id="range">Try every weapon</button><button id="open">Armory</button>
@@ -281,7 +287,7 @@
   <section id="hud" hidden>
     <div id="left"><div id="label"></div><div id="salvager" style="color:#ffda80" hidden></div><span class="bar"><b id="hp"></b></span><span class="bar"><b id="st"></b></span><span class="bar" style="height: 3px"><b id="xp"></b></span><div id="goal"></div></div>
     <div id="bossbar" hidden><div id="bossname"></div><span class="bar"><b id="life"></b></span><span class="bar"><b id="posture"></b></span></div>
-    <button id="cacheUse" hidden></button><button id="riverAction" hidden></button><div id="dispatch" role="status" hidden></div>
+    <button id="guard" hidden>Guard</button><button id="cacheUse" hidden></button><button id="riverAction" hidden></button><div id="dispatch" role="status" hidden></div>
     <div id="tip" role="status"></div><div id="notice" role="status"></div><div id="radar" role="button" aria-label="Open field map"></div><div id="report"></div>
     <div id="ret"><i></i><i></i><i></i><i></i><i></i></div><div id="hitm"></div><div id="arc"></div>
     <div id="ammo"></div>
@@ -325,6 +331,7 @@
       <p id="pnote" role="status"></p>
     </div>
   </section>
+  <section id="opening" hidden aria-label="Campaign prologue"><div><h2 id="openingTitle"></h2><p id="openingText"></p><button id="openingNext">Next</button> <button id="openingSkip">Skip film</button></div></section>
   <dialog id="safeDial" aria-labelledby="safeTitle">
     <h2 id="safeTitle">Quartermaster’s pay safe</h2><p id="dialOrder"></p>
     <p id="dialNotes"></p><output id="dialEntry" aria-live="polite"></output>
