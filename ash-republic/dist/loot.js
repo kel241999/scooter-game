@@ -285,7 +285,7 @@ export function createLoot(ctx) {
     return true;
   }
   function bonus(c) {
-    const eligible = ctx.guns.filter(g => !ctx.owns(g) &&
+    const eligible = ctx.guns.filter(g => !g.from && !ctx.owns(g) &&
       (["colt","spencer","shotgun"].includes(g.id) || (g.id === "henry" && c.tier >= 2)));
     const roll = random();
     // Guarantee a second gun for a new scout. Never roll a duplicate.

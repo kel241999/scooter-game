@@ -15,7 +15,10 @@ import * as FX from "./fx.js";
 import * as SND from "./sound.js";
 import { createItems } from "./items.js";
 import { createLoot } from "./loot.js";
-import { createPets } from "./pets.js";
+import {relay} from "./relay.js";
+import { survey } from "./survey.js";
+import {silence} from "./voices.js";
+let respawns=0, settlementPaid=false;
 import { createDeeds } from "./deeds.js";
 import { createStealth } from "./stealth.js";
 import { createNet } from "./net.js";
@@ -196,7 +199,7 @@ let clip = {};
 function swapGun(i) { if (player.down) return; if (i === undefined) { i = inTrial() ? (P.gun + 1) % guns.length : spare();
     if (i < 0) return notify("Find a gold strongbox to add a second gun.", 2); } if (i === P.gun || !guns[i] || !owns(guns[i])) return; if (!gun.charge && !gun.beam) clip[gun.id] = ammo; const previous = P.gun; P.gun = i; reserve(previous); P.peak = max(P.peak || 2, stats().rating); save(); equip(); SND.play("click"); notify(gun.name, 1.1); }
 function notify(m, t = 2) { $("notice").textContent = m; notice = t; }
-function gain(n, why = "") { if (inTrial()) { if (why) notify(why, 1.2); return; } n = Math.round(filt("xp", n, why)); const o = P.xp; P.xp += n; const un = [...guns, ...blades].filter((g) => !g.unlock && o < g.xp && P.xp >= g.xp && !P.found.includes(g.id)).map((g) => g.name); save(); notify((why ? why + "  " : "") + "+" + n + " XP" + (un.length ? "\nUnlocked: " + un.join(", ") + ". Check your armory." : ""), un.length ? 4.5 : 1.6); if (un.length) SND.play("gain"); }
+function gain(n, why = "") { if (inTrial()) { if (why) notify(why, 1.2); return; } n = Math.round(filt("xp", n, why)); const o = P.xp; const oldLevel=stats().level; P.xp += n; const newLevel=stats().level;if(newLevel>oldLevel){why+=(why?" · ":"")+"Level "+newLevel;if(player)ctx.refit();} const un = [...guns, ...blades].filter((g) => !g.unlock && o < g.xp && P.xp >= g.xp && !P.found.includes(g.id)).map((g) => g.name); save(); notify((why ? why + "  " : "") + "+" + n + " XP" + (un.length ? "\nUnlocked: " + un.join(", ") + ". Check your armory." : ""), un.length ? 4.5 : 1.6); if (un.length) SND.play("gain"); }
 
 /* ---------- hitting things ---------- */
 const HB = [["head", 4, 0, 1.70, 0.012, 0.125], ["torso", 2, 0, 1.34, 0, 0.20], ["torso", 1, 0, 1.12, 0, 0.175], ["torso", 0, 0, 0.94, 0, 0.175], ["limb", 13, 0.098, 0.74, 0, 0.095], ["limb", 17, -0.098, 0.74, 0, 0.095], ["limb", 14, 0.105, 0.34, 0, 0.075], ["limb", 18, -0.105, 0.34, 0, 0.075], ["limb", 5, 0.29, 1.32, 0, 0.065], ["limb", 9, -0.29, 1.32, 0, 0.065], ["limb", 6, 0.48, 1.13, 0, 0.06], ["limb", 10, -0.48, 1.13, 0, 0.06]];
@@ -270,13 +273,13 @@ function impact(p, d, big) { FX.sparks(p, d.clone().negate(), 6, [8, 4, 1.3], 6)
 function shoot() {
   if (cool > 0 || dodge > 0 || player.slash > 0) return false; if (gun.beam) return true; if (reload) return false;
   if (ammo <= 0) { if (gun.charge) { if (clipEmptyT <= 0) { SND.play("click"); notify("Judgment is empty. Kills with anything else feed it.", 1.8); clipEmptyT = 1.2; } return false; } loadGun(); return false; }
-  const L = look(), m = muzzle(), dir = L.point.clone().sub(m).normalize(), dm = has(4) ? 1.3 : 1; lastShot = 0; cool = gun.delay; ammo--; if (gun.charge) charge = ammo; player.rec = gun.kick * (aiming ? 0.8 : 1); punch += gun.kick * (gun.pellets ? 0.72 : 0.58); shake = max(shake, gun.kick * 3.9); yaw += r2(-1, 1) * gun.kick * 0.10;
+  const L = look(), m = muzzle(), dir = L.point.clone().sub(m).normalize(), dm = has(4) ? 1.3 : 1; lastShot = 0; cool = gun.delay; ammo--; if (gun.charge) charge = ammo; player.rec = (gun.kick*(1-.12*(P.attachments?.[gun.id]?.grip||0))) * (aiming ? 0.8 : 1); punch += (gun.kick*(1-.12*(P.attachments?.[gun.id]?.grip||0))) * (gun.pellets ? 0.72 : 0.58); shake = max(shake, (gun.kick*(1-.12*(P.attachments?.[gun.id]?.grip||0))) * 3.9); yaw += r2(-1, 1) * (gun.kick*(1-.12*(P.attachments?.[gun.id]?.grip||0))) * 0.10;
   if (gun.id === "judgment") { judgment(m, L, dm); }
   else {
     FX.flash(m, dir, [10, 5.4, 1.9], gun.pellets ? 2.3 : 1.6); FX.smoke(m, dir, gun.smoke * 1.12);
     FX.puff({x:m.x,y:m.y,z:m.z,vx:dir.x*.7+.22,vy:.41,vz:dir.z*.7,gs:.71,s:.32,life:1.42,
       a:.39,spin:.54,c:FX.lightOf.smoke}); FX.sparks(m, dir, gun.pellets ? 22 : 12, [9, 4.4, 1.3], 9); if (m.y < 2 && !gun.side) FX.dirtUp(V(m.x + dir.x * 0.7, 0, m.z + dir.z * 0.7), 0.5); flash.color.setRGB(1, 0.58, 0.25); flash.position.copy(m).addScaledVector(dir, 0.3); flash.intensity = 135; SND.play(gun.pellets ? "shotgun" : gun.side ? "pistol" : "musket");
-    const ends = [], sum = new Map(), cd = L.b ? L.b.c.clone().sub(cam.position).normalize() : L.s.d.clone(), sp = gun.spread * (aiming ? 0.45 : 1) * (1 + player.sp * 0.25);
+    const ends = [], sum = new Map(), cd = L.b ? L.b.c.clone().sub(cam.position).normalize() : L.s.d.clone(), sp = gun.spread * (1-.12*(P.attachments?.[gun.id]?.sight||0)) * (aiming ? 0.45 : 1) * (1 + player.sp * 0.25);
     for (let i = 0; i < (gun.pellets || 1); i++) { const d = cd.clone().add(V(r2(-1, 1), r2(-1, 1), r2(-1, 1)).multiplyScalar(L.b && !gun.pellets ? 0 : sp)).normalize(), wall = rayWorld(cam.position, d, 90); let b = null; for (const a of foes) { if (a.hp <= 0) continue; const h = hitBody(a, cam.position, d, wall); if (h && h.t > camD * 0.7 && (!b || h.t < b.t)) b = h; } const end = cam.position.clone().addScaledVector(d, b ? b.t : wall); if (b) { const e = sum.get(b.a) || { n: 0, k: b.k, i: b.i, at: end }; e.n += gun.damage * (b.t > gun.range ? 0.45 : 1) * (gun.pellets && b.t > 9 ? 0.6 : 1) * (gun.pellets && b.k === "head" ? 0.7 : 1); if (b.k === "head") e.k = "head"; sum.set(b.a, e); } else if (wall < 88 && (!gun.pellets || i < (GFX.level ? 4 : 2))) impact(end, d); if (i < 4) ends.push(end); if (i < 2) FX.beam(m.clone().addScaledVector(dir, .36),end,.012,[.76,.47,.21],.043); }
     run("shot", gun, ends);
     for (const [a, e] of sum) damage(a, e.n * dm, { k: e.k, i: e.i, at: e.at, dir: V(dir.x, 0.05, dir.z).normalize(), close: !!gun.pellets || e.k === "limb" && gun.damage >= 75, force: gun.pellets ? 9 : min(9, 4 + gun.damage / 24) });
@@ -617,6 +620,10 @@ function world(dt) {
     endDelay = 2.6;
   }
   if (player.hp <= 0 && !over && online()) { if (!player.down) goDown(); }
+  else if(player.hp<=0 && !over && mode==="story" && respawns>0){
+    respawns--;player.hp=player.max;energy=100;inv=4;lift=vertical=0;ctx.refill();player.body.u.uBlood.value=0;
+    notify("Back on your feet · "+respawns+" respawns left",3);
+  }
   else if (player.hp <= 0 && !over) { sys.loot.leaveScrap(); over = true; hurtT = 1; slowmo = 1.5; const b = player; b.fall = new Fall(b.body, V(-sin(b.yaw) * -1, 0.5, -cos(b.yaw) * -1), blocked); endDelay = 2.3; }
 }
 /* the blade in the right hand of whoever swings it */
@@ -663,14 +670,14 @@ const setT = (id, t) => { const e = $(id); if (e.textContent !== t) e.textConten
 let hudT = 0;
 function hud(dt) {
   const r = $("ret"), sp = 1 + player.sp * 0.10 + (lastShot < 0.2 ? 0.5 : 0) + (gun.pellets ? 0.6 : 0) - (aiming ? 0.35 : 0); r.style.transform = "scale(" + sp.toFixed(2) + ")"; r.className = target ? "on" : ""; $("hitm").style.opacity = hitT * 7; $("arc").style.opacity = hurtT * 0.9; film.uniforms.hurt.value = max(hurtT * 0.85, player.hp < player.max * 0.3 ? 0.35 + sin(time * 5) * 0.12 : 0); $("notice").hidden = notice <= 0; $("bossbar").hidden = !boss || boss.hp <= 0; if (boss) { wid("life", boss.hp / boss.max); wid("posture",boss.posture||0); } wid("hp", player.hp / player.max); wid("st", energy / 100);
-  if ((hudT -= dt) > 0) return; hudT = 0.09; run("hud"); look(); const lv = stats(); setT("label", (mode === "range" ? "Proving ground" : outbreak() ? (activeEstate ? "Red Bank" : activeYard ? "Freeman Yard" : "Bell’s Crossing") + " · Wave " + wave : estate ? "Red Bank · Cedar Ferry" : river ? "New River · Jacksonville" : activeYard ? "Freeman Yard" : "Bell’s Crossing") + (inTrial() ? "" : " · " + levels[difficulty] + " · Lv " + lv.level)); wid("xp", (P.xp % 100) / 100); const goal = (estate || river || story).target || (free ? boss?.p : LOCK) || player.p;
+  if ((hudT -= dt) > 0) return; hudT = 0.09; run("hud"); look(); const lv = stats(); setT("label", (mode === "range" ? "Proving ground" : outbreak() ? (activeEstate ? "Red Bank" : activeYard ? "Freeman Yard" : "Bell’s Crossing") + " · Wave " + wave : estate ? "Red Bank · Cedar Ferry" : river ? "New River · Jacksonville" : activeYard ? "Freeman Yard" : "Bell’s Crossing") + (inTrial() ? "" : " · " + levels[difficulty] + " · Lv " + lv.level+(mode==="story"?" · Respawns "+respawns:""))); wid("xp", (P.xp % 100) / 100); const goal = (estate || river || story).target || (free ? boss?.p : LOCK) || player.p;
   if (mode === "story") { const d = wrap(atan2(player.p.x - goal.x, player.p.z - goal.z) - yaw); setT("goal", over ? "" : ((estate || river || story).objective || (free ? "Defeat General Vale" : "Free Ruth and Eli")) + ", " + Math.ceil(player.p.distanceTo(goal)) + " m " + (cos(d) > 0.9 ? "↑" : cos(d) < -0.7 ? "↓" : d > 0 ? "←" : "→")); } else setT("goal", mode === "range" ? "Nothing here is saved" : intermission ? "Wave cleared · " + kills + " kills" : foes.length + queue.length + " left · " + kills + " kills" + (supply ? " · " + supplyNames[supply] : ""));
   const n = nearest(), near = n && player.p.distanceTo(n.p) < 3; setT("hit", mode === "story" && !free && player.p.distanceTo(LOCK) < 2.4 ? "Unlock" : near && backstab(n) ? "Ambush" : foes.some(parryable) ? "Parry" : near && time<n.openUntil ? "Riposte" : "Blade"); setT("tip", hazards.some(h => h.type === "wave" && h.t > 0) ? "Jump over the ring" : hazards.some((h) => h.t > 0 && hypot(h.g.position.x - player.p.x, h.g.position.z - player.p.z) < h.radius) ? "Get out of the circle" : foes.some((q) => q.wind > 0 && q.wind < 0.5 && (q.z ? q.p.distanceTo(player.p) < 3.2 : q.p.distanceTo(player.p) < 24)) ? "Dodge" : time < 6 ? (coarse ? "Push past the stick to sprint. Slide Fire to aim." : "Click to take the mouse") : "");
   if (boss) setT("bossname", (boss.title||BOSS[boss.role])+(time<boss.openUntil ? " · Staggered" : "")); const am = gun.beam ? (reload ? "cooling" : ammo + "%") : reload ? (gun.id==="springfield" ? (player.reloadT<.34?"Loading":player.reloadT<.73?"Ramming":"Capping") : "reloading") : ammo + " / " + capOf(); if ($("ammo").dataset.k !== gun.name + am) { $("ammo").dataset.k = gun.name + am; $("ammo").replaceChildren(gun.name, Object.assign(document.createElement("b"), { textContent: am })); }
   const ra = $("radar"), dots = [...foes.map((v) => [v.p, v.big || v.R.boss ? "big" : ""]), ...mates.map((v) => [v.p, v.down ? "mate down" : "mate"])];
   for (const pos of sys.loot.cache.markers) dots.push([pos,"cache"]);
   for (const gun of sys.ordnance.posts) dots.push([gun.p,"artillery"]);
-  if (sys.pets.chart.pin) dots.push([sys.pets.chart.pin,"pin"]);
+  if (sys.survey.pin) dots.push([sys.survey.pin,"pin"]);
   if (sys.loot.grave) dots.push([sys.loot.grave,"grave"]);
   while (ra.children.length < dots.length) ra.append(document.createElement("u"));
   for (let i = 0; i < ra.children.length; i++) { const e = ra.children[i], v = dots[i]; e.hidden = !v; if (!v) continue; const x = v[0].x - player.p.x, z = v[0].z - player.p.z, s = min(1.7, 35 / max(0.1, hypot(x, z))); e.className = v[1]; e.style.left = 38 + s * (x * cos(yaw) - z * sin(yaw)) + "px"; e.style.top = 38 + s * (z * cos(yaw) + x * sin(yaw)) + "px"; }
@@ -705,9 +712,12 @@ function opts() {
   $("oWeather").textContent = "Weather: " + getWeather();
   $("oAim").textContent = "Aim help: " + (P.assist ? "on" : "off"); $("oBlood").textContent = "Blood: " + (P.blood ? "on" : "off"); $("oSound").textContent = "Sound: " + (P.sound ? "on" : "off"); $("oGfx").textContent = "Graphics: " + ["light", "good", "full"][GFX.level]; FX.S.blood = P.blood; SND.mute(!P.sound); }
 $("oAim").onclick = () => { P.assist = !P.assist; save(); opts(); }; $("oBlood").onclick = () => { P.blood = !P.blood; save(); opts(); }; $("oSound").onclick = () => { P.sound = !P.sound; save(); opts(); }; $("oGfx").onclick = () => { GFX.level = (GFX.level + 1) % 3; GFX.scale = 1; P.gfx = GFX.level; save(); resize(); opts(); };
-function menu(t, m, pause) { sys.fieldkit?.guard(false); running = false; keys = {}; stickSprint = false; joyX = joyY = 0; firing = false; SND.rayOn(false); rayLive = null; $("hud").hidden = true; $("menu").style.display = "flex"; $("menu").classList.toggle("paused", !!pause); $("title").innerHTML = t; $("story").textContent = m; document.exitPointerLock?.(); rank(); opts(); $("redBank").hidden=!!pause; $("newRiver").hidden = !!pause; $("yardMap").hidden = !!pause; $("range").hidden = !!pause; $("coop").hidden = !!pause && !online(); }
+function menu(t, m, pause) { silence(); sys.fieldkit?.guard(false); running = false; keys = {}; stickSprint = false; joyX = joyY = 0; firing = false; SND.rayOn(false); rayLive = null; $("hud").hidden = true; $("menu").style.display = "flex"; $("menu").classList.toggle("paused", !!pause); $("title").innerHTML = t; $("story").textContent = m; document.exitPointerLock?.(); rank(); opts(); $("redBank").hidden=!!pause; $("newRiver").hidden = !!pause; $("yardMap").hidden = !!pause; $("range").hidden = !!pause; $("coop").hidden = !!pause && !online(); }
 const labels = () => { $("go").textContent = "Campaign"; $("last").textContent = "Outbreak"; $("range").textContent = "Try every weapon"; };
-function finish(win, note) { paused = false; run("end", !!win, mode); const m = mode; proving(false); menu(win ? (estate ? "Red Bank<span>liberated</span>" : river ? "New River<span>held</span>" : "Crossing<span>freed</span>") : m === "range" ? "Catcher <span>Freeman</span>" : "Fallen", note || (m === "range" ? "The story and Outbreak keep what you earn. Look for gold marks on the radar." : m === "outbreak" ? "Wave " + wave + ", " + kills + " dead. Your weapons and XP carry over. Visit the armory before your next run." : estate ? (win ? "At the reclaimed landing Mara calls the families by name. This time it is a passenger list. The last boat waits for Catcher." : "Regroup with the Cedar Ferry delegation at Red Bank.") : river ? (win ? "Isaiah taps three times on Catcher’s cup. For the first time in years, Catcher can reach over and tap back." : "Rally with Ruth and Eli at New River to try the battle again.") : win ? ending : "Try sneaking up behind the sentry. Your guns are loud enough to bring the patrol.")); labels(); }
+function finish(win, note) {
+ const bonus=settlementPaid||mode==="range"?0:win?100:Math.min(60,kills*3);
+ settlementPaid=true;if(bonus)gain(bonus,"After-action award");
+ paused = false; run("end", !!win, mode); const m = mode; proving(false); menu(win ? (estate ? "Red Bank<span>liberated</span>" : river ? "New River<span>held</span>" : "Crossing<span>freed</span>") : m === "range" ? "Catcher <span>Freeman</span>" : "Fallen", note || (m === "range" ? "The story and Outbreak keep what you earn. Look for gold marks on the radar." : m === "outbreak" ? "Wave " + wave + ", " + kills + " dead. Your weapons and XP carry over. Visit the armory before your next run." : estate ? (win ? "At the reclaimed landing Mara calls the families by name. This time it is a passenger list. The last boat waits for Catcher." : "Regroup with the Cedar Ferry delegation at Red Bank.") : river ? (win ? "Isaiah taps three times on Catcher’s cup. For the first time in years, Catcher can reach over and tap back." : "Rally with Ruth and Eli at New River to try the battle again.") : win ? ending : "Try sneaking up behind the sentry. Your guns are loud enough to bring the patrol.")); if(bonus)$("story").textContent+=" After-action award: +"+bonus+" XP."; labels(); }
 function resume() { SND.start(); running = true; paused = false; $("menu").style.display = "none"; $("hud").hidden = false; last = performance.now(); }
 function clearAll() { run("clear"); for (const a of [player, ...foes, ...allies, ...dead]) if (a) { if (a === player) a.gun = null; gone(a); } for (const h of hazards) releaseRing(h.g); foes = []; allies = []; dead = []; hazards = []; queue = []; boss = null; FX.wipe(); }
 /* party, only from net.js: { level, seat, wave, resting } */
@@ -719,7 +729,7 @@ function start(m, party) {
   if (!party) sys.net?.quit?.();
   lift = vertical = 0; sprint = tired = stickSprint = false;
   slowmo = stop = 0; pendingRunners = 0; difficulty = party ? party.level : selection(P, m); rules = tuning(m, difficulty);
-  runNumber++; endDelay = 0; story.reset();
+  respawns=m==="story"?3:0;settlementPaid=false;runNumber++; endDelay = 0; story.reset();
   supply = null; $("supplies").hidden = true;
   proving(m === "range"); clearAll(); mode = m; free = over = sneak = aiming = false; wave = kills = intermission = time = yaw = pitch = cool = reload = notice = hurtT = shake = punch = slowmo = stop = heat = combo = 0; dodge = -1; next = 0; energy = 100; inv = 1; charge = 5; clip = {}; lastShot = 9; $("hide").textContent = "Sneak"; $("aim").classList.remove("on"); scarfOn = false;
   activeYard = (m === "story" && !newRiver && !takeover) || (m === "outbreak" && !party && selectedOutbreak===0);
@@ -738,7 +748,7 @@ function start(m, party) {
   if (m === "outbreak") { if (party) wave = max(0, party.wave - 1); beginWave(); if (party?.resting) offer(); } if (m === "range") wave = 3; if(takeover){
     free=true;
     estate=redBank({T,scene,V,player,actor,allies,foes:()=>foes,notify,warn,show,gone,gain,boss:a=>boss=a,
-      unlock:k=>sys.fieldkit.unlock(k),walk(a,t,dt){a.sp=3.4;goTo(a,way(a,{p:t}),3.4,dt);}});
+      unlock:k=>sys.fieldkit.unlock(k),walk(a,t,dt){a.sp=3.4;a.yaw=atan2(a.p.x-t.x,a.p.z-t.z);goTo(a,t,3.4,dt);}});
   }else if (newRiver) {
     free=true;
     allies=[actor("ruth",-5,43),actor("eli",-3,43)];
@@ -788,8 +798,8 @@ onkeydown = (e) => { if (e.repeat) return;
   if (e.code==="KeyH" && mode==="outbreak") return sys.loot.cache.use();
   if (e.code==="KeyH" && running && !over && river) return river.interact();
   if (e.code==="KeyT") return sys.ordnance.fire();
-  if (e.code==="KeyM") return sys.pets.chart.open();
-  if (sys.pets.chart.visible) return; keys[e.code] = 1; if (intermission && supplyKeys[e.code]) selectSupply(supplyKeys[e.code]); if (e.code === "Escape") { if (kitOpen) $("back").click(); else if (running) $("pause").click(); else if (paused) resume(); return; } if (running && ["Space", "Tab"].includes(e.code)) e.preventDefault(); if (running && /^Digit[1-9]$/.test(e.code)) swapGun(+e.code[5] - 1); action({ KeyG: "jump", Space: "roll", KeyC: "hide", KeyJ: "hit", KeyV: "hit", KeyR: "reload", KeyQ: "swap", KeyE: "aim" }[e.code]); };
+  if (e.code==="KeyM") return sys.survey.open();
+  if (sys.survey.visible) return; keys[e.code] = 1; if (intermission && supplyKeys[e.code]) selectSupply(supplyKeys[e.code]); if (e.code === "Escape") { if (kitOpen) $("back").click(); else if (running) $("pause").click(); else if (paused) resume(); return; } if (running && ["Space", "Tab"].includes(e.code)) e.preventDefault(); if (running && /^Digit[1-9]$/.test(e.code)) swapGun(+e.code[5] - 1); action({ KeyG: "jump", Space: "roll", KeyC: "hide", KeyJ: "hit", KeyV: "hit", KeyR: "reload", KeyQ: "swap", KeyE: "aim" }[e.code]); };
 onkeyup = (e) => {keys[e.code]=0;if(e.code==="KeyL")sys.fieldkit.guard(false);};
 const pad = $("pad"); const stick = (e) => { const r = pad.getBoundingClientRect(), x = e.clientX - r.left - 60, y = e.clientY - r.top - 60, l = max(42, hypot(x, y)); stickSprint = hypot(x,y) >= 66; joyX = x / l; joyY = y / l; $("nub").style.transform = "translate(" + 40 * joyX + "px," + 40 * joyY + "px)"; }; pad.onpointerdown = (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); stick(e); }; pad.onpointermove = (e) => { if (pad.hasPointerCapture(e.pointerId)) stick(e); }; pad.onlostpointercapture = () => { stickSprint = false; joyX = joyY = 0; $("nub").style.transform = "none"; };
 const cv = renderer.domElement; let lk = null; cv.onpointerdown = (e) => { if (!running) return; if (e.pointerType === "mouse") { if (document.pointerLockElement === cv) { if (e.button === 2) { if (!aiming) action("aim"); } else keys.fire = 1; return; } try { const r = cv.requestPointerLock?.(); r?.catch?.(() => {}); } catch {} if (e.button === 2) { if (!aiming) action("aim"); } } lk = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); };
@@ -798,7 +808,7 @@ onblur = () => { keys = {}; if (running) $("pause").click(); }; document.addEven
 
 /* ---------- plug the systems in ---------- */
 const ctx = {
-  look, T, V, $, scene, cam, FX, SND, U, W, P, save, stats, guns, blades, owns, find, reserve, inTrial, weapon, Body, BOSS, ROLE, sys, panels, run, filt, setT, wid,
+  select:swapGun, look, T, V, $, scene, cam, FX, SND, U, W, P, save, stats, guns, blades, owns, find, reserve, inTrial, weapon, Body, BOSS, ROLE, sys, panels, run, filt, setT, wid,
   notify, gain, spawn, actor, gone, damage, hurt, warn, panOf, volOf, nearest, show, showObj, showArm, openPanel, openKit, maxHp, capOf, afterInRun, r2, damp, wrap, clampf,
   chartPause(on) {
     if (on && online()) { notify("Field chart available in solo play",2); return false; }
@@ -817,7 +827,7 @@ const ctx = {
   get player() { return player; }, get foes() { return foes; }, get allies() { return allies; }, get dead() { return dead; }, get queue() { return queue; }, get hazards() { return hazards; },
   get energy(){return energy;},get estateBattle(){return activeEstate;},get yardMap(){return activeYard;}, get riverBattle() { return !!river; }, get mode() { return mode; }, get wave() { return wave; }, get kills() { return kills; }, get intermission() { return intermission; }, get running() { return running; }, get over() { return over; }, get paused() { return paused; }, get time() { return time; }, get yaw() { return yaw; }, get gun() { return gun; }, get blade() { return blade; }, get boss() { return boss; }, get free() { return free; }, get sneak() { return sneak; }, get difficulty() { return difficulty; }, get rules() { return rules; }, get coarse() { return coarse; }, get night() { return U.night.value > 0.5; },
 };
-for (const [name, make] of [["items", createItems], ["fieldkit",fieldKit], ["stealth", createStealth], ["loot", createLoot], ["ordnance",createOrdnance], ["pets", createPets], ["deeds", createDeeds], ["net", createNet]]) { const m = make(ctx); if (m) { sys[name] = m; mods.push(m); if (m.panel) panels.push(...[m.panel].flat()); } }
+for (const [name, make] of [["items", createItems], ["fieldkit",fieldKit], ["stealth", createStealth], ["loot", createLoot], ["ordnance",createOrdnance], ["survey", survey], ["relay",relay], ["deeds", createDeeds], ["net", createNet]]) { const m = make(ctx); if (m) { sys[name] = m; mods.push(m); if (m.panel) panels.push(...[m.panel].flat()); } }
 
 /* ---------- run ---------- */
 let last = performance.now(), auto = true, even = 16.7; /* even: frame time with the jitter taken out */

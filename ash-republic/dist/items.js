@@ -245,6 +245,7 @@ function icon(slot) { const s = document.createElementNS("http://www.w3.org/2000
 
 export function createItems(ctx) {
   const { P } = ctx, arms = [...ctx.guns, ...ctx.blades];
+  for(const g of ctx.guns)if(g.from)BENCH[g.id]=BENCH[g.from];
   const show = (key, n) => "+" + n + STATS[key].unit;
 
   /* ---------- state. Read P.items each time: the proving ground swaps it ---------- */
@@ -423,6 +424,14 @@ export function createItems(ctx) {
       const row = (name, k, u = "") => [name, z ? a[k] + u + " → " + z[k] + u : a[k] + u, ...(z ? (k === "reload" ? ["ig-up", "▼ " + +(a[k] - z[k]).toFixed(2) + u] : change(z[k] - a[k], u)) : ["", ""])];
       c.append(el("h4", "", g.name), el("div", "ig-kind", "Level " + n + " of " + TOP), pips, rows([row(unit, "damage"), ...(a.cap ? [row("Shots", "cap")] : []), ...(a.reload ? [row(g.beam ? "Cooling when too hot" : "Reload", "reload", "s")] : [])]), el("p", "ig-note", (z ? "Now, and after level " + (n + 1) + ". " : "Fully improved. ") + "Gear and skills add to this."));
       if (z) { const p = cost(n), b = button("ig-go", "up", () => { if (upgrade(g.id)) { ctx.SND.play("gain"); redraw(bench); } }), acts = el("div", "ig-acts"), miss = [Math.max(0, p.scrap - S.scrap), Math.max(0, p.ember - S.ember)]; b.disabled = !!(miss[0] || miss[1]); b.textContent = "Improve for " + price(p.scrap, p.ember); acts.append(b); c.append(acts); if (b.disabled) c.append(el("p", "ig-note", "You need " + [miss[0] && miss[0] + " more scrap", miss[1] && s2(miss[1], "more ember")].filter(Boolean).join(" and ") + ".")); }
+      if(ctx.guns.includes(g)){
+        const fittings=(P.attachments??={})[g.id]??={};
+        for(const [key,label] of [["sight","Sight · tighter grouping"],["grip","Grip · reduced recoil"]]){
+          const rank=fittings[key]||0,price=8*(rank+1);
+          const b=button("ig-go",key,()=>{if(rank>=3||S.scrap<price)return;S.scrap-=price;fittings[key]=rank+1;changed();redraw(bench)});
+          b.textContent=label+" · "+rank+"/3"+(rank<3?" · "+price+" scrap":"");b.disabled=rank>=3||S.scrap<price;c.append(b);
+        }
+      }
       list.append(c);
     }
     if (rest.length) { const l = el("div", "ig-arms"); box.append(el("h3", "", "Not yours yet"), l); for (const g of rest) { const b = button("ig-arm", "", null); b.disabled = true; b.append(el("strong", "", g.name), el("span", "", g.unlock || "Unlocks at " + g.xp + " XP")); l.append(b); } }
@@ -430,6 +439,7 @@ export function createItems(ctx) {
   }
 
   return {
+    spend(n){const s=state();if(s.scrap<n)return false;s.scrap-=n;ctx.save();return true},
     give, roll, add, equip, unequip, salvage, salvageLow, compare, improve: upgrade, level, cost, numbers, total, worth,
     color: (r) => COLORS[r] || COLORS[0], label: (r) => RARITY[r] || RARITY[0], model: gearModel, slots: { ...SLOTS }, uniques: Object.keys(UNIQUES), size: BAG,
     get balance() { const S = state(); return { scrap: S.scrap, ember: S.ember }; }, get bag() { return state().bag; }, get worn() { return state().on; },

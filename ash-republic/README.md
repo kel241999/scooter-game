@@ -18,7 +18,7 @@ Campaign opens with a skippable four-shot prologue. Houses and barns have open d
 `python3 -m http.server 8000` in this folder, then open http://localhost:8000/dist/. No build step. Needs WebGL2 and DecompressionStream (iOS 16.4 or newer). three.js is r160.
 
 ## Systems
-Loot, gear, weapon upgrades, pets, challenges and events each have a file in `dist/` (`loot.js`, `items.js`, `pets.js` with `petmodels.js`, `deeds.js`) and plug into `game.js` as described in `SYSTEMS.md`. Open the armory for Gear, Workbench, Pets and Challenges. Tests: `python3 test/<name>.py`.
+Loot, gear, weapon upgrades, challenges and events each have a file in `dist/` (`loot.js`, `items.js`, `deeds.js`) and plug into `game.js` as described in `SYSTEMS.md`. Open the armory for Gear, Workbench and Challenges. Tests: `python3 test/<name>.py`.
 
 Parked: co-op Outbreak (`net.js`). The code is in place but its play test has not passed yet. Its button only shows with `?coop=1`.
 
@@ -59,3 +59,6 @@ Progress stays in localStorage under `ash.republic.2`, same as before. `self.ASH
 Run `blender -b --factory-startup --python-exit-code 1 --python tools/field/bake.py` from this folder with Blender 4.3. The same Python source runs through the Blender MCP add-on in a fresh scene with this working directory. The baker writes only `dist/field.js`. It uses millimetres, Y up and +Z forward. Gear is bound to the chest, upper arms or head in the existing skeleton. The loader merges the gear into the shared body geometry, keeping the distant enemy meshes light. The register and field key use the same surface shader as the weapons.
 
 The Three.js ImprovedNoise helper in `dist/lib/field-noise.js` comes from kel241999/three.js, adapted to the bundled r160 import. It varies wear on the new meshes at load time. Run `python3 test/field.py` for the phone-size render, skeleton indices and story interaction checks.
+
+## Time relay and field progression
+Each campaign chapter starts with three respawns. Mission objectives carry through a respawn. A brass time relay near the starting position accepts a period firearm and 25 scrap. It delivers its modern counterpart and unlocks it in the career armory. The Workbench also fits three ranks each of sights and grips. Earn a level every 100 XP up to level 50. Mission victories award 100 additional XP, and other completed runs award up to 60 based on kills. The proving ground remains temporary.

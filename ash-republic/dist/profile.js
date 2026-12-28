@@ -14,7 +14,7 @@ if (!guns[profile.gun]) profile.gun = 0; if (!blades[profile.blade]) profile.bla
 // those guns now require a boss kill or strongbox on a fresh save.
 if (!profile.fieldKit) {
   if (profile.xp > 0 || profile.best || profile.gun || profile.found.length || profile.items?.bench?.judgment) {
-    for (const g of guns) if ((g.xp <= profile.xp || profile.items?.bench?.[g.id] || g === guns[profile.gun]) && !profile.found.includes(g.id)) profile.found.push(g.id);
+    for (const g of guns) if (!g.from && (g.xp <= profile.xp || profile.items?.bench?.[g.id] || g === guns[profile.gun]) && !profile.found.includes(g.id)) profile.found.push(g.id);
   }
   profile.fieldKit = 1;
 }
@@ -32,13 +32,13 @@ export function spare() {
 }
 export function find(id) { if (trial || profile.found.includes(id)) return false; const g = [...guns, ...blades].find((q) => q.id === id), had = owns(g); profile.found.push(id); save(); return !had; }
 export function stats() {
-  const own = Math.max(0, ...guns.filter(owns).map((g) => g.tier)), rating = Math.max(profile.peak || 2, 2 + Math.min(own, Math.max(guns[profile.gun].tier, 0)) + profile.coat), level = Math.min(1 + Math.floor(profile.xp / 100), rating, 8);
+  const own = Math.max(0, ...guns.filter(owns).map((g) => g.tier)), rating = Math.max(profile.peak || 2, 2 + Math.min(own, Math.max(guns[profile.gun].tier, 0)) + profile.coat), level = Math.min(1 + Math.floor(profile.xp / 100), 50);
   return { level, rating, points: Math.max(0, level - 1 - profile.skills.length), hp: coats[profile.coat][2] + (level - 1) * 5, gun: guns[profile.gun] };
 }
 export function armory(show) {
   const $ = (q) => document.querySelector(q), { level, rating, points, hp } = stats(), P = profile;
-  $("#level").textContent = "Level " + level + " of 8, gear " + rating + ", " + P.xp + " XP, " + points + (points === 1 ? " skill point" : " skill points");
-  $("#progress").textContent = hp + " health. Equip two guns in turn to set your Swap pair. " + (level === 8 ? "Maximum level." : "Level " + (level + 1) + " needs " + level * 100 + " XP and gear " + (level + 1) + ". Better guns and coats raise your gear.");
+  $("#level").textContent = "Level " + level + " of 50, gear " + rating + ", " + P.xp + " XP, " + points + (points === 1 ? " skill point" : " skill points");
+  $("#progress").textContent = hp + " health. Equip two guns in turn to set your Swap pair. " + (level === 50 ? "Maximum level." : "Level " + (level + 1) + " needs " + level * 100 + " XP.");
   const list = $("#list"); list.replaceChildren(); let box;
   const head = (t) => { const h = document.createElement("h3"); h.textContent = t; box = document.createElement("div"); list.append(h, box); };
   const card = (name, desc, line, label, active, off, wild, fn) => { const b = document.createElement("button"), s = document.createElement("strong"), e = document.createElement("em"), l = document.createElement("span"); s.textContent = name; e.textContent = desc; l.textContent = (line ? line + ". " : "") + label; b.append(s, e, l); b.className = (active ? "active " : "") + (off ? "locked " : "") + (wild ? "wild" : ""); b.onclick = fn; box.append(b); };

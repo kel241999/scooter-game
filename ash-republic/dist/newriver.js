@@ -1,3 +1,4 @@
+import {speak} from "./voices.js";
 import {water} from "./landscape.js";
 // New River, North Carolina, in the game's alternate 1868 campaign.
 export function buildRiver(T,tex) {
@@ -118,7 +119,7 @@ export function riverMission(ctx, map) {
   const friends=V(-4,0,43), major=V(5,0,26), bridge=V(0,0,-1), ridge=V(10,0,-42), landing=V(5,0,28);
   const state={target:friends,objective:"Meet Ruth and Eli by the camp gate",get stage(){return stage;},
     get riding(){return riding;}, tick, interact, drive, close};
-  function say(text){dispatch.textContent=text;dispatch.hidden=!text;}
+  function say(text){speak(text);dispatch.textContent=text;dispatch.hidden=!text;}
   function point(s,p,text){stage=s;state.target=p;state.objective=text;map.marker.position.copy(p).y=.19;}
   function label(){
     if (stage==="friends" || stage==="major") {
