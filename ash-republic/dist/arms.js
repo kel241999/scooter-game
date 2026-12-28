@@ -11,6 +11,17 @@ export const guns = [
   { id: "judgment", unlock: "Defeat the Choir or Goliath, or recover from an Outbreak safe", name: "Judgment", desc: "A rifle rebuilt around an ember from the Lazarus vault. Goes through everyone in line, then jumps to whoever stands near. First impact blasts a 3.5 m radius. Other kills feed it.", blast: 3.5, damage: 190, cap: 5, reload: 0, delay: 0.62, range: 90, spread: 0, kick: 0.075, xp: 0, tier: 1, wild: 1, charge: 1 },
   { id: "raygun", unlock: "Defeat the Warden or recover from an Outbreak safe", name: "Lazarus ray", desc: "Brass, glass and something green. Hold to burn. Whoever it finishes turns to ash. Let it cool before it chokes.", damage: 165, cap: 100, reload: 2.4, delay: 0, range: 40, spread: 0, kick: 0, xp: 300, tier: 3, wild: 1, beam: 1, side: 1 },
 ];
+const future=[
+ ["springfield","Ridgeline precision rifle",140,5,1.85,.46],
+ ["colt","Courier service pistol",50,15,1.35,.17],
+ ["spencer","Trail compact carbine",84,20,1.8,.19],
+ ["henry","Meridian patrol rifle",72,30,2,.15],
+ ["shotgun","Landing pump shotgun",26,7,2.35,.28]
+];
+for(const [from,name,damage,cap,reload,delay] of future){
+ const base=guns.find(g=>g.id===from);
+ guns.push({...base,from,id:"relay-"+from,name,desc:"Delivered through the time relay.",unlock:"Use the field time relay",damage,cap,reload,delay,smoke:.25,tier:4});
+}
 export const blades = [
   { id: "saber", name: "Cavalry saber", desc: "Model 1860. Quick and quiet.", damage: 45, reach: 2.5, xp: 0 },
   { id: "northstar", name: "North Star", desc: "A sword with a light in it that points the way out. Each swing throws an arc of starlight, and each kill gives a little life back.", damage: 85, reach: 3.0, xp: 150, wild: 1, how: "or free the captives" },
@@ -29,7 +40,17 @@ export function bladeGeo(id) {
 }
 const mats = {}, bg = {};
 export function weapon(id) {
-  const K = loadModel(id), m = (mats[id] ??= skinMat(0, true)), g = new T.Group(), hi = new T.Mesh(K.geo[0], m); m.userData.uDirt.value = 0.05; hi.castShadow = true; hi.receiveShadow = true; hi.frustumCulled = false; g.add(hi);
+  const modern=guns.find(g=>g.id===id)?.from;
+  const K = loadModel(modern||id), m = (mats[id] ??= skinMat(0, true)), g = new T.Group(), hi = new T.Mesh(K.geo[0], m); m.userData.uDirt.value = 0.05; hi.castShadow = true; hi.receiveShadow = true; hi.frustumCulled = false; g.add(hi);
+  if(modern){
+    const steel=new T.MeshStandardMaterial({color:0x252a2d,metalness:.78,roughness:.38});
+    hook(steel,"relay-firearm");
+    const compact=modern==="colt",z=compact?.08:.25;
+    const housing=new T.Mesh(new T.BoxGeometry(.07,.084,compact?.19:.39),steel);
+    housing.position.set(0,.045,z);g.add(housing);
+    const magazine=new T.Mesh(new T.BoxGeometry(.047,compact?.09:.15,.075),steel);
+    magazine.position.set(0,-.055,compact?0:.15);magazine.rotation.x=-.13;g.add(magazine);
+  }
   if (id === "saber" || id === "northstar") { const b = new T.Mesh((bg[id] ??= bladeGeo(id)), m); b.castShadow = true; b.frustumCulled = false; g.add(b); if (id === "northstar") { const gl = new T.Mesh(new T.PlaneGeometry(0.0105, 0.90).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), hook(new T.MeshBasicMaterial({ color: new T.Color(1.2, 3.4, 9), side: T.DoubleSide }), "glow")); gl.position.z = 0.52; const g2 = gl.clone(); gl.position.x = 0.0026; g2.position.x = -0.0026; g.add(gl, g2); } }
   g.userData = { muzzle: new T.Vector3(...(K.muzzle || [0, 0, 0.9])), grip2: K.grip2 && new T.Vector3(...K.grip2), len: K.len, u: m.userData }; return g;
 }

@@ -46,7 +46,6 @@ const LIFE = [
   { id: "won", name: "Every name", text: "Finish the campaign # times", one: "Finish the campaign", steps: [1, 5, 15] },
   { id: "hard", name: "No easy road", text: "Finish the campaign on Hard # times", one: "Finish the campaign on Hard", steps: [1, 3, 6], pet: 0 },
 ];
-const PET = "raven";
 const METRICS = [...new Set([...POOL, ...LIFE].map((q) => q.id))], BEST = new Set([...POOL, ...LIFE].filter((q) => q.best).map((q) => q.id));
 const say = (q, n) => n === 1 && q.one ? q.one : q.text.replace("#", n.toLocaleString("en-US"));
 
@@ -141,7 +140,6 @@ export function createDeeds(ctx) {
   function tellNotes(dt) { if (!notes.length || (noteT -= dt) > 0) return; ctx.notify("Challenge done: " + notes.splice(0, 2).join("; ") + "\nYour reward is in the armory.", 2.8); SND.play("gain"); noteT = 3; }
 
   /* ---------- rewards ---------- */
-  const petId = () => { const ids = ctx.sys.pets?.ids; return !Array.isArray(ids) || ids.includes(PET) ? PET : ids.at(-1); };
   function payText(p) {
     const kit = ctx.sys.items, out = [p.xp + " XP"]; if (p.scrap && kit?.give) out.push(p.scrap + " scrap"); if (p.ember && kit?.give) out.push(p.ember + (p.ember === 1 ? " ember" : " embers")); if (p.item && kit?.roll) out.push("a piece of gear"); if (p.pet) out.push("a companion"); return out.join(", ");
   }
@@ -153,7 +151,7 @@ export function createDeeds(ctx) {
     for (const q of LIFE) for (let i = s.got[q.id]; i < 3 && s.n[q.id] >= q.steps[i]; i++) out.push({ ref: "life|" + i + "|" + q.id, q, goal: q.steps[i], n: s.n[q.id], pay: lifePay(q, i), tag: STEPS[i] });
     return out;
   }
-  const lifePay = (q, i) => q.pet === i ? { ...STEP_PAY[i], pet: 1 } : STEP_PAY[i];
+  const lifePay = (q, i) => q.pet === i ? { ...STEP_PAY[i], ember: (STEP_PAY[i].ember||0)+5 } : STEP_PAY[i];
   let claiming = false;
   /* marked as claimed and saved before anything is handed out, so a second tap finds nothing */
   function claim(ref) {
@@ -165,10 +163,10 @@ export function createDeeds(ctx) {
     claiming = true; try { ctx.gain(p.xp, hit.q.name); } finally { claiming = false; }
     if (p.scrap || p.ember) kit?.give?.({ scrap: p.scrap || 0, ember: p.ember || 0 });
     if (p.item) { const it = kit?.roll?.({ luck: 1 }); if (it) kit.add?.(it); }
-    if (p.pet) givePet(); store(); badge(); return payText(p);
+    if (p.pet) settleLegacyReward(); store(); badge(); return payText(p);
   }
   /* waits in the save until there is a kennel to put it in */
-  function givePet() { const s = state(); if (!s.pet || ctx.inTrial() || !ctx.sys.pets?.unlock) return; s.pet = 0; if (!ctx.sys.pets.unlock(petId())) ctx.sys.items?.give?.({ scrap: 0, ember: 5 }); store(); }
+  function settleLegacyReward(){const s=state();if(s.pet&&!ctx.inTrial()){s.pet=0;ctx.sys.items.give({ember:5});store();}}
   function badge() {
     const b = $("open"), n = ctx.inTrial() ? 0 : ready().length; if (!b) return; b.classList.toggle("dd-ready", n > 0);
     if (n) { b.dataset.deeds = n > 9 ? "9+" : n; b.setAttribute("aria-label", "Armory, " + owing(n)); } else { delete b.dataset.deeds; b.removeAttribute("aria-label"); }
@@ -185,7 +183,7 @@ export function createDeeds(ctx) {
     return c;
   }
   function render(box) {
-    givePet(); const s = state(), key = today(), wk = monday(key), d = dayNow(s, key), w = weekNow(s, wk), due = ready(), refs = new Set(due.map((r) => r.ref));
+    settleLegacyReward(); const s = state(), key = today(), wk = monday(key), d = dayNow(s, key), w = weekNow(s, wk), due = ready(), refs = new Set(due.map((r) => r.ref));
     const part = (title, cards) => { if (!cards.length) return; const g = el("div"); g.append(...cards); box.append(el("h3", "", title), g); };
     box.replaceChildren();
     part("Ready to claim", due.map((r) => card(r.q, r.goal, r.n, r.pay, r)));
@@ -353,7 +351,7 @@ export function createDeeds(ctx) {
   addEventListener("pagehide", () => { if (dirty) store(); });
   const api = {
     start(mode) {
-      state(); givePet(); badge(); if (mode !== "story" || guest()) return;
+      state(); settleLegacyReward(); badge(); if (mode !== "story" || guest()) return;
       const men = ctx.foes.filter((a) => a.role === "guard").slice(1), a = men[(random() * men.length) | 0]; if (!a) return;
       ev = { id: "bounty", t: OPEN, x: a.p.x, z: a.p.z, k: 0, a: null, fall: 0, mirror: false }; mark(a, Math.round(a.hp * 1.6)); tell("bounty", "start"); banner();
     },

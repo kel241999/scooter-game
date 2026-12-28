@@ -1,3 +1,4 @@
+import {speak} from "./voices.js";
 import {fieldProp,skinMat} from "./people.js";
 // Cedar Ferry is a fictional Native nation in the alternate-history campaign.
 export function redBank(c){
@@ -11,9 +12,10 @@ export function redBank(c){
   const sealMaterial=new c.T.MeshBasicMaterial({color:new c.T.Color(1.8,.67,2.15)});
   const seal=new c.T.Mesh(new c.T.TorusGeometry(.34,.023,6,4),sealMaterial);
   props.add(seal);seal.visible=false;
+  const escapeRoute=[V(1,0,-9),V(1,0,-5),V(-4,0,0),ferry];
   let general=null,clock=0,step=0,people=[];
   const state={stage:"council",target:V(-5,0,16),objective:"Meet the Cedar Ferry delegation",tick,close};
-  function line(text){const el=document.getElementById("dispatch");el.textContent=text;el.hidden=false;}
+  function line(text){speak(text);const el=document.getElementById("dispatch");el.textContent=text;el.hidden=false;}
   function point(stage,target,objective){Object.assign(state,{stage,target,objective});}
   function leader(name,x,z,hp){
     general=actor("lodge",x,z,hp);general.title=name;general.alert=true;
@@ -51,8 +53,8 @@ export function redBank(c){
         }else{
           c.unlock("armor");c.boss(null);
           line("Mara · Their seals are broken. Bring everyone to the landing. We have boats enough.");
-          people=[actor("ruth",1,-12),actor("eli",2,-12)];
-          for(const a of people){a.gun.removeFromParent();a.gun=null;}
+          people=[actor("ruth",1,-12),actor("eli",1,-13)];
+          for(const a of people){a.gun.removeFromParent();a.gun=null;a.routeIndex=0;}
           point("escort",ferry,"Escort both freed residents to Cedar Ferry’s landing");
         }
       }
@@ -61,8 +63,9 @@ export function redBank(c){
       leader("General Voss · Brass Compass",2,-5,470);
     }else if(state.stage==="escort"){
       for(const [i,a] of people.entries()){
-        const target=near(ferry,3)?ferry:player.p;
-        if(a.p.distanceTo(target)>1.2)c.walk(a,target,dt,i);
+        const target=escapeRoute[a.routeIndex];
+        if(a.p.distanceTo(target)<.5 && a.routeIndex<escapeRoute.length-1)a.routeIndex++;
+        else if(a.p.distanceTo(target)>.45 && a.p.distanceTo(player.p)<22)c.walk(a,target,dt,i);
         show(a,dt);
       }
       if(near(ferry,3)&&people.every(a=>a.p.distanceTo(ferry)<3.4)){point("won",ferry,"Red Bank liberated");c.gain(120,"Cedar Ferry holds the landing");return true;}

@@ -7,6 +7,7 @@ export function survey(ctx) {
   let scale=13, originZ=294, chartKey="chart", pinKey="chartPin";
   const X=x=>300+x*scale, Z=z=>originZ+z*scale;
   const worldX=pixel=>(pixel-300)/scale, worldZ=pixel=>(pixel-originZ)/scale;
+  const surveyPoint=V();
   let pin, flight, wait=0, contacts=[], center, radius, grid, age=0;
   const ready=()=>!flight && wait<=0;
   const here=()=>ctx.player.p;
@@ -76,10 +77,10 @@ export function survey(ctx) {
     ink.fillStyle="#65f4db";ink.fill();ink.strokeStyle="#15251d";ink.stroke();ink.restore();
     $("charted").textContent=Math.round(grid.filter(v=>v==="1").length/4.84)+"% mapped";
     $("sendBird").disabled=!ready() || !pin;
-    $("sendBird").textContent=flight?"In flight":wait>0?"Resting · "+Math.ceil(wait)+"s":"Send Tolliver";
+    $("sendBird").textContent=flight?"In flight":wait>0?"Resting · "+Math.ceil(wait)+"s":"Survey sector";
     $("pinText").textContent=pin?"Target · "+Math.round(hypot(pin.x-p.x,pin.z-p.z))+" m":"Tap the chart to set a target.";
   }
-  function range(){return ctx.sys.pets.active==="raven"?12+ctx.sys.pets.levelOf("raven"):9}
+  function range(){return 9}
   function close(){if(dialog.open){dialog.close();ctx.chartPause(false)}}
   function open(){
     if(dialog.open)return close();
@@ -101,8 +102,8 @@ export function survey(ctx) {
   $("sendBird").onclick=()=>{
     if(!ready() || !pin)return;
     center=pin.clone();radius=range();
-    flight={phase:"out",target:center.clone(),elapsed:0,seen:[]};
-    close();ctx.notify("Tolliver is scouting your mark.",1.7);
+    surveyPoint.copy(here());flight={phase:"out",target:center.clone(),elapsed:0,seen:[]};
+    close();ctx.notify("Surveying the marked sector.",1.7);
   };
   // Fly to the chosen area, bank over it and return to the moving player.
   function fly(dt,at) {
@@ -139,7 +140,7 @@ export function survey(ctx) {
     at.lerp(f.target,min(1,dt*speed/max(.01,at.distanceTo(f.target))));
     return true;
   }
-  function tick(dt){wait=max(0,wait-dt);age+=dt}
+  function tick(dt){if(flight)fly(dt,surveyPoint);wait=max(0,wait-dt);age+=dt}
   function hud(){
     const text=flight?({out:"Flying",circle:"Scanning",home:"Returning"})[flight.phase] :
       pin?Math.round(here().distanceTo(pin))+" m":"Map";

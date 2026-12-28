@@ -48,8 +48,10 @@ export function tex(name, srgb = false, wrap = true) {
 export const ready = () => Promise.all(waits);
 /* the _n files hold the slope in red and green and the roughness in blue */
 export const PACKED = (s) => {
-  s.fragmentShader = s.fragmentShader
-    .replace("#include <roughnessmap_fragment>", "vec3 pk_=texture2D(normalMap,vNormalMapUv).xyz; float roughnessFactor=roughness*pk_.z;")
+  s.fragmentShader = "uniform float uSurfaceMoisture;\n"+s.fragmentShader;
+  s.uniforms.uSurfaceMoisture=U.wet;
+  s.fragmentShader=s.fragmentShader
+    .replace("#include <roughnessmap_fragment>", "vec3 pk_=texture2D(normalMap,vNormalMapUv).xyz; float dampness=uSurfaceMoisture*(.25+.65*pk_.z); diffuseColor.rgb*=1.-.19*dampness; float roughnessFactor=mix(roughness*pk_.z,max(.12,roughness*pk_.z*.55),dampness);")
     .replace("#include <normal_fragment_maps>", "vec3 mapN=vec3(pk_.xy*2.-1.,0.); mapN.xy*=normalScale; mapN.z=sqrt(max(0.,1.-dot(mapN.xy,mapN.xy))); normal=normalize(tbn*mapN);")
     /* close up, the same texture again much finer: grain in the wood, grit in the road. Fades out before it can shimmer */
     .replace("#include <map_fragment>", `#include <map_fragment>
@@ -125,7 +127,7 @@ export function timeOfDay(k) {
   bounce.intensity=night?.16:.26;
   sun.color.setRGB(...(night ? [0.62, 0.78, 1] : [1, 0.62, 0.32])); sun.intensity = night ? 1.55 : 5.2;
   hemi.color.setRGB(...(night ? [0.35, 0.48, 0.66] : [0.62, 0.58, 0.72])); hemi.groundColor.setRGB(...(night ? [0.10, 0.10, 0.09] : [0.42, 0.27, 0.16])); hemi.intensity = night ? 0.42 : 0.55;
-  setLook(night ? { exposure: 1.75, tint: V(0.97, 1.0, 1.04), lift: V(0.0, 0.004, 0.010), sat: 0.92, rays: 0.32, bloom: 0.085 } : { exposure: 0.98, tint: V(1.04, 1.0, 0.95), lift: V(0.010, 0.004, 0.006), sat: 1.04, rays: 0.36, bloom: 0.075 });
+  setLook(night ? { exposure: 1.75, tint: V(0.97, 1.0, 1.04), lift: V(0.0, 0.004, 0.010), sat: 0.92, rays: 0.32, bloom: 0.085 } : { exposure: 0.98, tint: V(1.04, 1.0, 0.95), lift: V(0.010, 0.004, 0.006), sat: .98, rays: .23, bloom: .045 });
   updateWeather();
 }
 /* the shadow box walks with the player in whole texels, so edges do not crawl */
@@ -151,12 +153,12 @@ const ao = pass(`uniform sampler2D d; uniform mat4 ip; uniform vec2 pr; uniform 
 const blur = pass(`uniform sampler2D t; uniform vec2 px; void main(){vec2 c=texture2D(t,uv_).rg; float s=c.r,w=1.; for(int i=-2;i<=1;i++)for(int j=-2;j<=1;j++){vec2 q=texture2D(t,uv_+(vec2(i,j)+.5)*px).rg; float k=exp(-abs(q.g-c.g)*260.); s+=q.r*k; w+=k;} gl_FragColor=vec4(s/w,c.g,0.,1.);}`, { t: S(), px: S(new T.Vector2()) });
 export const film = pass(`uniform sampler2D t,b,r,a; uniform float exposure,sat,bloom,ray,hasAo,time,hurt,charge,fade; uniform vec3 tint,lift; uniform vec2 px,motion;
  vec3 aces(vec3 x){const mat3 A=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); x=A*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081); return clamp(B*x,0.,1.);}
- void main(){vec2 q=uv_-.5; float e=dot(q,q); vec2 ca=q*e*.0065; vec3 c=vec3(texture2D(t,uv_-ca).r,texture2D(t,uv_).g,texture2D(t,uv_+ca).b);
+ void main(){vec2 q=uv_-.5; float e=dot(q,q); vec2 ca=q*e*.0015; vec3 c=vec3(texture2D(t,uv_-ca).r,texture2D(t,uv_).g,texture2D(t,uv_+ca).b);
   if(dot(motion,motion)>.00000001)c=mix(c,(texture2D(t,uv_-motion).rgb+texture2D(t,uv_+motion).rgb)*.5,.29);
   if(!(c.r+c.g+c.b<1e5)) c=vec3(0.);
   vec3 sh=(texture2D(t,uv_+vec2(px.x,0.)).rgb+texture2D(t,uv_-vec2(px.x,0.)).rgb+texture2D(t,uv_+vec2(0.,px.y)).rgb+texture2D(t,uv_-vec2(0.,px.y)).rgb)*.25; vec3 df=c-sh; float lc=dot(c,vec3(.33)),ls=dot(sh,vec3(.33)),ed=smoothstep(.12,.55,abs(lc-ls)/(lc+ls+.03)); c=max(mix(c+clamp(df*.26,-.10*(c+.05),.10*(c+.05)),sh,ed*.5),0.); /* sharpen texture, soften hard edges */
-  if(hasAo>.5) c*=mix(vec3(texture2D(a,uv_).r),vec3(1.),smoothstep(.8,3.,max(c.r,c.g))*.8); c+=texture2D(b,uv_).rgb*bloom+texture2D(r,uv_).rgb*ray; c=min(c*exposure*tint*(1.-e*.95),vec3(12.)); c=aces(c*1.25)+lift*(1.-c); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,sat*(1.-hurt*.45)); c=mix(c,c*c*(3.-2.*c),.17); c+=vec3(-.006,.006,.014)*(1.-smoothstep(.04,.44,l))+vec3(.017,.006,-.009)*smoothstep(.5,.92,l);
-  c=mix(c,vec3(.42,.012,.008)*(.35+l),smoothstep(.10,.55,e)*hurt); c=mix(c,vec3(1.,.62,.25)*(.3+l),smoothstep(.16,.6,e)*charge*.6); c=pow(max(c,0.),vec3(1./2.2)); c+=(fract(sin(dot(gl_FragCoord.xy+fract(time)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)*.013*(1.-l*.6); gl_FragColor=vec4(c*fade,1.);}`,
+  if(hasAo>.5) c*=mix(vec3(texture2D(a,uv_).r),vec3(1.),smoothstep(.8,3.,max(c.r,c.g))*.8); c+=texture2D(b,uv_).rgb*bloom+texture2D(r,uv_).rgb*ray; c=min(c*exposure*tint*(1.-e*.42),vec3(12.)); c=aces(c*1.25)+lift*(1.-c); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,sat*(1.-hurt*.45)); c=mix(c,c*c*(3.-2.*c),.17); c+=vec3(-.006,.006,.014)*(1.-smoothstep(.04,.44,l))+vec3(.017,.006,-.009)*smoothstep(.5,.92,l);
+  c=mix(c,vec3(.42,.012,.008)*(.35+l),smoothstep(.10,.55,e)*hurt); c=mix(c,vec3(1.,.62,.25)*(.3+l),smoothstep(.16,.6,e)*charge*.6); c=pow(max(c,0.),vec3(1./2.2)); c+=(fract(sin(dot(gl_FragCoord.xy+fract(time)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)*.006*(1.-l*.6); gl_FragColor=vec4(c*fade,1.);}`,
   { motion:S(new T.Vector2()), t: S(), b: S(), r: S(), a: S(), exposure: S(1), sat: S(1), bloom: S(0.08), ray: S(0), hasAo: S(0), time: U.time, hurt: S(0), charge: S(0), fade: S(1), tint: S(V(1, 1, 1)), lift: S(V(0, 0, 0)), px: S(new T.Vector2()) });
 let main, bl = [], bu = [], rr, r2_, a1, a2;
 const half = { type: T.HalfFloatType, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter };

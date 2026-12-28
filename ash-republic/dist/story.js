@@ -1,3 +1,4 @@
+import {speak} from "./voices.js";
 import { fieldProp, skinMat } from "./people.js";
 // A fictional family search notice and a field telegraph at Bell’s Crossing.
 export const intro = "Virginia, 1868. Freeman Yard. Catcher Freeman, Ruth and Eli have spent their lives enslaved here. Tonight Ruth has the key.";
@@ -29,7 +30,7 @@ export function createStory({ T, scene, spawn, notify, gain, timeOfDay, sound, c
   scene.add(book, relay, marker);
 
   function say(line, duration = 5) {
-    caption = duration;
+    caption = duration;speak(line);
     if (!dispatch) return notify(line, duration);
     dispatch.textContent = line;
     dispatch.hidden = false;
