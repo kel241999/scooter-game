@@ -7,11 +7,15 @@ with game() as g:
         js("ASH.player.p.copy("+prop+".g.position)")
         sim(g,.13)
         g.locator('#cacheUse').click()
-    for yard in (True,False):
-        if not yard: g.locator('#yardMap').click()
+    for index, clue in enumerate(("packing","telegraph","charter")):
+        if index: g.locator('#yardMap').click()
         g.locator('#last').click()
         check("three reachable landmarks",js("return k.stations.length===3&&k.stations.every(s=>!c.W.block(s.g.position.x,s.g.position.z,.35))"))
-        check("map-specific clues",("packing" in g.locator('#cacheJournal').text_content())==yard)
+        check("map-specific clues",clue in g.locator('#cacheJournal').text_content())
+        if index==2:
+            check("Red Bank Outbreak title and layout",js("return c.estateBattle && c.mode==='outbreak' && !c.allies.length && document.querySelector('#chart h2').textContent==='Red Bank'"))
+            sim(g,1.5)
+            check("estate spawns undead",js("return c.foes.some(a=>a.z)"))
         visit('k.containers[1]')
         check("unread safe locked",not g.locator('#safeDial').is_visible())
         visit('k.containers[0]')
@@ -27,6 +31,10 @@ with game() as g:
         for name in order: g.get_by_role('button',name=str(digits[name]),exact=True).click()
         check("safe opens just once",js("return k.containers[1].opened&&k.markers.length===0&&c.running"))
         check("guns persist",js("return JSON.parse(localStorage.getItem('ash.republic.2')).found.length>=2"))
+        if index==2:
+            js("for(const a of c.foes) ASH.damage(a,9999,{});c.queue.length=0;")
+            sim(g,14)
+            check("wave two boss spawns on the estate",js("return c.wave===2 && c.boss?.role==='warden'"))
         g.locator('#pause').click()
         g.locator('#last').click()
     g.locator('#go').click()
