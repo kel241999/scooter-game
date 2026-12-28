@@ -1,3 +1,4 @@
+import { createCache } from "./outbreak-cache.js";
 import { artillery } from "./ordnance.js";
 /* loot: what the dead leave behind, strongboxes, and the small list of what you just picked up.
    Shapes and materials are made once and shared. Each kind of pickup is one instanced draw. */
@@ -338,6 +339,7 @@ export function createLoot(ctx) {
   /* strongboxes on the radar, on a disc of our own over the real one */
   const radar = document.createElement("div"); radar.className = "loot-radar"; radar.setAttribute("aria-hidden", "true"); ctx.$("radar")?.after(radar); const dots = Array.from({ length: N.chests }, () => { const d = document.createElement("s"); d.hidden = true; radar.append(d); return d; });
   function hud() {
+    cache.hud();
     const badge = ctx.$("salvager");
     if (badge) {
       badge.hidden = doubleScrap <= 0;
@@ -367,6 +369,7 @@ export function createLoot(ctx) {
   for (const k of KINDS) { meshes[k].setMatrixAt(0, m4.makeTranslation(0, -60, 0)); meshes[k].count = 1; } halo.put(0, -60, 0, 1, GOLD, 1); halo.end(); { const g = new T.Mesh(G.chest[0].body, mat); g.position.y = -60; g.castShadow = g.receiveShadow = true; g.frustumCulled = false; g.name = "warm"; root.add(g); } scene.add(root);
 
   function clear() {
+    cache.clear();
     doubleScrap = 0; grave=null;
     for (const p of list) p.live = false; list.length = 0; for (const c of chests) c.g.removeFromParent(); chests.length = 0; root.getObjectByName("warm")?.removeFromParent();
     for (const k of KINDS) meshes[k].count = 0; root.removeFromParent(); for (const l of lines) l.el.remove(); lines.length = 0; for (const d of dots) d.hidden = true; say = 0; gridOf = "";
@@ -381,12 +384,14 @@ export function createLoot(ctx) {
     const k = (run ? N.runner : 1) * (head ? N.head : 1), hurt = ctx.player.hp / ctx.player.max; let r = random();
     for (const kind in N.extra) { const c = N.extra[kind] * k * (kind === "tonic" ? (hurt < 0.5 ? 1.6 : hurt > 0.95 ? 0.5 : 1) : 1); if (r < c) { drop(kind, at, { luck: head ? N.headLuck : 0 }); break; } r -= c; }
   }
+  const cache=createCache(ctx,{spot,chestShape:G.chest[2],hinge:HI,material:mat,drop,unlockGun});
   return {
-    artillery:{cannon:G.cannon,ball:G.ball,mat},
+    cache, artillery:{cannon:G.cannon,ball:G.ball,mat},
     drop, chest, collectAll, nearest, take, clear, kill, hud,
     get pickups() { return list; }, get chests() { return chests; },
     leaveScrap,get grave(){return grave},
     start(mode) {
+      if (mode==="outbreak") cache.start(ctx.yardMap);
       bank=sys.items?.balance?.scrap||0;
       const old=ctx.P.graves?.[mode];
       grave=old && Number.isFinite(old.x+old.z) && old.n>0 && !inRange() ? old : null;
