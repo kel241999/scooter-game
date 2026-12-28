@@ -1,3 +1,4 @@
+import {water} from "./landscape.js";
 // New River, North Carolina, in the game's alternate 1868 campaign.
 export function buildRiver(T,tex) {
   const root = new T.Group(), walls = [], batches = new Map();
@@ -26,7 +27,7 @@ export function buildRiver(T,tex) {
   terrain("turf",153,167,-.025,33,36);
   terrain("dirt",8,125,.008,2,27);
   // Leave the bridge and a broad eastern ford passable.
-  plank(0x476e72,0,.025,-9,153,.04,11);
+  root.add(water(153,11,0,.046,-9));
   for (const [x,w] of [[-31.75,56.5],[15.25,23.5],[50,20]]) walls.push([x,-9,w/2,5.5,.07]);
   plank(0x928363,33,.06,-9,13,.08,11);
   for (let i=0;i<25;i++) plank(i%3 ? 0x826348 : 0x927658,0,.08,-16+i*.58,7,.15,.56);
@@ -34,7 +35,7 @@ export function buildRiver(T,tex) {
   // Wedge tents flank the camp road, with openings under the ridge at each end.
   for (const x of [-20,-11,15,24]) for (const z of [23,34,45]) {
     for (const s of [-1,1]) plank(0xc6b899,x+s*.98,1.13,z,.12,3,5.4,0,0,s*.70);
-    walls.push([x,z,1.85,2.65,2.15]);
+    for(const side of [-1,1]) walls.push([x+side*1.45,z,.37,2.65,2.15]);
   }
   for (const [x,z] of [[-24,10],[25,10],[-15,-31],[19,-39],[-30,-44]]) {
     barrier(x,z,9,1.4,1.04,0x796447);

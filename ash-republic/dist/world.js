@@ -1,3 +1,4 @@
+import {water} from "./landscape.js";
 /* world: Bell's Crossing, Virginia. Houses, road, woods, grass, and what stands in the way. */
 import { T, scene, tex, surface, hook, PACKED, U, renderer, shelter, swapRoofMap } from "./engine.js";
 const { sin, cos, abs, max, min, PI, hypot } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -31,11 +32,31 @@ const wallShade = (H) => (x, y) => (0.50 + 0.50 * min(1, y / 0.8)) * (0.62 + 0.3
 /* ---------- a house ----------  front looks along +z of its own frame, turned by ry */
 export const lamps = [], fires = [];
 function house(x, z, ry, W, D, H, o = {}) {
-  const m = new T.Matrix4().makeRotationY(ry).setPosition(x, 0, z), wall = o.wall || "clap", q = { m }, B = (mat, a, b, c, w, h, d, e = {}) => box(mat, a, b, c, w, h, d, { m, ...e }); const tint = o.tint || 1, base = 0.42, ws = wallShade(H + base);
-  B("stone", 0, base / 2 - 0.1, 0, W + 0.10, base + 0.2, D + 0.10, { shade: foot });
-  const top = H + base, g = o.gable ?? D * 0.36, sh = { c: tint, shade: (a, b, c) => ws(a, b), off: 0.13 };
-  /* walls in strips so the shade has points to sit on */
-  const strips = 7; for (let i = 0; i < strips; i++) { const y0 = base + (H * i) / strips, h = H / strips, uv = {}; for (const s of [-1, 1]) { solid(wall, s > 0 ? [V(-W / 2, y0, D / 2), V(W / 2, y0, D / 2), V(W / 2, y0 + h, D / 2), V(-W / 2, y0 + h, D / 2)] : [V(W / 2, y0, -D / 2), V(-W / 2, y0, -D / 2), V(-W / 2, y0 + h, -D / 2), V(W / 2, y0 + h, -D / 2)], { m, ...sh }); solid(wall, s > 0 ? [V(W / 2, y0, D / 2), V(W / 2, y0, -D / 2), V(W / 2, y0 + h, -D / 2), V(W / 2, y0 + h, D / 2)] : [V(-W / 2, y0, -D / 2), V(-W / 2, y0, D / 2), V(-W / 2, y0 + h, D / 2), V(-W / 2, y0 + h, -D / 2)], { m, ...sh }); } void uv; }
+  const m = new T.Matrix4().makeRotationY(ry).setPosition(x, 0, z), wall = o.wall || "clap", q = { m }, B = (mat, a, b, c, w, h, d, e = {}) => box(mat, a, b, c, w, h, d, { m, ...e }); const tint = o.tint || 1, base = 0.035, ws = wallShade(H + base);
+  B("plank",0,-.006,0,W,.062,D,{c:.78});
+  const top=H+base, g=o.gable ?? D*.36, opening=o.barn?2.8:1.64;
+  const lintel=Math.min(top,2.16), sideWidth=(W-opening)/2;
+  // Build shells in local coordinates, including the same doorway in the collision map.
+  function partition(px,pz,w,d,h,y=h/2){
+    B(wall,px,y,pz,w,h,d,{c:tint,shade:ws});
+    if(y-h/2>.4)return;
+    const pos=V(px,0,pz).applyMatrix4(m), rotated=abs(sin(ry))>.5;
+    walls.push([pos.x,pos.z,(rotated?d:w)/2,(rotated?w:d)/2,h]);
+  }
+  partition(0,-D/2,W,.14,top);
+  for(const side of [-1,1]){
+    partition(side*W/2,0,.14,D,top);
+    partition(side*(opening+sideWidth)/2,D/2,sideWidth,.14,top);
+    B("beam",side*(opening/2+.05),lintel/2,D/2,.12,lintel,.24);
+  }
+  if(top>lintel)partition(0,D/2,opening,.14,top-lintel,(top+lintel)/2);
+  B("beam",0,lintel,D/2,opening+.2,.13,.26);
+  // An open door rests against the inside wall. Furnishings leave a central aisle.
+  B("plank",-opening/2+.04,.99,D/2-.49,.09,1.95,.94,{c:.58});
+  const bx=W/2-.85,bz=-D/2+.8;
+  B("plank",bx,.63,bz,1.1,.10,.72);
+  for(const dx of [-.43,.43])for(const dz of [-.24,.24])B("beam",bx+dx,.31,bz+dz,.08,.62,.08);
+  B(o.barn?"hay":"plank",-W/2+.6,.25,-.22,.83,.5,1.54,{c:.83});
   /* gable ends left and right, ridge along x */
   solid(wall, [V(W / 2, top, D / 2), V(W / 2, top, -D / 2), V(W / 2, top + g, 0)], { m, c: tint * 0.8, off: 0.13 }); solid(wall, [V(-W / 2, top, -D / 2), V(-W / 2, top, D / 2), V(-W / 2, top + g, 0)], { m, c: tint * 0.8, off: 0.13 });
   const a = Math.atan2(g, D / 2), L = hypot(g, D / 2) + 0.42; for (const s of [-1, 1]) { const cy = top + g + 0.05 - (sin(a) * L) / 2, cz = s * ((cos(a) * L) / 2 - 0.0); B("shingle", 0, cy, cz, W + 0.75, 0.09, L, { rx: s * a, c: 0.95 }); B("beam", 0, cy - 0.10, cz, W + 0.55, 0.07, L - 0.05, { rx: s * a, c: 0.45 }); for (const e of [-1, 1]) B("beam", e * (W / 2 + 0.36), cy - 0.03, cz, 0.045, 0.20, L + 0.01, { rx: s * a, c: tint * 0.85 }); for (let i = 0; i <= W / 0.62; i++) B("beam", -W / 2 + 0.1 + i * 0.62, top - 0.03, s * (D / 2 + 0.17), 0.06, 0.11, 0.42, { rx: s * a, c: 0.5 }); }
@@ -46,11 +67,9 @@ function house(x, z, ry, W, D, H, o = {}) {
   const win = (px, py, side, lit = true, sw = 0.92, h = 1.35) => { const e = new T.Matrix4(); if (side === "f") e.makeTranslation(px, py, D / 2); if (side === "b") e.makeRotationY(PI).setPosition(px, py, -D / 2); if (side === "r") e.makeRotationY(PI / 2).setPosition(W / 2, py, px); if (side === "l") e.makeRotationY(-PI / 2).setPosition(-W / 2, py, px); e.premultiply(m); const Q = (mat, a, b, c, w, h2, d, z = {}) => box(mat, a, b, c, w, h2, d, { m: e, ...z });
     Q(lit ? "glass" : "pane", 0, 0, 0.012, sw, h, 0.02, { uv: 1, off: 0 }); for (const s of [-1, 1]) { Q("beam", s * (sw / 2 + 0.045), 0, 0.045, 0.10, h + 0.2, 0.09, { c: tint }); Q("beam", s * (sw / 2 + 0.36), 0, 0.045, 0.46, h + 0.06, 0.035, { c: o.shut || [0.26, 0.31, 0.25], rz: s > 0 && R() < 0.25 ? 0.07 : 0 }); for (let i = 0; i < 9; i++) Q("beam", s * (sw / 2 + 0.36), -h / 2 + 0.13 + i * (h - 0.2) / 8.4, 0.066, 0.36, 0.035, 0.012, { rx: 0.5, c: (o.shut || [0.26, 0.31, 0.25]).map((c) => c * 0.75) }); }
     Q("beam", 0, h / 2 + 0.07, 0.055, sw + 0.32, 0.15, 0.11, { c: tint }); Q("beam", 0, -h / 2 - 0.05, 0.075, sw + 0.34, 0.075, 0.17, { c: tint * 0.9 }); Q("beam", 0, 0, 0.035, sw, 0.055, 0.045, { c: tint * 0.85 }); for (const s of [-1, 1]) { Q("beam", 0, (s * h) / 4, 0.028, 0.028, h / 2, 0.028, { c: tint * 0.85 }); Q("beam", 0, s * h * 0.25, 0.028, sw, 0.026, 0.028, { c: tint * 0.85 }); } };
-  const door = (px, dbl) => { const w = dbl ? 1.7 : 1.0, h = 2.1, y = base + h / 2; B("beam", px, y, D / 2 + 0.01, w, h, 0.05, { c: o.door || [0.30, 0.20, 0.15] }); for (const s of [-1, 1]) B("beam", px + s * (w / 2 + 0.07), y + 0.03, D / 2 + 0.04, 0.14, h + 0.1, 0.10, { c: tint }); B("beam", px, base + h + 0.12, D / 2 + 0.05, w + 0.42, 0.18, 0.13, { c: tint }); for (const s of dbl ? [-1, 1] : [0]) for (let i = 0; i < 3; i++) for (const t of [-1, 1]) B("beam", px + s * w * 0.25 + t * w * (dbl ? 0.115 : 0.22), base + 0.42 + i * 0.64, D / 2 + 0.036, w * (dbl ? 0.16 : 0.3), 0.44, 0.02, { c: (o.door || [0.30, 0.20, 0.15]).map((c) => c * 0.72) }); B("iron", px + (dbl ? 0.08 : w * 0.38), base + 1.0, D / 2 + 0.07, 0.045, 0.045, 0.06, { c: [0.8, 0.6, 0.3] }); };
-  if (o.barn) { for (const s of [-1, 1]) { B("barn", s * 0.98, base + 1.35, D / 2 + 0.05, 1.86, 2.7, 0.07, { c: 0.72 }); for (const t of [-1, 1]) { B("beam", s * 0.98, base + 1.35 + t * 1.22, D / 2 + 0.10, 1.86, 0.17, 0.04, { c: 0.6 }); } B("beam", s * 0.98, base + 1.35, D / 2 + 0.10, 0.16, 2.95, 0.035, { rz: s * 0.62, c: 0.6 }); B("iron", s * 1.75, base + 2.2, D / 2 + 0.12, 0.34, 0.06, 0.02); B("iron", s * 1.75, base + 0.5, D / 2 + 0.12, 0.34, 0.06, 0.02); } B("beam", 0, base + 2.86, D / 2 + 0.10, 4.3, 0.18, 0.14, { c: 0.55 }); B("dark", 0, top + 0.10, D / 2 + 0.02, 1.0, 0.9, 0.03); }
-  else { door(o.doorX || 0, o.dbl); const n = o.win ?? 2; for (const s of [-1, 1]) for (let i = 0; i < n / 2; i++) win(s * (W * (n > 2 ? 0.20 + i * 0.19 : 0.31)) + (o.doorX ? 0 : 0), base + 1.42, "f", R() < 0.8); if (o.two) for (const s of [-1, 0, 1]) win(s * W * 0.31, base + 1.42 + 2.35, "f", R() < 0.6); for (const s of ["l", "r"]) for (const t of D > 5 ? [-1, 1] : [0]) { win(t * D * 0.24, base + 1.42, s, R() < 0.6); if (o.two) win(t * D * 0.24, base + 1.42 + 2.35, s, R() < 0.4); } for (const s of [-1, 1]) win(s * W * 0.27, base + 1.42, "b", R() < 0.5); }
+  if (!o.barn) { const n = o.win ?? 2; for (const s of [-1, 1]) for (let i = 0; i < n / 2; i++) win(s * (W * (n > 2 ? 0.20 + i * 0.19 : 0.31)) + (o.doorX ? 0 : 0), base + 1.42, "f", R() < 0.8); if (o.two) for (const s of [-1, 0, 1]) win(s * W * 0.31, base + 1.42 + 2.35, "f", R() < 0.6); for (const s of ["l", "r"]) for (const t of D > 5 ? [-1, 1] : [0]) { win(t * D * 0.24, base + 1.42, s, R() < 0.6); if (o.two) win(t * D * 0.24, base + 1.42 + 2.35, s, R() < 0.4); } for (const s of [-1, 1]) win(s * W * 0.27, base + 1.42, "b", R() < 0.5); }
   if (o.porch) { const pd = 1.75, py = base - 0.03, ph = o.two ? 2.62 : min(H - 0.15, 2.62), pw = o.porchW || W; B("plank", 0, py, D / 2 + pd / 2, pw, 0.09, pd, { c: 0.85 }); B("beam", 0, py - 0.15, D / 2 + pd - 0.03, pw, 0.22, 0.05, { c: 0.55 }); B("dark", 0, py - 0.24, D / 2 + pd / 2, pw - 0.1, 0.3, pd - 0.12);
-    const n = Math.round(pw / 2.0), big = o.columns; for (let i = 0; i <= n; i++) { const px = -pw / 2 + 0.12 + (i * (pw - 0.24)) / n, pz = D / 2 + pd - 0.13; if (big) { pole("beam", V(px, py, pz), V(px, base + H - 0.1, pz), 0.21, 0.175, { m, n: 18, c: 1.25, shade: foot }); B("beam", px, py + 0.09, pz, 0.54, 0.18, 0.54, { c: 1.2 }); B("beam", px, base + H - 0.16, pz, 0.52, 0.16, 0.52, { c: 1.2 }); } else { B("beam", px, py + ph / 2, pz, 0.13, ph, 0.13, { c: tint }); B("beam", px, py + ph - 0.15, pz, 0.21, 0.07, 0.21, { c: tint }); for (const s of [-1, 1]) if ((i > 0 || s > 0) && (i < n || s < 0)) B("beam", px + s * 0.21, py + ph - 0.27, pz, 0.055, 0.52, 0.06, { rz: s * -0.8, c: tint }); }
+    const n = Math.round(pw / 2.0), big = o.columns; for (let i = 0; i <= n; i++) { const px = -pw / 2 + 0.12 + (i * (pw - 0.24)) / n, pz = D / 2 + pd - 0.13; if(abs(px)<.7)continue; if (big) { pole("beam", V(px, py, pz), V(px, base + H - 0.1, pz), 0.21, 0.175, { m, n: 18, c: 1.25, shade: foot }); B("beam", px, py + 0.09, pz, 0.54, 0.18, 0.54, { c: 1.2 }); B("beam", px, base + H - 0.16, pz, 0.52, 0.16, 0.52, { c: 1.2 }); } else { B("beam", px, py + ph / 2, pz, 0.13, ph, 0.13, { c: tint }); B("beam", px, py + ph - 0.15, pz, 0.21, 0.07, 0.21, { c: tint }); for (const s of [-1, 1]) if ((i > 0 || s > 0) && (i < n || s < 0)) B("beam", px + s * 0.21, py + ph - 0.27, pz, 0.055, 0.52, 0.06, { rz: s * -0.8, c: tint }); }
       const wc = new T.Vector3(px, 0, pz).applyMatrix4(m); posts.push([wc.x, wc.z, big ? 0.24 : 0.1]); if (i < n && !big && abs(px + (pw - 0.24) / n / 2 - (o.doorX || 0)) > 0.9) { const cx = px + (pw - 0.24) / n / 2, l = (pw - 0.24) / n; B("beam", cx, py + 0.82, pz, l, 0.06, 0.08, { c: tint }); B("beam", cx, py + 0.18, pz, l, 0.05, 0.05, { c: tint }); for (let k = 1; k < l / 0.17; k++) B("beam", cx - l / 2 + k * 0.17, py + 0.5, pz, 0.032, 0.62, 0.032, { c: tint * 0.9 }); const a = new T.Vector3(cx, 0, pz).applyMatrix4(m), dir = abs(cos(ry)) > 0.5; walls.push([a.x, a.z, dir ? l / 2 : 0.06, dir ? 0.06 : l / 2, 0.85 + base]); } }
     const rh = big ? base + H + 0.05 : py + ph + 0.12, ra = big ? 0.05 : 0.24; B(big ? "beam" : "shingle", 0, rh + (big ? 0.08 : 0.12), D / 2 + pd / 2, pw + 0.4, big ? 0.24 : 0.08, pd + 0.45, { rx: ra, c: big ? 1.1 : 0.95 }); B("beam", 0, py + (big ? H : ph) + 0.0, D / 2 + pd - 0.13, pw, 0.18, 0.13, { c: tint * 0.9 });
     for (let i = 0; i < 2; i++) B("plank", o.doorX || 0, 0.10 + i * 0.13, D / 2 + pd + 0.36 - i * 0.24, 1.7, 0.07, 0.32, { c: 0.8 }); const l = new T.Vector3((o.doorX || 0) + 0.95, py + ph - 0.55, D / 2 + pd - 0.35).applyMatrix4(m); if (o.lamp) lamp(l.x, l.y, l.z, true); }
@@ -61,7 +80,7 @@ function house(x, z, ry, W, D, H, o = {}) {
     const center = V(0,0,D/2+.875).applyMatrix4(m), span = (o.porchW || W)+.4;
     shelter(center.x,center.z,s ? 2.2 : span,s ? span : 2.2,o.columns ? top : 3.1);
   }
-  walls.push([x, z, (s ? D : W) / 2, (s ? W : D) / 2, top + g * 0.6]); return m;
+  return m;
 }
 /* a lantern: iron cage, glass, flame */
 function lamp(x, y, z, hang) { box("iron", x, y - 0.13, z, 0.17, 0.03, 0.17); box("iron", x, y + 0.13, z, 0.19, 0.03, 0.19); box("iron", x, y + 0.17, z, 0.11, 0.06, 0.11); for (const s of [-1, 1]) for (const t of [-1, 1]) box("iron", x + s * 0.07, y, z + t * 0.07, 0.012, 0.25, 0.012); box("flame", x, y - 0.02, z, 0.035, 0.11, 0.035, { uv: 1 }); if (hang) pole("iron", V(x, y + 0.18, z), V(x, y + 0.42, z), 0.006, 0.006, { n: 5 }); lamps.push(V(x, y, z)); }
@@ -203,6 +222,7 @@ yard.visible = false;
 const yardRoof = swapRoofMap(townRoof);
 const yardLayout = layoutLists.map((list,i) => list.splice(0,list.length,...townLayout[i]));
 export function setYard(active) {
+  EDGE.z0=active?-21:-31;
   if (yard.visible === active) return;
   setGate(false);
   const old = active ? townLayout : yardLayout;
@@ -306,10 +326,11 @@ let savedLayout, savedRoof;
 export function riverLayout(map) {
   if (map) {
     savedLayout = layoutLists.map(list => list.splice(0));
-    savedRoof = swapRoofMap(new Uint8Array(256*256));
-    walls.push(...map.walls);
-    lamps.push(V(6,3,26),V(12,3,-42),V(-11,2,34),V(15,2,23));
-    Object.assign(EDGE,{x:52,z0:-60,z1:57});
+    savedRoof = swapRoofMap(map.roofMap || new Uint8Array(256*256));
+    if(map.lists) layoutLists.forEach((l,i)=>l.push(...map.lists[i]));
+    else walls.push(...map.walls);
+    if(!map.lists) lamps.push(V(6,3,26),V(12,3,-42),V(-11,2,34),V(15,2,23));
+    Object.assign(EDGE,map.edge || {x:52,z0:-60,z1:57});
     virginia.visible = false;
   } else if (savedLayout) {
     layoutLists.forEach((list,i)=>list.splice(0,list.length,...savedLayout[i]));
@@ -318,4 +339,46 @@ export function riverLayout(map) {
     Object.assign(EDGE,{x:21,z0:-21,z1:22});
     virginia.visible = true;
   }
+}
+
+export function buildEstate(){
+  const root=new T.Group(), old=layoutLists.map(l=>l.splice(0));
+  const roof=swapRoofMap(new Uint8Array(256*256));
+  for(const k in bins)delete bins[k];
+  house(-9,12,0,5,4,2.6,{wall:"barn"});
+  house(-17,3,PI/2,5.8,4.4,2.7,{wall:"barn"});
+  house(11,7,PI,7,5,3.1,{barn:1,wall:"barn"});
+  house(1,-14,0,11,7,4.8,{two:1,porch:1,win:4});
+  snake(-19,-6,-7,-6);snake(8,-6,19,-6);
+  for(const [x,z] of [[-7,7],[5,8],[-6,-10],[7,-12]]){box("beam",x,1.2,z,.14,2.4,.14);lamp(x,2.32,z,true);}
+  for(const [x,z] of [[-14,10],[-13,12],[12,-1],[13,-1]])crate(x,0,z,.86,0);
+  // Harvest rows, a fieldstone boundary and pine breaks give the new estate its own silhouette.
+  for(let row=0;row<6;row++)for(let i=0;i<13;i++){
+    const x=7+row*1.65,z=11+i*.70;
+    box("beam",x,.46,z,.052,.92,.052);
+    for(const side of [-1,1])box("hay",x+side*.16,.48,z,.42,.045,.22,{rz:side*.37,c:[.42,.46,.18]});
+  }
+  for(let i=0;i<74;i++){
+    const x=i<42?(i%2?1:-1)*(23+(i*7)%9):-27+(i*5)%54;
+    const z=i<42?-31+(i*11)%62:(i%2?1:-1)*(26+(i*3)%8);
+    const height=5+(i%5)*.65;
+    pole("bark",V(x,0,z),V(x,height,z),.24,.10,{n:6});
+    for(let j=0;j<3;j++)pole("hay",V(x,height*.4+j*1.25,z),V(x,height*.4+j*1.25+3.2,z),1.65-j*.33,.045,{n:8,c:[.17,.30,.19]});
+  }
+  for(let i=0;i<11;i++)box("plank",-12,.08,2.4+i*.33,2.2,.15,.31);
+  for(const x of [-14.5,-9.5]){
+    box("plank",x,.14,4,1.05,.16,3.4);
+    for(const side of [-1,1])box("barn",x+side*.53,.37,4,.12,.45,3.35);
+    box("plank",x,.35,4,1.0,.12,.29);
+  }
+  flush(bins,root);root.add(water(10,5,-12,.055,4));
+  const lists=layoutLists.map((l,i)=>l.splice(0,l.length,...old[i]));
+  const roofMap=swapRoofMap(roof);
+  const turf=tex("turf",true);turf.repeat.set(23,23);
+  const dirt=tex("dirt",true);dirt.repeat.set(2,16);
+  for(const [w,d,y,texture] of [[100,100,-.036,turf],[5,44,-.018,dirt]]){
+    const floor=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({map:texture}));
+    floor.rotation.x=-PI/2;floor.position.y=y;floor.receiveShadow=true;root.add(floor);
+  }
+  return {root,walls:lists[0],lists,roofMap,edge:{x:21,z0:-21,z1:22}};
 }

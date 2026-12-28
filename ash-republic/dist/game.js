@@ -1,3 +1,6 @@
+import { redBank } from "./redbank.js";
+import { opening } from "./prologue.js";
+import { fieldKit } from "./fieldkit.js";
 import { createOrdnance } from "./ordnance.js";
 import { bossMoves } from "./bosses.js";
 /* Catcher Freeman. Rules, enemies, controls and camera. Metres, y up, forward is -z when yaw is 0. */
@@ -24,6 +27,7 @@ const W = await import("./world.js");
 const { lamps, fires, walls, posts, block: blocked, rayWorld, clear, EDGE, LOCK, PEN, setGate, grassU } = W;
 
 const story = createStory({ T, scene, spawn, notify, gain, timeOfDay, sound: SND.play, callArmy, confrontOwners, reachCrossing });
+let estate=null, estateMap=null;
 let river = null, riverMap = null;
 let outbreakYard = true, activeYard = false;
 let difficulty = 1, rules = tuning("range", 1);
@@ -69,6 +73,7 @@ const ROLE = {
   scout: { m: "hero", r: 0.3 }, guard: { m: "guard", hp: 70, r: 0.32, gun: "springfield", speed: 2.5 }, vale: { m: "vale", hp: 420, r: 0.33, gun: "colt", speed: 2.7, boss: 1 }, eli: { m: "eli", r: 0.3, gun: "springfield" }, ruth: { m: "ruth", r: 0.3, gun: "colt" },
   dead: { m: ["dead0", "dead1"], r: 0.32, z: 1 }, runner: { m: "dead2", r: 0.3, z: 1, scale: 0.97 }, warden: { m: "warden", r: 0.7, z: 1, big: 1, scale: 1.42 }, oracle: { m: "oracle", r: 0.55, z: 1, big: 1, scale: 1.38 }, titan: { m: "titan", r: 0.9, z: 1, big: 1, scale: 1.72 },
 };
+ROLE.lodge={...ROLE.vale};
 const BOSS = { warden: "X-01, the Warden", oracle: "X-02, the Choir", titan: "X-03, Goliath", vale: "General Vale" };
 let uid = 0;
 function actor(role, x, z, hp, look) {
@@ -210,7 +215,7 @@ function die(a, dir, force, how, k, by = true) {
   if (a.big || a === boss) { slowmo = 1.1; SND.play("roar", 1); shake = 0.6; } else if (k === "head") slowmo = max(slowmo, 0.12);
   const mine = !a.theirs; /* a teammate's kill gives XP, not health or charge */
   if (has(3) && mine) player.hp = min(player.max, player.hp + 12); if (mine && (how === "star" || how === "blade")) player.hp = min(player.max, player.hp + (blade.wild ? 8 : 0)); if (how !== "judgment" && mine) charge = min(5, charge + 1); if (gun.charge) ammo = charge;
-  gain(a.big ? 100 : a === boss ? 80 : k === "head" ? 30 : 20, k === "head" && !a.big ? "Headshot" : a.big || a === boss ? BOSS[a.role] + " is down" : "");
+  gain(a.big ? 100 : a === boss ? 80 : k === "head" ? 30 : 20, k === "head" && !a.big ? "Headshot" : a.big || a === boss ? (a.title || BOSS[a.role]) + " is down" : "");
   run("kill", a, { how, k, by, dir });
 }
 // Fatal hits detach the closest posed limb. Ignore bosses and distant sword arcs.
@@ -343,7 +348,7 @@ function callArmy() {
   foes.forEach(a => a.alert = true);
 }
 function reachCrossing() {
-  W.setYard(false); activeYard = false; gridFor = -1;
+  W.setYard(false); activeYard = false; resetGrid(.6);
   player.p.set(0,0,16);
   allies.forEach((a,i) => a.p.set(i ? 1 : -1,0,17));
 }
@@ -522,7 +527,7 @@ function crowd(dt) {
     for (const b of foes) if (a.id < b.id && !(a.lift > .25 || b.lift > .25)) { const x = a.p.x - b.p.x, z = a.p.z - b.p.z, m = (a.r + b.r) * 1.15, r2 = x*x + z*z; if (r2 < m*m) { const q = Math.sqrt(r2) || .01; const w = ((m - q) / q) * 0.5, u = a.big ? 0.1 : b.big ? 1.9 : 1; if (!blocked(a.p.x + x * w * u, a.p.z + z * w * u, 0.2)) { a.p.x += x * w * u; a.p.z += z * w * u; } if (!blocked(b.p.x - x * w * (2 - u), b.p.z - z * w * (2 - u), 0.2)) { b.p.x -= x * w * (2 - u); b.p.z -= z * w * (2 - u); } } }
     if (!player.down) apart(a, player, t === player && !a.big ? d : undefined); for (const q of mates) if (stands(q)) apart(a, q);
     show(a, dt); }
-  allies.forEach((a, i) => { a.cd -= dt; if (!free || (river && (river.stage==="friends" || river.stage==="major" || (i===0 && river.stage!=="rescue")))) { a.want = 0; a.yaw = atan2(a.p.x - player.p.x, a.p.z - player.p.z); a.sp = 0; show(a, dt); return; } const b = nearest(a), d = b ? a.p.distanceTo(b.p) : 99; const wing = river && i>1 ? (i%2 ? -1:1)*(i+1) : (i ? 1.9 : -1.9); const home = V(player.p.x + sin(yaw) * 2.2 + cos(yaw) * wing, 0, player.p.z + cos(yaw) * 2.2 - sin(yaw) * wing); a.reloadT = a.cd > 0.5 ? 1 - a.cd / 3 : 0;
+  allies.forEach((a, i) => { a.cd -= dt; if (!free || estate?.stage==="council" || (river && (river.stage==="friends" || river.stage==="major" || (i===0 && river.stage!=="rescue")))) { a.want = 0; a.yaw = atan2(a.p.x - player.p.x, a.p.z - player.p.z); a.sp = 0; show(a, dt); return; } const b = nearest(a), d = b ? a.p.distanceTo(b.p) : 99; const wing = (river || estate) && i>1 ? (i%2 ? -1:1)*(i+1) : (i ? 1.9 : -1.9); const home = V(player.p.x + sin(yaw) * 2.2 + cos(yaw) * wing, 0, player.p.z + cos(yaw) * 2.2 - sin(yaw) * wing); a.reloadT = a.cd > 0.5 ? 1 - a.cd / 3 : 0;
     if (b && d < 24 && clear(a.p, b.p, 1.3)) { a.want = 0; a.yaw += wrap(atan2(a.p.x - b.p.x, a.p.z - b.p.z) - a.yaw) * min(1, dt * 7); a.ready = a.cd < 0.7; if (a.cd <= 0) { enemyShoot(a, b, 24); a.cd = 2.8 + random(); } } else { a.ready = false; if (a.p.distanceTo(home) > 1.6) goTo(a, clear(a.p, home, 0.6) && !blocked(home.x, home.z, 0.3) ? home : way(a, player), a.p.distanceTo(home) > 5 ? 4.6 : 2.2, dt); else a.want = 0; } a.sp = damp(a.sp, a.want || 0, 7, dt); show(a, dt); });
 }
 function corpses(dt) {
@@ -587,8 +592,8 @@ function tick(dt) {
     if (!energy) tired = true;
   }
   heat = max(0, heat - dt * (rayLive ? 0 : 24)); if (gun.beam) ammo = Math.ceil(100 - heat); if (!sprint && !lift && !(player.slash > 0.1) && dodge < 0) energy = min(100, energy + dt * (supply === "tonic" ? 58 : 29) * filt("regen", 1));
-  const wantFire = firing || keys.KeyF || keys.fire, act = aiming || wantFire || lastShot < 1.4; let ang = yaw + atan2(-x, -z), sp = 0;
-  if (river?.riding) { river.drive(dt,moving,ang,n); player.sp=0; } else if (dodge > 0) { sp = 8.6; solidMove(player, dx * dt * 8.6, dz * dt * 8.6); } else if (moving && !(player.slash > 0.12)) { sp = n * (sprint ? 6.1 : sneak ? (has(1) ? 3.0 : 1.9) * (sys.stealth.rank() ? 1.1 : 1) : aiming ? 2.0 : act ? 3.1 : 4.2) * filt("speed", 1); }
+  const wantFire = !sys.fieldkit.guarding && (firing || keys.KeyF || keys.fire), act = aiming || wantFire || lastShot < 1.4; let ang = yaw + atan2(-x, -z), sp = 0;
+  if (river?.riding) { river.drive(dt,moving,ang,n); player.sp=0; } else if (dodge > 0) { sp = filt("rollSpeed",8.6); solidMove(player, dx * dt * sp, dz * dt * sp); } else if (moving && !(player.slash > 0.12)) { sp = n * (sprint ? 6.1 : sneak ? (has(1) ? 3.0 : 1.9) * (sys.stealth.rank() ? 1.1 : 1) : aiming ? 2.0 : act ? 3.1 : 4.2) * filt("speed", 1); }
   player.sp = damp(player.sp, sp, 12, dt); if (dodge <= 0 && player.sp > 0.05) { if (moving) player.dir = ang; solidMove(player, -sin(player.dir || 0) * player.sp * dt, -cos(player.dir || 0) * player.sp * dt); }
   const f = exp(-dt * 9); if (abs(player.vx) + abs(player.vz) > 0.03) { solidMove(player, player.vx * dt, player.vz * dt); player.vx *= f; player.vz *= f; }
   sys.stealth.move(dt,sneak && !lift && dodge <= 0 && !player.slash,aiming || wantFire || lastShot < .4,moving);
@@ -606,7 +611,7 @@ function world(dt) {
   foes = foes.filter((a) => a.hp > 0); if (!guest()) { spread(dt); if (outbreak()) waves(dt); } crowd(dt);
   run("tick", dt);
   while (pendingRunners > 0) { spawn("runner"); pendingRunners--; }
-  corpses(dt); danger(dt); if (mode === "story" && !over && player.hp > 0 && (river ? river.tick(dt) : story.tick(dt, player, free, boss, foes, hazards))) {
+  corpses(dt); danger(dt); if (mode === "story" && !over && player.hp > 0 && (estate ? estate.tick(dt) : river ? river.tick(dt) : story.tick(dt, player, free, boss, foes, hazards))) {
     over = true;
     endDelay = 2.6;
   }
@@ -657,10 +662,10 @@ const setT = (id, t) => { const e = $(id); if (e.textContent !== t) e.textConten
 let hudT = 0;
 function hud(dt) {
   const r = $("ret"), sp = 1 + player.sp * 0.10 + (lastShot < 0.2 ? 0.5 : 0) + (gun.pellets ? 0.6 : 0) - (aiming ? 0.35 : 0); r.style.transform = "scale(" + sp.toFixed(2) + ")"; r.className = target ? "on" : ""; $("hitm").style.opacity = hitT * 7; $("arc").style.opacity = hurtT * 0.9; film.uniforms.hurt.value = max(hurtT * 0.85, player.hp < player.max * 0.3 ? 0.35 + sin(time * 5) * 0.12 : 0); $("notice").hidden = notice <= 0; $("bossbar").hidden = !boss || boss.hp <= 0; if (boss) { wid("life", boss.hp / boss.max); wid("posture",boss.posture||0); } wid("hp", player.hp / player.max); wid("st", energy / 100);
-  if ((hudT -= dt) > 0) return; hudT = 0.09; run("hud"); look(); const lv = stats(); setT("label", (mode === "range" ? "Proving ground" : outbreak() ? (activeYard ? "Freeman Yard" : "Bell’s Crossing") + " · Wave " + wave : river ? "New River · Jacksonville" : activeYard ? "Freeman Yard" : "Bell’s Crossing") + (inTrial() ? "" : " · " + levels[difficulty] + " · Lv " + lv.level)); wid("xp", (P.xp % 100) / 100); const goal = (river || story).target || (free ? boss?.p : LOCK) || player.p;
-  if (mode === "story") { const d = wrap(atan2(player.p.x - goal.x, player.p.z - goal.z) - yaw); setT("goal", over ? "" : ((river || story).objective || (free ? "Defeat General Vale" : "Free Ruth and Eli")) + ", " + Math.ceil(player.p.distanceTo(goal)) + " m " + (cos(d) > 0.9 ? "↑" : cos(d) < -0.7 ? "↓" : d > 0 ? "←" : "→")); } else setT("goal", mode === "range" ? "Nothing here is saved" : intermission ? "Wave cleared · " + kills + " kills" : foes.length + queue.length + " left · " + kills + " kills" + (supply ? " · " + supplyNames[supply] : ""));
+  if ((hudT -= dt) > 0) return; hudT = 0.09; run("hud"); look(); const lv = stats(); setT("label", (mode === "range" ? "Proving ground" : outbreak() ? (activeYard ? "Freeman Yard" : "Bell’s Crossing") + " · Wave " + wave : estate ? "Red Bank · Cedar Ferry" : river ? "New River · Jacksonville" : activeYard ? "Freeman Yard" : "Bell’s Crossing") + (inTrial() ? "" : " · " + levels[difficulty] + " · Lv " + lv.level)); wid("xp", (P.xp % 100) / 100); const goal = (estate || river || story).target || (free ? boss?.p : LOCK) || player.p;
+  if (mode === "story") { const d = wrap(atan2(player.p.x - goal.x, player.p.z - goal.z) - yaw); setT("goal", over ? "" : ((estate || river || story).objective || (free ? "Defeat General Vale" : "Free Ruth and Eli")) + ", " + Math.ceil(player.p.distanceTo(goal)) + " m " + (cos(d) > 0.9 ? "↑" : cos(d) < -0.7 ? "↓" : d > 0 ? "←" : "→")); } else setT("goal", mode === "range" ? "Nothing here is saved" : intermission ? "Wave cleared · " + kills + " kills" : foes.length + queue.length + " left · " + kills + " kills" + (supply ? " · " + supplyNames[supply] : ""));
   const n = nearest(), near = n && player.p.distanceTo(n.p) < 3; setT("hit", mode === "story" && !free && player.p.distanceTo(LOCK) < 2.4 ? "Unlock" : near && backstab(n) ? "Ambush" : foes.some(parryable) ? "Parry" : near && time<n.openUntil ? "Riposte" : "Blade"); setT("tip", hazards.some(h => h.type === "wave" && h.t > 0) ? "Jump over the ring" : hazards.some((h) => h.t > 0 && hypot(h.g.position.x - player.p.x, h.g.position.z - player.p.z) < h.radius) ? "Get out of the circle" : foes.some((q) => q.wind > 0 && q.wind < 0.5 && (q.z ? q.p.distanceTo(player.p) < 3.2 : q.p.distanceTo(player.p) < 24)) ? "Dodge" : time < 6 ? (coarse ? "Push past the stick to sprint. Slide Fire to aim." : "Click to take the mouse") : "");
-  if (boss) setT("bossname", BOSS[boss.role]+(time<boss.openUntil ? " · Staggered" : "")); const am = gun.beam ? (reload ? "cooling" : ammo + "%") : reload ? (gun.id==="springfield" ? (player.reloadT<.34?"Loading":player.reloadT<.73?"Ramming":"Capping") : "reloading") : ammo + " / " + capOf(); if ($("ammo").dataset.k !== gun.name + am) { $("ammo").dataset.k = gun.name + am; $("ammo").replaceChildren(gun.name, Object.assign(document.createElement("b"), { textContent: am })); }
+  if (boss) setT("bossname", (boss.title||BOSS[boss.role])+(time<boss.openUntil ? " · Staggered" : "")); const am = gun.beam ? (reload ? "cooling" : ammo + "%") : reload ? (gun.id==="springfield" ? (player.reloadT<.34?"Loading":player.reloadT<.73?"Ramming":"Capping") : "reloading") : ammo + " / " + capOf(); if ($("ammo").dataset.k !== gun.name + am) { $("ammo").dataset.k = gun.name + am; $("ammo").replaceChildren(gun.name, Object.assign(document.createElement("b"), { textContent: am })); }
   const ra = $("radar"), dots = [...foes.map((v) => [v.p, v.big || v.R.boss ? "big" : ""]), ...mates.map((v) => [v.p, v.down ? "mate down" : "mate"])];
   for (const pos of sys.loot.cache.markers) dots.push([pos,"cache"]);
   for (const gun of sys.ordnance.posts) dots.push([gun.p,"artillery"]);
@@ -699,15 +704,16 @@ function opts() {
   $("oWeather").textContent = "Weather: " + getWeather();
   $("oAim").textContent = "Aim help: " + (P.assist ? "on" : "off"); $("oBlood").textContent = "Blood: " + (P.blood ? "on" : "off"); $("oSound").textContent = "Sound: " + (P.sound ? "on" : "off"); $("oGfx").textContent = "Graphics: " + ["light", "good", "full"][GFX.level]; FX.S.blood = P.blood; SND.mute(!P.sound); }
 $("oAim").onclick = () => { P.assist = !P.assist; save(); opts(); }; $("oBlood").onclick = () => { P.blood = !P.blood; save(); opts(); }; $("oSound").onclick = () => { P.sound = !P.sound; save(); opts(); }; $("oGfx").onclick = () => { GFX.level = (GFX.level + 1) % 3; GFX.scale = 1; P.gfx = GFX.level; save(); resize(); opts(); };
-function menu(t, m, pause) { running = false; keys = {}; stickSprint = false; joyX = joyY = 0; firing = false; SND.rayOn(false); rayLive = null; $("hud").hidden = true; $("menu").style.display = "flex"; $("menu").classList.toggle("paused", !!pause); $("title").innerHTML = t; $("story").textContent = m; document.exitPointerLock?.(); rank(); opts(); $("newRiver").hidden = !!pause; $("yardMap").hidden = !!pause; $("range").hidden = !!pause; $("coop").hidden = !!pause && !online(); }
+function menu(t, m, pause) { sys.fieldkit?.guard(false); running = false; keys = {}; stickSprint = false; joyX = joyY = 0; firing = false; SND.rayOn(false); rayLive = null; $("hud").hidden = true; $("menu").style.display = "flex"; $("menu").classList.toggle("paused", !!pause); $("title").innerHTML = t; $("story").textContent = m; document.exitPointerLock?.(); rank(); opts(); $("redBank").hidden=!!pause; $("newRiver").hidden = !!pause; $("yardMap").hidden = !!pause; $("range").hidden = !!pause; $("coop").hidden = !!pause && !online(); }
 const labels = () => { $("go").textContent = "Campaign"; $("last").textContent = "Outbreak"; $("range").textContent = "Try every weapon"; };
-function finish(win, note) { paused = false; run("end", !!win, mode); const m = mode; proving(false); menu(win ? (river ? "New River<span>held</span>" : "Crossing<span>freed</span>") : m === "range" ? "Catcher <span>Freeman</span>" : "Fallen", note || (m === "range" ? "The story and Outbreak keep what you earn. Look for gold marks on the radar." : m === "outbreak" ? "Wave " + wave + ", " + kills + " dead. Your weapons and XP carry over. Visit the armory before your next run." : river ? (win ? "Isaiah taps three times on Catcher’s cup. For the first time in years, Catcher can reach over and tap back." : "Rally with Ruth and Eli at New River to try the battle again.") : win ? ending : "Try sneaking up behind the sentry. Your guns are loud enough to bring the patrol.")); labels(); }
+function finish(win, note) { paused = false; run("end", !!win, mode); const m = mode; proving(false); menu(win ? (estate ? "Red Bank<span>liberated</span>" : river ? "New River<span>held</span>" : "Crossing<span>freed</span>") : m === "range" ? "Catcher <span>Freeman</span>" : "Fallen", note || (m === "range" ? "The story and Outbreak keep what you earn. Look for gold marks on the radar." : m === "outbreak" ? "Wave " + wave + ", " + kills + " dead. Your weapons and XP carry over. Visit the armory before your next run." : estate ? (win ? "At the reclaimed landing Mara calls the families by name. This time it is a passenger list. The last boat waits for Catcher." : "Regroup with the Cedar Ferry delegation at Red Bank.") : river ? (win ? "Isaiah taps three times on Catcher’s cup. For the first time in years, Catcher can reach over and tap back." : "Rally with Ruth and Eli at New River to try the battle again.") : win ? ending : "Try sneaking up behind the sentry. Your guns are loud enough to bring the patrol.")); labels(); }
 function resume() { SND.start(); running = true; paused = false; $("menu").style.display = "none"; $("hud").hidden = false; last = performance.now(); }
 function clearAll() { run("clear"); for (const a of [player, ...foes, ...allies, ...dead]) if (a) { if (a === player) a.gun = null; gone(a); } for (const h of hazards) releaseRing(h.g); foes = []; allies = []; dead = []; hazards = []; queue = []; boss = null; FX.wipe(); }
 /* party, only from net.js: { level, seat, wave, resting } */
 function start(m, party) {
-  const newRiver = m === "newriver";
-  if (newRiver) m = "story";
+  const takeover=m==="redbank", newRiver = m === "newriver";
+  if(estate){estate.close();estate=null;estateMap.root.visible=false;W.riverLayout(null);}
+  if (newRiver || takeover) m = "story";
   if (river) { river.close(); river=null; riverMap.root.visible=false; W.riverLayout(null); }
   if (!party) sys.net?.quit?.();
   lift = vertical = 0; sprint = tired = stickSprint = false;
@@ -715,27 +721,40 @@ function start(m, party) {
   runNumber++; endDelay = 0; story.reset();
   supply = null; $("supplies").hidden = true;
   proving(m === "range"); clearAll(); mode = m; free = over = sneak = aiming = false; wave = kills = intermission = time = yaw = pitch = cool = reload = notice = hurtT = shake = punch = slowmo = stop = heat = combo = 0; dodge = -1; next = 0; energy = 100; inv = 1; charge = 5; clip = {}; lastShot = 9; $("hide").textContent = "Sneak"; $("aim").classList.remove("on"); scarfOn = false;
-  activeYard = (m === "story" && !newRiver) || (m === "outbreak" && !party && outbreakYard);
+  activeYard = (m === "story" && !newRiver && !takeover) || (m === "outbreak" && !party && outbreakYard);
   W.setYard(activeYard);
   if (newRiver) {
     if (!riverMap) { riverMap=buildRiver(T,tex); scene.add(riverMap.root); }
     W.riverLayout(riverMap); riverMap.root.visible=true;
   }
+  if(takeover){
+    if(!estateMap){estateMap=W.buildEstate();scene.add(estateMap.root);}
+    W.riverLayout(estateMap);estateMap.root.visible=true;
+  }
   resetGrid(newRiver ? 1 : .6);
-  player = actor("scout", m === "story" ? PEN[0] : party ? [0, 1.3, -1.3, 2.6][party.seat] : 0, m === "story" ? PEN[1] : activeYard ? 16 : 3); player.max = player.hp = maxHp(); const tint = [[1, 1, 1], [1.1, 1.05, 1], [0.8, 0.85, 1], [0.62, 0.6, 0.62]][P.coat]; player.body.mat.color.setRGB(...tint); player.body.u.uBlood.value = 0; equip(); if (m === "range") notify("Every weapon is unlocked here. Tap Swap to try them.", 4); timeOfDay(m === "story" ? "dusk" : "night"); setGate(m === "story" && !newRiver);
-  if (m === "outbreak") { if (party) wave = max(0, party.wave - 1); beginWave(); if (party?.resting) offer(); } if (m === "range") wave = 3; if (newRiver) {
+  player = actor("scout", m === "story" ? PEN[0] : party ? [0, 1.3, -1.3, 2.6][party.seat] : 0, m === "story" ? PEN[1] : activeYard ? 16 : 3); player.max = player.hp = maxHp(); const tint = [[1, 1, 1], [1.1, 1.05, 1], [0.8, 0.85, 1], [0.62, 0.6, 0.62]][P.coat]; player.body.mat.color.setRGB(...tint); player.body.u.uBlood.value = 0; equip(); if (m === "range") notify("Every weapon is unlocked here. Tap Swap to try them.", 4); timeOfDay(m === "story" ? "dusk" : "night"); setGate(m === "story" && !newRiver && !takeover);
+  if (m === "outbreak") { if (party) wave = max(0, party.wave - 1); beginWave(); if (party?.resting) offer(); } if (m === "range") wave = 3; if(takeover){
+    free=true;
+    estate=redBank({T,scene,V,player,actor,allies,foes:()=>foes,notify,warn,show,gone,gain,boss:a=>boss=a,
+      unlock:k=>sys.fieldkit.unlock(k),walk(a,t,dt){a.sp=3.4;goTo(a,way(a,{p:t}),3.4,dt);}});
+  }else if (newRiver) {
     free=true;
     allies=[actor("ruth",-5,43),actor("eli",-3,43)];
     river=riverMission({V,player,allies,FX,SND,actor,foes:()=>foes,show,blocked,gain,gone},riverMap);
   } else if (m === "story") { story.beginEscape(LOCK); foes = [actor("guard", .6, 5.5)]; allies = [actor("ruth", PEN[0] - 0.6, PEN[1]), actor("eli", PEN[0] + 0.6, PEN[1] - 0.3)]; for (const a of allies) { a.captive = true; scene.remove(a.gun); a.gun = null; } } run("start", m); resume();
 }
+$("redBank").onclick=()=>start("redbank");
 $("newRiver").onclick=()=>start("newriver");
 $("riverAction").onclick=()=>{if(running && !over) river?.interact();};
 $("yardMap").onclick = () => {
   outbreakYard = !outbreakYard;
   $("yardMap").textContent = "Outbreak map · " + (outbreakYard ? "Freeman Yard" : "Bell’s Crossing");
 };
-$("go").onclick = () => (paused ? resume() : start("story")); $("last").onclick = () => { if (paused) { if (guest()) sys.net.quit(); finish(false); } else start("outbreak"); }; $("range").onclick = () => start("range");
+$("go").onclick = () => {
+  if(paused)return resume();
+  start("story");running=false;$("hud").hidden=true;
+  opening({cam,draw,showCast(){for(const a of [player,...allies,...foes])show(a,.016);},resume(){camera(.016);resume();}});
+}; $("last").onclick = () => { if (paused) { if (guest()) sys.net.quit(); finish(false); } else start("outbreak"); }; $("range").onclick = () => start("range");
 $("pause").onclick = () => { paused = true; menu("Paused", coarse ? "Tap radar to scout. Sneak near cover and Aim to peek. Tap Blade as a melee hit lands to parry, then strike again." : "WASD move · Click fire · Right click aim · C sneak · J blade or parry · Space dodge · Q swap · T grenade or cannon · M map", true); $("go").textContent = "Resume"; $("last").textContent = "End run"; };
 
 /* ---------- armory: the weapon turns on the stand while you read ---------- */
@@ -761,13 +780,15 @@ const turn = (x, y, k) => { const s = (aiming ? 0.55 : 1) * (coarse && P.assist 
 for (const k of ["hit", "hide", "roll", "aim", "swap", "jump"]) $(k).onpointerdown = (e) => { e.preventDefault(); action(k); }; $("load2").onpointerdown = () => action("reload");
 { const f = $("fire"); let q = null; f.onpointerdown = (e) => { e.preventDefault(); f.setPointerCapture(e.pointerId); firing = true; q = [e.clientX, e.clientY]; }; f.onpointermove = (e) => { if (q) { turn(e.clientX - q[0], e.clientY - q[1], 0.0062); q = [e.clientX, e.clientY]; } }; f.onlostpointercapture = f.onpointerup = f.onpointercancel = () => { firing = false; q = null; }; }
 onkeydown = (e) => { if (e.repeat) return;
+  if(!$("opening").hidden)return;
+  if(e.code==="KeyL" && running){sys.fieldkit.guard(true);return;}
   if (sys.loot.cache.dialOpen) return;
   if (e.code==="KeyH" && mode==="outbreak") return sys.loot.cache.use();
   if (e.code==="KeyH" && running && !over && river) return river.interact();
   if (e.code==="KeyT") return sys.ordnance.fire();
   if (e.code==="KeyM") return sys.pets.chart.open();
   if (sys.pets.chart.visible) return; keys[e.code] = 1; if (intermission && supplyKeys[e.code]) selectSupply(supplyKeys[e.code]); if (e.code === "Escape") { if (kitOpen) $("back").click(); else if (running) $("pause").click(); else if (paused) resume(); return; } if (running && ["Space", "Tab"].includes(e.code)) e.preventDefault(); if (running && /^Digit[1-9]$/.test(e.code)) swapGun(+e.code[5] - 1); action({ KeyG: "jump", Space: "roll", KeyC: "hide", KeyJ: "hit", KeyV: "hit", KeyR: "reload", KeyQ: "swap", KeyE: "aim" }[e.code]); };
-onkeyup = (e) => (keys[e.code] = 0);
+onkeyup = (e) => {keys[e.code]=0;if(e.code==="KeyL")sys.fieldkit.guard(false);};
 const pad = $("pad"); const stick = (e) => { const r = pad.getBoundingClientRect(), x = e.clientX - r.left - 60, y = e.clientY - r.top - 60, l = max(42, hypot(x, y)); stickSprint = hypot(x,y) >= 66; joyX = x / l; joyY = y / l; $("nub").style.transform = "translate(" + 40 * joyX + "px," + 40 * joyY + "px)"; }; pad.onpointerdown = (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); stick(e); }; pad.onpointermove = (e) => { if (pad.hasPointerCapture(e.pointerId)) stick(e); }; pad.onlostpointercapture = () => { stickSprint = false; joyX = joyY = 0; $("nub").style.transform = "none"; };
 const cv = renderer.domElement; let lk = null; cv.onpointerdown = (e) => { if (!running) return; if (e.pointerType === "mouse") { if (document.pointerLockElement === cv) { if (e.button === 2) { if (!aiming) action("aim"); } else keys.fire = 1; return; } try { const r = cv.requestPointerLock?.(); r?.catch?.(() => {}); } catch {} if (e.button === 2) { if (!aiming) action("aim"); } } lk = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); };
 cv.onpointermove = (e) => { if (document.pointerLockElement === cv) return; if (lk && cv.hasPointerCapture(e.pointerId)) { turn(e.clientX - lk[0], e.clientY - lk[1], 0.0062); lk = [e.clientX, e.clientY]; } }; cv.onlostpointercapture = () => (lk = null); addEventListener("mousemove", (e) => { if (document.pointerLockElement === cv && running) turn(e.movementX, e.movementY, 0.0022); }); addEventListener("mouseup", (e) => { keys.fire = 0; if (e.button === 2 && aiming && running) action("aim"); }); addEventListener("contextmenu", (e) => e.preventDefault()); addEventListener("wheel", (e) => { if (running) swapGun(); void e; }, { passive: true });
@@ -792,9 +813,9 @@ const ctx = {
   refill() { clip = {}; charge = 5; heat = 0; reload = 0; ammo = gun.beam ? 100 : gun.charge ? charge : capOf(); }, shakeBy(n) { shake = max(shake, n); }, slow(t) { slowmo = max(slowmo, t); },
   refit() { if (!player) return; const k = player.hp / player.max; player.max = maxHp(); player.hp = player.max * k; ammo = min(ammo, capOf()); },
   get player() { return player; }, get foes() { return foes; }, get allies() { return allies; }, get dead() { return dead; }, get queue() { return queue; }, get hazards() { return hazards; },
-  get yardMap(){return activeYard;}, get riverBattle() { return !!river; }, get mode() { return mode; }, get wave() { return wave; }, get kills() { return kills; }, get intermission() { return intermission; }, get running() { return running; }, get over() { return over; }, get paused() { return paused; }, get time() { return time; }, get yaw() { return yaw; }, get gun() { return gun; }, get blade() { return blade; }, get boss() { return boss; }, get free() { return free; }, get sneak() { return sneak; }, get difficulty() { return difficulty; }, get rules() { return rules; }, get coarse() { return coarse; }, get night() { return U.night.value > 0.5; },
+  get energy(){return energy;},get estateBattle(){return !!estate;},get yardMap(){return activeYard;}, get riverBattle() { return !!river; }, get mode() { return mode; }, get wave() { return wave; }, get kills() { return kills; }, get intermission() { return intermission; }, get running() { return running; }, get over() { return over; }, get paused() { return paused; }, get time() { return time; }, get yaw() { return yaw; }, get gun() { return gun; }, get blade() { return blade; }, get boss() { return boss; }, get free() { return free; }, get sneak() { return sneak; }, get difficulty() { return difficulty; }, get rules() { return rules; }, get coarse() { return coarse; }, get night() { return U.night.value > 0.5; },
 };
-for (const [name, make] of [["items", createItems], ["stealth", createStealth], ["loot", createLoot], ["ordnance",createOrdnance], ["pets", createPets], ["deeds", createDeeds], ["net", createNet]]) { const m = make(ctx); if (m) { sys[name] = m; mods.push(m); if (m.panel) panels.push(...[m.panel].flat()); } }
+for (const [name, make] of [["items", createItems], ["fieldkit",fieldKit], ["stealth", createStealth], ["loot", createLoot], ["ordnance",createOrdnance], ["pets", createPets], ["deeds", createDeeds], ["net", createNet]]) { const m = make(ctx); if (m) { sys[name] = m; mods.push(m); if (m.panel) panels.push(...[m.panel].flat()); } }
 
 /* ---------- run ---------- */
 let last = performance.now(), auto = true, even = 16.7; /* even: frame time with the jitter taken out */
@@ -807,7 +828,7 @@ function step(dt) {
   }
   if (stop > 0) { stop -= dt; dt *= 0.06; } if (slowmo > 0) { slowmo -= dt; dt *= 0.38; } U.time.value += dt; if (over && player.fall) { time += dt; player.fall.step(dt); scarf(dt); if (gunMesh.position.y > 0.06) { gunMesh.position.y -= dt * 1.5; gunMesh.rotateX(dt * 2); } FX.trail(null); crowd(dt); corpses(dt); danger(dt); see(player.body, player.p); hurtT = max(0.6, hurtT - dt * 0.3); notice -= dt; } else tick(dt); run("always", dt); camera(dt); run("view", dt); lights(dt); FX.update(dt); grassU.uFoot.value.copy(player.p); if ((grassT -= dt) <= 0) { grassT = 0.25; W.tendGrass(cam.position, [12, 19, 34][GFX.level]); fewerLights(); } sky.position.copy(cam.position); followSun(player.p); hud(dt); }
 function frame(now) { requestAnimationFrame(frame); if (!auto) return; const ms = now - last; last = now; if (running || ghost()) { even = ms > 90 ? 16.7 : even + (ms - even) * 0.3; step(min(0.05, max(0.001, even / 1000))); if (!kitOpen) { draw(); if (pace(ms)) opts(); } } if (!running && kitOpen) { U.time.value += ms / 1000; const a = onStand; a?.userData.tick?.(ms / 1000); if (a) { sc.aspect = innerWidth / innerHeight; const L = a.userData.len || 1, t = now / 1000, long = L > 0.5; a.rotation.set(0, PI / 2 + sin(t * 0.5) * 0.7, 0); a.position.set(0, 0, 0); const mid = a.localToWorld(a.userData.mid?.clone() || V(0, 0, (L - (long ? 0.38 : 0.05)) / 2)); a.position.sub(mid); const w = ((a.userData.size || L + (long ? 0.55 : 0.2)) * 0.62) / (innerWidth > innerHeight ? 0.44 : 1), dist = max(w / (Math.tan((sc.fov * PI) / 360) * sc.aspect), long ? 1.5 : 0.9); const wide = innerWidth > innerHeight, X = wide ? 0.22 : 0.5, Y = wide ? 0.46 : 0.20; sc.position.set(0, dist * 0.06, dist); sc.lookAt(0, 0, 0); sc.setViewOffset(innerWidth, innerHeight, (0.5 - X) * innerWidth, (0.5 - Y) * innerHeight, innerWidth, innerHeight); } draw(stand, sc, { exposure: 1.5, plain: 1 }); } }
-self.ASH = { sys, ctx, step, draw, start, swapGun, strike, spawn, action, damage, get s() { return { hp: player.hp, lift, sprint, difficulty, storyStage: (river || story).stage, weather: getWeather(), wave, supply, intermission, energy, kills, foes: foes.length, q: queue.length, ammo, xp: P.xp, time, boss: boss?.role, bhp: boss?.hp, free, over, running, yaw, pitch, dead: dead.length, down: !!player.down, mates: mates.length, pos: player.p.toArray().map((v) => +v.toFixed(2)), info: { ...renderer.info.render } }; }, get foes() { return foes; }, get player() { return player; }, set auto(v) { auto = v; }, set(o) { if ("yaw" in o) yaw = o.yaw; if ("pitch" in o) pitch = o.pitch; if ("fire" in o) firing = o.fire; if ("aim" in o) aiming = o.aim; if ("hp" in o) player.hp = o.hp; if ("joy" in o) [joyX, joyY] = o.joy; if ("charge" in o) charge = ammo = o.charge; if ("heat" in o) heat = o.heat; if ("wave" in o) wave = o.wave; }, cam, scene, GFX, resize, posts, show: showArm, sun };
+self.ASH = { sys, ctx, step, draw, start, swapGun, strike, spawn, action, damage, get s() { return { hp: player.hp, lift, sprint, difficulty, storyStage: (estate || river || story).stage, weather: getWeather(), wave, supply, intermission, energy, kills, foes: foes.length, q: queue.length, ammo, xp: P.xp, time, boss: boss?.role, bhp: boss?.hp, free, over, running, yaw, pitch, dead: dead.length, down: !!player.down, mates: mates.length, pos: player.p.toArray().map((v) => +v.toFixed(2)), info: { ...renderer.info.render } }; }, get foes() { return foes; }, get player() { return player; }, set auto(v) { auto = v; }, set(o) { if ("yaw" in o) yaw = o.yaw; if ("pitch" in o) pitch = o.pitch; if ("fire" in o) firing = o.fire; if ("aim" in o) aiming = o.aim; if ("hp" in o) player.hp = o.hp; if ("joy" in o) [joyX, joyY] = o.joy; if ("charge" in o) charge = ammo = o.charge; if ("heat" in o) heat = o.heat; if ("wave" in o) wave = o.wave; }, cam, scene, GFX, resize, posts, show: showArm, sun };
 /* every lamp in reach costs something on every pixel, so phones get the two nearest */
 let grassT = 0;
 function fewerLights() { W.thinWoods([0.31, 0.55, 1][GFX.level]); flick.forEach((l, i) => (l.visible = i < (GFX.level === 2 ? 4 : 2))); }
