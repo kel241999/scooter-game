@@ -31,6 +31,19 @@ const wallShade = (H) => (x, y) => (0.50 + 0.50 * min(1, y / 0.8)) * (0.62 + 0.3
 
 /* ---------- a house ----------  front looks along +z of its own frame, turned by ry */
 export const lamps = [], fires = [];
+// Interior heights use the same layout swap as walls and lamps.
+const galleries = [];
+export function floorAt(x, z) {
+  for (const g of galleries) {
+    const dx=x-g.x, dz=z-g.z;
+    const u=dx*g.cos-dz*g.sin, v=dx*g.sin+dz*g.cos;
+    if (Math.abs(u)>=g.width/2 || v < -g.depth/2 || v >= g.start) continue;
+    if (v <= g.landing) return g.height;
+    if (Math.abs(u)<g.stairWidth/2)
+      return Math.min(g.steps,Math.ceil((g.start-v)/g.tread))*g.rise;
+  }
+  return 0;
+}
 function house(x, z, ry, W, D, H, o = {}) {
   const m = new T.Matrix4().makeRotationY(ry).setPosition(x, 0, z), wall = o.wall || "clap", q = { m }, B = (mat, a, b, c, w, h, d, e = {}) => box(mat, a, b, c, w, h, d, { m, ...e }); const tint = o.tint || 1, base = 0.035, ws = wallShade(H + base);
   B("plank",0,-.006,0,W,.062,D,{c:.78});
@@ -54,8 +67,34 @@ function house(x, z, ry, W, D, H, o = {}) {
   // An open door rests against the inside wall. Furnishings leave a central aisle.
   B("plank",-opening/2+.04,.99,D/2-.49,.09,1.95,.94,{c:.58});
   const bx=W/2-.85,bz=-D/2+.8;
-  B("plank",bx,.63,bz,1.1,.10,.72);
-  for(const dx of [-.43,.43])for(const dz of [-.24,.24])B("beam",bx+dx,.31,bz+dz,.08,.62,.08);
+  let furnishingY=0;
+  if (o.gallery) {
+    const steps=8, rise=.18, tread=.31, stairWidth=1.9, height=steps*rise;
+    const landing=-D/2+1.9, start=landing+steps*tread;
+    galleries.push({x,z,cos:cos(ry),sin:sin(ry),width:W,depth:D,start,landing,steps,rise,tread,height,stairWidth});
+    B("plank",0,height/2,-D/2+.95,W-.12,height,1.9);
+    for(let i=0;i<steps;i++){
+      const h=(i+1)*rise;
+      B("plank",0,h/2,start-(i+.5)*tread,stairWidth,h,tread);
+    }
+    const wing=(W-stairWidth)/2;
+    for(const side of [-1,1]){
+      const railX=side*(stairWidth+wing)/2;
+      // The balcony face and handrail block walking off the high edge.
+      const rail=V(railX,0,landing).applyMatrix4(m), turned=abs(sin(ry))>.5;
+      walls.push([rail.x,rail.z,turned ? .06:wing/2,turned?wing/2:.06,height+.85]);
+      for(let i=0;i<=4;i++)
+        B("beam",railX-wing/2+.05+(wing-.10)*i/4,height+.4,landing,.07,.8,.07);
+      B("beam",railX,height+.80,landing,wing,.09,.17);
+      for(let i=0;i<steps;i++){
+        const h=(i+1)*rise+.48;
+        partition(side*(stairWidth/2+.045),start-(i+.5)*tread,.09,tread,h);
+      }
+    }
+    furnishingY=height;
+  }
+  B("plank",bx,furnishingY+.63,bz,1.1,.10,.72);
+  for(const dx of [-.43,.43])for(const dz of [-.24,.24])B("beam",bx+dx,furnishingY+.31,bz+dz,.08,.62,.08);
   B(o.barn?"hay":"plank",-W/2+.6,.25,-.22,.83,.5,1.54,{c:.83});
   /* gable ends left and right, ridge along x */
   solid(wall, [V(W / 2, top, D / 2), V(W / 2, top, -D / 2), V(W / 2, top + g, 0)], { m, c: tint * 0.8, off: 0.13 }); solid(wall, [V(-W / 2, top, -D / 2), V(-W / 2, top, D / 2), V(-W / 2, top + g, 0)], { m, c: tint * 0.8, off: 0.13 });
@@ -92,6 +131,7 @@ house(11.8, -8.6, -PI / 2, 8.2, 6.4, 5.1, { porch: 1, two: 1, chim: -1, win: 2, 
 house(-12.0, -11.8, PI / 2, 8.0, 6.6, 4.2, { wall: "barn", barn: 1, tint: 0.9, gable: 2.9 });
 house(0, -26.5, 0, 16, 7.5, 5.4, { porch: 1, columns: 1, two: 1, win: 4, dbl: 1, tint: 1.18, shut: [0.15, 0.20, 0.17], lamp: 1, chim: 1, gable: 2.2 });
 house(-13.5, 16.2, PI / 2 - 0.0, 5.2, 4.4, 2.5, { wall: "barn", win: 2, chim: 1, tint: 0.8, shut: [0.22, 0.17, 0.13] });
+house(14,17,PI,6.2,5.8,4.4,{gallery:true,wall:"clap",win:2});
 /* split-rail fence, zigzag, the Virginia way */
 function snake(x0, z0, x1, z1, solidIt = true) { const L = hypot(x1 - x0, z1 - z0), n = Math.round(L / 2.3), ux = (x1 - x0) / L, uz = (z1 - z0) / L; let p = null; for (let i = 0; i <= n; i++) { const o = (i % 2 ? 1 : -1) * 0.34, q = V(x0 + ux * (i * L) / n - uz * o, 0, z0 + uz * (i * L) / n + ux * o); if (p) for (let k = 0; k < 5; k++) { const y = 0.12 + k * 0.235 + (i % 2 ? 0.1 : 0), j = () => rr(-0.05, 0.05), d = q.clone().sub(p).normalize().multiplyScalar(0.28); pole("bark", V(p.x - d.x + j(), y + j(), p.z - d.z + j()), V(q.x + d.x + j(), y + j(), q.z + d.z + j()), rr(0.05, 0.075), rr(0.045, 0.065), { n: 6, c: rr(1.0, 1.5) }); } p = q; } if (solidIt) { const a = abs(ux) > 0.5; walls.push([(x0 + x1) / 2, (z0 + z1) / 2, a ? L / 2 : 0.35, a ? 0.35 : L / 2, 1.2]); } }
 snake(-5.4, 11.5, -5.4, 20.5); snake(5.4, 14.6, 5.4, 21.5); snake(-21.6, -20, -21.6, 21, false); snake(21.6, -20, 21.6, 21, false); snake(-20, 22.6, -4, 22.6, false); snake(4, 22.6, 20, 22.6, false);
@@ -175,7 +215,7 @@ const town = new T.Group(); scene.add(town); flush(bins, town); flush(penBins, g
 
 // Stacked tobacco hogsheads divide the loading yard into two fighting lanes.
 const yard = new T.Group();
-const layoutLists = [walls, posts, lamps, fires];
+const layoutLists = [walls, posts, lamps, fires, galleries];
 const townLayout = layoutLists.map(list => list.splice(0));
 const townRoof = swapRoofMap(new Uint8Array(256 * 256));
 for (const k in bins) delete bins[k];
@@ -195,6 +235,7 @@ for (const x of [5, 7, 9, 11, 13]) {
     }
   }
 }
+house(16,16,PI,6.4,5.8,4.5,{gallery:true,wall:"barn",barn:1});
 // Open-sided packing shed where Ruth stashes the friends’ supplies.
 for (const x of [3, 7]) for (const z of [-6, -3]) {
   box("beam", x, 1.4, z, .22, 2.8, .22);
@@ -349,6 +390,7 @@ export function buildEstate(){
   house(-17,3,PI/2,5.8,4.4,2.7,{wall:"barn"});
   house(11,7,PI,7,5,3.1,{barn:1,wall:"barn"});
   house(1,-14,0,11,7,4.8,{two:1,porch:1,win:4});
+  house(15,-15,0,6.6,6,4.5,{gallery:true,wall:"clap",win:4});
   snake(-19,-6,-7,-6);snake(8,-6,19,-6);
   for(const [x,z] of [[-7,7],[5,8],[-6,-10],[7,-12]]){box("beam",x,1.2,z,.14,2.4,.14);lamp(x,2.32,z,true);}
   for(const [x,z] of [[-14,10],[-13,12],[12,-1],[13,-1]])crate(x,0,z,.86,0);
