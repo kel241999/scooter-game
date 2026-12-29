@@ -308,7 +308,7 @@ const patches = [], ring = [];
 /* the far woods thin out on a phone */
 export function thinWoods(k) { for (const [im, n] of ring) im.count = Math.ceil(n * k); }
 export function tendGrass(p, far) { grassU.uFar.value = far; for (const im of patches) { const s = im.boundingSphere, c = s.center; im.visible = hypot(c.x - p.x, c.z - p.z) - s.radius < far; } }
-const grassMat = hook(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: T.DoubleSide }), "grass", (s) => { s.uniforms.uFoot = grassU.uFoot; s.uniforms.uFar = grassU.uFar; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime,uCloud; uniform vec3 uFoot; uniform float uFar; varying float vH;").replace("#include <begin_vertex>", `vec3 transformed=position; vec4 iw=instanceMatrix*vec4(0.,0.,0.,1.); float hh=position.y; vH=clamp(hh*2.2,0.,1.); float fd=distance(iw.xyz,cameraPosition); transformed*=smoothstep(uFar,uFar*.68,fd);`).replace("#include <project_vertex>", `vec4 mvPosition=instanceMatrix*vec4(transformed,1.); float wv=sin(uTime*1.3+mvPosition.x*.45+mvPosition.z*.30)*.5+sin(uTime*2.9+mvPosition.x*1.7+mvPosition.z*1.1)*.22+.35; mvPosition.xz+=vec2(.9,.35)*wv*hh*hh*(.42+.45*uCloud); vec2 aw=mvPosition.xz-uFoot.xz; float al=length(aw); mvPosition.xz+=aw/max(al,.05)*smoothstep(.75,.0,al)*hh*.7; mvPosition.y-=smoothstep(.7,.0,al)*hh*.5; mvPosition=viewMatrix*mvPosition; gl_Position=projectionMatrix*mvPosition;`).replace("#include <defaultnormal_vertex>", "vec3 transformedNormal=normalize((viewMatrix*vec4(normalize(vec3(objectNormal.x*.35,1.,objectNormal.z*.35)),0.)).xyz);");
+const grassMat = hook(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: T.DoubleSide }), "grass", (s) => { s.uniforms.uFoot = grassU.uFoot; s.uniforms.uFar = grassU.uFar; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime,uCloud; uniform vec3 uFoot; uniform float uFar; varying float vH;").replace("#include <begin_vertex>", `vec3 transformed=position; vec4 iw=instanceMatrix*vec4(0.,0.,0.,1.); float hh=position.y; vH=clamp(hh*2.2,0.,1.); float fd=distance(iw.xyz,cameraPosition); transformed*=smoothstep(uFar,uFar*.68,fd);`).replace("#include <project_vertex>", `vec4 mvPosition=instanceMatrix*vec4(transformed,1.); float wv=sin(uTime*1.3-mvPosition.x*.45-mvPosition.z*.30)*(.52+.32*sin(uTime*.52-mvPosition.x*.13-mvPosition.z*.07))+sin(uTime*2.9+mvPosition.x*1.7+mvPosition.z*1.1)*.22+.35; mvPosition.xz+=vec2(.9,.35)*wv*hh*hh*(.60+.56*uCloud); vec2 aw=mvPosition.xz-uFoot.xz; float al=length(aw); mvPosition.xz+=aw/max(al,.05)*smoothstep(.75,.0,al)*hh*.7; mvPosition.y-=smoothstep(.7,.0,al)*hh*.5; mvPosition=viewMatrix*mvPosition; gl_Position=projectionMatrix*mvPosition;`).replace("#include <defaultnormal_vertex>", "vec3 transformedNormal=normalize((viewMatrix*vec4(normalize(vec3(objectNormal.x*.35,1.,objectNormal.z*.35)),0.)).xyz);");
   s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vH;").replace("#include <normal_fragment_begin>", "vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;").replace("#include <color_fragment>", "diffuseColor.rgb*=vColor.rgb*(.22+.95*vH);").replace("#include <aomap_fragment>", "{\n#if NUM_DIR_LIGHTS>0\n float tr=pow(max(dot(-normalize(vViewPosition),directionalLights[0].direction),0.),3.); reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*tr*vH*.55;\n#endif\n}"); });
 { const mk = (n, h0) => { const p = [], N = [], c = [], I = []; for (let i = 0; i < n; i++) { const a = R() * 6.28, r = R() * 0.16, x = cos(a) * r, z = sin(a) * r, h = h0 * rr(0.55, 1.1), w = rr(0.006, 0.011), b = R() * 6.28, l = rr(0.10, 0.34) * h0 * 2, dx = cos(b), dz = sin(b), t = rr(0.7, 1.15), o = p.length / 3; for (const [u, q] of [[0, 1], [0.5, 0.8], [1, 0]]) { const bx = x + dx * l * u * u, bz = z + dz * l * u * u; if (q) { p.push(bx - dz * w * q, h * u, bz + dx * w * q, bx + dz * w * q, h * u, bz - dx * w * q); N.push(dx, 1, dz, dx, 1, dz); c.push(t, t, t, t, t, t); } else { p.push(bx, h * (1 - l * 0.3), bz); N.push(dx, 1, dz); c.push(t, t, t); } } I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4); } const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(N, 3)); g.setAttribute("color", new T.Float32BufferAttribute(c, 3)); g.setIndex(I); return g; };
   const G = [mk(13, 0.26), mk(15, 0.52)], cells = {}; const road = (x, z) => abs(x + sin(z * 0.16) * 0.35);
@@ -328,9 +328,9 @@ const leafMat = (name) => {
         vec3 transformed=position;
         vec3 wp=(instanceMatrix*vec4(position,1.)).xyz;
         float bend=max(position.y-1.5,0.);
-        float gust=sin(uTime*1.3-wp.x*.45-wp.z*.30);
+        float gust=sin(uTime*1.3-wp.x*.45-wp.z*.30)*(.85+.45*sin(uTime*.52-wp.x*.13-wp.z*.07));
         float flit=sin(uTime*3.7+wp.y*2.+wp.z*1.7);
-        vec3 offset=vec3(.9,0.,.35)*bend*(.009+.017*uCloud)*(.48+gust+.28*flit);
+        vec3 offset=vec3(.9,0.,.35)*bend*(.023+.028*uCloud)*(.48+gust+.28*flit);
         transformed+=transpose(mat3(instanceMatrix))*offset;
         transformed.y-=uSnow*bend*.012;
       `);
@@ -433,4 +433,36 @@ export function buildEstate(){
     floor.rotation.x=-PI/2;floor.position.y=y;floor.receiveShadow=true;root.add(floor);
   }
   return {root,walls:lists[0],lists,roofMap,edge:{x:21,z0:-21,z1:22}};
+}
+
+// Two staggered veils start outside the collision boundary on every side.
+let mistBank;
+export function outbreakMist(on){
+  if(!on){if(mistBank)mistBank.visible=false;return;}
+  if(!mistBank){
+    mistBank=new T.Group();scene.add(mistBank);
+    const quad=new T.PlaneGeometry(1,1);
+    const fog=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
+      uniforms:{clock:U.time},
+      vertexShader:`varying vec3 field; varying float altitude;
+      void main(){vec4 w=modelMatrix*vec4(position,1.);field=w.xyz;altitude=uv.y;
+      gl_Position=projectionMatrix*viewMatrix*w;}`,
+      fragmentShader:`uniform float clock;varying vec3 field;varying float altitude;
+      void main(){float x=dot(field.xz,vec2(.27,.19))-clock*.24;
+      float wisps=.5+.24*sin(x+sin(x*.43+field.y*.73))+.16*sin(x*2.1-field.y*.84);
+      float a=(1.-smoothstep(.07,.98,altitude))*wisps;
+      gl_FragColor=vec4(mix(vec3(.12,.17,.17),vec3(.32,.38,.37),wisps),a*.68);
+      #include <colorspace_fragment>
+      }`});
+    for(let i=0;i<8;i++)mistBank.add(new T.Mesh(quad,fog));
+  }
+  mistBank.visible=true;
+  mistBank.children.forEach((mesh,i)=>{
+    const side=i%4,pad=i<4?3:9,h=i<4?4.8:8;
+    const alongX=side<2,zMid=(EDGE.z1+EDGE.z0)/2;
+    mesh.rotation.y=alongX?0:Math.PI/2;
+    mesh.scale.set((alongX?2*EDGE.x:EDGE.z1-EDGE.z0)+pad*2,h,1);
+    mesh.position.set(alongX?0:(side===2?-1:1)*(EDGE.x+pad),h/2-.35,
+      alongX?(side===0?EDGE.z0-pad:EDGE.z1+pad):zMid);
+  });
 }
