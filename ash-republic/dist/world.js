@@ -96,6 +96,16 @@ function house(x, z, ry, W, D, H, o = {}) {
   B("plank",bx,furnishingY+.63,bz,1.1,.10,.72);
   for(const dx of [-.43,.43])for(const dz of [-.24,.24])B("beam",bx+dx,furnishingY+.31,bz+dz,.08,.62,.08);
   B(o.barn?"hay":"plank",-W/2+.6,.25,-.22,.83,.5,1.54,{c:.83});
+  // Shelved bottles, folded linen and bound ledgers along the work wall.
+  for(const y of [.93,1.54]){
+    B("plank",W/2-.31,y,.34,.49,.075,1.56);
+    for(let i=0;i<4;i++){
+      const z=.86-i*.34;
+      if(i%2){B("glass",W/2-.32,y+.18,z,.13,.27,.14);B("beam",W/2-.32,y+.34,z,.08,.06,.08);}
+      else B(o.barn?"hay":"plank",W/2-.31,y+.105,z,.30,.13,.25,{c:i?.58:.86});
+    }
+  }
+  B("plank",bx,furnishingY+.72,bz,.42,.085,.30,{c:.48});
   /* gable ends left and right, ridge along x */
   solid(wall, [V(W / 2, top, D / 2), V(W / 2, top, -D / 2), V(W / 2, top + g, 0)], { m, c: tint * 0.8, off: 0.13 }); solid(wall, [V(-W / 2, top, -D / 2), V(-W / 2, top, D / 2), V(-W / 2, top + g, 0)], { m, c: tint * 0.8, off: 0.13 });
   const a = Math.atan2(g, D / 2), L = hypot(g, D / 2) + 0.42; for (const s of [-1, 1]) { const cy = top + g + 0.05 - (sin(a) * L) / 2, cz = s * ((cos(a) * L) / 2 - 0.0); B("shingle", 0, cy, cz, W + 0.75, 0.09, L, { rx: s * a, c: 0.95 }); B("beam", 0, cy - 0.10, cz, W + 0.55, 0.07, L - 0.05, { rx: s * a, c: 0.45 }); for (const e of [-1, 1]) B("beam", e * (W / 2 + 0.36), cy - 0.03, cz, 0.045, 0.20, L + 0.01, { rx: s * a, c: tint * 0.85 }); for (let i = 0; i <= W / 0.62; i++) B("beam", -W / 2 + 0.1 + i * 0.62, top - 0.03, s * (D / 2 + 0.17), 0.06, 0.11, 0.42, { rx: s * a, c: 0.5 }); }

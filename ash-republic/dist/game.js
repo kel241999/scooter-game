@@ -17,7 +17,7 @@ import { createItems } from "./items.js";
 import { createLoot } from "./loot.js";
 import {relay} from "./relay.js";
 import { survey } from "./survey.js";
-import {silence} from "./voices.js";
+import {speak,speaking,silence} from "./voices.js";
 let respawns=0, settlementPaid=false;
 import { createDeeds } from "./deeds.js";
 import { createStealth } from "./stealth.js";
@@ -377,6 +377,7 @@ function jump() {
   landing.copy(player.p);
   energy -= 20;
   vertical = 7.6;
+  SND.play("hurt",.17);
   SND.play("step", .7);
 }
 function airborne(dt) {
@@ -829,7 +830,7 @@ const ctx = {
   get player() { return player; }, get foes() { return foes; }, get allies() { return allies; }, get dead() { return dead; }, get queue() { return queue; }, get hazards() { return hazards; },
   get energy(){return energy;},get estateBattle(){return activeEstate;},get yardMap(){return activeYard;}, get riverBattle() { return !!river; }, get mode() { return mode; }, get wave() { return wave; }, get kills() { return kills; }, get intermission() { return intermission; }, get running() { return running; }, get over() { return over; }, get paused() { return paused; }, get time() { return time; }, get yaw() { return yaw; }, get gun() { return gun; }, get blade() { return blade; }, get boss() { return boss; }, get free() { return free; }, get sneak() { return sneak; }, get difficulty() { return difficulty; }, get rules() { return rules; }, get coarse() { return coarse; }, get night() { return U.night.value > 0.5; },
 };
-for (const [name, make] of [["items", createItems], ["fieldkit",fieldKit], ["stealth", createStealth], ["loot", createLoot], ["ordnance",createOrdnance], ["survey", survey], ["relay",relay], ["deeds", createDeeds], ["net", createNet]]) { const m = make(ctx); if (m) { sys[name] = m; mods.push(m); if (m.panel) panels.push(...[m.panel].flat()); } }
+for (const [name, make] of [["exchange",fieldExchange], ["items", createItems], ["fieldkit",fieldKit], ["stealth", createStealth], ["loot", createLoot], ["ordnance",createOrdnance], ["survey", survey], ["relay",relay], ["deeds", createDeeds], ["net", createNet]]) { const m = make(ctx); if (m) { sys[name] = m; mods.push(m); if (m.panel) panels.push(...[m.panel].flat()); } }
 
 /* ---------- run ---------- */
 let last = performance.now(), auto = true, even = 16.7; /* even: frame time with the jitter taken out */
@@ -865,6 +866,14 @@ function buildLaboratory(){
     part(x,h/2,z,7,h,5,0x655954);part(x,h-.12,z,7.3,.24,5.3,0x414647);
     walls.push([x,z,3.65,2.65,h]);
     for(const dx of [-2,0,2]){part(x+dx,2,z+2.52,1.25,1,.09,0x96c9a1);part(x+dx,2,z+2.6,.09,1,.1,0x343d38);}
+  }
+  // Riveted service pipes and inspection gauges on each containment vat.
+  for(const x of [-13,13]){
+    part(x,1.05,6,.15,.17,6,0x414647);
+    for(const z of [3,9]){
+      part(x,1.84,z+1.02,.54,.40,.1,0xc3ab78);
+      part(x,1.85,z+1.09,.31,.05,.04,0x322d25);
+    }
   }
   for(const x of [-13,13]) for(const z of [3,9]){
     const tank=new T.Mesh(new T.CylinderGeometry(1,1,2.7,12),materials.get(0x96c9a1));
@@ -927,4 +936,70 @@ function laboratoryMission(){
     return false;
   }
   return state;
+}
+
+// Field tokens are earned on foot. Wall guns join the existing career armory.
+function fieldExchange(c){
+  const {T,scene}=c;
+  const racks=[],drops=[],root=new T.Group(), ui=$("tokenShop"),btn=$("wallBuy");
+  const board=new T.BoxGeometry(2.3,1.45,.16),coin=new T.CylinderGeometry(.14,.14,.04,12);
+  const wood=new T.MeshStandardMaterial({color:0x554638}),gold=new T.MeshStandardMaterial({color:0xe8b958,emissive:0x48300a});
+  scene.add(root);
+  let active=false,near=null,breath=0,callout=0;
+  function reset(){root.clear();racks.length=drops.length=0;near=null;active=false;ui.hidden=btn.hidden=true;}
+  function buy(){
+    if(!near||!active||!c.running||c.over||c.paused||c.player.p.distanceTo(near.p)>2.6)return;
+    const gun=c.guns.find(g=>g.id===near.id);
+    if(c.owns(gun)){c.select(c.guns.indexOf(gun));return;}
+    if((P.tokens||0)<near.cost){notify("Need "+(near.cost-(P.tokens||0))+" more tokens",1.4);return;}
+    P.tokens-=near.cost;c.find(gun.id);c.select(c.guns.indexOf(gun));save();notify(gun.name+" added to your armory",2);
+  }
+  btn.onclick=buy;
+  window.addEventListener("keydown",e=>{if(e.code==="KeyY"&&!e.repeat)buy();});
+  return {
+    start(mode){
+      reset();if(inTrial()||online())return;
+      active=true;ui.hidden=false;breath=5;callout=12;
+      const offers=[["spencer",50],["henry",90],...guns.filter(g=>g.price).map(g=>[g.id,g.price])];
+      for(const [i,[id,cost]] of offers.entries()){
+        const origin=c.player.p,angle=i*2*Math.PI/offers.length;
+        for(let j=0;j<32;j++){
+          const a=angle+j*.47,r=4+Math.floor(j/10),x=origin.x+r*Math.cos(a),z=origin.z+r*Math.sin(a);
+          if(blocked(x,z,1.25)||!clear(origin,V(x,0,z))||racks.some(b=>Math.hypot(b.p.x-x,b.p.z-z)<3))continue;
+          const rack=new T.Group(),panel=new T.Mesh(board,wood);panel.position.y=1.23;rack.add(panel);
+          const display=held["wall-"+id]??=weapon(id);display.rotation.y=Math.PI/2;display.position.set(-.3,1.28,.16);rack.add(display);
+          rack.position.set(x,0,z);rack.rotation.y=Math.atan2(origin.x-x,origin.z-z);root.add(rack);
+          racks.push({p:rack.position,id,cost});break;
+        }
+      }
+    },
+    kill(a,o){
+      if(!active||!o.by||a.theirs)return;
+      const token=new T.Mesh(coin,gold);token.rotation.x=Math.PI/2;
+      token.position.copy(a.p);if(blocked(token.position.x,token.position.z,.22))token.position.copy(c.player.p);
+      token.position.y=W.floorAt(token.position.x,token.position.z)+.45;
+      token.userData.value=a.big?25:10;root.add(token);drops.push(token);
+      if(a.z)SND.play("groan",.38*volOf(a.p),panOf(a.p));
+    },
+    tick(dt){
+      if(!active)return;
+      for(let i=drops.length-1;i>=0;i--){
+        const t=drops[i];t.rotation.z+=dt*2;
+        if(c.player.p.distanceTo(t.position)<2.5){
+          P.tokens=(P.tokens||0)+t.userData.value;save();root.remove(t);drops.splice(i,1);SND.play("click",.35);
+        }
+      }
+      near=racks.find(r=>c.player.p.distanceTo(r.p)<2.6);btn.hidden=!near;
+      $("balance").textContent=(P.tokens||0)+" tokens";
+      if(near){const g=c.guns.find(g=>g.id===near.id);btn.textContent=(c.owns(g)?"Equip ":"Buy ")+g.name+(c.owns(g)?"":" · "+near.cost+" tokens")+" [Y]";}
+      breath-=dt;callout-=dt;
+      const closeFoe=c.foes.find(f=>f.z&&f.hp>0&&f.p.distanceTo(c.player.p)<6);
+      if(closeFoe&&breath<=0){SND.play("groan",.55,panOf(closeFoe.p));breath=5+random()*4;}
+      if(closeFoe&&callout<=0&&!speaking()){
+        const ally=c.allies.find(a=>!a.captive&&a.hp>0&&a.p.distanceTo(c.player.p)<9);
+        const lines=ally?.role==="ruth"?["Ruth","I see them, Catcher."]:ally?.role==="eli"?["Eli","Behind you!"]:["Catcher","I hear them coming."];
+        speak(lines[1],lines[0]);callout=30+random()*12;
+      }
+    },end:reset
+  };
 }
