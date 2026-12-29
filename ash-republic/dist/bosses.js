@@ -18,6 +18,7 @@ export function bossMoves({ V, blocked, clear, warn, bite, FX, SND, notify, goTo
     a.wind = a.want = 0;
     const t = a.tgt.p;
     if (a.role === 'oracle') {
+      a.chorus = !a.chorus;
       a.move = { type: 'requiem', remaining: a.enraged ? 4 : 3, next: 0 };
       a.orbit = -(a.orbit || 1);
       a.cast = 2.6;
@@ -54,7 +55,13 @@ export function bossMoves({ V, blocked, clear, warn, bite, FX, SND, notify, goTo
         m.remaining--;
         m.next = a.enraged ? .48 : .63;
       }
-      if (!m.remaining && m.next <= 0) { a.cast = 0; a.move = null; a.stun = .62; }
+      if (!m.remaining && m.next <= 0) {
+        if (a.chorus) {
+          notify('Choir · Jump the last note', 1.0);
+          warn(a.p, 10, 1.25, true, 'wave');
+        }
+        a.cast = 0; a.move = null; a.stun = .62;
+      }
       return;
     }
     m.elapsed += dt;
@@ -76,7 +83,7 @@ export function bossMoves({ V, blocked, clear, warn, bite, FX, SND, notify, goTo
     if (m.type === 'charge') {
       a.want = 6;
       if (!m.hit && a.p.distanceTo(target.p)<1.18 && clear(a.p,target.p,.9)) {
-        bite(target,32,a.p);
+        bite(target,42,a.p);
         m.hit = true;
       }
       if (m.elapsed >= (m.dust || 0)) { FX.dirtUp(a.p,.26); m.dust = m.elapsed+.09; }
@@ -85,6 +92,10 @@ export function bossMoves({ V, blocked, clear, warn, bite, FX, SND, notify, goTo
       SND.play('thud',.9);
       a.stun = m.wall ? 2.2 : .87;
       if (m.wall) notify('Warden staggered · Attack now',1.45);
+      else {
+        notify('Warden · Back away from the sweep', 1);
+        warn(a.p, 2.8, .78, false);
+      }
     } else {
       a.lift = 2.1*sin(u*PI);
       if (u<1) return;
@@ -92,6 +103,11 @@ export function bossMoves({ V, blocked, clear, warn, bite, FX, SND, notify, goTo
       // The second hit is a moving annulus with a safe center.
       warn(a.p,a.enraged ? 8 : 6.8,.96,false,'wave');
       FX.sparks(a.p,V(0,1,0),18,fire,6);
+      if (a.enraged && !m.followup) {
+        begin(a, rules);
+        a.move.followup = true;
+        return;
+      }
       a.stun = 1.22;
     }
     a.move = null;

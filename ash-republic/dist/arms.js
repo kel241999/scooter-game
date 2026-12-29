@@ -23,8 +23,8 @@ for(const [from,name,damage,cap,reload,delay] of future){
  guns.push({...base,from,id:"relay-"+from,name,desc:"Delivered through the time relay.",unlock:"Use the field time relay",damage,cap,reload,delay,smoke:.25,tier:4});
 }
 export const blades = [
-  { id: "saber", name: "Cavalry saber", desc: "Model 1860. Quick and quiet.", damage: 45, reach: 2.5, xp: 0 },
-  { id: "northstar", name: "North Star", desc: "A sword with a light in it that points the way out. Each swing throws an arc of starlight, and each kill gives a little life back.", damage: 85, reach: 3.0, xp: 150, wild: 1, how: "or free the captives" },
+  { id: "saber", name: "Cavalry saber", desc: "Model 1860. Quick and quiet.", damage: 41, reach: 2.5, xp: 0 },
+  { id: "northstar", name: "North Star", desc: "A sword with a light in it that points the way out. Each swing throws an arc of starlight, and each kill gives a little life back.", damage: 78, reach: 3.0, xp: 150, wild: 1, how: "or free the captives" },
 ];
 /* a blade is a row of cross-sections: z along it, y across, x thick */
 function loft(rows, tint) {
