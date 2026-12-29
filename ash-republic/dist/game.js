@@ -755,7 +755,7 @@ function start(m, party) {
     free=true;
     allies=[actor("ruth",-5,43),actor("eli",-3,43)];
     river=riverMission({V,player,allies,FX,SND,actor,foes:()=>foes,show,blocked,gain,gone},riverMap);
-  } else if (m === "story") { story.beginEscape(LOCK); foes = [actor("guard", .6, 5.5)]; allies = [actor("ruth", PEN[0] - 0.6, PEN[1]), actor("eli", PEN[0] + 0.6, PEN[1] - 0.3)]; for (const a of allies) { a.captive = true; scene.remove(a.gun); a.gun = null; } } run("start", m); resume();
+  } else if (m === "story") { story.beginEscape(LOCK); foes = [actor("guard", .6, 5.5)]; allies = [actor("ruth", PEN[0] - 0.6, PEN[1]), actor("eli", PEN[0] + 0.6, PEN[1] - 0.3)]; for (const a of allies) { a.captive = true; scene.remove(a.gun); a.gun = null; } } W.outbreakMist(m==="outbreak"); run("start", m); resume();
 }
 $("laboratory").onclick=()=>start("laboratory");
 $("redBank").onclick=()=>start("redbank");
