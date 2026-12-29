@@ -30,7 +30,7 @@ const W = await import("./world.js");
 const { lamps, fires, walls, posts, block: blocked, rayWorld, clear, EDGE, LOCK, PEN, setGate, grassU } = W;
 
 const story = createStory({ T, scene, spawn, notify, gain, timeOfDay, sound: SND.play, callArmy, confrontOwners, reachCrossing });
-let estate=null, estateMap=null;
+let estate=null, estateMap=null, redMap=null, labMap=null;
 let river = null, riverMap = null;
 const outbreakMaps=["Freeman Yard","Bell’s Crossing","Red Bank"];
 let selectedOutbreak=0, activeYard=false, activeEstate=false;
@@ -205,7 +205,7 @@ function gain(n, why = "") { if (inTrial()) { if (why) notify(why, 1.2); return;
 const HB = [["head", 4, 0, 1.70, 0.012, 0.125], ["torso", 2, 0, 1.34, 0, 0.20], ["torso", 1, 0, 1.12, 0, 0.175], ["torso", 0, 0, 0.94, 0, 0.175], ["limb", 13, 0.098, 0.74, 0, 0.095], ["limb", 17, -0.098, 0.74, 0, 0.095], ["limb", 14, 0.105, 0.34, 0, 0.075], ["limb", 18, -0.105, 0.34, 0, 0.075], ["limb", 5, 0.29, 1.32, 0, 0.065], ["limb", 9, -0.29, 1.32, 0, 0.065], ["limb", 6, 0.48, 1.13, 0, 0.06], ["limb", 10, -0.48, 1.13, 0, 0.06]];
 const hc = V(), hd = V();
 /* nearest thing of a body on a ray. slack widens it for the aim help */
-function hitBody(a, o, d, far, slack = 0) { hc.set(a.p.x, W.floorAt(a.p.x,a.p.z) + a.size, a.p.z).sub(o); const along = hc.dot(d); if (along < -1 || along > far + 1.5 || hc.lengthSq() - along * along > (1.65 * a.size + slack * along) ** 2) return null; let best = null; for (const [k, i, x, y, z, r] of HB) { const R = r * (a.big && k !== "head" ? 1.55 : a.big ? 1.15 : 1) * a.size + slack * max(0, along) + (slack && along < camD + 3.4 ? 0.30 : 0); a.body.at(i, x, y, z, hc); hd.subVectors(hc, o); const t = hd.dot(d); if (t < 0.1 || t > far) continue; const m = hd.lengthSq() - t * t; if (m > R * R) continue; const q = slack ? Math.sqrt(m) / t + (k === "limb" ? 0.03 : k === "head" ? 0.004 : 0) : t - Math.sqrt(R * R - m); if (!best || q < best.q) best = { q, t: slack ? t : q, k, i, c: hc.clone(), a }; } return best; }
+function hitBody(a, o, d, far, slack = 0) { hc.set(a.p.x, W.floorAt(a.p.x,a.p.z) + (a.lift || 0) + a.size, a.p.z).sub(o); const along = hc.dot(d); if (along < -1 || along > far + 1.5 || hc.lengthSq() - along * along > (1.65 * a.size + slack * along) ** 2) return null; let best = null; for (const [k, i, x, y, z, r] of HB) { const R = r * (a.big && k !== "head" ? 1.55 : a.big ? 1.15 : 1) * a.size + slack * max(0, along) + (slack && along < camD + 3.4 ? 0.30 : 0); a.body.at(i, x, y, z, hc); hd.subVectors(hc, o); const t = hd.dot(d); if (t < 0.1 || t > far) continue; const m = hd.lengthSq() - t * t; if (m > R * R) continue; const q = slack ? Math.sqrt(m) / t + (k === "limb" ? 0.03 : k === "head" ? 0.004 : 0) : t - Math.sqrt(R * R - m); if (!best || q < best.q) best = { q, t: slack ? t : q, k, i, c: hc.clone(), a }; } return best; }
 function sight(slack) { const o = cam.position, d = cam.getWorldDirection(V()), wall = rayWorld(o, d, 90); let b = null; for (const a of foes) { if (a.hp <= 0 || a.rise > 0.5) continue; const h = hitBody(a, o, d, wall, slack); if (h && h.t > camD * 0.7 && (!b || (slack ? h.q < b.q : h.t < b.t))) b = h; } return { o, d, wall, b }; }
 let target = null;
 function look() { const s = sight(0); let b = s.b; if (!b && P.assist) { b = sight(coarse ? (aiming ? 0.030 : 0.055) : 0.014).b; if (b && !clear(player.p, b.a.p, 1.35)) b = null; } if (b && b.t > (gun.range || 60) + 4) b = null; target = b; return { point: b ? b.c.clone() : s.o.clone().addScaledVector(s.d, min(s.wall, 70)), b, s }; }
@@ -527,7 +527,7 @@ function crowd(dt) {
   for (const a of foes) { const t = a.tgt = prey(a), d = a.p.distanceTo(t.p); a.cd -= dt; a.stun -= dt;
     if(a.posture>0 && time-a.lastPressure>2.5)a.posture=max(0,a.posture-dt*.18);
     const searching = sys.stealth.watch(a,t,d,dt);
-    if (searching || a.rise > 0 || a.stun > 0) a.want = 0; else if (a.z) walker(a, d, dt); else soldier(a, d, dt); a.sp = damp(a.sp, a.want || 0, 7, dt); const f = exp(-dt * 7); if (abs(a.vx) + abs(a.vz) > 0.02) { solidMove(a, a.vx * dt, a.vz * dt); a.vx *= f; a.vz *= f; }
+    if (a.labBoss || searching || a.rise > 0 || a.stun > 0) a.want = 0; else if (a.z) walker(a, d, dt); else soldier(a, d, dt); a.sp = damp(a.sp, a.want || 0, 7, dt); const f = exp(-dt * 7); if (abs(a.vx) + abs(a.vz) > 0.02) { solidMove(a, a.vx * dt, a.vz * dt); a.vx *= f; a.vz *= f; }
     for (const b of foes) if (a.id < b.id && !(a.lift > .25 || b.lift > .25)) { const x = a.p.x - b.p.x, z = a.p.z - b.p.z, m = (a.r + b.r) * 1.15, r2 = x*x + z*z; if (r2 < m*m) { const q = Math.sqrt(r2) || .01; const w = ((m - q) / q) * 0.5, u = a.big ? 0.1 : b.big ? 1.9 : 1; if (!blocked(a.p.x + x * w * u, a.p.z + z * w * u, 0.2)) { a.p.x += x * w * u; a.p.z += z * w * u; } if (!blocked(b.p.x - x * w * (2 - u), b.p.z - z * w * (2 - u), 0.2)) { b.p.x -= x * w * (2 - u); b.p.z -= z * w * (2 - u); } } }
     if (!player.down) apart(a, player, t === player && !a.big ? d : undefined); for (const q of mates) if (stands(q)) apart(a, q);
     show(a, dt); }
@@ -670,7 +670,7 @@ const setT = (id, t) => { const e = $(id); if (e.textContent !== t) e.textConten
 let hudT = 0;
 function hud(dt) {
   const r = $("ret"), sp = 1 + player.sp * 0.10 + (lastShot < 0.2 ? 0.5 : 0) + (gun.pellets ? 0.6 : 0) - (aiming ? 0.35 : 0); r.style.transform = "scale(" + sp.toFixed(2) + ")"; r.className = target ? "on" : ""; $("hitm").style.opacity = hitT * 7; $("arc").style.opacity = hurtT * 0.9; film.uniforms.hurt.value = max(hurtT * 0.85, player.hp < player.max * 0.3 ? 0.35 + sin(time * 5) * 0.12 : 0); $("notice").hidden = notice <= 0; $("bossbar").hidden = !boss || boss.hp <= 0; if (boss) { wid("life", boss.hp / boss.max); wid("posture",boss.posture||0); } wid("hp", player.hp / player.max); wid("st", energy / 100);
-  if ((hudT -= dt) > 0) return; hudT = 0.09; run("hud"); look(); const lv = stats(); setT("label", (mode === "range" ? "Proving ground" : outbreak() ? (activeEstate ? "Red Bank" : activeYard ? "Freeman Yard" : "Bell’s Crossing") + " · Wave " + wave : estate ? "Red Bank · Cedar Ferry" : river ? "New River · Jacksonville" : activeYard ? "Freeman Yard" : "Bell’s Crossing") + (inTrial() ? "" : " · " + levels[difficulty] + " · Lv " + lv.level+(mode==="story"?" · Respawns "+respawns:""))); wid("xp", (P.xp % 100) / 100); const goal = (estate || river || story).target || (free ? boss?.p : LOCK) || player.p;
+  if ((hudT -= dt) > 0) return; hudT = 0.09; run("hud"); look(); const lv = stats(); setT("label", (mode === "range" ? "Proving ground" : outbreak() ? (activeEstate ? "Red Bank" : activeYard ? "Freeman Yard" : "Bell’s Crossing") + " · Wave " + wave : estate?.lab ? "Blackglass Laboratory" : estate ? "Red Bank · Cedar Ferry" : river ? "New River · Jacksonville" : activeYard ? "Freeman Yard" : "Bell’s Crossing") + (inTrial() ? "" : " · " + levels[difficulty] + " · Lv " + lv.level+(mode==="story"?" · Respawns "+respawns:""))); wid("xp", (P.xp % 100) / 100); const goal = (estate || river || story).target || (free ? boss?.p : LOCK) || player.p;
   if (mode === "story") { const d = wrap(atan2(player.p.x - goal.x, player.p.z - goal.z) - yaw); setT("goal", over ? "" : ((estate || river || story).objective || (free ? "Defeat General Vale" : "Free Ruth and Eli")) + ", " + Math.ceil(player.p.distanceTo(goal)) + " m " + (cos(d) > 0.9 ? "↑" : cos(d) < -0.7 ? "↓" : d > 0 ? "←" : "→")); } else setT("goal", mode === "range" ? "Nothing here is saved" : intermission ? "Wave cleared · " + kills + " kills" : foes.length + queue.length + " left · " + kills + " kills" + (supply ? " · " + supplyNames[supply] : ""));
   const n = nearest(), near = n && player.p.distanceTo(n.p) < 3; setT("hit", mode === "story" && !free && player.p.distanceTo(LOCK) < 2.4 ? "Unlock" : near && backstab(n) ? "Ambush" : foes.some(parryable) ? "Parry" : near && time<n.openUntil ? "Riposte" : "Blade"); setT("tip", hazards.some(h => h.type === "wave" && h.t > 0) ? "Jump over the ring" : hazards.some((h) => h.t > 0 && hypot(h.g.position.x - player.p.x, h.g.position.z - player.p.z) < h.radius) ? "Get out of the circle" : foes.some((q) => q.wind > 0 && q.wind < 0.5 && (q.z ? q.p.distanceTo(player.p) < 3.2 : q.p.distanceTo(player.p) < 24)) ? "Dodge" : time < 6 ? (coarse ? "Push past the stick to sprint. Slide Fire to aim." : "Click to take the mouse") : "");
   if (boss) setT("bossname", (boss.title||BOSS[boss.role])+(time<boss.openUntil ? " · Staggered" : "")); const am = gun.beam ? (reload ? "cooling" : ammo + "%") : reload ? (gun.id==="springfield" ? (player.reloadT<.34?"Loading":player.reloadT<.73?"Ramming":"Capping") : "reloading") : ammo + " / " + capOf(); if ($("ammo").dataset.k !== gun.name + am) { $("ammo").dataset.k = gun.name + am; $("ammo").replaceChildren(gun.name, Object.assign(document.createElement("b"), { textContent: am })); }
@@ -717,12 +717,12 @@ const labels = () => { $("go").textContent = "Campaign"; $("last").textContent =
 function finish(win, note) {
  const bonus=settlementPaid||mode==="range"?0:win?100:Math.min(60,kills*3);
  settlementPaid=true;if(bonus)gain(bonus,"After-action award");
- paused = false; run("end", !!win, mode); const m = mode; proving(false); menu(win ? (estate ? "Red Bank<span>liberated</span>" : river ? "New River<span>held</span>" : "Crossing<span>freed</span>") : m === "range" ? "Catcher <span>Freeman</span>" : "Fallen", note || (m === "range" ? "The story and Outbreak keep what you earn. Look for gold marks on the radar." : m === "outbreak" ? "Wave " + wave + ", " + kills + " dead. Your weapons and XP carry over. Visit the armory before your next run." : estate ? (win ? "At the reclaimed landing Mara calls the families by name. This time it is a passenger list. The last boat waits for Catcher." : "Regroup with the Cedar Ferry delegation at Red Bank.") : river ? (win ? "Isaiah taps three times on Catcher’s cup. For the first time in years, Catcher can reach over and tap back." : "Rally with Ruth and Eli at New River to try the battle again.") : win ? ending : "Try sneaking up behind the sentry. Your guns are loud enough to bring the patrol.")); if(bonus)$("story").textContent+=" After-action award: +"+bonus+" XP."; labels(); }
+ paused = false; run("end", !!win, mode); const m = mode; proving(false); menu(win ? (estate?.lab ? "Blackglass<span>silenced</span>" : estate ? "Red Bank<span>liberated</span>" : river ? "New River<span>held</span>" : "Crossing<span>freed</span>") : m === "range" ? "Catcher <span>Freeman</span>" : "Fallen", note || (m === "range" ? "The story and Outbreak keep what you earn. Look for gold marks on the radar." : m === "outbreak" ? "Wave " + wave + ", " + kills + " dead. Your weapons and XP carry over. Visit the armory before your next run." : estate?.lab ? (win ? "The vats go dark. Catcher leaves with the ledger naming every regiment supplied by Blackglass." : "Return to Blackglass Laboratory.") : estate ? (win ? "At the reclaimed landing Mara calls the families by name. This time it is a passenger list. The last boat waits for Catcher." : "Regroup with the Cedar Ferry delegation at Red Bank.") : river ? (win ? "Isaiah taps three times on Catcher’s cup. For the first time in years, Catcher can reach over and tap back." : "Rally with Ruth and Eli at New River to try the battle again.") : win ? ending : "Try sneaking up behind the sentry. Your guns are loud enough to bring the patrol.")); if(bonus)$("story").textContent+=" After-action award: +"+bonus+" XP."; labels(); }
 function resume() { SND.start(); running = true; paused = false; $("menu").style.display = "none"; $("hud").hidden = false; last = performance.now(); }
 function clearAll() { run("clear"); for (const a of [player, ...foes, ...allies, ...dead]) if (a) { if (a === player) a.gun = null; gone(a); } for (const h of hazards) releaseRing(h.g); foes = []; allies = []; dead = []; hazards = []; queue = []; boss = null; FX.wipe(); }
 /* party, only from net.js: { level, seat, wave, resting } */
 function start(m, party) {
-  const takeover=m==="redbank", newRiver = m === "newriver";
+  const lab=m==="laboratory", takeover=lab || m==="redbank", newRiver = m === "newriver";
   if(activeEstate){estate?.close();estate=null;activeEstate=false;estateMap.root.visible=false;W.riverLayout(null);}
   if (newRiver || takeover) m = "story";
   if (river) { river.close(); river=null; riverMap.root.visible=false; W.riverLayout(null); }
@@ -740,14 +740,15 @@ function start(m, party) {
     W.riverLayout(riverMap); riverMap.root.visible=true;
   }
   if(activeEstate){
-    if(!estateMap){estateMap=W.buildEstate();scene.add(estateMap.root);}
+    if(lab){if(!labMap){labMap=buildLaboratory();scene.add(labMap.root);}estateMap=labMap;}
+    else {if(!redMap){redMap=W.buildEstate();scene.add(redMap.root);}estateMap=redMap;}
     W.riverLayout(estateMap);estateMap.root.visible=true;
   }
   resetGrid(newRiver ? 1 : .6);
   player = actor("scout", m === "story" ? PEN[0] : party ? [0, 1.3, -1.3, 2.6][party.seat] : 0, m === "story" ? PEN[1] : activeEstate ? 18 : activeYard ? 16 : 3); player.max = player.hp = maxHp(); const tint = [[1, 1, 1], [1.1, 1.05, 1], [0.8, 0.85, 1], [0.62, 0.6, 0.62]][P.coat]; player.body.mat.color.setRGB(...tint); player.body.u.uBlood.value = 0; equip(); if (m === "range") notify("Every weapon is unlocked here. Tap Swap to try them.", 4); timeOfDay(m === "story" ? "dusk" : "night"); setGate(m === "story" && !newRiver && !takeover);
   if (m === "outbreak") { if (party) wave = max(0, party.wave - 1); beginWave(); if (party?.resting) offer(); } if (m === "range") wave = 3; if(takeover){
     free=true;
-    estate=redBank({T,scene,V,player,actor,allies,foes:()=>foes,notify,warn,show,gone,gain,boss:a=>boss=a,
+    estate=lab ? laboratoryMission() : redBank({T,scene,V,player,actor,allies,foes:()=>foes,notify,warn,show,gone,gain,boss:a=>boss=a,
       unlock:k=>sys.fieldkit.unlock(k),walk(a,t,dt){a.sp=3.4;a.yaw=atan2(a.p.x-t.x,a.p.z-t.z);goTo(a,t,3.4,dt);}});
   }else if (newRiver) {
     free=true;
@@ -755,6 +756,7 @@ function start(m, party) {
     river=riverMission({V,player,allies,FX,SND,actor,foes:()=>foes,show,blocked,gain,gone},riverMap);
   } else if (m === "story") { story.beginEscape(LOCK); foes = [actor("guard", .6, 5.5)]; allies = [actor("ruth", PEN[0] - 0.6, PEN[1]), actor("eli", PEN[0] + 0.6, PEN[1] - 0.3)]; for (const a of allies) { a.captive = true; scene.remove(a.gun); a.gun = null; } } run("start", m); resume();
 }
+$("laboratory").onclick=()=>start("laboratory");
 $("redBank").onclick=()=>start("redbank");
 $("newRiver").onclick=()=>start("newriver");
 $("riverAction").onclick=()=>{if(running && !over) river?.interact();};
@@ -848,3 +850,81 @@ function fewerLights() { W.thinWoods([0.31, 0.55, 1][GFX.level]); flick.forEach(
 function warm() { const p = V(player.p.x, 0, player.p.z - 3); try { for (const k of ["scrap", "ember", "powder", "tonic"]) sys.loot.drop(k, p); sys.loot.drop("item", p, { item: sys.items.roll({}) }); sys.loot.chest(p, 1); FX.splat(p, V(0, 1, 0), 0.2); } catch (e) { console.warn("warm up", e); } }
 { GFX.level = P.gfx ?? (coarse ? 1 : 2); const bar = $("lb"), iv = setInterval(() => (bar.style.width = (15 + 60 * (got / max(1, want))) + "%"), 60); await new Promise((r) => setTimeout(r, 0)); for (const n of names) { loadModel(n); bar.style.width = "80%"; } for (const g of [...guns, ...blades]) held[g.id] ??= weapon(g.id); await ready(); clearInterval(iv); bar.style.width = "90%"; await new Promise((r) => setTimeout(r, 0)); resize(); fewerLights(); timeOfDay("night"); timeOfDay("dusk"); player = actor("scout", 0, 17); player.max = 100; equip(); camera(0.016); poseActor(player, 0.016); player.body.solve(player.p, 0); held.raygun && scene.add(held.raygun); FX.puff({ s: 0.01, x: 0, y: 1, z: 10 }); followSun(player.p); warm(); draw(); sys.loot.clear(); scene.remove(held.raygun); if (gunMesh) scene.add(gunMesh); }
 $("story").textContent = intro; rank(); opts(); $("load").remove(); requestAnimationFrame(frame);
+
+// The experiment is supernatural. Blackglass houses it in a ring of sealed wards.
+function buildLaboratory(){
+  const root=new T.Group(),walls=[],roofs=[[-10,-7,4],[10,-7,5],[0,-17,6]];
+  const cube=new T.BoxGeometry(1,1,1);
+  const materials=new Map();
+  function part(x,y,z,w,h,d,color){
+    if(!materials.has(color)) materials.set(color,new T.MeshStandardMaterial({color}));
+    const obj=new T.Mesh(cube,materials.get(color));obj.scale.set(w,h,d);obj.position.set(x,y,z);obj.receiveShadow=true;obj.castShadow=true;root.add(obj);
+  }
+  part(0,-.15,0,44,.3,46,0x555652);
+  for(const [x,z,h] of roofs){
+    part(x,h/2,z,7,h,5,0x655954);part(x,h-.12,z,7.3,.24,5.3,0x414647);
+    walls.push([x,z,3.65,2.65,h]);
+    for(const dx of [-2,0,2]){part(x+dx,2,z+2.52,1.25,1,.09,0x96c9a1);part(x+dx,2,z+2.6,.09,1,.1,0x343d38);}
+  }
+  for(const x of [-13,13]) for(const z of [3,9]){
+    const tank=new T.Mesh(new T.CylinderGeometry(1,1,2.7,12),materials.get(0x96c9a1));
+    tank.position.set(x,1.35,z);root.add(tank);walls.push([x,z,1,1,2.8]);
+    for(const y of [.15,1.35,2.7])part(x,y,z,2.1,.14,2.1,0x414647);
+  }
+  return {root,walls,roofs,lists:[walls,[],[V(-10,3,-4),V(10,3,-4)],[],[]],edge:{x:20,z0:-21,z1:21}};
+}
+function laboratoryMission(){
+  player.p.set(0,0,17);
+  const total=[36,48,60][difficulty],pools=[],root=new T.Group();
+  const disc=new T.CylinderGeometry(1,1,.06,24),glob=new T.SphereGeometry(.35,10,8);
+  const acid=new T.MeshBasicMaterial({color:0xa7ed39,transparent:true,opacity:.76});
+  scene.add(root);
+  let released=0,clock=1,brute=null,perch=-1,flight=null,cool=0,burn=0,pulse=0;
+  const state={lab:true,stage:"breach",target:V(0,0,6),objective:"Inspect the containment yard",close,tick};
+  notify("Blackglass Laboratory · Follow the green lights",4);
+  function close(){root.removeFromParent();disc.dispose();glob.dispose();acid.dispose();}
+  function tick(dt){
+    if(state.stage==="breach"){
+      if(player.p.distanceTo(state.target)>3)return false;
+      state.stage="siege";notify("The Confederate ledger lists the dead as army property. The wards are opening.",5);
+    }
+    if(state.stage==="siege"){
+      clock-=dt;
+      if(released<total && foes.length<11 && clock<=0){
+        spawn(++released%4===0?"runner":"dead");clock=.48;
+        if(released%12===0)ctx.refill();
+      }
+      state.objective="Survive containment · "+(total-released+foes.filter(a=>a.hp>0).length)+" undead left";
+      if(released<total || foes.some(a=>a.hp>0))return false;
+      brute=actor("titan",0,-9,950);brute.title="The Crucible";brute.labBoss=brute.alert=true;boss=brute;foes.push(brute);ctx.refill();
+      state.stage="crucible";state.target=brute.p;state.objective="Defeat the Crucible · avoid its acid";notify("The Crucible has broken containment",3);
+    }
+    if(brute.hp<=0)return true;
+    cool-=dt;
+    if(!flight && cool<=0){
+      perch=(perch+1)%3;flight={t:0,start:brute.p.clone(),height:brute.lift||0,end:labMap.roofs[perch]};cool=6;
+    }
+    if(flight){
+      const u=Math.min(1,(flight.t+=dt)/1.35),[x,z,h]=flight.end;
+      brute.p.set(flight.start.x+(x-flight.start.x)*u,0,flight.start.z+(z-flight.start.z)*u);
+      brute.lift=flight.height+(h-flight.height)*u+6*Math.sin(Math.PI*u);
+      if(u===1){
+        flight=null;const at=player.p.clone(),start=brute.p.clone().setY(h+2);
+        const puddle=new T.Mesh(disc,acid),shot=new T.Mesh(glob,acid);
+        puddle.position.copy(at).y=.06;puddle.scale.set(2.3,.45,2.3);shot.position.copy(start);root.add(puddle,shot);
+        pools.push({at,start,puddle,shot,t:0});notify("Acid volley · leave the green circle",1.4);
+      }
+    }
+    brute.yaw=Math.atan2(brute.p.x-player.p.x,brute.p.z-player.p.z);
+    for(let i=pools.length-1;i>=0;i--){
+      const p=pools[i];p.t+=dt;const u=Math.min(1,p.t/1.2);
+      p.shot.position.lerpVectors(p.start,p.at,u);p.shot.position.y+=2*Math.sin(Math.PI*u);
+      p.shot.visible=u<1;p.puddle.scale.y=u<1?.45:1.8;
+      if(u===1 && player.p.distanceTo(p.at)<2.3 && lift<.35)burn=3.2;
+      if(p.t>7){root.remove(p.shot,p.puddle);pools.splice(i,1);}
+    }
+    pulse-=dt;if(burn>0){burn-=dt;if(pulse<=0){hurt(6,brute.p);pulse=.8;}}
+    return false;
+  }
+  return state;
+}
