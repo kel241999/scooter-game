@@ -1,4 +1,5 @@
-import {buildLaboratory, support, hunt, mantle, position, leap} from "./blackglass.js";
+import {surroundings,worksLight} from "./setting.js";
+import {buildLaboratory, support, hunt, mantle, position, leap} from "./blackglass.js?works=5";
 import { redBank } from "./redbank.js";
 import { opening } from "./prologue.js?film=4";
 import { fieldKit } from "./fieldkit.js";
@@ -9,8 +10,8 @@ import { names as levels, selection, tuning } from "./difficulty.js";
 import { buildRiver, riverMission } from "./newriver.js";
 import { createStory, intro, ending } from "./story.js";
 import { setWeather, weatherModes, getWeather } from "./engine.js";
-import { T, scene, cam, sun, renderer, draw, resize, film, followSun, timeOfDay, ready, tex, got, want, sky, pace, Q as GFX, U } from "./engine.js";
-import { unpack, loadModel, names, Body, Fall, stride, setE, ss } from "./people.js";
+import { hook, T, scene, cam, sun, renderer, draw, resize, film, followSun, timeOfDay, ready, tex, got, want, sky, pace, Q as GFX, U } from "./engine.js";
+import { unpack, Body, Fall, stride, setE, ss } from "./people.js";
 import { weapon } from "./arms.js";
 import * as FX from "./fx.js";
 import * as SND from "./sound.js";
@@ -27,7 +28,7 @@ import { profile as P, guns, blades, stats, save, armory, owns, find, spare, res
 const $ = (id) => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { sin, cos, abs, hypot, min, max, atan2, PI, random, exp } = Math;
 const clampf = (x, a, b) => max(a, min(b, x)), r2 = (a, b) => a + (b - a) * random(), damp = (a, b, k, dt) => a + (b - a) * (1 - exp(-k * dt)), wrap = (a) => atan2(sin(a), cos(a));
 await unpack();
-const W = await import("./world.js?blackglass=4");
+const W = await import("./world.js?works=5");
 const { lamps, fires, walls, posts, block: blocked, rayWorld, clear, EDGE, LOCK, PEN, setGate, grassU } = W;
 
 const story = createStory({ T, scene, spawn, notify, gain, timeOfDay, sound: SND.play, callArmy, confrontOwners, reachCrossing });
@@ -694,7 +695,11 @@ function camera(dt) {
   const tall = cam.aspect < 1; const D = river?.riding && !aiming ? 5.8 : aiming ? (tall ? 2.3 : 1.55) : tall ? 3.7 : 2.85, S = aiming ? 0.56 : tall ? 0.42 : 0.84; fov = damp(fov, (aiming ? (gun.side ? 44 : 36) : 56) + (tall ? 12 : 0) + (dodge > 0 ? 4 : 0), 12, dt); if (abs(cam.fov - fov) > 0.02) { cam.fov = fov; cam.updateProjectionMatrix(); } punch = damp(punch, 0, 9, dt); const pp = clampf(pitch + punch, -1, 0.8), d = F(yaw, pp, cp); cr.set(cos(yaw), 0, -sin(yaw)); camS = damp(camS, sys.stealth.peeking && sys.stealth.lean < -.06 ? -S : S, 10, dt); const o = V(player.p.x, 1.60 + W.floorAt(player.p.x,player.p.z) + (river?.riding ? .70 : 0) + lift * (estate?.lab?1:.8) - (player.crouch || 0) * 0.8, player.p.z); if (player.fall) o.lerp(player.fall.p[1], 0.5).setY(1.1);
   let s = abs(camS); if (camS < 0) cr.negate(); const rs = rayWorld(o, cr, s + 0.2); s = min(s, rs - 0.18); o.addScaledVector(cr, s); const back = d.clone().negate(), hit = rayWorld(o, back, D + 0.25); const w = max(0.25, min(D, hit - 0.22)); camD = w < camD ? w : damp(camD, w, 6, dt); o.addScaledVector(back, camD); if (o.y < 0.25) o.y = 0.25; shake = max(0, shake - dt * 1.5); const k = shake * shake * 0.16, t = time * 38; cam.position.copy(o).add(V(sin(t) * k, cos(t * 1.3) * k, sin(t * 0.7) * k)); cam.lookAt(V().copy(cam.position).add(d)); cam.rotateZ(sin(t * 0.9) * k * 0.5); cam.updateMatrixWorld(); fmx.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()); fr.setFromProjectionMatrix(fmx);
 }
-function lights(dt) { const near = [...lamps.map((p) => [p, 7]), ...fires.map((p) => [p, 17])].sort((a, b) => a[0].distanceToSquared(player.p) - b[0].distanceToSquared(player.p)); const n = U.night.value; flick.forEach((l, i) => { const q = near[i]; if (!q) { l.intensity = 0; return; } l.position.copy(q[0]); if (q[1] > 9) l.position.y += 0.5; l.intensity = q[1] * (n ? 1.25 : 0.55) * (0.86 + 0.09 * sin(time * 11 + i * 5) + 0.07 * sin(time * 23 + i)) * ss(24, 15, q[0].distanceTo(player.p)); }); flash.intensity = max(0, flash.intensity * exp(-dt * 17)); for (const p of fires) if (random() < 0.7) { FX.puff({ x: p.x + r2(-0.16, 0.16), y: p.y + 0.1, z: p.z + r2(-0.16, 0.16), kind: 1, c: [5, 1.9, 0.4], s: r2(0.16, 0.34), vy: r2(0.7, 1.5), life: r2(0.25, 0.6), g: -0.5, drag: 0.5, stretch: 1.5 }); if (random() < 0.12) FX.puff({ x: p.x, y: p.y + 0.8, z: p.z, s: 0.3, gs: 0.9, vy: 0.9, a: 0.16, life: 3, drag: 0.2, c: [0.15, 0.14, 0.14] }); if (random() < 0.12) FX.sparks(p, V(0, 1.2, 0), 1, [8, 3, 0.6], 2); }
+function lights(dt) {
+  if(estate?.lab)labMap.air?.(U.time.value,GFX.level);
+  const near = [...lamps.map((p) => [p, 7]), ...fires.map((p) => [p, 17])].sort((a, b) => a[0].distanceToSquared(player.p) - b[0].distanceToSquared(player.p)); const n = U.night.value; flick.forEach((l, i) => { const q = near[i]; if (!q) { l.intensity = 0; return; } l.position.copy(q[0]);
+  l.color.set(q[0].exam?0x72ffcc:0xff8a3c);
+  if (q[1] > 9) l.position.y += 0.5; l.intensity = (q[0].exam?34:q[1]) * (n ? 1.25 : 0.55) * (0.86 + 0.09 * sin(time * 11 + i * 5) + 0.07 * sin(time * 23 + i)) * ss(24, 15, q[0].distanceTo(player.p)); }); flash.intensity = max(0, flash.intensity * exp(-dt * 17)); for (const p of fires) if (random() < 0.7) { FX.puff({ x: p.x + r2(-0.16, 0.16), y: p.y + 0.1, z: p.z + r2(-0.16, 0.16), kind: 1, c: [5, 1.9, 0.4], s: r2(0.16, 0.34), vy: r2(0.7, 1.5), life: r2(0.25, 0.6), g: -0.5, drag: 0.5, stretch: 1.5 }); if (random() < 0.12) FX.puff({ x: p.x, y: p.y + 0.8, z: p.z, s: 0.3, gs: 0.9, vy: 0.9, a: 0.16, life: 3, drag: 0.2, c: [0.15, 0.14, 0.14] }); if (random() < 0.12) FX.sparks(p, V(0, 1.2, 0), 1, [8, 3, 0.6], 2); }
   if (random() < 0.25) { const a = random() * 6.28, r = r2(3, 13); FX.puff({ x: player.p.x + cos(a) * r, y: r2(0.4, 4), z: player.p.z + sin(a) * r, kind: 1, c: n ? [0.18, 0.26, 0.32] : [1.4, 0.8, 0.32], s: r2(0.008, 0.02), vx: r2(0.1, 0.6), vy: r2(-0.15, 0.1), vz: r2(-0.1, 0.3), drag: 0, life: r2(2, 5) }); } if (n && random() < 0.10) { const a = random() * 6.28, r = r2(5, 15); FX.puff({ x: player.p.x + cos(a) * r, y: r2(0.15, 0.6), z: player.p.z + sin(a) * r, s: r2(1.6, 3), gs: 0.2, a: 0.055, life: r2(4, 8), vx: 0.35, drag: 0, c: [0.16, 0.21, 0.25], stretch: 0.4 }); } }
 
 /* ---------- on screen ---------- */
@@ -743,7 +748,7 @@ $("oWeather").onclick = () => {
 function opts() {
   $("oWeather").textContent = "Weather: " + getWeather();
   $("oAim").textContent = "Aim help: " + (P.assist ? "on" : "off"); $("oBlood").textContent = "Blood: " + (P.blood ? "on" : "off"); $("oSound").textContent = "Sound: " + (P.sound ? "on" : "off"); $("oGfx").textContent = "Graphics: " + ["light", "good", "full"][GFX.level]; FX.S.blood = P.blood; SND.mute(!P.sound); }
-$("oAim").onclick = () => { P.assist = !P.assist; save(); opts(); }; $("oBlood").onclick = () => { P.blood = !P.blood; save(); opts(); }; $("oSound").onclick = () => { P.sound = !P.sound; save(); opts(); }; $("oGfx").onclick = () => { GFX.level = (GFX.level + 1) % 3; GFX.scale = 1; P.gfx = GFX.level; save(); resize(); opts(); };
+$("oAim").onclick = () => { P.assist = !P.assist; save(); opts(); }; $("oBlood").onclick = () => { P.blood = !P.blood; save(); opts(); }; $("oSound").onclick = () => { P.sound = !P.sound; save(); opts(); }; $("oGfx").onclick = () => { GFX.level = (GFX.level + 1) % 3; GFX.scale = 1; P.gfx = GFX.level; save(); resize(); fewerLights(); opts(); };
 function menu(t, m, pause) { silence(); sys.fieldkit?.guard(false); running = false; keys = {}; stickSprint = false; joyX = joyY = 0; firing = false; SND.rayOn(false); rayLive = null; $("hud").hidden = true; $("menu").style.display = "flex"; $("menu").classList.toggle("paused", !!pause); $("title").innerHTML = t; $("story").textContent = m; document.exitPointerLock?.(); rank(); opts(); $("laboratory").hidden=!!pause;$("redBank").hidden=!!pause; $("newRiver").hidden = !!pause; $("yardMap").hidden = !!pause; $("range").hidden = !!pause; $("coop").hidden = !!pause && !online(); }
 let continuation=null;
 const labels = () => { continuation=null; $("go").textContent = "Campaign"; $("last").textContent = "Outbreak"; $("range").textContent = "Try every weapon"; };
@@ -779,9 +784,16 @@ function start(m, party) {
     W.riverLayout(riverMap); riverMap.root.visible=true;
   }
   if(activeEstate){
-    if(lab){if(!labMap){labMap=buildLaboratory(T);scene.add(labMap.root);}estateMap=labMap;}
+    if(lab){if(!labMap){labMap=buildLaboratory(T,hook);scene.add(labMap.root);}estateMap=labMap;}
     else {if(!redMap){redMap=W.buildEstate();scene.add(redMap.root);}estateMap=redMap;}
     W.riverLayout(estateMap);estateMap.root.visible=true;
+  }
+  const setting=newRiver?riverMap.root:activeEstate?estateMap.root:W.district;
+  if(!setting.userData.dressed){
+    surroundings(T,setting,lab?"lab":newRiver?"river":activeEstate?"estate":"virginia",hook,tex);
+    if(lab)worksLight(T,labMap);
+    if(newRiver)setting.traverse(o=>{if(o.isMesh&&o.material?.isMeshStandardMaterial)hook(o.material,"river-field")});
+    setting.userData.dressed=true;
   }
   resetGrid(newRiver ? 1 : .6);
   player = actor("scout", m === "story" ? PEN[0] : party ? [0, 1.3, -1.3, 2.6][party.seat] : 0, m === "story" ? PEN[1] : activeEstate ? 18 : activeYard ? 16 : 3); player.max = player.hp = maxHp(); const tint = [[1, 1, 1], [1.1, 1.05, 1], [0.8, 0.85, 1], [0.62, 0.6, 0.62]][P.coat]; player.body.mat.color.setRGB(...tint); player.body.u.uBlood.value = 0; equip(); if (m === "range") notify("Every weapon is unlocked here. Tap Swap to try them.", 4); timeOfDay(m === "story" ? "dusk" : "night"); setGate(m === "story" && !newRiver && !takeover);
@@ -831,7 +843,7 @@ function openPanel(id = panel) {
   if (panel !== "arms") { $("level").textContent = $("progress").textContent = ""; $("list").replaceChildren(); showObj(null); }
   panels.find((q) => q.id === panel).render($("list"));
 }
-function openKit(id) { stand.environment = scene.environment; $("kit").hidden = false; $("shelf").scrollTop = 0; kitOpen = true; $("menu").style.visibility = "hidden"; openPanel(id); }
+function openKit(id) { if(!scene.environment)timeOfDay("dusk");stand.environment = scene.environment; $("kit").hidden = false; $("shelf").scrollTop = 0; kitOpen = true; $("menu").style.visibility = "hidden"; openPanel(id); }
 $("open").onclick = () => openKit("arms");
 $("back").onclick = () => { $("kit").hidden = true; kitOpen = false; $("menu").style.visibility = ""; rank(); if (paused && player) { const keep = player.hp; if (gun.id !== guns[P.gun].id || blade.id !== blades[P.blade].id) { if (!gun.charge && !gun.beam) clip[gun.id] = ammo; equip(); } player.max = maxHp(); player.hp = min(keep, player.max); } };
 
@@ -891,14 +903,20 @@ function step(dt) {
     return;
   }
   if (stop > 0) { stop -= dt; dt *= 0.06; } if (slowmo > 0) { slowmo -= dt; dt *= 0.38; } U.time.value += dt; if (over && player.fall) { time += dt; player.fall.step(dt); scarf(dt); if (gunMesh.position.y > 0.06) { gunMesh.position.y -= dt * 1.5; gunMesh.rotateX(dt * 2); } FX.trail(null); crowd(dt); corpses(dt); danger(dt); see(player.body, player.p); hurtT = max(0.6, hurtT - dt * 0.3); notice -= dt; } else tick(dt); run("always", dt); camera(dt); run("view", dt); lights(dt); FX.update(dt); grassU.uFoot.value.copy(player.p); if ((grassT -= dt) <= 0) { grassT = 0.25; W.tendGrass(cam.position, [12, 19, 34][GFX.level]); fewerLights(); } sky.position.copy(cam.position); followSun(player.p); hud(dt); }
-function frame(now) { requestAnimationFrame(frame); if (!auto) return; const ms = now - last; last = now; if (running || ghost()) { even = ms > 90 ? 16.7 : even + (ms - even) * 0.3; step(min(0.05, max(0.001, even / 1000))); if (!kitOpen) { draw(); if (pace(ms)) opts(); } } if (!running && kitOpen) { U.time.value += ms / 1000; const a = onStand; a?.userData.tick?.(ms / 1000); if (a) { sc.aspect = innerWidth / innerHeight; const L = a.userData.len || 1, t = now / 1000, long = L > 0.5; a.rotation.set(0, PI / 2 + sin(t * 0.5) * 0.7, 0); a.position.set(0, 0, 0); const mid = a.localToWorld(a.userData.mid?.clone() || V(0, 0, (L - (long ? 0.38 : 0.05)) / 2)); a.position.sub(mid); const w = ((a.userData.size || L + (long ? 0.55 : 0.2)) * 0.62) / (innerWidth > innerHeight ? 0.44 : 1), dist = max(w / (Math.tan((sc.fov * PI) / 360) * sc.aspect), long ? 1.5 : 0.9); const wide = innerWidth > innerHeight, X = wide ? 0.22 : 0.5, Y = wide ? 0.46 : 0.20; sc.position.set(0, dist * 0.06, dist); sc.lookAt(0, 0, 0); sc.setViewOffset(innerWidth, innerHeight, (0.5 - X) * innerWidth, (0.5 - Y) * innerHeight, innerWidth, innerHeight); } draw(stand, sc, { exposure: 1.5, plain: 1 }); } }
+function frame(now) { requestAnimationFrame(frame); if (!auto) return; const ms = now - last; last = now; if (running || ghost()) { even = ms > 90 ? 16.7 : even + (ms - even) * 0.3; step(min(0.05, max(0.001, even / 1000))); if (!kitOpen) { draw(); if (pace(ms)) {fewerLights();opts();} } } if (!running && kitOpen) { U.time.value += ms / 1000; const a = onStand; a?.userData.tick?.(ms / 1000); if (a) { sc.aspect = innerWidth / innerHeight; const L = a.userData.len || 1, t = now / 1000, long = L > 0.5; a.rotation.set(0, PI / 2 + sin(t * 0.5) * 0.7, 0); a.position.set(0, 0, 0); const mid = a.localToWorld(a.userData.mid?.clone() || V(0, 0, (L - (long ? 0.38 : 0.05)) / 2)); a.position.sub(mid); const w = ((a.userData.size || L + (long ? 0.55 : 0.2)) * 0.62) / (innerWidth > innerHeight ? 0.44 : 1), dist = max(w / (Math.tan((sc.fov * PI) / 360) * sc.aspect), long ? 1.5 : 0.9); const wide = innerWidth > innerHeight, X = wide ? 0.22 : 0.5, Y = wide ? 0.46 : 0.20; sc.position.set(0, dist * 0.06, dist); sc.lookAt(0, 0, 0); sc.setViewOffset(innerWidth, innerHeight, (0.5 - X) * innerWidth, (0.5 - Y) * innerHeight, innerWidth, innerHeight); } draw(stand, sc, { exposure: 1.5, plain: 1 }); } }
 self.ASH = { sys, ctx, step, draw, start, swapGun, strike, spawn, action, damage, get s() { return { hp: player.hp, lift, sprint, difficulty, storyStage: (estate || river || story).stage, weather: getWeather(), wave, supply, intermission, energy, kills, foes: foes.length, q: queue.length, ammo, xp: P.xp, time, boss: boss?.role, bhp: boss?.hp, free, over, running, yaw, pitch, dead: dead.length, down: !!player.down, mates: mates.length, pos: player.p.toArray().map((v) => +v.toFixed(2)), info: { ...renderer.info.render } }; }, get foes() { return foes; }, get player() { return player; }, set auto(v) { auto = v; }, set(o) { if ("yaw" in o) yaw = o.yaw; if ("pitch" in o) pitch = o.pitch; if ("fire" in o) firing = o.fire; if ("aim" in o) aiming = o.aim; if ("hp" in o) player.hp = o.hp; if ("joy" in o) [joyX, joyY] = o.joy; if ("charge" in o) charge = ammo = o.charge; if ("heat" in o) heat = o.heat; if ("wave" in o) wave = o.wave; }, cam, scene, GFX, resize, posts, show: showArm, sun };
 /* every lamp in reach costs something on every pixel, so phones get the two nearest */
 let grassT = 0;
 function fewerLights() { W.thinWoods([0.31, 0.55, 1][GFX.level]); flick.forEach((l, i) => (l.visible = i < (GFX.level === 2 ? 4 : 2))); }
-/* one of every pickup in view while loading, so the first drop does not make the game stop to prepare it */
-function warm() { const p = V(player.p.x, 0, player.p.z - 3); try { for (const k of ["scrap", "ember", "powder", "tonic"]) sys.loot.drop(k, p); sys.loot.drop("item", p, { item: sys.items.roll({}) }); sys.loot.chest(p, 1); FX.splat(p, V(0, 1, 0), 0.2); } catch (e) { console.warn("warm up", e); } }
-{ GFX.level = P.gfx ?? (coarse ? 1 : 2); const bar = $("lb"), iv = setInterval(() => (bar.style.width = (15 + 60 * (got / max(1, want))) + "%"), 60); await new Promise((r) => setTimeout(r, 0)); for (const n of names) { loadModel(n); bar.style.width = "80%"; } for (const g of [...guns, ...blades]) held[g.id] ??= weapon(g.id); await ready(); clearInterval(iv); bar.style.width = "90%"; await new Promise((r) => setTimeout(r, 0)); resize(); fewerLights(); timeOfDay("night"); timeOfDay("dusk"); player = actor("scout", 0, 17); player.max = 100; equip(); camera(0.016); poseActor(player, 0.016); player.body.solve(player.p, 0); held.raygun && scene.add(held.raygun); FX.puff({ s: 0.01, x: 0, y: 1, z: 10 }); followSun(player.p); warm(); draw(); sys.loot.clear(); scene.remove(held.raygun); if (gunMesh) scene.add(gunMesh); }
+// The title covers the canvas. Build the selected map and its lighting on entry.
+{
+ GFX.level=P.gfx??(coarse?1:2);
+ const bar=$("lb"),iv=setInterval(()=>bar.style.width=(15+78*got/max(1,want))+"%",75);
+ await ready();clearInterval(iv);bar.style.width="96%";
+ resize();fewerLights();
+ player=actor("scout",0,17);player.max=100;equip();camera(.016);
+ poseActor(player,.016);player.body.solve(player.p,0);followSun(player.p);
+}
 $("story").textContent = intro; rank(); opts(); $("load").remove(); requestAnimationFrame(frame);
 
 function laboratoryMission(){
