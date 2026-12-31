@@ -14,6 +14,13 @@ The route book unlocks the Foundry buckler. Hold Guard or L to block attacks fro
 
 Campaign opens with a skippable four-shot prologue. Houses and barns have open doorways and furnished ground floors. The sky uses original floating-point panoramas for dusk and night. New River and the Red Bank landing render planar water reflections. The camera blur respects reduced-motion preferences. The reflector is from three.js r160, under the included MIT license.
 
+## Chapter IV · Blackglass Laboratory
+On victory choose Continue to see the next chapter’s four-shot film. A chapter picked directly plays its own film too. Next or Enter advances the shot, Skip film or Escape starts the mission. Sound follows the career sound setting.
+
+Start inside the containment hall. Follow the green lamps to trigger the siege. The loading gate and both side doors stay open. Face a raised surface at close range and press Jump (G) when it reads Climb. Walk off to drop down. The Crucible can reach the same benches, vats, cargo, platforms and rooftops. Dodge its landing and avoid the green acid pools.
+
+Run `node test/blackglass.mjs` with Node 22.18+ for the headless traversal, mission and film checks.
+
 ## Run it
 `python3 -m http.server 8000` in this folder, then open http://localhost:8000/dist/. No build step. Needs WebGL2 and DecompressionStream (iOS 16.4 or newer). three.js is r160.
 
