@@ -13,7 +13,7 @@ export function rayWorld(o, d, far = 90) { let t = d.y < -1e-4 ? min(far, -o.y /
 export function clear(a, b, y = 1.2) { const d = V(b.x - a.x, 0, b.z - a.z), l = d.length(); if (l < 0.01) return true; d.divideScalar(l); return rayWorld(V(a.x, y, a.z), d, l) >= l - 0.02; }
 
 /* ---------- a builder that gathers everything of one surface into one mesh ---------- */
-const bins = {}, SC = { clap: 2.0, barn: 2.0, shingle: 2.4, stone: 2.2, plank: 1.2, bark: 0.8, beam: 1.0, iron: 1, glass: 1, dark: 1, hay: 1 };
+const bins = {}, SC = { clap: 2.0, barn: 2.0, shingle: 2.4, stone: 2.2, plank: 1.2, bark: 0.8, beam: 1.0, iron: 1, glass: 1, pane: 1, flame: 1, dark: 1, hay: 1 };
 const em = new T.Matrix4(), eq = new T.Quaternion(), ev = V(), en = V(), nm = new T.Matrix3();
 function put(mat, geo, m, tint = [1, 1, 1], uvs = 0, shade = null) {
   const b = (bins[mat] ??= { p: [], n: [], u: [], c: [], i: [] }), P = geo.attributes.position, N = geo.attributes.normal, UV = geo.attributes.uv, o = b.p.length / 3, s = uvs || SC[mat]; nm.getNormalMatrix(m);
@@ -106,6 +106,30 @@ function house(x, z, ry, W, D, H, o = {}) {
     }
   }
   B("plank",bx,furnishingY+.72,bz,.42,.085,.30,{c:.48});
+  // Keep the sill, framed print and bedroll against solid faces. Explicit UV offsets
+  // keep the landscape random stream and collision layout identical.
+  const trim=(mat,x,y,z,w,h,d,c=1,rz=0)=>B(mat,x,y,z,w,h,d,{c,rz,off:.29});
+  const rear=-D/2+.105;
+  if(!o.barn){
+    const fy=furnishingY+1.31;
+    trim("dark",bx,fy,rear,.72,.9,.05);
+    trim("plank",bx,fy,rear+.035,.62,.79,.05,[1.45,1.28,1]);
+    for(const s of [-1,1]){
+      trim("beam",bx+s*.35,fy,rear+.07,.065,.92,.05,.61);
+      trim("beam",bx,fy+s*.435,rear+.07,.72,.065,.05,.61);
+    }
+    for(let i=0;i<5;i++)trim("dark",bx,fy+.19-i*.089,rear+.064,i===4?.21:.42,.018,.015);
+    // Folded quilt with stitched bands and a rolled pillow.
+    trim("plank",-W/2+.6,.532,-.22,.84,.08,1.5,[.36,.55,.67]);
+    for(const z of [.04,.14,.34])trim("plank",-W/2+.6,.577,z,.84,.017,.04,[1.8,1.43,1]);
+    trim("plank",-W/2+.6,.636,-.78,.7,.16,.3,[1.8,1.62,1.4]);
+    trim("iron",bx+.33,furnishingY+.72,bz,.12,.08,.12);
+    trim("plank",bx+.33,furnishingY+.855,bz,.042,.21,.042,[2,1.85,1.4]);
+    trim("flame",bx+.33,furnishingY+.986,bz,.025,.061,.025);
+  }else{
+    for(const s of [-1,1])trim("beam",-W/2+.18,1.21,s*.81,.12,2.3,.11,.72);
+    for(const y of [.63,.98,1.33,1.68,2.03])trim("beam",-W/2+.22,y,0,.08,.1,1.66,.79);
+  }
   /* gable ends left and right, ridge along x */
   solid(wall, [V(W / 2, top, D / 2), V(W / 2, top, -D / 2), V(W / 2, top + g, 0)], { m, c: tint * 0.8, off: 0.13 }); solid(wall, [V(-W / 2, top, -D / 2), V(-W / 2, top, D / 2), V(-W / 2, top + g, 0)], { m, c: tint * 0.8, off: 0.13 });
   const a = Math.atan2(g, D / 2), L = hypot(g, D / 2) + 0.42; for (const s of [-1, 1]) { const cy = top + g + 0.05 - (sin(a) * L) / 2, cz = s * ((cos(a) * L) / 2 - 0.0); B("shingle", 0, cy, cz, W + 0.75, 0.09, L, { rx: s * a, c: 0.95 }); B("beam", 0, cy - 0.10, cz, W + 0.55, 0.07, L - 0.05, { rx: s * a, c: 0.45 }); for (const e of [-1, 1]) B("beam", e * (W / 2 + 0.36), cy - 0.03, cz, 0.045, 0.20, L + 0.01, { rx: s * a, c: tint * 0.85 }); for (let i = 0; i <= W / 0.62; i++) B("beam", -W / 2 + 0.1 + i * 0.62, top - 0.03, s * (D / 2 + 0.17), 0.06, 0.11, 0.42, { rx: s * a, c: 0.5 }); }
@@ -307,7 +331,7 @@ export const grassU = { uFoot: { value: V() }, uFar: { value: 34 } };
 const patches = [], ring = [];
 /* the far woods thin out on a phone */
 export function thinWoods(k) { for (const [im, n] of ring) im.count = Math.ceil(n * k); }
-export function tendGrass(p, far) { grassU.uFar.value = far; for (const im of patches) { const s = im.boundingSphere, c = s.center; im.visible = hypot(c.x - p.x, c.z - p.z) - s.radius < far; } }
+export function tendGrass(p, far) { if(!virginia.visible)return; grassU.uFar.value = far; for (const im of patches) { const s = im.boundingSphere, c = s.center; im.visible = hypot(c.x - p.x, c.z - p.z) - s.radius < far; } }
 const grassMat = hook(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: T.DoubleSide }), "grass", (s) => { s.uniforms.uFoot = grassU.uFoot; s.uniforms.uFar = grassU.uFar; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime,uCloud; uniform vec3 uFoot; uniform float uFar; varying float vH;").replace("#include <begin_vertex>", `vec3 transformed=position; vec4 iw=instanceMatrix*vec4(0.,0.,0.,1.); float hh=position.y; vH=clamp(hh*2.2,0.,1.); float fd=distance(iw.xyz,cameraPosition); transformed*=smoothstep(uFar,uFar*.68,fd);`).replace("#include <project_vertex>", `vec4 mvPosition=instanceMatrix*vec4(transformed,1.); float wv=sin(uTime*1.3-mvPosition.x*.45-mvPosition.z*.30)*(.52+.32*sin(uTime*.52-mvPosition.x*.13-mvPosition.z*.07))+sin(uTime*2.9+mvPosition.x*1.7+mvPosition.z*1.1)*.22+.35; mvPosition.xz+=vec2(.9,.35)*wv*hh*hh*(.60+.56*uCloud); vec2 aw=mvPosition.xz-uFoot.xz; float al=length(aw); mvPosition.xz+=aw/max(al,.05)*smoothstep(.75,.0,al)*hh*.7; mvPosition.y-=smoothstep(.7,.0,al)*hh*.5; mvPosition=viewMatrix*mvPosition; gl_Position=projectionMatrix*mvPosition;`).replace("#include <defaultnormal_vertex>", "vec3 transformedNormal=normalize((viewMatrix*vec4(normalize(vec3(objectNormal.x*.35,1.,objectNormal.z*.35)),0.)).xyz);");
   s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vH;").replace("#include <normal_fragment_begin>", "vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;").replace("#include <color_fragment>", "diffuseColor.rgb*=vColor.rgb*(.22+.95*vH);").replace("#include <aomap_fragment>", "{\n#if NUM_DIR_LIGHTS>0\n float tr=pow(max(dot(-normalize(vViewPosition),directionalLights[0].direction),0.),3.); reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*tr*vH*.55;\n#endif\n}"); });
 { const mk = (n, h0) => { const p = [], N = [], c = [], I = []; for (let i = 0; i < n; i++) { const a = R() * 6.28, r = R() * 0.16, x = cos(a) * r, z = sin(a) * r, h = h0 * rr(0.55, 1.1), w = rr(0.006, 0.011), b = R() * 6.28, l = rr(0.10, 0.34) * h0 * 2, dx = cos(b), dz = sin(b), t = rr(0.7, 1.15), o = p.length / 3; for (const [u, q] of [[0, 1], [0.5, 0.8], [1, 0]]) { const bx = x + dx * l * u * u, bz = z + dz * l * u * u; if (q) { p.push(bx - dz * w * q, h * u, bz + dx * w * q, bx + dz * w * q, h * u, bz - dx * w * q); N.push(dx, 1, dz, dx, 1, dz); c.push(t, t, t, t, t, t); } else { p.push(bx, h * (1 - l * 0.3), bz); N.push(dx, 1, dz); c.push(t, t, t); } } I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4); } const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(N, 3)); g.setAttribute("color", new T.Float32BufferAttribute(c, 3)); g.setIndex(I); return g; };
@@ -373,6 +397,7 @@ void renderer; void U;
 const virginia = new T.Group();
 for (const child of [...scene.children]) if (!preWorld.has(child)) virginia.add(child);
 scene.add(virginia);
+export const district=virginia;
 let savedLayout, savedRoof;
 export function riverLayout(map) {
   if (map) {
@@ -429,7 +454,7 @@ export function buildEstate(){
   const turf=tex("turf",true);turf.repeat.set(23,23);
   const dirt=tex("dirt",true);dirt.repeat.set(2,16);
   for(const [w,d,y,texture] of [[100,100,-.036,turf],[5,44,-.018,dirt]]){
-    const floor=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({map:texture}));
+    const floor=new T.Mesh(new T.PlaneGeometry(w,d),hook(new T.MeshStandardMaterial({map:texture}),"estate-ground"));
     floor.rotation.x=-PI/2;floor.position.y=y;floor.receiveShadow=true;root.add(floor);
   }
   return {root,walls:lists[0],lists,roofMap,edge:{x:21,z0:-21,z1:22}};

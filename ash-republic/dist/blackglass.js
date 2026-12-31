@@ -1,6 +1,7 @@
+import {cladding} from "./setting.js";
 // A wall is [x,z,half width,half depth,top,optional bottom].
 // The same solids support feet, block shots and constrain jump arcs.
-export function buildLaboratory(T){
+export function buildLaboratory(T,hook=m=>m){
  const root=new T.Group(),walls=[],tops=[],lamps=[],roofMap=new Uint8Array(65536);
  const boxes=[],round=[],glow=[],V=(...v)=>new T.Vector3(...v);
  const iron=0x313c40,brick=0x784838,copper=0xb07847,wood=0x84583a,stone=0x696a61;
@@ -12,7 +13,7 @@ export function buildLaboratory(T){
  }
  function lamp(x,z,y=4.4){
   part(x,y+.15,z,1.5,.14,.48,iron);part(x,y,z,1.26,.15,.34,0xffcc78,glow);
-  lamps.push(V(x,y-.32,z))
+  const source=V(x,y-.32,z);source.exam=z===5||z===16;if(source.exam)source.y=4.2;lamps.push(source)
  }
  // A roofed operating theatre with a broad loading door and two side exits.
  part(0,-.2,0,46,.36,46,0x584e41);
@@ -39,7 +40,7 @@ export function buildLaboratory(T){
    for(const dx of [-.48,0,.48])part(x+dx,1.92,z+1.16,.12,.89,.08,0x83ffb0,glow);
    part(x,.75,z+1.22,.5,.42,.12,copper);
    part(x,.78,z+1.3,.3,.05,.06,iron);
-   lamp(x,z,6.45)
+   lamp(x,z,7.78)
   }
   for(const z of [7.5,13.5]){
    solid(s*4,z,3,2.1,1.16,wood,'bench');
@@ -58,9 +59,9 @@ export function buildLaboratory(T){
     part(s*x+dx,2,z+d/2+.1,.1,1.68,.1,iron)
    }
   }
+  part(s*9.8,7.26,11,.3,.3,17,copper);
   if(s===1)for(const z of [3,11,19]){
    part(0,7.55,z,23.9,.32,.36,iron);
-   part(s*9.8,7.26,11,.3,.3,17,copper)
   }
   lamp(s*3.65,1.5);lamp(s*10,-4.6,3.5)
  }
@@ -102,9 +103,12 @@ export function buildLaboratory(T){
  for(const t of tops)for(let j=Math.floor(128+4*(t.z-t.d));j<128+4*(t.z+t.d);j++)
   for(let i=Math.floor(128+4*(t.x-t.w));i<128+4*(t.x+t.w);i++)
    roofMap[j*256+i]=Math.max(roofMap[j*256+i],Math.round(t.h*16));
+ cladding(T,root,boxes,hook);
  for(const [list,geo,mat] of [[boxes,new T.BoxGeometry(),new T.MeshStandardMaterial()],[round,new T.CylinderGeometry(.5,.5,1,20),new T.MeshStandardMaterial()],[glow,new T.BoxGeometry(),new T.MeshBasicMaterial()]]){
-  const mesh=new T.InstancedMesh(geo,mat,list.length);
+  const mesh=new T.InstancedMesh(geo,hook(mat,"lab-fit"),list.length);
   list.forEach(([x,y,z,w,h,d,c],i)=>{mesh.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z));mesh.setColorAt(i,new T.Color(c))});
+  if(list===glow)mat.color.setRGB(2.3,2.65,2.3);
+  else {mat.roughness=list===round?.34:.7;mat.metalness=list===round?.35:.16}
   mesh.receiveShadow=mesh.castShadow=list!==glow;root.add(mesh)
  }
  return {root,walls,tops,roofMap,lists:[walls,[],lamps,[],[]],edge:{x:20,z0:-21,z1:21}}
